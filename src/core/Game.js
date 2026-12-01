@@ -81,7 +81,7 @@ export class Game{
 
   restart(){
     this.performanceMonitor?.reset();this.quality.resetWindow();
-    this.vehicle.reset({x:0,y:1.2,z:24},0);this.challenges.reset();this.cityAtmosphere?.setRouteSignature(this.challenges.routeName);this.state='running';this.clock.getDelta();this.accumulator=0;this.cameraYaw=0;this.cameraPitch=.13;this.cameraSteer=0;this.cameraRoll=0;this.flipTimer=0;this.recoveryCooldown=0;this.ghostReplay?.start(this.challenges.routeName);this.hud.showGame();this.awardPresentation?.routeIntro({name:this.challenges.routeName,style:this.challenges.routeStyle,focus:this.challenges.routeFocus});this.firstRunDirector?.begin({firstRun:this.records.runs===0});this.audio.routeStart?.(this.challenges.routeIndex);this.hud.toast(`${this.challenges.routeName} · START`);
+    this.vehicle.reset({x:0,y:1.2,z:24},0);this._resetCamera();this.challenges.reset();this.cityAtmosphere?.setRouteSignature(this.challenges.routeName);this.state='running';this.clock.getDelta();this.accumulator=0;this.cameraYaw=0;this.cameraPitch=.13;this.cameraSteer=0;this.cameraRoll=0;this.flipTimer=0;this.recoveryCooldown=0;this.ghostReplay?.start(this.challenges.routeName);this.hud.showGame();this.awardPresentation?.routeIntro({name:this.challenges.routeName,style:this.challenges.routeStyle,focus:this.challenges.routeFocus});this.firstRunDirector?.begin({firstRun:this.records.runs===0});this.audio.routeStart?.(this.challenges.routeIndex);this.hud.toast(`${this.challenges.routeName} · START`);
   }
   pause(){if(this.state!=='running')return;this.state='paused';this.vehicle.setInput({throttle:0,steer:0,handbrake:true,nitro:false});this.hud.showPause()}
   resume(){if(this.state!=='paused')return;this.state='running';this.clock.getDelta();this.hud.hidePause();this.hud.showGame()}
@@ -105,10 +105,10 @@ export class Game{
     if(!this.tuningActive){try{localStorage.setItem('neon-racer-records',JSON.stringify(this.records))}catch{}}
     summary.records={...this.records,first,newScore,newTime,newCombo,routeResult:{...this.lastRouteResult,best:{...routeBest}}};this.hud.setRecords(this.records,this.challenges.routes);this.hud.showComplete(summary);this.awardPresentation?.finish(summary,this.lastRouteResult);this.audio.finishStinger?.(summary.rank,Boolean(routeFirst||routeNewScore||routeNewTime||routeNewCombo));
   }
-  resetVehicle(){this.vehicle.reset({x:0,y:1.3,z:24},0);this.flipTimer=0;this.recoveryCooldown=.8;this.challenges.lastPosition={x:this.vehicle.position.x,z:this.vehicle.position.z};this.hud.toast('車輛已重置')}
+  resetVehicle(){this.vehicle.reset({x:0,y:1.3,z:24},0);this._resetCamera();this.flipTimer=0;this.recoveryCooldown=.8;this.challenges.lastPosition={x:this.vehicle.position.x,z:this.vehicle.position.z};this.hud.toast('車輛已重置')}
   recoverVehicle(){
     const pos=this.vehicle.position;const tq=new THREE.Quaternion(this.vehicle.quaternion.x,this.vehicle.quaternion.y,this.vehicle.quaternion.z,this.vehicle.quaternion.w);const forward=new THREE.Vector3(0,0,-1).applyQuaternion(tq);const yaw=Math.atan2(-forward.x,-forward.z);
-    this.vehicle.reset({x:clamp(pos.x,-210,210),y:1.35,z:clamp(pos.z,-210,210)},yaw);this.flipTimer=0;this.recoveryCooldown=2.2;this.challenges.lastPosition={x:this.vehicle.position.x,z:this.vehicle.position.z};this.cameraImpulse=Math.min(.3,this.cameraImpulse+.08);this.hud.toast('AUTO RECOVERY · 回正');
+    this.vehicle.reset({x:clamp(pos.x,-210,210),y:1.35,z:clamp(pos.z,-210,210)},yaw);this._resetCamera();this.flipTimer=0;this.recoveryCooldown=2.2;this.challenges.lastPosition={x:this.vehicle.position.x,z:this.vehicle.position.z};this.cameraImpulse=Math.min(.3,this.cameraImpulse+.08);this.hud.toast('AUTO RECOVERY · 回正');
   }
 
   applySettings(s){this.motionEffects=s.motion;this.quality.apply(s);this._resize()}
@@ -157,6 +157,8 @@ export class Game{
     this.ambientTraffic?.update(dt*.45);this.audio.update(0,0,false);
   }
 
+  _resetCamera(){this._lastSafeCamera=null;this._lookTarget=null;this._cameraSnap=true;this.cameraImpulse=0;this.cameraRoll=0;}
+
   _camera(dt){
     if(this.state==='menu')return;
     const carPos=new THREE.Vector3(this.vehicle.position.x,this.vehicle.position.y,this.vehicle.position.z);
@@ -166,19 +168,40 @@ export class Game{
     const yawOffset=right.clone().multiplyScalar(Math.sin(this.cameraYaw)*zoom*.72);const behind=forward.clone().multiplyScalar(-Math.cos(this.cameraYaw)*zoom);
     const desired=carPos.clone().add(behind).add(yawOffset);desired.y+=3.05+speed/145+this.cameraPitch*5;
     if(this.motionEffects!==false&&this.cameraImpulse>.002){desired.x+=(Math.random()-.5)*this.cameraImpulse;desired.y+=(Math.random()-.5)*this.cameraImpulse*.45;this.cameraImpulse*=Math.exp(-9*dt)}
-    const safe=this._cameraCollision(carPos,desired);this.camera.position.lerp(safe,1-Math.exp(-7.5*dt));
+    const safe=this._cameraCollision(carPos,desired);
+    if(this._cameraSnap||this._cameraFraction<.999){this.camera.position.copy(safe);this._cameraSnap=false;}else this.camera.position.lerp(safe,1-Math.exp(-7.5*dt));
     const turnLead=(this.motionEffects===false?0:this.cameraSteer)*(.35+speedBlend*1.65);
     const look=carPos.clone().add(forward.clone().multiplyScalar(4.3+speed*.025)).add(right.clone().multiplyScalar(turnLead));look.y+=.7;this._lookTarget=this._lookTarget||look.clone();this._lookTarget.lerp(look,1-Math.exp(-8*dt));this.camera.lookAt(this._lookTarget);
     const targetRoll=this.motionEffects===false?0:-this.cameraSteer*(.006+speedBlend*.018);this.cameraRoll=damp(this.cameraRoll,targetRoll,7,dt);this.camera.rotateZ(this.cameraRoll);
     const targetFov=60+25*clamp(speed/(this.vehicle.driveParams.maxSpeed*3.6),0,1);this.camera.fov=damp(this.camera.fov,targetFov,4,dt);this.camera.updateProjectionMatrix();
+    // Keep the car in the usable screen area even when a wall shortens the boom
+    // or the damped camera has not caught up. Preserve the normal look-ahead.
+    this.camera.updateMatrixWorld();
+    const screen=carPos.clone().project(this.camera);
+    if(Math.max(Math.abs(screen.x),Math.abs(screen.y))>.68||screen.z>=1||screen.z<=-1){
+      const aim=this.camera.quaternion.clone();
+      this.camera.lookAt(carPos);this.camera.rotateZ(this.cameraRoll);
+      const amount=screen.z>=1||screen.z<=-1?1:clamp(1-.58/Math.max(Math.abs(screen.x),Math.abs(screen.y)),.12,1);
+      this.camera.quaternion.slerp(aim,1-amount);this.camera.updateMatrixWorld();
+      const check=carPos.clone().project(this.camera);
+      if(Math.max(Math.abs(check.x),Math.abs(check.y))>.78){this.camera.lookAt(carPos);this.camera.rotateZ(this.cameraRoll);this.camera.updateMatrixWorld();}
+    }
   }
 
   _cameraCollision(origin,desired){
-    if(this.frame%3!==0&&this._lastSafeCamera)return this._lastSafeCamera.clone();
-    const dir=desired.clone().sub(origin),len=dir.length();if(len<.1)return desired;dir.normalize();this.raycaster.set(origin.clone().add(new THREE.Vector3(0,1,0)),dir);this.raycaster.far=len;
-    const targets=this.city.cameraOccluders?.length?this.city.cameraOccluders:this.city.group.children;
-    const hits=this.raycaster.intersectObjects(targets,false).filter(h=>h.object.visible&&h.distance>.4);
-    let safe=desired;if(hits.length&&hits[0].distance<len-1){safe=origin.clone().add(dir.multiplyScalar(Math.max(2.3,hits[0].distance-.6)));safe.y=Math.max(safe.y,origin.y+1.15)}
+    const anchor=origin.clone();anchor.y+=.7;
+    const dir=desired.clone().sub(anchor),len=dir.length();if(len<.1)return desired;dir.multiplyScalar(1/len);
+    // Cache a relative boom fraction, never an absolute world position.
+    const refresh=!this._lastSafeCamera||this.frame%3===0||!this._cameraAnchor||
+      anchor.distanceToSquared(this._cameraAnchor)>1||dir.dot(this._cameraDir)<.995;
+    if(refresh){
+      this.raycaster.set(anchor,dir);this.raycaster.far=len;
+      const targets=this.city.cameraOccluders?.length?this.city.cameraOccluders:this.city.group.children;
+      const hit=this.raycaster.intersectObjects(targets,false).find(h=>h.object.visible&&h.distance>.05);
+      this._cameraFraction=hit?clamp((hit.distance-.45)/len,.025,1):1;
+      this._cameraAnchor=anchor.clone();this._cameraDir=dir.clone();
+    }
+    const safe=anchor.addScaledVector(dir,len*this._cameraFraction);
     this._lastSafeCamera=safe.clone();return safe;
   }
 

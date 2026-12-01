@@ -3,6 +3,7 @@ import * as CANNON from 'cannon-es';
 import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import {FIXED_DT} from '../vehicle/VectorDrive.js';
 import {VehicleController} from '../vehicle/VehicleController.js';
 import {CityWorld} from '../world/CityWorld.js';
 import {ChallengeSystem} from '../gameplay/ChallengeSystem.js';
@@ -19,8 +20,8 @@ const damp=(a,b,lambda,dt)=>THREE.MathUtils.lerp(a,b,1-Math.exp(-lambda*dt));
 export class Game{
   constructor(container,assets=null){
     this.assets=assets;
-    this.container=container;this.state='menu';this.clock=new THREE.Clock();this.accumulator=0;this.fixedDt=1/60;this.frame=0;this.cameraYaw=0;this.cameraPitch=.13;this.cameraSteer=0;this.cameraRoll=0;this.cameraImpulse=0;this.lastCollisionAt=0;this.flipTimer=0;this.recoveryCooldown=0;
-    this.records=this._readRecords();
+    this.container=container;this.state='menu';this.clock=new THREE.Clock();this.accumulator=0;this.fixedDt=FIXED_DT;this.frame=0;this.cameraYaw=0;this.cameraPitch=.13;this.cameraSteer=0;this.cameraRoll=0;this.cameraImpulse=0;this.lastCollisionAt=0;this.flipTimer=0;this.recoveryCooldown=0;
+    this.tuningActive=new URLSearchParams(location.search).has('tune');this.records=this._readRecords();
     this._renderer();this._physics();this._world();this._systems();this._events();this._restoreSettings();this.hud.setRecords(this.records,this.challenges.routes);this._resize();
     this.performanceMonitor=new PerformanceMonitor(this);
     this._debug();this._loop=()=>this._tick();requestAnimationFrame(this._loop);
@@ -63,7 +64,9 @@ export class Game{
       if(e.code==='Escape'){e.preventDefault();if(this.state==='running')this.pause();else if(this.state==='paused')this.resume()}
       if(e.code==='KeyR'&&this.state==='running')this.resetVehicle();
       if(e.code==='F3')this.toggleDebug();
+      if(e.code==='KeyT'&&!e.repeat&&this.state==='running'){this.tuningActive=true;import('./DriveTuning.js').then(m=>m.openDriveTuning(this));}
     });
+    if(this.tuningActive){const b=document.createElement('button');b.textContent='調參 T';b.style.cssText='position:absolute;right:8px;top:42%;pointer-events:auto';b.onclick=()=>import('./DriveTuning.js').then(m=>m.openDriveTuning(this));document.getElementById('hud').append(b);}
     let dragging=false,lastX=0,lastY=0;
     this.renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){dragging=true;lastX=e.clientX;lastY=e.clientY}});
     addEventListener('pointerup',()=>dragging=false);
@@ -94,12 +97,12 @@ export class Game{
     const routeNewScore=routeFirst||summary.score>Number(oldRoute.bestScore||0);
     const routeNewTime=routeFirst||Number(oldRoute.bestTime||0)<=0||summary.time<Number(oldRoute.bestTime||0);
     const routeNewCombo=routeFirst||summary.bestCombo>Number(oldRoute.bestCombo||1);
-    this.ghostReplay?.finish(summary,routeNewTime);
+    this.ghostReplay?.finish(summary,routeNewTime&&!this.tuningActive);
     const routeBest={clears:Number(oldRoute.clears||0)+1,bestScore:routeNewScore?summary.score:Number(oldRoute.bestScore||0),bestTime:routeNewTime?summary.time:Number(oldRoute.bestTime||0),bestCombo:routeNewCombo?summary.bestCombo:Number(oldRoute.bestCombo||1),sClears:Number(oldRoute.sClears||0)+(summary.rank==='S'?1:0)};
     routeBests[summary.routeName]=routeBest;
     this.records={runs:prev.runs+1,bestScore:newScore?summary.score:prev.bestScore,bestTime:newTime?summary.time:prev.bestTime,bestCombo:newCombo?summary.bestCombo:prev.bestCombo,lastRoute:summary.routeName,routes,routeBests};
     this.lastRouteResult={routeName:summary.routeName,first:routeFirst,newScore:routeNewScore,newTime:routeNewTime,newCombo:routeNewCombo,previous:{clears:Number(oldRoute.clears||0),bestScore:Number(oldRoute.bestScore||0),bestTime:Number(oldRoute.bestTime||0),bestCombo:Number(oldRoute.bestCombo||1),sClears:Number(oldRoute.sClears||0)},best:{...routeBest}};
-    try{localStorage.setItem('neon-racer-records',JSON.stringify(this.records))}catch{}
+    if(!this.tuningActive){try{localStorage.setItem('neon-racer-records',JSON.stringify(this.records))}catch{}}
     summary.records={...this.records,first,newScore,newTime,newCombo,routeResult:{...this.lastRouteResult,best:{...routeBest}}};this.hud.setRecords(this.records,this.challenges.routes);this.hud.showComplete(summary);this.awardPresentation?.finish(summary,this.lastRouteResult);this.audio.finishStinger?.(summary.rank,Boolean(routeFirst||routeNewScore||routeNewTime||routeNewCombo));
   }
   resetVehicle(){this.vehicle.reset({x:0,y:1.3,z:24},0);this.flipTimer=0;this.recoveryCooldown=.8;this.challenges.lastPosition={x:this.vehicle.position.x,z:this.vehicle.position.z};this.hud.toast('車輛已重置')}
@@ -127,7 +130,7 @@ export class Game{
   _tick(){
     requestAnimationFrame(this._loop);
     const elapsed=this.clock.getDelta()||1/60;
-    const rawDt=Math.max(1/240,Math.min(.25,elapsed));const visualDt=Math.min(.05,rawDt);this.frame++;
+    const rawDt=Math.max(0,Math.min(.25,elapsed));const visualDt=Math.min(.05,rawDt);this.frame++;
     if(this.state==='running')this._update(visualDt,rawDt);else this._ambient(visualDt);
     this._camera(visualDt);this.effects.update(visualDt,this.vehicle,this.camera);if(this.state==='running')this.quality.tick(elapsed);this._render();this.performanceMonitor?.tick(elapsed);this._updateDebug(rawDt);
   }
@@ -135,11 +138,11 @@ export class Game{
   _update(visualDt,elapsedDt=visualDt){
     const input=this.input.sample();this.vehicle.setInput(input);
     this.accumulator=Math.min(.25,this.accumulator+Math.min(.25,elapsedDt));let steps=0;
-    while(this.accumulator>=this.fixedDt&&steps<15){this.vehicle.update(this.fixedDt,false);this.physics.step(this.fixedDt);this.accumulator-=this.fixedDt;steps++}
+    while(this.accumulator+1e-10>=this.fixedDt&&steps<15){this.vehicle.update(this.fixedDt,false);this.physics.step(this.fixedDt);this.accumulator=Math.max(0,this.accumulator-this.fixedDt);steps++}
     if(steps>=15&&this.accumulator>=this.fixedDt)this.accumulator%=this.fixedDt;
     const simDt=Math.max(visualDt,steps*this.fixedDt);
     this.vehicle._syncVisuals();this._recovery(simDt);this.challenges.update(simDt,this.vehicle);this.ghostReplay?.update(simDt);this.ambientTraffic?.update(simDt);this.firstRunDirector?.update(this.vehicle.speedKmh,this.challenges.challengeIndex,this.challenges.sprintIndex);this.audio.update(this.vehicle.speedKmh,input.throttle,this.vehicle.nitroActive);this.hud.update(this.vehicle,this.challenges);
-    this.cameraSteer=damp(this.cameraSteer,input.steer||0,6.5,visualDt);this.cameraYaw=damp(this.cameraYaw,input.cameraX*.8,2.4,visualDt);this.cameraPitch=damp(this.cameraPitch,.13+input.cameraY*.14,2.2,visualDt);
+    this.cameraSteer=damp(this.cameraSteer,-this.vehicle._steerState||0,6.5,visualDt);this.cameraYaw=damp(this.cameraYaw,input.cameraX*.8,2.4,visualDt);this.cameraPitch=damp(this.cameraPitch,.13+input.cameraY*.14,2.2,visualDt);
     if(this.vehicle.position.y<-4||Math.abs(this.vehicle.position.x)>225||Math.abs(this.vehicle.position.z)>225)this.resetVehicle();
   }
 
@@ -167,7 +170,7 @@ export class Game{
     const turnLead=(this.motionEffects===false?0:this.cameraSteer)*(.35+speedBlend*1.65);
     const look=carPos.clone().add(forward.clone().multiplyScalar(4.3+speed*.025)).add(right.clone().multiplyScalar(turnLead));look.y+=.7;this._lookTarget=this._lookTarget||look.clone();this._lookTarget.lerp(look,1-Math.exp(-8*dt));this.camera.lookAt(this._lookTarget);
     const targetRoll=this.motionEffects===false?0:-this.cameraSteer*(.006+speedBlend*.018);this.cameraRoll=damp(this.cameraRoll,targetRoll,7,dt);this.camera.rotateZ(this.cameraRoll);
-    const targetFov=62+clamp(speed/30,0,7)+speedBlend*1.7+(this.vehicle.nitroActive?2.8:0);this.camera.fov=damp(this.camera.fov,targetFov,4,dt);this.camera.updateProjectionMatrix();
+    const targetFov=60+25*clamp(speed/(this.vehicle.driveParams.maxSpeed*3.6),0,1);this.camera.fov=damp(this.camera.fov,targetFov,4,dt);this.camera.updateProjectionMatrix();
   }
 
   _cameraCollision(origin,desired){

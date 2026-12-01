@@ -1,3 +1,13 @@
+# Project Status — V0.10.0 Vector Driving Candidate
+
+Base: V0.9.9 PR #19 exact head a7d70be84d1b0c04cdb1d8b7d8e109094721ff7e. Stable public release unchanged: https://qookey109-pixel.github.io/car/v0.9.8-1099a9d/.
+
+- Replaces tyre forces with 60 Hz forward/right planar arcade dynamics; retains Cannon collision, vertical suspension, world and existing procedural/GLB visuals. Normal 60 m/s, reverse capped at 12 m/s for city compatibility. Per-step drag .99; throttle compensation matches 60 m/s target.
+- Adds one bounded 300-segment skid mesh, visual body roll, 60–85 degree chase FOV; T or ?tune=1 enables isolated tuning session (no persisted records/ghosts), optional CDN lil-gui with native fallback. Existing stored records are untouched by tuning; new normal physics is not directly comparable with historical PBs.
+- Existing snapshot compatibility version remains 0.9.2; candidate release label V0.10.0. Full inherited render/asset budget stays unchanged. Prior V0.9.9 visual candidate evidence is inherited, not re-certified.
+- Pending: exact-head Chromium/WebKit CI, manual steering/collision/route acceptance and physical Safari FPS. No publication or main merge until accepted.
+
+## Inherited V0.9.9 status (reference)
 # Project Status — V0.9.9 Release Candidate
 
 Date: 2026-12-01 Asia/Taipei

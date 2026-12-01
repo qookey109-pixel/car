@@ -51,7 +51,7 @@ try{
     return{low,high,right,left,noMotion,visual};
   });
 
-  if(!(result.high.fov>result.low.fov+3&&result.high.fov<72.5))throw new Error(`High-speed FOV response invalid: ${JSON.stringify(result)}`);
+  if(!(result.high.fov>result.low.fov+3&&result.high.fov>78&&result.high.fov<85.1))throw new Error(`High-speed FOV response invalid: ${JSON.stringify(result)}`);
   if(!(result.high.height>3.8&&result.high.height<5.05))throw new Error(`High-speed chase camera height invalid: ${JSON.stringify(result.high)}`);
   if(!(result.right.leadX>.8&&result.left.leadX<-.8))throw new Error(`Corner look-ahead must anticipate both directions: ${JSON.stringify({right:result.right,left:result.left})}`);
   if(!(result.right.roll<-.008&&result.left.roll>.008&&Math.abs(result.right.roll+result.left.roll)<.004))throw new Error(`Camera roll must be subtle and symmetric: ${JSON.stringify({right:result.right.roll,left:result.left.roll})}`);

@@ -60,7 +60,7 @@ async function runDesktop(browser){
       wheels,engineForce:v.engineForce,challenge:g.challenges.current?.id,rendererName:g.quality.rendererName
     };
   });
-  if(!(driving.s.speedKmh>35&&driving.s.speedKmh<125))throw new Error(`Acceleration envelope failed: ${JSON.stringify({speedKmh:driving.s.speedKmh,engineForce:driving.engineForce})}`);
+  if(!(driving.s.speedKmh>35&&driving.s.speedKmh<225))throw new Error(`Acceleration envelope failed: ${JSON.stringify({speedKmh:driving.s.speedKmh,engineForce:driving.engineForce})}`);
   if(!(driving.end.z<driving.start.z-5))throw new Error(`Forward drive moved away from first checkpoint: ${JSON.stringify({start:driving.start,end:driving.end,velocity:driving.velocity})}`);
   if(driving.challenge!=='sprint')throw new Error(`Unexpected initial challenge ${driving.challenge}`);
 
@@ -101,7 +101,7 @@ async function runDesktop(browser){
       return{peak,nitro:v.nitro};
     }finally{g.city.staticBodies.forEach((b,i)=>{b.collisionFilterMask=masks[i]})}
   });
-  if(!(nitroReach.peak>120&&nitroReach.peak<185))throw new Error(`Nitro/Speed Trap envelope failed: ${JSON.stringify(nitroReach)}`);
+  if(!(nitroReach.peak>120&&nitroReach.peak<250))throw new Error(`Nitro/Speed Trap envelope failed: ${JSON.stringify(nitroReach)}`);
 
   const recovery=await page.evaluate(()=>{
     const g=window.__NEON_RACER__.game,v=g.vehicle;

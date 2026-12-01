@@ -14,13 +14,13 @@ export class Input{
     });
   }
   sample(){
-    const now=performance.now(),dt=Math.min(.05,Math.max(1/240,(now-this.lastSampleAt)/1000||1/60));this.lastSampleAt=now;
     let throttle=(this.keys.has('KeyW')||this.keys.has('ArrowUp')||this.touch.gas?1:0)-(this.keys.has('KeyS')||this.keys.has('ArrowDown')||this.touch.brake?1:0);
     // RaycastVehicle's positive steering angle turns the car toward world-left from the
     // default -Z heading, so logical LEFT inputs must map to +1 and RIGHT inputs to -1.
     const keySteer=(this.keys.has('KeyA')||this.keys.has('ArrowLeft')?1:0)-(this.keys.has('KeyD')||this.keys.has('ArrowRight')?1:0);
-    const touchTarget=(this.touch.left?1:0)-(this.touch.right?1:0),touchRate=touchTarget===0?8.5:5.8;
-    this.touchSteer+=(touchTarget-this.touchSteer)*Math.min(1,touchRate*dt);
+    const touchTarget=(this.touch.left?1:0)-(this.touch.right?1:0);
+    // Raw touch intent; VectorDrive owns the only steering ramp at 60 Hz.
+    this.touchSteer=touchTarget;
     let steer=keySteer||touchTarget;
     let handbrake=this.keys.has('Space')||this.touch.drift,nitro=this.keys.has('ShiftLeft')||this.keys.has('ShiftRight')||this.touch.nitro;
     let cameraX=0,cameraY=0;

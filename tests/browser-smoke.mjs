@@ -185,19 +185,27 @@ async function runMobile(browser){
   await page.waitForTimeout(200);
   const simultaneous=await page.evaluate(()=>({gas:window.__NEON_RACER__.game.input.touch.gas,drift:window.__NEON_RACER__.game.input.touch.drift}));
   if(!simultaneous.gas||!simultaneous.drift)throw new Error(`Simultaneous mobile touch failed: ${JSON.stringify(simultaneous)}`);
+  // Freeze RAF physics, but keep real pointer events and the real vehicle/physics update.
+  // Raw intent is digital; only the fixed-step controller may smooth it.
+  await page.evaluate(()=>{const g=window.__NEON_RACER__.game;g.state='paused';g.vehicle.reset({x:0,y:1.2,z:24},0)});
   await left.dispatchEvent('pointerdown',{pointerId:13,pointerType:'touch',isPrimary:false});
   const steerRamp=await page.evaluate(()=>{
-    const input=window.__NEON_RACER__.game.input,values=[];
-    for(let i=0;i<6;i++){input.lastSampleAt=performance.now()-1000/60;values.push(input.sample().steer)}
-    return values;
+    const g=window.__NEON_RACER__.game,v=g.vehicle,values=[],raw=[];
+    for(let i=0;i<9;i++){const input=g.input.sample();raw.push(input.steer);v.setInput(input);v.update(g.fixedDt,false);g.physics.step(g.fixedDt);values.push(v._steerState)}
+    return {raw,values,wheel:v.vehicle.wheelInfos[0].steering};
   });
-  if(!(steerRamp[0]>0&&steerRamp[0]<.9&&steerRamp.at(-1)>steerRamp[0]&&steerRamp.at(-1)<=1))throw new Error(`Mobile steering ramp failed: ${JSON.stringify(steerRamp)}`);
+  const expected=steerRamp.values.every((s,i)=>Math.abs(s-(i+1)/9)<1e-8);
+  if(!steerRamp.raw.every(v=>v===1)||!expected||steerRamp.wheel<=0)throw new Error('Fixed-step mobile steering ramp failed: '+JSON.stringify(steerRamp));
   await left.dispatchEvent('pointerup',{pointerId:13,pointerType:'touch'});
   await gas.dispatchEvent('pointerup',{pointerId:11,pointerType:'touch'});
   await drift.dispatchEvent('pointerup',{pointerId:12,pointerType:'touch'});
-  await page.waitForTimeout(100);
-  const steerReleased=await page.evaluate(()=>{const input=window.__NEON_RACER__.game.input;for(let i=0;i<12;i++){input.lastSampleAt=performance.now()-1000/60;input.sample()}return input.touchSteer});
-  if(Math.abs(steerReleased)>.35)throw new Error(`Mobile steering release damping failed: ${steerReleased}`);
+  const released=await page.evaluate(()=>{
+    const g=window.__NEON_RACER__.game,v=g.vehicle,values=[];
+    for(let i=0;i<5;i++){v.setInput(g.input.sample());v.update(g.fixedDt,false);g.physics.step(g.fixedDt);values.push(v._steerState)}
+    v._syncVisuals();g.state='running';return {values,wheel:v.vehicle.wheelInfos[0].steering};
+  });
+  if(!released.values.every((s,i)=>Math.abs(s-Math.max(0,1-(i+1)/4.8))<1e-8)||Math.abs(released.wheel)>1e-8)throw new Error('Fixed-step mobile steering release failed: '+JSON.stringify(released));
+  console.log('Mobile fixed-step ramp PASS: 9 rising ticks / 5 returning ticks');
   await shot(page,'test-results/mobile-844x390.png');
   if(errors.length)throw new Error(errors.join('\n'));
   await page.close();

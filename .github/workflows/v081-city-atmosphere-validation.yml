@@ -61,6 +61,9 @@ jobs:
           done
           cat /tmp/car-v081-vite.log
           exit 1
+      - name: Vector driving runtime acceptance
+        if: github.ref_name == 'feature/v0.10.0-vector-driving'
+        run: node tests/vector-runtime-smoke.mjs
       - name: Browser play smoke
         env:
           BASE_URL: http://127.0.0.1:4173/

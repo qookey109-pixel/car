@@ -88,6 +88,14 @@ export class Game{
   menu(){this.state='menu';this.vehicle.setInput({throttle:0,steer:0,handbrake:true,nitro:false});this.ghostReplay?.hide();this.awardPresentation?.hide();this.firstRunDirector?.hide();this.hud.hideGame();this.hud.showOnly('boot')}
   _complete(summary){
     this.state='complete';this.vehicle.setInput({throttle:0,steer:0,handbrake:false,nitro:false});
+    if(this.tuningActive){
+      this.ghostReplay?.finish(summary,false);this.lastRouteResult=null;
+      if(this.drivePanel)this.drivePanel.hidden=true;
+      summary.records={...this.records};this.hud.showComplete(summary);
+      const record=document.getElementById('finalRecord');
+      if(record){record.classList.remove('new-best');record.textContent='DRIVE LAB · 測試成績不列入紀錄';}
+      this.audio.finishStinger?.(summary.rank,false);return;
+    }
     const prev=this.records,first=prev.runs===0;
     const newScore=first||summary.score>prev.bestScore;const newTime=first||prev.bestTime<=0||summary.time<prev.bestTime;const newCombo=first||summary.bestCombo>prev.bestCombo;
     const routes={...(prev.routes||{})};routes[summary.routeName]=(routes[summary.routeName]||0)+1;

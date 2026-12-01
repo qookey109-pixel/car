@@ -37,47 +37,58 @@ await page.evaluate(()=>{
   g.firstRunDirector.active=false;
   g.firstRunDirector.hide();
 });
-await page.evaluate(()=>{const g=window.__NEON_RACER__.game;for(let i=0;i<45;i++)g._camera(1/60);g.cityAtmosphere.setRouteSignature('河岸東環');g.awardPresentation.routeIntro({name:'河岸東環',style:'高速長彎',focus:'HIGH SPEED'})});
-await page.waitForTimeout(480);
-await page.screenshot({path:`${frames}/02-route-river.png`});
-
-await page.evaluate(()=>{const g=window.__NEON_RACER__.game;g.cityAtmosphere.setRouteSignature('霓虹西環');g.awardPresentation.routeIntro({name:'霓虹西環',style:'密集轉向',focus:'TECHNICAL'});g._render()});
-await page.waitForFunction(()=>{
-  const p=window.__NEON_RACER__?.game?.awardPresentation;
-  return p?.routeCard?.classList?.contains('show')
-    && p?.routeCard?.querySelector('.award-route-title')?.textContent==='霓虹西環'
-    && !window.__NEON_RACER__.game.firstRunDirector.cue.classList.contains('show');
-});
-await page.waitForTimeout(220);
-await page.screenshot({path:`${frames}/03-route-neon.png`});
-
-await page.evaluate(()=>{const g=window.__NEON_RACER__.game;g.cityAtmosphere.setRouteSignature('高架折返');g.awardPresentation.routeIntro({name:'高架折返',style:'煞車節奏',focus:'BRAKE FLOW'});g._render()});
-await page.waitForFunction(()=>{
-  const p=window.__NEON_RACER__?.game?.awardPresentation;
-  return p?.routeCard?.classList?.contains('show')
-    && p?.routeCard?.querySelector('.award-route-title')?.textContent==='高架折返';
-});
-await page.waitForTimeout(220);
-await page.screenshot({path:`${frames}/04-route-viaduct.png`});
+// Hold the actual CSS keyframes at their readable midpoint for the staged stills.
+// The runtime CSS and timers are unchanged outside this capture browser.
+const routeStill=await page.addStyleTag({content:`
+  .award-route-card.show,.award-route-card.show::before,.award-route-card.show::after{
+    animation-delay:-900ms!important;animation-play-state:paused!important;
+  }
+`});
+for(const [file,name,style,focus] of [
+  ['02-route-river.png','河岸東環','高速長彎','HIGH SPEED'],
+  ['03-route-neon.png','霓虹西環','密集轉向','TECHNICAL'],
+  ['04-route-viaduct.png','高架折返','煞車節奏','BRAKE FLOW']
+]){
+  await page.evaluate(({name,style,focus})=>{
+    const g=window.__NEON_RACER__.game;
+    for(let i=0;i<45;i++)g._camera(1/60);
+    g.cityAtmosphere.setRouteSignature(name);
+    g.awardPresentation.routeIntro({name,style,focus});
+    clearTimeout(g.awardPresentation.routeTimer);
+    g._render();
+  },{name,style,focus});
+  await page.waitForFunction(name=>{
+    const p=window.__NEON_RACER__.game.awardPresentation;
+    return p.routeCard.querySelector('.award-route-title').textContent===name
+      && Number(getComputedStyle(p.routeCard).opacity)>=.95;
+  },name,{timeout:5000});
+  await page.screenshot({path:`${frames}/${file}`});
+}
+await page.evaluate(()=>window.__NEON_RACER__.game.awardPresentation.hide());
+await routeStill.evaluate(el=>el.remove());
 
 await page.evaluate(()=>{
   const g=window.__NEON_RACER__.game;
   g.cityAtmosphere.setRouteSignature('河岸東環');
-  // The onboarding frame must show GO, not the preceding route-intro card.
-  g.awardPresentation.hide();
-  g.state='running';
+  g.state='paused';
   const p=g.firstRunDirector;
   p.active=true;p.completed=false;p.firstCheckpoint=false;
-  p._show('launch',5000);
+  p.startedAt=performance.now();p._show('launch',5000);
+  clearTimeout(p.timer);
+  g._render();
 });
 await page.waitForFunction(()=>{
-  const g=window.__NEON_RACER__?.game;
-  return g?.firstRunDirector?.cue?.classList?.contains('show')
-    && !g?.awardPresentation?.routeCard?.classList?.contains('show')
+  const g=window.__NEON_RACER__.game;
+  return g.firstRunDirector.cue.classList.contains('show')
+    && Number(getComputedStyle(g.firstRunDirector.cue).opacity)>=.95
     && !document.body.classList.contains('award-route-active');
+},null,{timeout:5000});
+await page.screenshot({path:`${frames}/05-first-30-seconds.png`});
+await page.evaluate(()=>{
+  const g=window.__NEON_RACER__.game,p=g.firstRunDirector;
+  p.startedAt=performance.now();p._show('launch',1700);
+  g.state='running';
 });
-await page.waitForTimeout(280);
-await page.screenshot({path:`${frames}/05-first-30-seconds.png`,animations:'disabled'});
 
 await page.keyboard.down('w');
 await page.waitForTimeout(4200);

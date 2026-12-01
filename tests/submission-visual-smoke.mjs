@@ -61,7 +61,14 @@ try{
   await page.screenshot({path:'test-results/submission-visual/route-intro-844x390.png',animations:'disabled'});
 
   await page.waitForFunction(()=>!document.body.classList.contains('award-route-active'),null,{timeout:5000});
-  await page.waitForTimeout(320);
+  // CSS transitions can start after a delayed rendering frame in software WebKit.
+  // Keep the same opacity threshold; wait for the rendered HUD, not wall-clock delay.
+  await page.waitForFunction(()=>{
+    return ['.hud-top-left','.speed-panel','#mobileControls'].every(selector=>{
+      const node=document.querySelector(selector);
+      return node&&Number(getComputedStyle(node).opacity)>=.95;
+    });
+  },null,{timeout:3000,polling:100});
   const restored=await page.evaluate(()=>({
     objective:Number(getComputedStyle(document.querySelector('.hud-top-left')).opacity),
     speed:Number(getComputedStyle(document.querySelector('.speed-panel')).opacity),

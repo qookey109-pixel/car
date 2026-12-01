@@ -39,7 +39,19 @@ try{
     };
     a.setFacadeLightCycle(0,true);
     g._render();
+    const identityMaps=[];
+    g.city.group.traverse(obj=>{
+      const map=obj?.material?.map;
+      if(!obj.isInstancedMesh||!map?.name?.startsWith('Sanlu '))return;
+      const image=map.image;
+      const ctx=image?.getContext?.('2d');
+      const pixels=ctx?.getImageData(0,0,image.width,image.height).data;
+      let min=255,max=0;
+      if(pixels)for(let i=0;i<pixels.length;i+=4){min=Math.min(min,pixels[i]);max=Math.max(max,pixels[i])}
+      identityMaps.push({name:map.name,canvasTexture:Boolean(map.isCanvasTexture),width:image?.width,height:image?.height,count:obj.count,contrast:max-min});
+    });
     return{
+      identityMaps,
       stats:{...g.city.stats},
       physicsStaticBodies:g.city.staticBodies.length,
       groups:{
@@ -79,6 +91,10 @@ try{
       renderer:{calls:g.renderer.info.render.calls,triangles:g.renderer.info.render.triangles}
     };
   });
+  const expectedIdentityMaps=['Sanlu tiled concrete','Sanlu night shop sign','Sanlu storefront glazing and shutter'];
+  if(result.stats.cityIdentityProfile!=='sanlu-street-texture-v1'||result.stats.cityIdentityTextureCount!==3||result.stats.cityIdentityAddedRenderGroups!==0)throw new Error('City identity metadata mismatch');
+  if(result.identityMaps.length!==3||expectedIdentityMaps.some(name=>!result.identityMaps.some(m=>m.name===name&&m.canvasTexture&&m.width<=256&&m.height<=128&&m.contrast>20&&m.count>0)))throw new Error(`City identity textures missing or blank: ${JSON.stringify(result.identityMaps)}`);
+  if(result.identityMaps.find(m=>m.name===expectedIdentityMaps[0]).count!==result.stats.buildings||result.identityMaps.find(m=>m.name===expectedIdentityMaps[1]).count!==result.stats.signs||result.identityMaps.find(m=>m.name===expectedIdentityMaps[2]).count!==result.stats.shopfronts)throw new Error(`City identity must reuse existing instances: ${JSON.stringify(result.identityMaps)}`);
   if(result.stats.trafficSignals!==100)throw new Error(`Expected 100 traffic signals: ${JSON.stringify(result)}`);
   if(result.stats.atmosphereRenderGroups!==4||result.groups.renderGroups!==4)throw new Error(`Traffic signals must stay in four instanced render groups: ${JSON.stringify(result)}`);
   if(result.groups.poles!==100||result.groups.heads!==100||result.groups.red+result.groups.green!==100)throw new Error(`Traffic signal instance counts invalid: ${JSON.stringify(result.groups)}`);

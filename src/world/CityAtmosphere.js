@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {districtFor} from './DistrictMap.js';
+import {RoadMarkBatch} from './RoadMarkBatch.js';
 
 const ROUTE_SIGNATURES={
   '河岸東環':{
@@ -33,6 +34,8 @@ export class CityAtmosphere{
     city.group.add(this.group);
     this._nightDepth();
     this._roadReadability();
+    this.roadMarkBatch=new RoadMarkBatch(city,this.roadMaterials);
+    city.stats.roadMarkActiveBatches=1;
     this._streetEdgeDetail();
     this._trafficSignals();
     this._facadeLightRhythm();
@@ -287,11 +290,14 @@ export class CityAtmosphere{
     const red0=signals.filter(s=>!s.greenPhase0),green0=signals.filter(s=>s.greenPhase0);
     this.redLights=makeInst(lensGeo,redMat,red0,'CityTrafficSignalRed');
     this.greenLights=makeInst(lensGeo,greenMat,green0,'CityTrafficSignalGreen');
+    this.signalLensBatch=makeInst(lensGeo,new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}),signals,'CityTrafficSignalColorBatch');
+    this.redLights.visible=false;this.greenLights.visible=false;
     this.signalPhase=0;
+    this._syncSignalLensColors();
     this.phaseIntervalMs=6000;
     this.renderGroups=4;
     this.signalCount=heads.length;
-    this.city.stats={...(this.city.stats||{}),trafficSignals:this.signalCount,atmosphereRenderGroups:this.renderGroups,trafficSignalPhase:this.signalPhase};
+    this.city.stats={...(this.city.stats||{}),trafficSignals:this.signalCount,atmosphereRenderGroups:this.renderGroups,activeSignalRenderGroups:3,trafficSignalPhase:this.signalPhase};
     this._phaseTimer=setInterval(()=>this.setSignalPhase(this.signalPhase^1),this.phaseIntervalMs);
   }
 
@@ -326,7 +332,17 @@ export class CityAtmosphere{
     this.redLights.instanceMatrix.needsUpdate=true;
     this.greenLights.instanceMatrix.needsUpdate=true;
     this.signalPhase=next;
+    this._syncSignalLensColors();
     this.city.stats.trafficSignalPhase=next;
+  }
+
+  _syncSignalLensColors(){
+    const c=new THREE.Color();
+    this._signals.forEach((s,i)=>{
+      const green=this.signalPhase?!s.greenPhase0:s.greenPhase0;
+      this.signalLensBatch.setColorAt(i,c.setHex(green?0x5dff9b:0xff4055));
+    });
+    this.signalLensBatch.instanceColor.needsUpdate=true;
   }
 
   _facadeLightRhythm(){
@@ -390,6 +406,7 @@ export class CityAtmosphere{
     if(this.streetEdgeDetails?.material?.emissive?.isColor)this.streetEdgeDetails.material.emissive.setHex(sig.streetEmissive);
     if(this.roadMaterials?.edge?.color)this.roadMaterials.edge.color.setHex(sig.edge);
     if(this.roadMaterials?.dash?.color)this.roadMaterials.dash.color.setHex(sig.dash);
+    this.roadMarkBatch?.syncColors();
     document.documentElement.dataset.routeSignature=sig.key;
     document.documentElement.style.setProperty('--route-accent',sig.css);
     this.routeSignature={profile:'route-signature-v1',routeName:routeName||'河岸東環',key:sig.key,accent:sig.css,background:sig.background,fog:sig.fog,renderGroups:0};

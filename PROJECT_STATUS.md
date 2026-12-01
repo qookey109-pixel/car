@@ -34,3 +34,11 @@ Status date: 2026-12-01 (Asia/Taipei)
 - LOW swaps five decorative lamp/tree meshes to lower triangle geometry in the existing instanced batches; MEDIUM/HIGH retain the original silhouettes. Counts, transforms, collision and lighting are unchanged.
 - Opaque fixed vehicle parts sharing material/shadow/render-order are merged. Authored source meshes remain non-rendering for GLB diagnostics; dynamic wheels, nitro, transparent cabin and lighting remain independent.
 - High-speed Chromium LOW intermediate gate tightened to <=53 calls and <=55,000 triangles. Long-term <=40 calls / <=50,000 triangles remain goals, not verified results. Full device FPS is external. No new public preview until visual and CI acceptance.
+
+### Third lightweight refinement (pending exact-head CI)
+
+- Prior SHA `c7f3d33d9ee25ae308ea7d82ff02097fb60a5a24`: build inventory 886,930 bytes; entry gzip estimate 216,762 bytes; Chromium city atmosphere sample 51 calls / 38,568 triangles. WebKit, audio, objective and capture passed; Chromium failed at the route-intro timing sample, before the final high-speed gate. Do not label the full prior matrix as passed.
+- Observe the real start-triggered route intro synchronously in the test; retain route visibility/focus and remaining assertions. No runtime timer change.
+- Merge the three road-mark layers into one vertex RGBA batch, maintaining the original palette/opacity authority and updating on route changes. Merge red/green signal lenses into a single instance-color batch; preserve logical red/green sources and traffic logic.
+- High-speed Chromium gate <=50 calls / <=50,000 triangles. Final <=40 calls still a stretch goal; device FPS remains unverified.
+- Submission speed/Ghost stills lock the staged camera to avoid live loop overrides. These are staged captures, not uninterrupted gameplay footage.

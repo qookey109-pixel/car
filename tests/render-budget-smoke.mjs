@@ -53,6 +53,8 @@ try{
         calls:r.calls,
         triangles:r.triangles,
         bodyBatch:v.bodyBatch,
+        roadMarkBatch:g.cityAtmosphere.roadMarkBatch.snapshot(),
+        signalBatch:{active:g.city.stats.activeSignalRenderGroups,count:g.cityAtmosphere.signalLensBatch.count,sourceHidden:!g.cityAtmosphere.redLights.visible&&!g.cityAtmosphere.greenLights.visible},
         streetLOD:{mode:g.city.stats.streetDetailLOD,lodSaved,lodCountsPreserved},
         flatSurfaceProfile:g.city.stats.flatSurfaceProfile,
         flatSurfaceInstances:g.city.stats.flatSurfaceInstances,
@@ -72,10 +74,12 @@ try{
   if(!result.speedLines.isLineSegments)throw new Error(`Speed lines are not batched: ${JSON.stringify(result.speedLines)}`);
   if(result.wheelBatches.length!==3||result.wheelBatches.some(b=>b.count!==4))throw new Error(`Wheel visuals are not 3x4 instanced batches: ${JSON.stringify(result.wheelBatches)}`);
   if(result.transmissionMaterials.length)throw new Error(`Transmission prepass still active on car: ${JSON.stringify(result.transmissionMaterials)}`);
+  if(result.roadMarkBatch.sourceCount!==3||result.roadMarkBatch.activeBatches!==1||!result.roadMarkBatch.sourceHidden||result.roadMarkBatch.triangles<=0)throw new Error('Road mark batch contract failed: '+JSON.stringify(result.roadMarkBatch));
+  if(result.signalBatch.active!==3||result.signalBatch.count!==100||!result.signalBatch.sourceHidden)throw new Error('Signal lens batch contract failed: '+JSON.stringify(result.signalBatch));
   if(result.bodyBatch?.savedDraws<7||result.bodyBatch?.profile!=='fixed-body-batch-v1')throw new Error('Fixed-body batch savings missing: '+JSON.stringify(result.bodyBatch));
   if(result.streetLOD.mode!=='low'||result.streetLOD.lodSaved<15000||!result.streetLOD.lodCountsPreserved)throw new Error('Street LOD savings missing: '+JSON.stringify(result.streetLOD));
   if(result.flatSurfaceProfile==='single-face-surfaces-v1'&&(!result.flatSurfaceInstances||result.flatSurfaceInstances<1000))throw new Error('Flat surface batch accounting missing');
-  if(process.env.BROWSER!=='webkit'&&(result.calls>53||result.triangles>55000))throw new Error(`Software LOW render budget exceeded: ${JSON.stringify(result)}`);
+  if(process.env.BROWSER!=='webkit'&&(result.calls>50||result.triangles>50000))throw new Error(`Software LOW render budget exceeded: ${JSON.stringify(result)}`);
   console.log(process.env.BROWSER==='webkit'?'WebKit structural acceptance only; numeric counters are not the Chromium LOW budget.':'Chromium numeric LOW budget:',`Render budget PASS · ${result.calls} calls · ${Math.round(result.triangles)} tris · peak ${result.peakSpeedKmh.toFixed(1)} km/h`);
 }finally{
   await browser.close();

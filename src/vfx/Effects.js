@@ -8,7 +8,7 @@ export class Effects{
     for(let i=0;i<this.capacity;i++)this.positions[i*3+1]=-999;
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(this.positions,3));geo.setAttribute('color',new THREE.BufferAttribute(this.colors,3));
     this.points=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffffff,vertexColors:true,size:.42,sizeAttenuation:true,transparent:true,opacity:.8,depthWrite:false,blending:THREE.AdditiveBlending}));
-    this.points.frustumCulled=false;scene.add(this.points);
+    this.points.frustumCulled=false;this.points.visible=false;scene.add(this.points);
 
     // Keep the existing single LineSegments draw group, but bias the deterministic anchors
     // away from the objective corridor and toward the lower peripheral view. The result reads
@@ -30,6 +30,7 @@ export class Effects{
     this.speedLines=new THREE.LineSegments(speedGeo,speedMat);this.speedLines.visible=false;this.speedLines.frustumCulled=false;scene.add(this.speedLines);
   }
   burst(position,velocity,intensity=1,color=0x7beeff){
+    this.points.visible=true;
     this._particleColor.setHex(color);
     const count=Math.max(1,Math.floor(3+intensity*7));
     for(let n=0;n<count;n++){
@@ -41,14 +42,15 @@ export class Effects{
     this.points.geometry.attributes.position.needsUpdate=true;this.points.geometry.attributes.color.needsUpdate=true
   }
   update(dt,vehicle,camera){
-    let particleMoved=false;
+    let particleMoved=false,particleAlive=false;
     for(let i=0;i<this.capacity;i++){
       if(this.life[i]<=0)continue;
       particleMoved=true;this.life[i]-=dt;const o=i*3;
       this.positions[o]+=this.velocity[i].x*dt;this.positions[o+1]+=this.velocity[i].y*dt;this.positions[o+2]+=this.velocity[i].z*dt;this.velocity[i].y-=1.4*dt;
-      if(this.life[i]<=0)this.positions[o+1]=-999
+      if(this.life[i]<=0)this.positions[o+1]=-999;else particleAlive=true
     }
     if(particleMoved)this.points.geometry.attributes.position.needsUpdate=true;
+    this.points.visible=particleAlive;
     if(vehicle.isDrifting)this.burst(vehicle.position,vehicle.velocity,vehicle.driftIntensity*.7,0xffd36e);
     if(vehicle.nitroActive)this.burst(vehicle.position,vehicle.velocity,.45,0x69f5ff);
 

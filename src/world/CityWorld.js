@@ -147,9 +147,17 @@ export class CityWorld{
     const river=new THREE.Mesh(new THREE.PlaneGeometry(620,76),waterMat);river.rotation.x=-Math.PI/2;river.position.set(0,.06,-244);this.group.add(river);
     const glow=new THREE.Mesh(new THREE.PlaneGeometry(620,7),new THREE.MeshBasicMaterial({color:0x269ddd,transparent:true,opacity:.09,blending:THREE.AdditiveBlending,depthWrite:false}));glow.rotation.x=-Math.PI/2;glow.position.set(0,.075,-244);this.group.add(glow);
     const bankMat=new THREE.MeshLambertMaterial({color:0x42624c,emissive:0x10291b,emissiveIntensity:.2});
-    [-1,1].forEach(s=>{const bank=new THREE.Mesh(new THREE.BoxGeometry(620,.18,10),bankMat);bank.position.set(0,.08,-244+s*43);bank.receiveShadow=true;this.group.add(bank)});
+    const pair=(geo,mat,positions,name,receiveShadow=false)=>{
+      const mesh=new THREE.InstancedMesh(geo,mat,positions.length),matrix=new THREE.Matrix4();
+      mesh.name=name;mesh.receiveShadow=receiveShadow;
+      positions.forEach((p,i)=>mesh.setMatrixAt(i,matrix.makeTranslation(...p)));
+      mesh.instanceMatrix.needsUpdate=true;this.group.add(mesh);return mesh;
+    };
+    this.riverBanks=pair(new THREE.BoxGeometry(620,.18,10),bankMat,[[0,.08,-287],[0,.08,-201]],'RiverBankBatch',true);
     const bridgeMat=new THREE.MeshLambertMaterial({color:0x35434e,emissive:0x101a21,emissiveIntensity:.2});const bridge=new THREE.Mesh(new THREE.BoxGeometry(19,.75,96),bridgeMat);bridge.position.set(0,.46,-244);bridge.receiveShadow=true;bridge.castShadow=false;this.group.add(bridge);this.cameraOccluders.push(bridge);
-    const railMat=new THREE.MeshLambertMaterial({color:0xaab9c0});[-9.2,9.2].forEach(x=>{const rail=new THREE.Mesh(new THREE.BoxGeometry(.22,1.05,96),railMat);rail.position.set(x,1.15,-244);this.group.add(rail)});
+    const railMat=new THREE.MeshLambertMaterial({color:0xaab9c0});
+    this.riverRails=pair(new THREE.BoxGeometry(.22,1.05,96),railMat,[[-9.2,1.15,-244],[9.2,1.15,-244]],'RiverRailBatch');
+    this.stats.riverPairBatches=2;
   }
 
   _sky(){

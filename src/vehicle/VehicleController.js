@@ -140,7 +140,7 @@ export class VehicleController{
     this.chassisBody.angularVelocity.z=clamp(this.chassisBody.angularVelocity.z*damp,-2.1,2.1);
   }
 
-  update(dt){
+  update(dt,syncVisuals=true){
     dt=clamp(Number.isFinite(dt)?dt:1/60,1/240,1/20);
     const signedSpeed=this.vehicle.currentVehicleSpeedKmHour||0;
     const speed=Math.abs(signedSpeed);
@@ -198,7 +198,9 @@ export class VehicleController{
     this.driftIntensity=clamp((lateral-.9)/6.5,0,1)*clamp(speed/50,0,1);
     this.isDrifting=speed>26&&this.driftIntensity>.08&&(this.input.handbrake||Math.abs(this._steerState)>.5);
 
-    this._syncVisuals();
+    // Standalone fixed-step probes keep their original API. The game loop
+    // synchronizes after all physics substeps, not once per substep.
+    if(syncVisuals)this._syncVisuals();
   }
 
   _syncVisuals(){

@@ -131,7 +131,7 @@ export class Game{
   _update(visualDt,elapsedDt=visualDt){
     const input=this.input.sample();this.vehicle.setInput(input);
     this.accumulator=Math.min(.25,this.accumulator+Math.min(.25,elapsedDt));let steps=0;
-    while(this.accumulator>=this.fixedDt&&steps<15){this.vehicle.update(this.fixedDt);this.physics.step(this.fixedDt);this.accumulator-=this.fixedDt;steps++}
+    while(this.accumulator>=this.fixedDt&&steps<15){this.vehicle.update(this.fixedDt,false);this.physics.step(this.fixedDt);this.accumulator-=this.fixedDt;steps++}
     if(steps>=15&&this.accumulator>=this.fixedDt)this.accumulator%=this.fixedDt;
     const simDt=Math.max(visualDt,steps*this.fixedDt);
     this.vehicle._syncVisuals();this._recovery(simDt);this.challenges.update(simDt,this.vehicle);this.ghostReplay?.update(simDt);this.ambientTraffic?.update(simDt);this.firstRunDirector?.update(this.vehicle.speedKmh,this.challenges.challengeIndex,this.challenges.sprintIndex);this.audio.update(this.vehicle.speedKmh,input.throttle,this.vehicle.nitroActive);this.hud.update(this.vehicle,this.challenges);

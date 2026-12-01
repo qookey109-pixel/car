@@ -42,3 +42,11 @@ Status date: 2026-12-01 (Asia/Taipei)
 - Merge the three road-mark layers into one vertex RGBA batch, maintaining the original palette/opacity authority and updating on route changes. Merge red/green signal lenses into a single instance-color batch; preserve logical red/green sources and traffic logic.
 - High-speed Chromium gate <=50 calls / <=50,000 triangles. Final <=40 calls still a stretch goal; device FPS remains unverified.
 - Submission speed/Ghost stills lock the staged camera to avoid live loop overrides. These are staged captures, not uninterrupted gameplay footage.
+
+### Fourth lightweight refinement (pending exact-head validation)
+
+- Game loop updates vehicle visual matrices once per rendered frame after all physics substeps. Direct calls to VehicleController.update retain the previous default sync behavior. Regression probe asserts four fixed steps and one visual sync.
+- Idle particles skip drawing until a burst activates them; particle behavior and speed-line batches remain intact.
+- Existing two river banks and two rails become two instanced pairs. No changes to bridge occluder, physics, material or transform.
+- Keep <=50 calls / <=50,000 triangles high-speed LOW gate while tracking actual measurements. <=40 calls is a stretch target and may require art/quality trade-offs; no artificial removal of visible gameplay objects to force a pass.
+- Latest confirmed complete matrix remains 25a4996; c7f3d33 had Chromium route intro sampling failure. b1f4536 and this refinement require exact-head verification before release. No actual Mac/mobile hardware FPS measurement yet.

@@ -16,6 +16,7 @@ on:
       - feature/v0.9.5-submission-convergence
       - feature/v0.9.6-city-identity
       - feature/v0.9.7-glb-assets
+      - feature/v0.9.8-adaptive-performance
   workflow_dispatch:
 
 jobs:
@@ -37,10 +38,13 @@ jobs:
         run: npm install
       - name: Static smoke
         run: npm test
+      - name: Adaptive quality policy unit acceptance
+        if: github.ref_name == 'feature/v0.9.8-adaptive-performance'
+        run: node tests/adaptive-quality-smoke.mjs
       - name: Production build
         run: npm run build
       - name: Published asset size budget
-        if: github.ref_name == 'feature/v0.9.7-glb-assets'
+        if: contains(fromJSON('["feature/v0.9.7-glb-assets","feature/v0.9.8-adaptive-performance"]'), github.ref_name)
         run: node tests/asset-size-smoke.mjs
       - name: Install browser engine
         run: npx playwright install --with-deps ${{ matrix.browser }}
@@ -58,8 +62,11 @@ jobs:
           BASE_URL: http://127.0.0.1:4173/
         run: npm run test:browser
       - name: GLB asset load and fallback acceptance
-        if: github.ref_name == 'feature/v0.9.7-glb-assets'
+        if: contains(fromJSON('["feature/v0.9.7-glb-assets","feature/v0.9.8-adaptive-performance"]'), github.ref_name)
         run: node tests/glb-assets-smoke.mjs
+      - name: Local performance monitor acceptance
+        if: github.ref_name == 'feature/v0.9.8-adaptive-performance'
+        run: node tests/performance-monitor-smoke.mjs
       - name: Steering direction and reverse contract
         env:
           BASE_URL: http://127.0.0.1:4173/

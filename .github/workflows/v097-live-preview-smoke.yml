@@ -1,0 +1,42 @@
+name: V0.9.7 Live Preview Browser Acceptance
+on:
+  push:
+    branches: [preview/v0.9.7-lightweight-30d485f]
+    paths: [.github/workflows/v097-live-preview-smoke.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+      BASE_URL: https://qookey109-pixel.github.io/car/v0.9.7-30d485f/
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 30d485f221422c56c91d570d13434602f4b770a8
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check exact live marker
+        run: |
+          test "$(curl -fsS "${BASE_URL}PREVIEW_SHA.txt")" = "30d485f221422c56c91d570d13434602f4b770a8"
+      - run: npm install
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Public URL browser and gameplay smoke
+        run: npm run test:browser
+      - name: Public URL optional GLB and fallback acceptance
+        run: node tests/glb-assets-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: car-v097-live-qa-${{ matrix.browser }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14

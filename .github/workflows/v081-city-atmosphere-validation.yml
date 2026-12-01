@@ -14,6 +14,7 @@ on:
       - feature/v0.9.3-submission-package
       - feature/v0.9.4-route-signature
       - feature/v0.9.5-submission-convergence
+      - feature/v0.9.6-city-identity
   workflow_dispatch:
 
 jobs:

@@ -1,4 +1,4 @@
-name: V0.9.7 GLB Asset Capture
+name: V0.9.9 Release Candidate Capture
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
       - feature/v0.9.6-city-identity
       - feature/v0.9.7-glb-assets
       - feature/v0.9.8-adaptive-performance
+      - feature/v0.9.9-release-candidate
   workflow_dispatch:
 
 permissions:
@@ -60,6 +61,6 @@ jobs:
       - name: Upload submission package
         uses: actions/upload-artifact@v4
         with:
-          name: v097-glb-asset-package
+          name: v099-release-candidate-package
           path: test-results/submission-package
           if-no-files-found: error

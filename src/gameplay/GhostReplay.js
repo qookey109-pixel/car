@@ -1,8 +1,30 @@
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const finite=n=>Number.isFinite(Number(n));
 const lerpAngle=(a,b,t)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t;
+
+// One lightweight, vertex-colored silhouette instead of a featureless box.
+// The ghost is still non-physical and never loads an external asset.
+function ghostGeometry(){
+  const parts=[];
+  const box=(size,position,hex)=>{
+    const geo=new THREE.BoxGeometry(...size).translate(...position);
+    const c=new THREE.Color(hex),colors=new Float32Array(geo.attributes.position.count*3);
+    for(let i=0;i<colors.length;i+=3){colors[i]=c.r;colors[i+1]=c.g;colors[i+2]=c.b}
+    geo.setAttribute('color',new THREE.BufferAttribute(colors,3));parts.push(geo);
+  };
+  box([1.72,.38,3.55],[0,.04,0],0x57d8ff);
+  box([1.28,.38,1.38],[0,.42,.15],0x9bf8ff);
+  box([1.48,.09,.4],[0,.37,-1.48],0xa3edff);
+  box([1.52,.09,.1],[0,.18,1.79],0xd8ffff);
+  for(const x of [-.82,.82])for(const z of [-1.16,1.16])
+    box([.24,.48,.58],[x,-.12,z],0x2496bd);
+  const merged=mergeGeometries(parts,false);
+  parts.forEach(p=>p.dispose());
+  merged.computeBoundingBox();merged.computeBoundingSphere();return merged;
+}
 
 export class GhostReplay{
   constructor(game){
@@ -21,8 +43,8 @@ export class GhostReplay{
     this.matchIndex=0;
     this.delta=null;
     this.deltaEl=document.getElementById('ghostDelta');
-    const geo=new THREE.BoxGeometry(1.72,.58,3.55);
-    const mat=new THREE.MeshBasicMaterial({color:0x7ff6ff,transparent:true,opacity:.2,depthWrite:false,toneMapped:false});
+    const geo=ghostGeometry();
+    const mat=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,opacity:.42,depthWrite:false,toneMapped:false});
     this.mesh=new THREE.Mesh(geo,mat);
     this.mesh.name='PersonalBestGhost';
     this.mesh.visible=false;
@@ -155,7 +177,9 @@ export class GhostReplay{
       recordingSamples:this.recording.length,
       ghostSamples:this.ghost?.samples?.length||0,
       storedRoutes:Object.keys(this.store.routes).length,
-      renderObjects:1
+      renderObjects:1,
+      visualProfile:'ghost-silhouette-v2',
+      triangles:this.mesh.geometry.index.count/3
     };
   }
 }

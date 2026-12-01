@@ -47,6 +47,7 @@ try{
   await page.screenshot({path:'test-results/first-30-seconds/launch-844x390.png',animations:'disabled'});
   if(!launch.visible||launch.snapshot.stage!=='launch'||launch.title!=='GO'||!launch.line.includes(expectedLaunchInput)||launch.pointer!=='none')throw new Error(`Launch cue failed: ${JSON.stringify({...launch,expectedLaunchInput})}`);
   const overlaps=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+  if(launch.cue.width>844*.46+2||launch.cue.height>68)throw new Error('Landscape teaching cue exceeds compact footprint: '+JSON.stringify(launch.cue));
   if(overlaps(launch.cue,launch.mobile))throw new Error(`First-run cue overlaps mobile controls: ${JSON.stringify(launch)}`);
 
   const speed=await page.evaluate(()=>{

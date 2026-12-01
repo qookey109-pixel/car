@@ -1,0 +1,139 @@
+name: V0.10.0 Vector Driving Immutable Preview Publish
+on:
+  push:
+    branches: [preview/v0.10.0-vector-590093e]
+    paths: [.github/workflows/v0100-vector-publish.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+  pages: write
+  id-token: write
+concurrency:
+  group: car-fixed-preview-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: v080-preview
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Require exact acceptance and previous deployment lineage
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo};
+            const ids=[46617744405];
+            let accepted=false;
+            for(let i=0;i<40;i++){
+              const runs=await Promise.all(ids.map(run_id=>github.rest.actions.getWorkflowRun({...repo,run_id})));
+              const values=runs.map(r=>r.data);
+              for(const r of values){
+                if(r.head_sha!=='590093e97aaacb9558d15e345bf9e70c6d71ebe2')throw new Error('Exact head mismatch '+r.id);
+                if(r.status==='completed'&&r.conclusion!=='success')throw new Error('Candidate gate failed '+r.id+' '+r.conclusion);
+              }
+              if(values.every(r=>r.status==='completed'&&r.conclusion==='success')){accepted=true;break}
+              await new Promise(resolve=>setTimeout(resolve,15000));
+            }
+            if(!accepted)throw new Error('Candidate acceptance incomplete; no deployment');
+            const {data:jobs}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id:46617744405,per_page:100});
+            for(const engine of ['chromium','webkit']){
+              const job=jobs.jobs.find(j=>j.name==='validate ('+engine+')');
+              if(!job||job.conclusion!=='success')throw new Error('Missing successful exact-head engine '+engine);
+            }
+            const {data:old}=await github.rest.actions.getWorkflowRun({...repo,run_id:46606867260});
+            if(old.head_sha!=='43a811dc7101697aaab090cb99215d88c7b99bf5'||old.conclusion!=='success')throw new Error('Prior deployment evidence mismatch');
+            const latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:deployments}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of deployments){
+                const {data:statuses}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                const good=statuses.find(s=>s.state==='success');
+                if(good){latest.push({id:d.id,sha:d.sha,at:good.created_at,environment});break}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            console.log(JSON.stringify(latest));
+            if(!latest.length||latest[0].sha!=='43a811dc7101697aaab090cb99215d88c7b99bf5')throw new Error('Unknown current deployment lineage; no deployment');
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-v098-preservation-evidence
+          run-id: 46606867260
+          github-token: ${{ github.token }}
+          path: previous-evidence
+      - uses: actions/checkout@v6
+        with:
+          ref: 590093e97aaacb9558d15e345bf9e70c6d71ebe2
+          path: candidate
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build exact validated candidate
+        working-directory: candidate
+        run: npm install && npm test && node tests/vector-drive-smoke.mjs && node tests/adaptive-quality-smoke.mjs && npm run build && node tests/asset-size-smoke.mjs
+      - name: Package and hash exact site
+        run: python scripts/package-v0100.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: car-v0100-vector-590093e
+          path: candidate-package/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve every prior byte and append candidate only
+        run: python scripts/publish-v0100-preview.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: car-v0100-preservation-evidence
+          path: |
+            preservation.json
+            preserved-site/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Deploy immutable candidate
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify all published file hashes
+        run: python scripts/publish-v0100-preview.py --verify
+  live:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+      BASE_URL: https://qookey109-pixel.github.io/car/v0.10.0-590093e/
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 590093e97aaacb9558d15e345bf9e70c6d71ebe2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check exact live marker
+        run: test "$(curl -fsS "${BASE_URL}PREVIEW_SHA.txt")" = "590093e97aaacb9558d15e345bf9e70c6d71ebe2"
+      - run: npm install
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run test:browser
+      - run: node tests/glb-assets-smoke.mjs
+      - run: node tests/performance-monitor-smoke.mjs
+      - run: node tests/vector-runtime-smoke.mjs
+      - run: node tests/control-direction-smoke.mjs
+      - run: node tests/camera-feel-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: car-v0100-live-${{ matrix.browser }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14

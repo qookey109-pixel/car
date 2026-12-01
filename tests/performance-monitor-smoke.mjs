@@ -15,8 +15,10 @@ try{
  await p.goto(url.href);await p.waitForFunction(()=>window.__NEON_RACER__?.snapshot);
  await p.click('#startGame');
  await p.waitForFunction(()=>window.__NEON_RACER__.snapshot().state==='running');
- await p.waitForFunction(()=>window.__NEON_RACER__.snapshot().performance.report?.sampleFrames>=2,null,{timeout:20000});
- const report=await p.evaluate(()=>window.__NEON_RACER__.snapshot().performance.report);
+ // Return the actual valid report in the polling callback: a slow/hidden frame may
+ // legitimately reset the monitor between separate browser protocol calls.
+ const handle=await p.waitForFunction(()=>{const report=window.__NEON_RACER__.snapshot().performance.report;return report?.sampleFrames>=2?report:false},null,{timeout:20000});
+ const report=await handle.jsonValue();await handle.dispose();
  assert.ok(Number.isFinite(report.fps)&&report.fps>0&&report.p95FrameMs>0&&report.sampleFrames<=600);
  assert.ok(report.slowFramePercent>=0&&report.slowFramePercent<=100);
  assert.equal(await p.locator('[aria-label="本機效能監測"]').count(),1);

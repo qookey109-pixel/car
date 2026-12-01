@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import {batchFixedBody} from './FixedBodyBatch.js';
+import {DRIVE_DEFAULTS,driveState,driveStep} from './VectorDrive.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const expStep=(current,target,rate,dt)=>current+(target-current)*(1-Math.exp(-rate*dt));
@@ -14,6 +15,7 @@ export class VehicleController{
     this.engineForce=1950;this.reverseForce=1450;this.reverseLimit=42;this.maxSteer=.42;
     this._throttleState=0;this._steerState=0;this._nitroBlend=0;
     this.spawn={position:new CANNON.Vec3(0,1.2,24),quaternion:new CANNON.Quaternion()};
+    this.driveParams={...DRIVE_DEFAULTS};this.drive=driveState();this.skidMarks=null;this.skidLoading=null;
     this._buildPhysics();this._buildVisual();
   }
 
@@ -23,13 +25,13 @@ export class VehicleController{
     // Keep the body origin slightly below the geometric center. This lowers the effective
     // center of mass without changing the visible sports-car proportions.
     this.chassisBody.addShape(chassisShape,new CANNON.Vec3(0,.12,0));
-    this.chassisBody.angularDamping=.6;this.chassisBody.linearDamping=.06;
+    this.chassisBody.angularDamping=0;this.chassisBody.linearDamping=0;
     this.chassisBody.allowSleep=false;
 
     this.vehicle=new CANNON.RaycastVehicle({chassisBody:this.chassisBody,indexRightAxis:0,indexUpAxis:1,indexForwardAxis:2});
     const wheel={
       radius:.37,directionLocal:new CANNON.Vec3(0,-1,0),suspensionStiffness:38,
-      suspensionRestLength:.33,frictionSlip:3.45,dampingRelaxation:2.4,dampingCompression:4.8,
+      suspensionRestLength:.33,frictionSlip:0,dampingRelaxation:2.4,dampingCompression:4.8,
       maxSuspensionForce:100000,rollInfluence:.008,axleLocal:new CANNON.Vec3(-1,0,0),
       chassisConnectionPointLocal:new CANNON.Vec3(),maxSuspensionTravel:.28,customSlidingRotationalSpeed:-28,useCustomSlidingRotationalSpeed:true
     };
@@ -118,6 +120,8 @@ export class VehicleController{
   }
 
   setInput(next){Object.assign(this.input,next)}
+  resetDriveParams(){Object.assign(this.driveParams,DRIVE_DEFAULTS);}
+  ensureSkids(){return this.skidLoading??=import('./SkidMarks.js').then(({SkidMarks})=>this.skidMarks=new SkidMarks(this.scene)).catch(()=>{this.skidLoading=null;return null;});}
 
   _stabilityAssist(dt,speed){
     const grounded=this.vehicle.wheelInfos.reduce((n,w)=>n+(w.isInContact?1:0),0);
@@ -142,62 +146,37 @@ export class VehicleController{
 
   update(dt,syncVisuals=true){
     dt=clamp(Number.isFinite(dt)?dt:1/60,1/240,1/20);
-    const signedSpeed=this.vehicle.currentVehicleSpeedKmHour||0;
-    const speed=Math.abs(signedSpeed);
-
-    // Keyboard/mobile inputs are digital. Smooth them before they reach the physics model
-    // so pressing GAS or steering no longer becomes an instantaneous full-force impulse.
-    const throttleRate=Math.abs(this.input.throttle)>Math.abs(this._throttleState)?3.2:6.2;
-    this._throttleState=expStep(this._throttleState,this.input.throttle,throttleRate,dt);
-    this._steerState=expStep(this._steerState,this.input.steer,7.5,dt);
-
-    // Strong steering around town, progressively calmer at speed. The previous model still
-    // allowed ~16 degrees at very high speed, which could turn tyre grip into a rollover.
-    const steerScale=clamp(1-speed/160,.26,1);
-    const steer=this._steerState*this.maxSteer*steerScale;
+    const body=this.chassisBody,q=body.quaternion;
+    const upY=1-2*(q.x*q.x+q.z*q.z);
+    const heading=Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.y*q.y+q.z*q.z));
+    const grounded=this.vehicle.wheelInfos.filter(w=>w.isInContact).length>=2&&upY>.35;
+    const nitroRequested=this.input.nitro&&this.nitro>.02;
+    const next=driveStep({...this.drive,vx:body.velocity.x,vz:body.velocity.z,yaw:heading},{...this.input,nitro:nitroRequested},this.driveParams,dt);
+    // Suspension and collision are still Cannon's. Only the planar tyre/engine layer
+    // is replaced; never teleport the chassis or override its vertical velocity.
+    if(grounded){
+      body.velocity.x=next.vx;body.velocity.z=next.vz;body.angularVelocity.y=next.yawRate;
+      this.drive=next;
+    }else{
+      this.drive={...this.drive,steer:next.steer,roll:next.roll,slip:0,turbo:Math.max(0,this.drive.turbo-dt),drifting:false};
+    }
+    this._steerState=this.drive.steer;
+    const speed=Math.hypot(body.velocity.x,body.velocity.z);
+    const steer=this._steerState*this.maxSteer*(1-(1-this.driveParams.highSpeedSteer)*clamp(speed/this.driveParams.maxSpeed,0,1));
     this.vehicle.setSteeringValue(steer,0);this.vehicle.setSteeringValue(steer,1);
-
-    const wantsForward=this._throttleState>.05,wantsReverse=this._throttleState<-.05;
-    let drive=0,brake=0;
-    if(wantsForward){
-      if(signedSpeed>5)brake=10;
-      else{
-        const powerCurve=clamp(1.08-speed/190,.42,1);
-        drive=this.engineForce*this._throttleState*powerCurve;
-        if(speed>165)drive*=clamp((188-speed)/23,0,1);
-      }
-    }
-    if(wantsReverse){
-      if(signedSpeed<-5)brake=10;
-      else{
-        const reverseCurve=clamp((this.reverseLimit-speed)/16,0,1);
-        drive=-this.reverseForce*Math.abs(this._throttleState)*reverseCurve;
-      }
-    }
-
-    this.nitroActive=Boolean(this.input.nitro&&wantsForward&&drive>0&&speed>22&&this.nitro>.02);
-    this._nitroBlend=expStep(this._nitroBlend,this.nitroActive?1:0,this.nitroActive?3.2:6.5,dt);
-    if(this.nitroActive){this.nitro=Math.max(0,this.nitro-dt*.17)}else this.nitro=Math.min(1,this.nitro+dt*.075);
-    drive*=1+.35*this._nitroBlend;
+    for(let i=0;i<4;i++){this.vehicle.applyEngineForce(0,i);this.vehicle.setBrake(0,i);this.vehicle.wheelInfos[i].frictionSlip=0;}
+    this.nitroActive=grounded&&next.nitro;
+    this.nitro=clamp(this.nitro+(this.nitroActive?-.17:.075)*dt,0,1);
+    this._nitroBlend=expStep(this._nitroBlend,this.nitroActive||this.drive.turbo>0?1:0,6,dt);
     this.nitroGlow.visible=this._nitroBlend>.04;
-    if(this.nitroGlow.visible){this.nitroGlow.scale.z=1+Math.sin(performance.now()*.04)*.24*this._nitroBlend;this.underglow.material.opacity=.16+.07*this._nitroBlend}else this.underglow.material.opacity=.16;
-
-    this.vehicle.applyEngineForce(drive,2);this.vehicle.applyEngineForce(drive,3);
-    this.vehicle.setBrake(brake,0);this.vehicle.setBrake(brake,1);
-    const rearBrake=this.input.handbrake?15:brake;
-    this.vehicle.setBrake(rearBrake,2);this.vehicle.setBrake(rearBrake,3);
-    this.vehicle.wheelInfos[2].frictionSlip=this.input.handbrake?1.3:3.45;
-    this.vehicle.wheelInfos[3].frictionSlip=this.input.handbrake?1.3:3.45;
-    this.vehicle.wheelInfos[0].frictionSlip=this.input.handbrake?2.85:3.45;
-    this.vehicle.wheelInfos[1].frictionSlip=this.input.handbrake?2.85:3.45;
-
-    this._stabilityAssist(dt,speed);
-
-    const right=new CANNON.Vec3(1,0,0);this.chassisBody.quaternion.vmult(right,right);
-    const lateral=Math.abs(this.chassisBody.velocity.dot(right));
-    this.driftIntensity=clamp((lateral-.9)/6.5,0,1)*clamp(speed/50,0,1);
-    this.isDrifting=speed>26&&this.driftIntensity>.08&&(this.input.handbrake||Math.abs(this._steerState)>.5);
-
+    this.underglow.material.opacity=.16+.07*this._nitroBlend;
+    this._stabilityAssist(dt,speed*3.6);
+    this.driftIntensity=clamp((this.drive.slip-.9)/6.5,0,1)*clamp(speed*3.6/50,0,1);
+    this.isDrifting=grounded&&speed*3.6>26&&this.driftIntensity>.08&&(this.input.handbrake||Math.abs(this._steerState)>.5);
+    const marking=grounded&&this.drive.slip>this.driveParams.slipThreshold;
+    if(marking&&!this.skidMarks&&!this.skidLoading)this.ensureSkids();
+    this.skidMarks?.sample(this.vehicle.wheelInfos,marking);
+    
     // Standalone fixed-step probes keep their original API. The game loop
     // synchronizes after all physics substeps, not once per substep.
     if(syncVisuals)this._syncVisuals();
@@ -205,9 +184,10 @@ export class VehicleController{
 
   _syncVisuals(){
     const p=this.chassisBody.position,q=this.chassisBody.quaternion;
-    this.visualRoot.position.set(p.x,p.y,p.z);this.visualRoot.quaternion.set(q.x,q.y,q.z,q.w);
+    this.visualRoot.position.set(p.x,p.y,p.z);this.visualRoot.quaternion.set(q.x,q.y,q.z,q.w);this.visualRoot.rotateZ(this.drive.roll);
     for(let i=0;i<4;i++){
-      this.vehicle.updateWheelTransform(i);const t=this.vehicle.wheelInfos[i].worldTransform,compat=this.wheelMeshes[i];
+      const wheel=this.vehicle.wheelInfos[i],contact=wheel.isInContact;
+      this.vehicle.updateWheelTransform(i);wheel.isInContact=contact;const t=wheel.worldTransform,compat=this.wheelMeshes[i];
       compat.position.set(t.position.x,t.position.y,t.position.z);compat.quaternion.set(t.quaternion.x,t.quaternion.y,t.quaternion.z,t.quaternion.w);
       this._wheelDummy.position.copy(compat.position);this._wheelDummy.quaternion.copy(compat.quaternion);this._wheelDummy.scale.set(1,1,1);this._wheelDummy.updateMatrix();
       this.wheelInstances.forEach(mesh=>mesh.setMatrixAt(i,this._wheelDummy.matrix));
@@ -218,7 +198,7 @@ export class VehicleController{
   reset(position={x:0,y:1.2,z:24},yaw=0){
     this.chassisBody.position.set(position.x,position.y,position.z);this.chassisBody.velocity.setZero();this.chassisBody.angularVelocity.setZero();
     this.chassisBody.quaternion.setFromEuler(0,yaw,0);this.chassisBody.force.setZero();this.chassisBody.torque.setZero();
-    this.nitro=1;this._throttleState=0;this._steerState=0;this._nitroBlend=0;this.nitroActive=false;
+    this.drive=driveState();this.skidMarks?.clear();this.vehicle.currentVehicleSpeedKmHour=0;this.nitro=1;this._throttleState=0;this._steerState=0;this._nitroBlend=0;this.nitroActive=false;
     this.input={throttle:0,steer:0,handbrake:false,nitro:false};
   }
 

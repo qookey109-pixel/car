@@ -46,9 +46,11 @@ try{
     const steerRun=key=>{
       v.reset({x:0,y:1.2,z:80},0);
       input.keys.clear();input.keys.add('KeyW');input.keys.add(key);
-      step(240);
+      // A sustained full-lock turn can pass 180 degrees; assess the first turn, not the final point of a looping trajectory.
+      step(90);
+      const q=v.quaternion,yaw=Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.x*q.x+q.y*q.y));
       input.keys.clear();v.setInput({throttle:0,steer:0,handbrake:false,nitro:false});
-      return{x:v.position.x,z:v.position.z,speedKmh:v.speedKmh};
+      return{x:v.position.x,z:v.position.z,yaw,speedKmh:v.speedKmh};
     };
     const left=steerRun('KeyA');
     const right=steerRun('KeyD');
@@ -75,8 +77,8 @@ try{
   fs.writeFileSync('test-results/control-direction/contract.json',JSON.stringify(result,null,2));
 
   const m=result.mapping;
-  if(!(m.keyA===1&&m.arrowLeft===1&&m.keyD===-1&&m.arrowRight===-1&&m.touchLeft.first>0&&m.touchLeft.first<1&&m.touchLeft.last>m.touchLeft.first&&m.touchRight.first<0&&m.touchRight.first>-1&&m.touchRight.last<m.touchRight.first))throw new Error(`Logical steering mapping failed: ${JSON.stringify(m)}`);
-  if(!(result.left.x<-10&&result.right.x>10))throw new Error(`Physical A/D steering direction failed: ${JSON.stringify({left:result.left,right:result.right})}`);
+  if(!(m.keyA===1&&m.arrowLeft===1&&m.keyD===-1&&m.arrowRight===-1&&m.touchLeft.first===1&&m.touchLeft.last===1&&m.touchRight.first===-1&&m.touchRight.last===-1))throw new Error(`Logical steering mapping failed: ${JSON.stringify(m)}`);
+  if(!(result.left.x<-10&&result.right.x>10&&result.left.yaw>.2&&result.left.yaw<Math.PI&&result.right.yaw<-.2&&result.right.yaw>-Math.PI))throw new Error(`Physical A/D steering direction failed: ${JSON.stringify({left:result.left,right:result.right})}`);
   if(!(result.reverse.peakKmh>25&&result.reverse.peakKmh<48&&result.reverse.z>40&&result.reverse.minRaw>=-1))throw new Error(`Reverse envelope failed: ${JSON.stringify(result.reverse)}`);
   if(result.reverse.gearAbove20!=='R'||result.reverse.finalGear!=='R')throw new Error(`Reverse HUD gear must stay R above 20 km/h: ${JSON.stringify(result.reverse)}`);
   if(errors.length)throw new Error(errors.join('\n'));

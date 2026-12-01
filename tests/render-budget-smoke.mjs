@@ -47,6 +47,10 @@ try{
         speedKmh:v.speedKmh,
         calls:r.calls,
         triangles:r.triangles,
+        flatSurfaceProfile:g.city.stats.flatSurfaceProfile,
+        flatSurfaceInstances:g.city.stats.flatSurfaceInstances,
+        geometryCount:g.renderer.info.memory.geometries,
+        textureCount:g.renderer.info.memory.textures,
         speedLines:{type:g.effects.speedLines.type,isLineSegments:Boolean(g.effects.speedLines.isLineSegments),visible:g.effects.speedLines.visible},
         wheelBatches:v.wheelInstances?.map(m=>({type:m.type,count:m.count,name:m.name}))||[],
         transmissionMaterials
@@ -61,7 +65,8 @@ try{
   if(!result.speedLines.isLineSegments)throw new Error(`Speed lines are not batched: ${JSON.stringify(result.speedLines)}`);
   if(result.wheelBatches.length!==3||result.wheelBatches.some(b=>b.count!==4))throw new Error(`Wheel visuals are not 3x4 instanced batches: ${JSON.stringify(result.wheelBatches)}`);
   if(result.transmissionMaterials.length)throw new Error(`Transmission prepass still active on car: ${JSON.stringify(result.transmissionMaterials)}`);
-  if(process.env.BROWSER!=='webkit'&&(result.calls>60||result.triangles>110000))throw new Error(`Software LOW render budget exceeded: ${JSON.stringify(result)}`);
+  if(result.flatSurfaceProfile==='single-face-surfaces-v1'&&(!result.flatSurfaceInstances||result.flatSurfaceInstances<1000))throw new Error('Flat surface batch accounting missing');
+  if(process.env.BROWSER!=='webkit'&&(result.calls>60||result.triangles>(result.flatSurfaceProfile==='single-face-surfaces-v1'?80000:110000)))throw new Error(`Software LOW render budget exceeded: ${JSON.stringify(result)}`);
   console.log(process.env.BROWSER==='webkit'?'WebKit structural acceptance only; numeric counters are not the Chromium LOW budget.':'Chromium numeric LOW budget:',`Render budget PASS · ${result.calls} calls · ${Math.round(result.triangles)} tris · peak ${result.peakSpeedKmh.toFixed(1)} km/h`);
 }finally{
   await browser.close();

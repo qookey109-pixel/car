@@ -36,7 +36,7 @@ export class CityWorld{
     const roadGeo=new THREE.BoxGeometry(18,.035,420),roadInstances=[];
     const curbGeo=new THREE.BoxGeometry(.45,.12,420),curbInstances=[];
     const walkGeo=new THREE.BoxGeometry(2.3,.06,420),walkInstances=[];
-    const edgeGeo=new THREE.BoxGeometry(.08,.018,420),edgeInstances=[];
+    const edgeGeo=new THREE.PlaneGeometry(.08,420).rotateX(-Math.PI/2).translate(0,.009,0),edgeInstances=[];
     for(const p of roadPositions){
       roadInstances.push([p,.018,0,0],[0,.019,p,Math.PI/2]);
       for(const side of [-1,1]){
@@ -48,23 +48,23 @@ export class CityWorld{
     const makeInst=(geo,mat,records,receiveShadow=false)=>{const mesh=new THREE.InstancedMesh(geo,mat,records.length);records.forEach((m,i)=>{dummy.position.set(m[0],m[1],m[2]);dummy.rotation.set(0,m[3],0);dummy.scale.set(1,1,1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)});mesh.instanceMatrix.needsUpdate=true;mesh.receiveShadow=receiveShadow;this.group.add(mesh);return mesh};
     makeInst(roadGeo,roadMat,roadInstances,true);makeInst(curbGeo,curbMat,curbInstances);makeInst(walkGeo,walkMat,walkInstances,true);makeInst(edgeGeo,edgeMat,edgeInstances);
 
-    const dashGeo=new THREE.BoxGeometry(.16,.025,4.2),dashMat=new THREE.MeshBasicMaterial({color:0xe7f0ed});
+    const dashGeo=new THREE.PlaneGeometry(.16,4.2).rotateX(-Math.PI/2).translate(0,.0125,0),dashMat=new THREE.MeshBasicMaterial({color:0xe7f0ed});
     const marks=[];for(const p of roadPositions){for(let z=-200;z<=200;z+=12)marks.push([p,.045,z,0]);for(let x=-200;x<=200;x+=12)marks.push([x,.046,p,Math.PI/2])}
     makeInst(dashGeo,dashMat,marks);
 
-    const crossGeo=new THREE.BoxGeometry(.42,.025,4.8),crossMat=new THREE.MeshBasicMaterial({color:0xf0f4ee,transparent:true,opacity:.92});
+    const crossGeo=new THREE.PlaneGeometry(.42,4.8).rotateX(-Math.PI/2).translate(0,.0125,0),crossMat=new THREE.MeshBasicMaterial({color:0xf0f4ee,transparent:true,opacity:.92});
     const crossings=[];for(const x of roadPositions)for(const z of roadPositions){for(let i=-4;i<=4;i++){crossings.push([x+i*1.15,.054,z-6.2,0]);crossings.push([x-6.2,.055,z+i*1.15,Math.PI/2])}}
     makeInst(crossGeo,crossMat,crossings);
-    this.roadPositions=roadPositions;this.roadRenderGroups=6;
+    this.roadPositions=roadPositions;this.roadRenderGroups=6;this.roadFlatSurfaceInstances=edgeInstances.length+marks.length+crossings.length;
   }
 
   _buildings(){
     const identity=createCityIdentityTextures();
     const bodyGeo=new THREE.BoxGeometry(1,1,1);
     const bodyMat=new THREE.MeshLambertMaterial({color:0xffffff,map:identity.facade,vertexColors:true,emissive:0x2b4257,emissiveMap:identity.facade,emissiveIntensity:.7});
-    const windowGeo=new THREE.BoxGeometry(1,.28,.055);const windowMat=new THREE.MeshBasicMaterial({color:0x8bdcff,transparent:true,opacity:.94,toneMapped:false});
-    const signGeo=new THREE.BoxGeometry(1,1,.08);const signMat=new THREE.MeshBasicMaterial({color:0xff5fb8,map:identity.sign,transparent:true,opacity:.95,toneMapped:false});
-    const shopGeo=new THREE.BoxGeometry(1,1,.07);const shopMat=new THREE.MeshBasicMaterial({color:0xffc46b,map:identity.shop,transparent:true,opacity:.9,toneMapped:false});
+    const windowGeo=new THREE.PlaneGeometry(1,.28);const windowMat=new THREE.MeshBasicMaterial({color:0x8bdcff,transparent:true,opacity:.94,toneMapped:false});
+    const signGeo=new THREE.PlaneGeometry(1,1);const signMat=new THREE.MeshBasicMaterial({color:0xff5fb8,map:identity.sign,transparent:true,opacity:.95,toneMapped:false});
+    const shopGeo=new THREE.PlaneGeometry(1,1);const shopMat=new THREE.MeshBasicMaterial({color:0xffc46b,map:identity.shop,transparent:true,opacity:.9,toneMapped:false});
     const roofGeo=new THREE.BoxGeometry(1,1,1);const roofMat=new THREE.MeshLambertMaterial({color:0x66737d,emissive:0x15212a,emissiveIntensity:.24});
     const records=[],windows=[],signs=[],shops=[],roofs=[];const r=this.rand;
     const centers=[-150,-90,-30,30,90,150];
@@ -84,24 +84,24 @@ export class CityWorld{
         const floors=Math.max(2,Math.min(8,Math.floor(h/5)));
         for(let f=1;f<=floors;f++)if(r()>.18){
           const y=2.2+f*(h/(floors+1));
-          windows.push({x,y,z:z-d/2-.055,w:w*.72,rot:0},{x,y,z:z+d/2+.055,w:w*.72,rot:0});
-          if(r()>.42)windows.push({x:x+w/2+.055,y,z,w:d*.68,rot:Math.PI/2},{x:x-w/2-.055,y,z,w:d*.68,rot:Math.PI/2});
+          windows.push({x,y,z:z-d/2-.0825,w:w*.72,rot:Math.PI},{x,y,z:z+d/2+.0825,w:w*.72,rot:0});
+          if(r()>.42)windows.push({x:x+w/2+.0825,y,z,w:d*.68,rot:Math.PI/2},{x:x-w/2-.0825,y,z,w:d*.68,rot:-Math.PI/2});
         }
         if(r()>.42){
           const sx=x+(r()-.5)*w*.5,sy=3.1+r()*5,sw=2.2+r()*3.8,sh=1+r()*2.1;
-          signs.push({x:sx,y:sy,z:z-d/2-.12,w:sw,h:sh},{x:sx,y:sy,z:z+d/2+.12,w:sw,h:sh});
+          signs.push({x:sx,y:sy,z:z-d/2-.16,w:sw,h:sh,rot:Math.PI},{x:sx,y:sy,z:z+d/2+.16,w:sw,h:sh,rot:0});
         }
-        if(r()>.28)shops.push({x,y:1.45,z:z-d/2-.09,w:w*.72,h:2.15},{x,y:1.45,z:z+d/2+.09,w:w*.72,h:2.15});
+        if(r()>.28)shops.push({x,y:1.45,z:z-d/2-.125,w:w*.72,h:2.15,rot:Math.PI},{x,y:1.45,z:z+d/2+.125,w:w*.72,h:2.15,rot:0});
         if(r()>.48)roofs.push({x:x+(r()-.5)*w*.25,y:h+.45,z:z+(r()-.5)*d*.25,w:2.5+r()*4,h:.9+r()*1.3,d:2.2+r()*3.5});
       }
     }
     const bInst=new THREE.InstancedMesh(bodyGeo,bodyMat,records.length);const dmy=new THREE.Object3D();const col=new THREE.Color();
     records.forEach((b,i)=>{dmy.position.set(b.x,b.h/2,b.z);dmy.scale.set(b.w,b.h,b.d);dmy.rotation.set(0,0,0);dmy.updateMatrix();bInst.setMatrixAt(i,dmy.matrix);bInst.setColorAt(i,col.setHex(b.color));this._buildingCollider(b)});bInst.castShadow=false;bInst.receiveShadow=true;bInst.instanceMatrix.needsUpdate=true;bInst.instanceColor.needsUpdate=true;this.group.add(bInst);this.cameraOccluders.push(bInst);
     const wInst=new THREE.InstancedMesh(windowGeo,windowMat,windows.length);windows.forEach((w,i)=>{dmy.position.set(w.x,w.y,w.z);dmy.scale.set(w.w,1,1);dmy.rotation.set(0,w.rot,0);dmy.updateMatrix();wInst.setMatrixAt(i,dmy.matrix)});wInst.instanceMatrix.needsUpdate=true;this.group.add(wInst);
-    const sInst=new THREE.InstancedMesh(signGeo,signMat,signs.length);signs.forEach((s,i)=>{dmy.position.set(s.x,s.y,s.z);dmy.scale.set(s.w,s.h,1);dmy.rotation.set(0,0,0);dmy.updateMatrix();sInst.setMatrixAt(i,dmy.matrix)});sInst.instanceMatrix.needsUpdate=true;this.group.add(sInst);
-    const shInst=new THREE.InstancedMesh(shopGeo,shopMat,shops.length);shops.forEach((s,i)=>{dmy.position.set(s.x,s.y,s.z);dmy.scale.set(s.w,s.h,1);dmy.rotation.set(0,0,0);dmy.updateMatrix();shInst.setMatrixAt(i,dmy.matrix)});shInst.instanceMatrix.needsUpdate=true;this.group.add(shInst);
+    const sInst=new THREE.InstancedMesh(signGeo,signMat,signs.length);signs.forEach((s,i)=>{dmy.position.set(s.x,s.y,s.z);dmy.scale.set(s.w,s.h,1);dmy.rotation.set(0,s.rot,0);dmy.updateMatrix();sInst.setMatrixAt(i,dmy.matrix)});sInst.instanceMatrix.needsUpdate=true;this.group.add(sInst);
+    const shInst=new THREE.InstancedMesh(shopGeo,shopMat,shops.length);shops.forEach((s,i)=>{dmy.position.set(s.x,s.y,s.z);dmy.scale.set(s.w,s.h,1);dmy.rotation.set(0,s.rot,0);dmy.updateMatrix();shInst.setMatrixAt(i,dmy.matrix)});shInst.instanceMatrix.needsUpdate=true;this.group.add(shInst);
     const roofInst=new THREE.InstancedMesh(roofGeo,roofMat,roofs.length);roofs.forEach((s,i)=>{dmy.position.set(s.x,s.y,s.z);dmy.scale.set(s.w,s.h,s.d);dmy.rotation.set(0,0,0);dmy.updateMatrix();roofInst.setMatrixAt(i,dmy.matrix)});roofInst.instanceMatrix.needsUpdate=true;roofInst.castShadow=false;this.group.add(roofInst);
-    this.stats={cityIdentityProfile:'sanlu-street-texture-v1',cityIdentityTextureCount:3,cityIdentityAddedRenderGroups:0,buildings:records.length,windows:windows.length,signs:signs.length,shopfronts:shops.length,rooftops:roofs.length,facadeFaces:4,minBuildingRoadClearance:Number(minRoadClearance.toFixed(2))};
+    this.stats={flatSurfaceProfile:'single-face-surfaces-v1',flatSurfaceGroups:6,flatSurfaceInstances:windows.length+signs.length+shops.length+this.roadFlatSurfaceInstances,cityIdentityProfile:'sanlu-street-texture-v1',cityIdentityTextureCount:3,cityIdentityAddedRenderGroups:0,buildings:records.length,windows:windows.length,signs:signs.length,shopfronts:shops.length,rooftops:roofs.length,facadeFaces:4,minBuildingRoadClearance:Number(minRoadClearance.toFixed(2))};
   }
 
   _buildingCollider(b){const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(b.w*.5,b.h*.5,b.d*.5)),position:new CANNON.Vec3(b.x,b.h*.5,b.z)});this.physics.addBody(body);this.staticBodies.push(body)}

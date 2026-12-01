@@ -20,3 +20,11 @@ Status date: 2026-12-01 (Asia/Taipei)
 - New exact-head CI and visual review; no new preview publication yet.
 - V0.9.5/6 final publication and freeze remain pending. Real Mac Safari hardware verification remains external.
 - Other model families and material/transform-driven asset editing are not yet migrated. Third-party asset intake remains discovery-only.
+
+## Lightweight hybrid refinement
+
+- Baseline exact SHA 1e9919e97670665966d2316b5ea55c278685dee3 passed Chromium, WebKit, and capture. Chromium LOW: 59 calls, 95,988 triangles. V0.9.6 JS gzip 192.53 kB vs initial V0.9.7 217.55 kB; GLB adds 19,300 raw bytes. GLB is not a runtime performance improvement by itself.
+- Default uses procedural player geometry. GLB is lazy-loaded only with ?assets=glb; asset pilot, corrupt fallback and default no-fetch are tested.
+- Road edge/dash/crossing and window/sign/shopfront layers use single visible planes rather than boxes (six existing batches, outward-facing facade normals). Physical bodies and building bounds remain unchanged. Exact-head visual validation pending.
+- New build budget: total dist <=2,000,000 bytes, initial HTML/CSS/JS gzip estimate <=220,000 bytes, intermediate Chromium high-speed LOW <=80,000 triangles / <=60 draw calls. Long-term 40 calls and 50,000 triangles are goals, not achieved evidence.
+- Hardware FPS, actual GPU memory and transfer size require real device measurement; renderer memory counters count objects, not bytes.

@@ -206,6 +206,26 @@
       "performanceRisk": "low-to-medium if compressed 1K maps and reused material",
       "priority": "medium",
       "status": "candidate"
+    },
+    {
+      "id": "sanlu-player-car-body",
+      "name": "Original Sanlu player car fixed body",
+      "provider": "first-party",
+      "author": "Car project",
+      "license": "Existing repository asset; no third-party source",
+      "format": "GLB 2.0",
+      "path": "public/models/vehicles/player_car.glb",
+      "source": "scripts/export-player-car-glb.mjs",
+      "triangleEstimate": 132,
+      "fileSizeBytes": 19300,
+      "intendedUse": "Replace geometry of 11 existing fixed player-body meshes; original material/transform/physics retained",
+      "status": "integration-candidate",
+      "performanceRisk": "Low; exact bounds and triangle cap checked; pending CI"
     }
-  ]
+  ],
+  "firstPartyRuntime": {
+    "branch": "feature/v0.9.7-glb-assets",
+    "profile": "glb-assets-v1",
+    "scope": "Original car body only; third-party discovery assets remain unauthorized."
+  }
 }

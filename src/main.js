@@ -8,6 +8,7 @@ import './award-hud.css';
 import './first-run.css';
 import './submission-visual.css';
 import {Game} from './core/Game.js';
+import {AssetManager} from './loaders/AssetManager.js';
 import {ObjectiveCompass} from './ui/ObjectiveCompass.js';
 import {StageTransition} from './ui/StageTransition.js';
 import {ReplayMomentum} from './ui/ReplayMomentum.js';
@@ -18,7 +19,9 @@ import {AwardPresentation} from './ui/AwardPresentation.js';
 import {FirstRunDirector} from './ui/FirstRunDirector.js';
 
 const app=document.getElementById('app');
-const game=new Game(app);
+const assets=new AssetManager();
+await assets.prepare();
+const game=new Game(app,assets);
 game.audio.attachVehicle(game.vehicle);
 const stageTransition=new StageTransition(game.hud);
 game.stageTransition=stageTransition;
@@ -62,6 +65,7 @@ window.__NEON_RACER__={
     audio:game.audio.snapshot(),
     quality:{requested:game.quality.requested,effective:game.quality.effective},
     city:game.city.stats,
+    assets:assets.snapshot(),
     routeSignature:atmosphere.routeSignatureSnapshot(),
     traffic:ambientTraffic.snapshot(),
     awardPresentation:awardPresentation.snapshot(),

@@ -16,7 +16,8 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const damp=(a,b,lambda,dt)=>THREE.MathUtils.lerp(a,b,1-Math.exp(-lambda*dt));
 
 export class Game{
-  constructor(container){
+  constructor(container,assets=null){
+    this.assets=assets;
     this.container=container;this.state='menu';this.clock=new THREE.Clock();this.accumulator=0;this.fixedDt=1/60;this.frame=0;this.cameraYaw=0;this.cameraPitch=.13;this.cameraSteer=0;this.cameraRoll=0;this.cameraImpulse=0;this.lastCollisionAt=0;this.flipTimer=0;this.recoveryCooldown=0;
     this.records=this._readRecords();
     this._renderer();this._physics();this._world();this._systems();this._events();this._restoreSettings();this.hud.setRecords(this.records,this.challenges.routes);this._resize();
@@ -42,7 +43,7 @@ export class Game{
   _world(){
     this.city=new CityWorld(this.scene,this.physics);
     this.physics.defaultContactMaterial.friction=.28;this.physics.defaultContactMaterial.restitution=.015;
-    this.vehicle=new VehicleController(this.scene,this.physics);
+    this.vehicle=new VehicleController(this.scene,this.physics,this.assets);
   }
 
   _systems(){

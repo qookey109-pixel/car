@@ -95,3 +95,11 @@ Workflow:
 `search -> shortlist -> verify licence -> record manifest -> performance review -> explicit integration branch -> QA`.
 
 This preserves the current submission candidate while giving future visual-development branches a repeatable 3D asset pipeline.
+
+## V0.9.7 first-party GLB pilot
+
+`public/models/vehicles/player_car.glb` is an original 11-part export of the existing car body (132 triangles, 19,300 bytes). It can be opened in Blender. Regenerate the baseline with `node scripts/export-player-car-glb.mjs`; this intentionally overwrites the baseline GLB, so do not run it over custom edits unintentionally.
+
+`AssetManager` fetches it from the current preview's relative path and validates every named part before replacing any geometry. Existing materials, node transforms, collision, lights, instanced accessories and animated wheels remain in code. Keep named direct mesh nodes, local pivots/transforms and bounding boxes; each part is limited to its previous triangle count. This pilot does not yet apply arbitrary material or transform edits from Blender. Corrupt or missing files fall back to the original procedural body. No external asset licenses or geometry expansions are authorized.
+
+Future modularization should separate accessories, wheels, buildings and streets one asset family at a time, with exact-head Chromium/WebKit and LOW budget gates.

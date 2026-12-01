@@ -14,7 +14,7 @@ try{
     await page.waitForFunction(()=>window.__NEON_RACER__?.snapshot?.().assets);
     const result=await page.evaluate(()=>{
       const g=window.__NEON_RACER__.game,a=g.assets;
-      return {asset:window.__NEON_RACER__.snapshot().assets,physics:g.physics.bodies.length,wheels:g.vehicle.wheelInstances.length,visualChildren:g.vehicle.visualRoot.children.length,
+      return {asset:window.__NEON_RACER__.snapshot().assets,physics:g.physics.bodies.length,wheels:g.vehicle.wheelInstances.length,visualChildren:g.vehicle.visualRoot.children.length,bodyBatch:g.vehicle.bodyBatch.savedDraws,
         sourceAttached:a?.state==='loaded'&&[...a.parts.values()].every(source=>g.vehicle.visualRoot.children.some(node=>node.geometry===source.geometry))};
     });
     if(mode==='default'){
@@ -26,6 +26,6 @@ try{
     await page.close();return result;
   };
   const ordinary=await run('default'),loaded=await run('glb'),fallback=await run('corrupt');
-  for(const key of ['physics','wheels','visualChildren'])if(loaded[key]!==fallback[key]||ordinary[key]!==loaded[key])throw new Error('GLB changed runtime structure: '+key);
+  for(const key of ['physics','wheels','visualChildren','bodyBatch'])if(loaded[key]!==fallback[key]||ordinary[key]!==loaded[key])throw new Error('GLB changed runtime structure: '+key);
   console.log('GLB asset PASS: no optional download on default path, 11 live parts on opt-in, corrupt-file fallback, unchanged physics/wheels/visual child count');
 }finally{await browser.close()}

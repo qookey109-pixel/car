@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import {batchFixedBody} from './FixedBodyBatch.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const expStep=(current,target,rate,dt)=>current+(target-current)*(1-Math.exp(-rate*dt));
@@ -92,6 +93,7 @@ export class VehicleController{
 
     this.nitroGlow=new THREE.Mesh(new THREE.BoxGeometry(.58,.07,.2),glow);this.nitroGlow.position.set(0,-.02,1.99);this.nitroGlow.visible=false;this.visualRoot.add(this.nitroGlow);
     this.assets?.applyPlayerBody({Body:body,Shoulder:shoulder,Nose:nose,Hood:hood,Cabin:cabin,Roof:roof,CenterStripe:centerStripe,Splitter:splitter,RearDiffuser:rearDiffuser,Wing:wing,TailBar:tailBar});
+    this.bodyBatch=batchFixedBody(this.visualRoot,new Set([this.underglow,this.nitroGlow]));
     this.scene.add(this.visualRoot);
 
     const tireMat=new THREE.MeshStandardMaterial({color:0x07090c,roughness:.65,metalness:.1});

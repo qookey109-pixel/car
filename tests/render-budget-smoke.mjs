@@ -19,7 +19,12 @@ try{
   const result=await page.evaluate(()=>{
     const g=window.__NEON_RACER__.game,v=g.vehicle;
     g.state='paused';
+    g.quality.apply({quality:'high',resolution:1,bloom:false,shadows:false});
+    const full=g.city.streetDetailLOD.map(e=>({count:e.mesh.count,triangles:(e.mesh.geometry.index?.count??e.mesh.geometry.attributes.position.count)/3}));
     g.quality.apply({quality:'low',resolution:1,bloom:false,shadows:false});
+    const low=g.city.streetDetailLOD.map(e=>({count:e.mesh.count,triangles:(e.mesh.geometry.index?.count??e.mesh.geometry.attributes.position.count)/3}));
+    const lodSaved=full.reduce((sum,e,i)=>sum+(e.triangles-low[i].triangles)*e.count,0);
+    const lodCountsPreserved=full.every((e,i)=>e.count===low[i].count);
     v.reset({x:0,y:1.2,z:150},0);
     const masks=g.city.staticBodies.map(b=>b.collisionFilterMask);
     g.city.staticBodies.forEach(b=>{b.collisionFilterMask=0});
@@ -47,6 +52,8 @@ try{
         speedKmh:v.speedKmh,
         calls:r.calls,
         triangles:r.triangles,
+        bodyBatch:v.bodyBatch,
+        streetLOD:{mode:g.city.stats.streetDetailLOD,lodSaved,lodCountsPreserved},
         flatSurfaceProfile:g.city.stats.flatSurfaceProfile,
         flatSurfaceInstances:g.city.stats.flatSurfaceInstances,
         geometryCount:g.renderer.info.memory.geometries,
@@ -65,8 +72,10 @@ try{
   if(!result.speedLines.isLineSegments)throw new Error(`Speed lines are not batched: ${JSON.stringify(result.speedLines)}`);
   if(result.wheelBatches.length!==3||result.wheelBatches.some(b=>b.count!==4))throw new Error(`Wheel visuals are not 3x4 instanced batches: ${JSON.stringify(result.wheelBatches)}`);
   if(result.transmissionMaterials.length)throw new Error(`Transmission prepass still active on car: ${JSON.stringify(result.transmissionMaterials)}`);
+  if(result.bodyBatch?.savedDraws<7||result.bodyBatch?.profile!=='fixed-body-batch-v1')throw new Error('Fixed-body batch savings missing: '+JSON.stringify(result.bodyBatch));
+  if(result.streetLOD.mode!=='low'||result.streetLOD.lodSaved<15000||!result.streetLOD.lodCountsPreserved)throw new Error('Street LOD savings missing: '+JSON.stringify(result.streetLOD));
   if(result.flatSurfaceProfile==='single-face-surfaces-v1'&&(!result.flatSurfaceInstances||result.flatSurfaceInstances<1000))throw new Error('Flat surface batch accounting missing');
-  if(process.env.BROWSER!=='webkit'&&(result.calls>60||result.triangles>(result.flatSurfaceProfile==='single-face-surfaces-v1'?80000:110000)))throw new Error(`Software LOW render budget exceeded: ${JSON.stringify(result)}`);
+  if(process.env.BROWSER!=='webkit'&&(result.calls>53||result.triangles>55000))throw new Error(`Software LOW render budget exceeded: ${JSON.stringify(result)}`);
   console.log(process.env.BROWSER==='webkit'?'WebKit structural acceptance only; numeric counters are not the Chromium LOW budget.':'Chromium numeric LOW budget:',`Render budget PASS · ${result.calls} calls · ${Math.round(result.triangles)} tris · peak ${result.peakSpeedKmh.toFixed(1)} km/h`);
 }finally{
   await browser.close();

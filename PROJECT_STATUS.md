@@ -28,3 +28,9 @@ Status date: 2026-12-01 (Asia/Taipei)
 - Road edge/dash/crossing and window/sign/shopfront layers use single visible planes rather than boxes (six existing batches, outward-facing facade normals). Physical bodies and building bounds remain unchanged. Exact-head visual validation pending.
 - New build budget: total dist <=2,000,000 bytes, initial HTML/CSS/JS gzip estimate <=220,000 bytes, intermediate Chromium high-speed LOW <=80,000 triangles / <=60 draw calls. Long-term 40 calls and 50,000 triangles are goals, not achieved evidence.
 - Hardware FPS, actual GPU memory and transfer size require real device measurement; renderer memory counters count objects, not bytes.
+
+### Second lightweight refinement (pending exact-head CI)
+
+- LOW swaps five decorative lamp/tree meshes to lower triangle geometry in the existing instanced batches; MEDIUM/HIGH retain the original silhouettes. Counts, transforms, collision and lighting are unchanged.
+- Opaque fixed vehicle parts sharing material/shadow/render-order are merged. Authored source meshes remain non-rendering for GLB diagnostics; dynamic wheels, nitro, transparent cabin and lighting remain independent.
+- High-speed Chromium LOW intermediate gate tightened to <=53 calls and <=55,000 triangles. Long-term <=40 calls / <=50,000 triangles remain goals, not verified results. Full device FPS is external. No new public preview until visual and CI acceptance.

@@ -119,7 +119,27 @@ export class CityWorld{
     const crownGeo=new THREE.IcosahedronGeometry(1.15,1),crownMat=new THREE.MeshLambertMaterial({color:0x347e5d,emissive:0x102b20,emissiveIntensity:.28});
     const treePos=[];let attempts=0;while(treePos.length<72&&attempts++<500){const road=this.roadPositions[Math.floor(r()*this.roadPositions.length)],along=-190+r()*380;const intersectionClear=Math.min(...this.roadPositions.map(p=>Math.abs(along-p)));if(intersectionClear<16)continue;const side=r()>.5?1:-1;if(r()>.5)treePos.push([road+side*10.85,.8,along]);else treePos.push([along,.8,road+side*10.85])}
     const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,treePos.length),crowns=new THREE.InstancedMesh(crownGeo,crownMat,treePos.length);treePos.forEach((p,i)=>{dummy.position.set(...p);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);dummy.position.set(p[0],2.25,p[2]);dummy.scale.set(.85+r()*.5,.85+r()*.5,.85+r()*.5);dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix)});trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true;trunks.castShadow=false;crowns.castShadow=false;this.group.add(trunks,crowns);
-    this.stats={...(this.stats||{}),streetLights:lampPos.length,trees:treePos.length,roadRenderGroups:this.roadRenderGroups};
+    // LOW selects cheaper silhouettes for tiny decorative props without changing
+    // their transforms, instance counts, materials, lights or gameplay.
+    this.streetDetailLOD=[
+      {mesh:poles,full:poleGeo,low:new THREE.CylinderGeometry(.07,.09,4.8,4)},
+      {mesh:bulbs,full:bulbGeo,low:new THREE.OctahedronGeometry(.17,0)},
+      {mesh:pools,full:poolGeo,low:new THREE.CircleGeometry(3.2,8)},
+      {mesh:trunks,full:trunkGeo,low:new THREE.CylinderGeometry(.12,.16,1.6,4)},
+      {mesh:crowns,full:crownGeo,low:new THREE.IcosahedronGeometry(1.15,0)}
+    ];
+    this.stats={...(this.stats||{}),streetLights:lampPos.length,trees:treePos.length,roadRenderGroups:this.roadRenderGroups,streetDetailLOD:'full',streetDetailLODGroups:5};
+  }
+
+  setDetailQuality(quality){
+    const mode=quality==='low'?'low':'full';
+    if(this.stats.streetDetailLOD===mode)return;
+    for(const entry of this.streetDetailLOD||[]){
+      entry.mesh.geometry=entry[mode];
+      entry.mesh.computeBoundingBox();
+      entry.mesh.computeBoundingSphere();
+    }
+    this.stats.streetDetailLOD=mode;
   }
 
   _river(){

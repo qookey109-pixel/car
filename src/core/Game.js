@@ -8,6 +8,7 @@ import {CityWorld} from '../world/CityWorld.js';
 import {ChallengeSystem} from '../gameplay/ChallengeSystem.js';
 import {AudioManager} from '../audio/AudioManager.js';
 import {QualityManager} from '../rendering/QualityManager.js';
+import {PerformanceMonitor} from '../rendering/PerformanceMonitor.js';
 import {Effects} from '../vfx/Effects.js';
 import {Input} from './Input.js';
 import {HUD} from '../ui/HUD.js';
@@ -21,6 +22,7 @@ export class Game{
     this.container=container;this.state='menu';this.clock=new THREE.Clock();this.accumulator=0;this.fixedDt=1/60;this.frame=0;this.cameraYaw=0;this.cameraPitch=.13;this.cameraSteer=0;this.cameraRoll=0;this.cameraImpulse=0;this.lastCollisionAt=0;this.flipTimer=0;this.recoveryCooldown=0;
     this.records=this._readRecords();
     this._renderer();this._physics();this._world();this._systems();this._events();this._restoreSettings();this.hud.setRecords(this.records,this.challenges.routes);this._resize();
+    this.performanceMonitor=new PerformanceMonitor(this);
     this._debug();this._loop=()=>this._tick();requestAnimationFrame(this._loop);
   }
 
@@ -75,6 +77,7 @@ export class Game{
   }
 
   restart(){
+    this.performanceMonitor?.reset();this.quality.resetWindow();
     this.vehicle.reset({x:0,y:1.2,z:24},0);this.challenges.reset();this.cityAtmosphere?.setRouteSignature(this.challenges.routeName);this.state='running';this.clock.getDelta();this.accumulator=0;this.cameraYaw=0;this.cameraPitch=.13;this.cameraSteer=0;this.cameraRoll=0;this.flipTimer=0;this.recoveryCooldown=0;this.ghostReplay?.start(this.challenges.routeName);this.hud.showGame();this.awardPresentation?.routeIntro({name:this.challenges.routeName,style:this.challenges.routeStyle,focus:this.challenges.routeFocus});this.firstRunDirector?.begin({firstRun:this.records.runs===0});this.audio.routeStart?.(this.challenges.routeIndex);this.hud.toast(`${this.challenges.routeName} · START`);
   }
   pause(){if(this.state!=='running')return;this.state='paused';this.vehicle.setInput({throttle:0,steer:0,handbrake:true,nitro:false});this.hud.showPause()}
@@ -123,9 +126,10 @@ export class Game{
 
   _tick(){
     requestAnimationFrame(this._loop);
-    const rawDt=Math.max(1/240,Math.min(.25,this.clock.getDelta()||1/60));const visualDt=Math.min(.05,rawDt);this.frame++;
+    const elapsed=this.clock.getDelta()||1/60;
+    const rawDt=Math.max(1/240,Math.min(.25,elapsed));const visualDt=Math.min(.05,rawDt);this.frame++;
     if(this.state==='running')this._update(visualDt,rawDt);else this._ambient(visualDt);
-    this._camera(visualDt);this.effects.update(visualDt,this.vehicle,this.camera);this.quality.tick(rawDt);this._render();this._updateDebug(rawDt);
+    this._camera(visualDt);this.effects.update(visualDt,this.vehicle,this.camera);if(this.state==='running')this.quality.tick(elapsed);this._render();this.performanceMonitor?.tick(elapsed);this._updateDebug(rawDt);
   }
 
   _update(visualDt,elapsedDt=visualDt){

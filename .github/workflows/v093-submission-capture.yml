@@ -6,6 +6,7 @@ on:
       - feature/v0.9.5-submission-convergence
       - feature/v0.9.6-city-identity
       - feature/v0.9.7-glb-assets
+      - feature/v0.9.8-adaptive-performance
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,76 @@
+name: V0.9.7 Lightweight Immutable Preview Publish
+on:
+  push:
+    branches: [preview/v0.9.7-lightweight-30d485f]
+    paths: [.github/workflows/v097-lightweight-publish.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+  pages: write
+  id-token: write
+concurrency:
+  group: car-fixed-preview-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: v080-preview
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Confirm prior deployment lineage and exact candidate package
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo = {owner:context.repo.owner,repo:context.repo.repo};
+            const old = await github.rest.actions.getWorkflowRun({...repo,run_id:37501942189});
+            if(old.data.conclusion!=='success'||old.data.head_sha!=='6bea8299d3c4741ddbba0a0dd34aa38887df2b1e') throw new Error('Prior archive lineage mismatch');
+            for (const id of [46602464468,46602464360,46602457346,46602457324]) {
+              const {data:r}=await github.rest.actions.getWorkflowRun({...repo,run_id:id});
+              if(r.head_sha!=='30d485f221422c56c91d570d13434602f4b770a8'||r.conclusion!=='success')throw new Error('Candidate gate failed '+id);
+            }
+            const {data:pkg}=await github.rest.actions.getWorkflowRun({...repo,run_id:46602878755});
+            if(pkg.head_sha!=='913ab9869ad04096d68fb97e1d400dcf53e7c543'||pkg.conclusion!=='success')throw new Error('Package gate failed');
+            // Fail closed if an unknown deployment superseded the archived baseline.
+            const latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:deployments}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of deployments){
+                const {data:statuses}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                const good=statuses.find(s=>s.state==='success');
+                if(good){latest.push({id:d.id,sha:d.sha,at:good.created_at,environment});break}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            console.log(JSON.stringify(latest));
+            if(!latest.length||latest[0].sha!=='6bea8299d3c4741ddbba0a0dd34aa38887df2b1e')throw new Error('Cannot establish current Pages lineage; no deployment');
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-v0.9.7-lightweight-30d485f
+          run-id: 46602878755
+          github-token: ${{ github.token }}
+          path: candidate-package
+      - name: Preserve complete prior archive, verify candidate and append only
+        run: python scripts/publish-v097-preview.py
+      - name: Save immutable preflight evidence and rollback bytes
+        uses: actions/upload-artifact@v4
+        with:
+          name: car-v097-preservation-evidence
+          path: |
+            preservation.json
+            preserved-site/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Deploy append-only preview
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify all published bytes and exact marker
+        run: python scripts/publish-v097-preview.py --verify

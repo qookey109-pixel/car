@@ -39,7 +39,7 @@ export class ReplayMomentum{
     const currentName=routes[current].name,rank=String(this.el.rank?.textContent||'C').trim().toUpperCase(),score=this._number(this.el.score?.textContent),combo=this._number(this.el.combo?.textContent),time=this._number(this.el.time?.textContent?.replace(':','.'));
     const timeParts=String(this.el.time?.textContent||'00:00').split(':').map(Number),elapsed=(Number(timeParts[0])||0)*60+(Number(timeParts[1])||0);
     const routeBest=records.routeBests?.[currentName]||null,routeResult=this.game.lastRouteResult?.routeName===currentName?this.game.lastRouteResult:null;
-    const target=this._target({cleared,total,nextCleared,nextName:next.name,currentName,rank,score,combo,time:elapsed,routeBest,routeResult});
+    const target=this.game.tuningActive?'DRIVE LAB · PRACTICE ONLY':this._target({cleared,total,nextCleared,nextName:next.name,currentName,rank,score,combo,time:elapsed,routeBest,routeResult});
 
     this.el.tour.textContent=`CITY TOUR · ${cleared}/${total} ROUTES CLEARED`;
     this.el.target.textContent=target;

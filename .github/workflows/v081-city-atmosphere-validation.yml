@@ -19,6 +19,7 @@ on:
       - feature/v0.9.8-adaptive-performance
       - feature/v0.9.9-release-candidate
       - feature/v0.10.0-vector-driving
+      - feature/v0.10.1-driving-polish
   workflow_dispatch:
 
 jobs:
@@ -43,12 +44,12 @@ jobs:
       - name: Vector driving deterministic acceptance
         run: node tests/vector-drive-smoke.mjs
       - name: Adaptive quality policy unit acceptance
-        if: contains(fromJSON('["feature/v0.9.8-adaptive-performance","feature/v0.9.9-release-candidate","feature/v0.10.0-vector-driving"]'), github.ref_name)
+        if: contains(fromJSON('["feature/v0.9.8-adaptive-performance","feature/v0.9.9-release-candidate","feature/v0.10.0-vector-driving","feature/v0.10.1-driving-polish"]'), github.ref_name)
         run: node tests/adaptive-quality-smoke.mjs
       - name: Production build
         run: npm run build
       - name: Published asset size budget
-        if: contains(fromJSON('["feature/v0.9.7-glb-assets","feature/v0.9.8-adaptive-performance","feature/v0.9.9-release-candidate","feature/v0.10.0-vector-driving"]'), github.ref_name)
+        if: contains(fromJSON('["feature/v0.9.7-glb-assets","feature/v0.9.8-adaptive-performance","feature/v0.9.9-release-candidate","feature/v0.10.0-vector-driving","feature/v0.10.1-driving-polish"]'), github.ref_name)
         run: node tests/asset-size-smoke.mjs
       - name: Install browser engine
         run: npx playwright install --with-deps ${{ matrix.browser }}
@@ -62,17 +63,17 @@ jobs:
           cat /tmp/car-v081-vite.log
           exit 1
       - name: Vector driving runtime acceptance
-        if: github.ref_name == 'feature/v0.10.0-vector-driving'
+        if: contains(fromJSON('["feature/v0.10.0-vector-driving","feature/v0.10.1-driving-polish"]'), github.ref_name)
         run: node tests/vector-runtime-smoke.mjs
       - name: Browser play smoke
         env:
           BASE_URL: http://127.0.0.1:4173/
         run: npm run test:browser
       - name: GLB asset load and fallback acceptance
-        if: contains(fromJSON('["feature/v0.9.7-glb-assets","feature/v0.9.8-adaptive-performance","feature/v0.9.9-release-candidate","feature/v0.10.0-vector-driving"]'), github.ref_name)
+        if: contains(fromJSON('["feature/v0.9.7-glb-assets","feature/v0.9.8-adaptive-performance","feature/v0.9.9-release-candidate","feature/v0.10.0-vector-driving","feature/v0.10.1-driving-polish"]'), github.ref_name)
         run: node tests/glb-assets-smoke.mjs
       - name: Local performance monitor acceptance
-        if: contains(fromJSON('["feature/v0.9.8-adaptive-performance","feature/v0.9.9-release-candidate","feature/v0.10.0-vector-driving"]'), github.ref_name)
+        if: contains(fromJSON('["feature/v0.9.8-adaptive-performance","feature/v0.9.9-release-candidate","feature/v0.10.0-vector-driving","feature/v0.10.1-driving-polish"]'), github.ref_name)
         run: node tests/performance-monitor-smoke.mjs
       - name: Steering direction and reverse contract
         env:

@@ -1,7 +1,7 @@
 // Deterministic planar arcade drive. Positive yaw/steer = left, forward = local -Z.
 export const FIXED_DT=1/60;
 export const DRIVE_DEFAULTS=Object.freeze({"acceleration":28,"maxSpeed":60,"brake":55,"drag":0.99,"lateralFriction":0.85,"driftFriction":0.96,"steerSpeed":2.35,"steerRise":0.15,"steerReturn":0.08,"highSpeedSteer":0.36,"driftSteer":1.4,"miniTurbo":1.15,"slipThreshold":3,"minSteerSpeed":1.2,"reverseMax":12});
-export const driveState=()=>({vx:0,vz:0,yaw:0,steer:0,turbo:0,drifting:false,roll:0,slip:0});
+export const driveState=()=>({vx:0,vz:0,yaw:0,steer:0,turbo:0,drifting:false,driftCharge:0,roll:0,slip:0});
 export function driveStep(s,input,p,dt=1/60){
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const target=clamp(input.steer||0,-1,1);
@@ -25,9 +25,10 @@ export function driveStep(s,input,p,dt=1/60){
   const yaw=s.yaw+yawRate*dt,ns=Math.sin(yaw),nc=Math.cos(yaw);
   f=-vx*ns-vz*nc;r=vx*nc-vz*ns;
   const slip=Math.abs(r);r*=drift?p.driftFriction:p.lateralFriction;f*=p.drag;r*=p.drag;
-  let turbo=Math.max(0,s.turbo-dt),boost=false;
-  if(s.drifting&&!drift&&f>p.minSteerSpeed){f*=p.miniTurbo;r*=p.miniTurbo;turbo=.65;boost=true;}
+  const driftCharge=drift?Math.min(.25,(s.driftCharge||0)+(slip>=p.slipThreshold&&f>p.minSteerSpeed?dt:0)):0;
+  let turbo=throttle<0?0:Math.max(0,s.turbo-dt),boost=false;
+  if(s.drifting&&!drift&&s.driftCharge>=.2&&s.turbo<=0&&throttle>=0&&f>p.minSteerSpeed){f*=p.miniTurbo;r*=p.miniTurbo;turbo=.65;boost=true;}
   const mag=Math.hypot(f,r),limit=turbo>0?p.maxSpeed*p.miniTurbo:Math.max(cap,speed0*p.drag);
   if(mag>limit){f*=limit/mag;r*=limit/mag;}
-  return {vx:-f*ns+r*nc,vz:-f*nc-r*ns,yaw,steer,yawRate,slip,forward:f,lateral:r,turbo,boost,drifting:drift,nitro,roll:s.roll+(-steer*ratio*8*Math.PI/180-s.roll)*(1-Math.exp(-9*dt))};
+  return {vx:-f*ns+r*nc,vz:-f*nc-r*ns,yaw,steer,yawRate,slip,forward:f,lateral:r,turbo,boost,drifting:drift,driftCharge,nitro,roll:s.roll+(-steer*ratio*8*Math.PI/180-s.roll)*(1-Math.exp(-9*dt))};
 }

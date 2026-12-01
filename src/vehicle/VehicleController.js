@@ -158,7 +158,7 @@ export class VehicleController{
       body.velocity.x=next.vx;body.velocity.z=next.vz;body.angularVelocity.y=next.yawRate;
       this.drive=next;
     }else{
-      this.drive={...this.drive,steer:next.steer,roll:next.roll,slip:0,turbo:Math.max(0,this.drive.turbo-dt),drifting:false};
+      this.drive={...this.drive,steer:next.steer,roll:next.roll,slip:0,turbo:Math.max(0,this.drive.turbo-dt),drifting:false,driftCharge:0};
     }
     this._steerState=this.drive.steer;
     const speed=Math.hypot(body.velocity.x,body.velocity.z);

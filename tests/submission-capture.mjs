@@ -126,9 +126,9 @@ await page.evaluate(()=>{
   g.vehicle._syncVisuals();
   gr.routeName=g.challenges.routeName;
   gr.recording=[
-    {t:0,x:0,y:1.2,z:22,yaw:0},
-    {t:1,x:0,y:1.2,z:18,yaw:0},
-    {t:2,x:0,y:1.2,z:14,yaw:0}
+    {t:0,x:-3.1,y:1.2,z:14,yaw:0},
+    {t:1,x:-3.1,y:1.2,z:9,yaw:0},
+    {t:2,x:-3.1,y:1.2,z:4,yaw:0}
   ];
   gr.finish({routeName:g.challenges.routeName,time:3},true);
   gr.start(g.challenges.routeName);
@@ -136,8 +136,9 @@ await page.evaluate(()=>{
   gr.update();
   g.state='paused';
   g.__captureCamera=g._camera;g._camera=()=>{};
-  g.camera.position.set(4.8,5.2,35);
-  g.camera.lookAt(0,1.15,18);
+  g.camera.position.set(3.2,5.1,35);
+  g.camera.lookAt(-1.2,1.3,13);
+  if(!gr.mesh.visible||gr.mesh.position.distanceTo(g.vehicle.visualRoot.position)<5)throw new Error('Ghost still requires separated player and PB silhouettes');
   g._render();
 });
 await page.waitForTimeout(120);
@@ -193,8 +194,16 @@ await mobilePage.addInitScript(()=>{try{localStorage.removeItem('neon-racer-reco
 await mobilePage.goto(base,{waitUntil:'networkidle'});
 await mobilePage.click('#startGame');
 await mobilePage.waitForFunction(()=>window.__NEON_RACER__?.snapshot?.().state==='running');
-await mobilePage.evaluate(()=>{const p=window.__NEON_RACER__.game.firstRunDirector;p.active=true;p.completed=false;p.firstCheckpoint=false;p._show('launch',5000)});
-await mobilePage.waitForFunction(()=>window.__NEON_RACER__?.game?.firstRunDirector?.cue?.classList?.contains('show'));
+// Frame 09 shows the standard driving HUD after onboarding. Frame 05 and
+// first-run acceptance already document the teaching cue. This is a staged still.
+await mobilePage.evaluate(()=>{
+  const g=window.__NEON_RACER__.game,v=g.vehicle;
+  g.state='paused';g.awardPresentation.hide();g.firstRunDirector.finish();
+  v.reset({x:0,y:1.2,z:24},0);v._syncVisuals();
+  g._camera=()=>{};g.camera.position.set(0,5.2,34.7);g.camera.lookAt(0,1.5,13);
+  g.hud.showGame();g._render();
+});
+await mobilePage.waitForFunction(()=>!window.__NEON_RACER__.game.firstRunDirector.cue.classList.contains('show')&&!document.body.classList.contains('award-route-active'));
 await mobilePage.screenshot({path:`${frames}/09-mobile-844x390.png`,animations:'disabled'});
 await mobile.close();
 

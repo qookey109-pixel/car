@@ -51,7 +51,7 @@ try{
       saved,
       callsWithoutGhost,callsWithGhost,
       snap,
-      mesh:{visible:gr.mesh.visible,position:gr.mesh.position.toArray(),rotationY:gr.mesh.rotation.y},
+      mesh:{visible:gr.mesh.visible,position:gr.mesh.position.toArray(),rotationY:gr.mesh.rotation.y,vertexColors:gr.mesh.material.vertexColors,colorCount:gr.mesh.geometry.attributes.color?.count,opacity:gr.mesh.material.opacity,depthWrite:gr.mesh.material.depthWrite},
       deltaText:deltaEl?.textContent||'',
       deltaHidden:deltaEl?.classList.contains('hidden')??true
     };
@@ -63,6 +63,7 @@ try{
   if(!seeded.snap.available||!seeded.snap.visible||seeded.snap.ghostSamples<4||seeded.snap.storedRoutes!==1)throw new Error(`Ghost activation failed: ${JSON.stringify(seeded.snap)}`);
   if(!seeded.mesh.position.every(Number.isFinite)||!Number.isFinite(seeded.mesh.rotationY))throw new Error(`Ghost transform invalid: ${JSON.stringify(seeded.mesh)}`);
   if(seeded.deltaHidden||!seeded.deltaText.startsWith('GHOST · '))throw new Error(`Ghost HUD delta missing: ${JSON.stringify({text:seeded.deltaText,hidden:seeded.deltaHidden})}`);
+  if(seeded.snap.visualProfile==='ghost-silhouette-v2'&&(!seeded.mesh.vertexColors||!seeded.mesh.colorCount||seeded.mesh.opacity<.35||seeded.mesh.depthWrite||seeded.snap.triangles>120||seeded.snap.renderObjects!==1))throw new Error('Ghost silhouette contract failed: '+JSON.stringify(seeded));
   if(seeded.callsWithGhost>60||seeded.callsWithGhost>seeded.callsWithoutGhost+2)throw new Error(`Ghost render budget exceeded: ${JSON.stringify({without:seeded.callsWithoutGhost,with:seeded.callsWithGhost})}`);
 
   const protection=await page.evaluate(()=>{

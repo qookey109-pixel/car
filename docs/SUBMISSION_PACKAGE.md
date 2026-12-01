@@ -149,3 +149,12 @@ Do not overwrite earlier immutable previews. V0.9.5 needs its own SHA-specific U
 - [ ] Real Mac Safari hardware check
 - [ ] Competition-form wording freeze
 - [ ] Submission freeze tag / receipt
+
+## V0.9.9 release candidate (2026-12-01)
+
+Baseline: V0.9.8 exact `1099a9dd5a80e4941778952abf15f10157c6c5b3`, public Chromium/WebKit smoke and deployment succeeded. Baseline dist 892,268 bytes; initial gzip estimate 218,474; high-speed software LOW 46 calls / 38,568 triangles. These are baseline measurements, not V0.9.9 measured values or physical-device FPS.
+
+- Ghost silhouette is a single vertex-colored geometry (96 triangles) with no physics bodies or external assets. Replay storage, matching and route isolation stay unchanged.
+- Landscape GO cue uses a compact no-blur style. Frame 05 documents onboarding; frame 09 documents the normal mobile HUD. Frame 07 is a staged separated PB ghost composition. Stills and showcase include scripted/staged states; they are not evidence of a natural full run.
+- Submission page labels the current candidate and correctly attributes the lightweight baseline measurements. Final measured candidate data and actual competition-form requirements require verification.
+- Exact-head full CI, fresh capture review, hero selection and immutable publication are release gates. Hardware FPS and final competition submission remain separate. No automatic main merge.

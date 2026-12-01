@@ -1,0 +1,76 @@
+name: V0.9.7 Lightweight Release Package
+on:
+  push:
+    branches: [release/v0.9.7-lightweight-package-30d485f]
+    paths: [.github/workflows/v097-lightweight-package.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: car-v097-lightweight-package
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Require all exact candidate validation runs
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const ids = [46602464468, 46602464360, 46602457346, 46602457324];
+            const sha = '30d485f221422c56c91d570d13434602f4b770a8';
+            for (let attempt = 0; attempt < 30; attempt++) {
+              const runs = await Promise.all(ids.map(run_id => github.rest.actions.getWorkflowRun({owner: context.repo.owner, repo: context.repo.repo, run_id})));
+              const values = runs.map(r => r.data);
+              for (const r of values) {
+                if (r.head_sha !== sha) throw new Error('Wrong validation SHA: ' + r.id);
+                if (r.status === 'completed' && r.conclusion !== 'success') throw new Error('Validation failed: ' + r.id + ' ' + r.conclusion);
+              }
+              if (values.every(r => r.status === 'completed' && r.conclusion === 'success')) return;
+              console.log('Exact candidate checks: ' + values.map(r=>r.name + ':' + r.status).join(', '));
+              await new Promise(resolve => setTimeout(resolve, 15000));
+            }
+            throw new Error('Exact candidate validation not yet complete; no release package created.');
+      - uses: actions/checkout@v6
+        with:
+          ref: 30d485f221422c56c91d570d13434602f4b770a8
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install && npm test && npm run build
+      - run: node tests/asset-size-smoke.mjs
+      - name: Prepare portable static site and checksum inventory
+        run: |
+          mkdir -p package/site
+          cp -R dist/. package/site/
+          printf '%s\n' '30d485f221422c56c91d570d13434602f4b770a8' > package/site/PREVIEW_SHA.txt
+          cp test-results/asset-size.json package/asset-size.json
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root=Path('package/site')
+          rows=[{'path':p.relative_to(root).as_posix(),'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(root.rglob('*')) if p.is_file()]
+          assert any(p['path']=='index.html' for p in rows)
+          assert any(p['path']=='models/vehicles/player_car.glb' for p in rows)
+          assert sum(p['bytes'] for p in rows)<=2_000_000
+          Path('package/SHA256_MANIFEST.json').write_text(json.dumps({'source_sha':'30d485f221422c56c91d570d13434602f4b770a8','files':rows,'site_bytes':sum(p['bytes'] for p in rows)},indent=2)+'\n')
+          PY
+          cat > package/README.txt <<'EOF'
+          SANLU NIGHT RUN — V0.9.7 lightweight candidate
+          Exact source: 30d485f221422c56c91d570d13434602f4b770a8
+          Five acceptance jobs must pass before packaging.
+          site/ is the built static website; no Node dependencies needed on the hosting server.
+          Serve site/ over HTTP(S); do not open index.html via file://.
+          Optional GLB mode: ?assets=glb
+          This package is not a Pages deployment or a hardware FPS certification.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: car-v0.9.7-lightweight-30d485f
+          path: package/
+          if-no-files-found: error
+          retention-days: 30

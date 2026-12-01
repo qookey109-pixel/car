@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import {createCityIdentityTextures} from './CityIdentityMaterials.js';
 
 function rng(seed=7331){let s=seed>>>0;return()=>((s=(s*1664525+1013904223)>>>0)/4294967296)}
 
@@ -58,11 +59,12 @@ export class CityWorld{
   }
 
   _buildings(){
+    const identity=createCityIdentityTextures();
     const bodyGeo=new THREE.BoxGeometry(1,1,1);
-    const bodyMat=new THREE.MeshLambertMaterial({color:0xffffff,vertexColors:true,emissive:0x2b4257,emissiveIntensity:.7});
+    const bodyMat=new THREE.MeshLambertMaterial({color:0xffffff,map:identity.facade,vertexColors:true,emissive:0x2b4257,emissiveIntensity:.7});
     const windowGeo=new THREE.BoxGeometry(1,.28,.055);const windowMat=new THREE.MeshBasicMaterial({color:0x8bdcff,transparent:true,opacity:.94,toneMapped:false});
-    const signGeo=new THREE.BoxGeometry(1,1,.08);const signMat=new THREE.MeshBasicMaterial({color:0xff5fb8,transparent:true,opacity:.95,toneMapped:false});
-    const shopGeo=new THREE.BoxGeometry(1,1,.07);const shopMat=new THREE.MeshBasicMaterial({color:0xffc46b,transparent:true,opacity:.9,toneMapped:false});
+    const signGeo=new THREE.BoxGeometry(1,1,.08);const signMat=new THREE.MeshBasicMaterial({color:0xff5fb8,map:identity.sign,transparent:true,opacity:.95,toneMapped:false});
+    const shopGeo=new THREE.BoxGeometry(1,1,.07);const shopMat=new THREE.MeshBasicMaterial({color:0xffc46b,map:identity.shop,transparent:true,opacity:.9,toneMapped:false});
     const roofGeo=new THREE.BoxGeometry(1,1,1);const roofMat=new THREE.MeshLambertMaterial({color:0x66737d,emissive:0x15212a,emissiveIntensity:.24});
     const records=[],windows=[],signs=[],shops=[],roofs=[];const r=this.rand;
     const centers=[-150,-90,-30,30,90,150];
@@ -99,7 +101,7 @@ export class CityWorld{
     const sInst=new THREE.InstancedMesh(signGeo,signMat,signs.length);signs.forEach((s,i)=>{dmy.position.set(s.x,s.y,s.z);dmy.scale.set(s.w,s.h,1);dmy.rotation.set(0,0,0);dmy.updateMatrix();sInst.setMatrixAt(i,dmy.matrix)});sInst.instanceMatrix.needsUpdate=true;this.group.add(sInst);
     const shInst=new THREE.InstancedMesh(shopGeo,shopMat,shops.length);shops.forEach((s,i)=>{dmy.position.set(s.x,s.y,s.z);dmy.scale.set(s.w,s.h,1);dmy.rotation.set(0,0,0);dmy.updateMatrix();shInst.setMatrixAt(i,dmy.matrix)});shInst.instanceMatrix.needsUpdate=true;this.group.add(shInst);
     const roofInst=new THREE.InstancedMesh(roofGeo,roofMat,roofs.length);roofs.forEach((s,i)=>{dmy.position.set(s.x,s.y,s.z);dmy.scale.set(s.w,s.h,s.d);dmy.rotation.set(0,0,0);dmy.updateMatrix();roofInst.setMatrixAt(i,dmy.matrix)});roofInst.instanceMatrix.needsUpdate=true;roofInst.castShadow=false;this.group.add(roofInst);
-    this.stats={buildings:records.length,windows:windows.length,signs:signs.length,shopfronts:shops.length,rooftops:roofs.length,facadeFaces:4,minBuildingRoadClearance:Number(minRoadClearance.toFixed(2))};
+    this.stats={cityIdentityProfile:'sanlu-street-texture-v1',cityIdentityTextureCount:3,cityIdentityAddedRenderGroups:0,buildings:records.length,windows:windows.length,signs:signs.length,shopfronts:shops.length,rooftops:roofs.length,facadeFaces:4,minBuildingRoadClearance:Number(minRoadClearance.toFixed(2))};
   }
 
   _buildingCollider(b){const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(b.w*.5,b.h*.5,b.d*.5)),position:new CANNON.Vec3(b.x,b.h*.5,b.z)});this.physics.addBody(body);this.staticBodies.push(body)}

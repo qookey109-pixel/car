@@ -1,4 +1,3 @@
-import {DRIVE_DEFAULTS} from '../vehicle/VectorDrive.js';
 const fields=[['acceleration','加速度',5,60,1],['maxSpeed','極速 (m/s)',20,100,1],['lateralFriction','正常抓地力',.55,.99,.01],['driftFriction','甩尾抓地力',.75,.999,.001],['steerSpeed','轉向速度',.5,5,.05],['steerRise','轉向爬升 (秒)',.03,.5,.01],['steerReturn','回正 (秒)',.02,.4,.01],['brake','煞車力道',10,100,1],['highSpeedSteer','高速轉向比例',.15,1,.01]];
 export function openDriveTuning(game){
   if(game.drivePanel){game.drivePanel.hidden=!game.drivePanel.hidden;return;}
@@ -15,7 +14,7 @@ export function openDriveTuning(game){
     const sync=()=>{range.value=p[key];title.textContent=label+' '+Number(p[key].toFixed(3));};controls.push(sync);sync();
     range.oninput=()=>{p[key]=Number(range.value);sync();};row.append(title,range);native.append(row);
   }
-  const reset=document.createElement('button');reset.textContent='恢復預設';reset.onclick=()=>{Object.assign(p,DRIVE_DEFAULTS);controls.forEach(fn=>fn());game.driveGui?.controllersRecursive().forEach(c=>c.updateDisplay());};box.append(reset);
+  const reset=document.createElement('button');reset.textContent='恢復預設';reset.onclick=()=>{game.vehicle.resetDriveParams();controls.forEach(fn=>fn());game.driveGui?.controllersRecursive().forEach(c=>c.updateDisplay());};box.append(reset);
   const cdn=document.createElement('button');cdn.textContent='使用 lil-gui';box.append(cdn);
   cdn.onclick=async()=>{cdn.disabled=true;try{
     const url='https://cdn.jsdelivr.net/npm/lil-gui@0.20.0/dist/lil-gui.esm.min.js';const {GUI}=await import(/* @vite-ignore */ url);

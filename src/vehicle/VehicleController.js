@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import {batchFixedBody} from './FixedBodyBatch.js';
 import {DRIVE_DEFAULTS,driveState,driveStep} from './VectorDrive.js';
-import {SkidMarks} from './SkidMarks.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const expStep=(current,target,rate,dt)=>current+(target-current)*(1-Math.exp(-rate*dt));
@@ -16,7 +15,7 @@ export class VehicleController{
     this.engineForce=1950;this.reverseForce=1450;this.reverseLimit=42;this.maxSteer=.42;
     this._throttleState=0;this._steerState=0;this._nitroBlend=0;
     this.spawn={position:new CANNON.Vec3(0,1.2,24),quaternion:new CANNON.Quaternion()};
-    this.driveParams={...DRIVE_DEFAULTS};this.drive=driveState();this.skidMarks=new SkidMarks(scene);
+    this.driveParams={...DRIVE_DEFAULTS};this.drive=driveState();this.skidMarks=null;this.skidLoading=null;
     this._buildPhysics();this._buildVisual();
   }
 
@@ -121,6 +120,8 @@ export class VehicleController{
   }
 
   setInput(next){Object.assign(this.input,next)}
+  resetDriveParams(){Object.assign(this.driveParams,DRIVE_DEFAULTS);}
+  ensureSkids(){return this.skidLoading??=import('./SkidMarks.js').then(({SkidMarks})=>this.skidMarks=new SkidMarks(this.scene)).catch(()=>{this.skidLoading=null;return null;});}
 
   _stabilityAssist(dt,speed){
     const grounded=this.vehicle.wheelInfos.reduce((n,w)=>n+(w.isInContact?1:0),0);
@@ -172,7 +173,9 @@ export class VehicleController{
     this._stabilityAssist(dt,speed*3.6);
     this.driftIntensity=clamp((this.drive.slip-.9)/6.5,0,1)*clamp(speed*3.6/50,0,1);
     this.isDrifting=grounded&&speed*3.6>26&&this.driftIntensity>.08&&(this.input.handbrake||Math.abs(this._steerState)>.5);
-    this.skidMarks.sample(this.vehicle.wheelInfos,grounded&&this.drive.slip>this.driveParams.slipThreshold);
+    const marking=grounded&&this.drive.slip>this.driveParams.slipThreshold;
+    if(marking&&!this.skidMarks&&!this.skidLoading)this.ensureSkids();
+    this.skidMarks?.sample(this.vehicle.wheelInfos,marking);
     
     // Standalone fixed-step probes keep their original API. The game loop
     // synchronizes after all physics substeps, not once per substep.
@@ -183,7 +186,8 @@ export class VehicleController{
     const p=this.chassisBody.position,q=this.chassisBody.quaternion;
     this.visualRoot.position.set(p.x,p.y,p.z);this.visualRoot.quaternion.set(q.x,q.y,q.z,q.w);this.visualRoot.rotateZ(this.drive.roll);
     for(let i=0;i<4;i++){
-      this.vehicle.updateWheelTransform(i);const t=this.vehicle.wheelInfos[i].worldTransform,compat=this.wheelMeshes[i];
+      const wheel=this.vehicle.wheelInfos[i],contact=wheel.isInContact;
+      this.vehicle.updateWheelTransform(i);wheel.isInContact=contact;const t=wheel.worldTransform,compat=this.wheelMeshes[i];
       compat.position.set(t.position.x,t.position.y,t.position.z);compat.quaternion.set(t.quaternion.x,t.quaternion.y,t.quaternion.z,t.quaternion.w);
       this._wheelDummy.position.copy(compat.position);this._wheelDummy.quaternion.copy(compat.quaternion);this._wheelDummy.scale.set(1,1,1);this._wheelDummy.updateMatrix();
       this.wheelInstances.forEach(mesh=>mesh.setMatrixAt(i,this._wheelDummy.matrix));
@@ -194,7 +198,7 @@ export class VehicleController{
   reset(position={x:0,y:1.2,z:24},yaw=0){
     this.chassisBody.position.set(position.x,position.y,position.z);this.chassisBody.velocity.setZero();this.chassisBody.angularVelocity.setZero();
     this.chassisBody.quaternion.setFromEuler(0,yaw,0);this.chassisBody.force.setZero();this.chassisBody.torque.setZero();
-    this.drive=driveState();this.skidMarks.clear();this.vehicle.currentVehicleSpeedKmHour=0;this.nitro=1;this._throttleState=0;this._steerState=0;this._nitroBlend=0;this.nitroActive=false;
+    this.drive=driveState();this.skidMarks?.clear();this.vehicle.currentVehicleSpeedKmHour=0;this.nitro=1;this._throttleState=0;this._steerState=0;this._nitroBlend=0;this.nitroActive=false;
     this.input={throttle:0,steer:0,handbrake:false,nitro:false};
   }
 

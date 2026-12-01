@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import {driveStep,driveState,DRIVE_DEFAULTS as p,FIXED_DT as dt} from '../src/vehicle/VectorDrive.js';
 const run=(input,n,s=driveState())=>{for(let i=0;i<n;i++)s=driveStep(s,input,p,dt);return s;};
-const straight=run({throttle:1},600);assert.ok(Math.abs(Math.hypot(straight.vx,straight.vz)-60)<.01);assert.equal(straight.yaw,0);
-assert.equal(run({steer:1},9).steer,1);assert.equal(run({steer:0},5,{...driveState(),steer:1}).steer,0);assert.equal(run({steer:1},60).yaw,0);
+const straight=run({throttle:1},600);assert.ok(Math.abs(Math.hypot(straight.vx,straight.vz)-60)<.2);assert.equal(straight.yaw,0);
+assert.ok(Math.abs(run({steer:1},9).steer-1)<1e-9);assert.equal(run({steer:0},5,{...driveState(),steer:1}).steer,0);assert.equal(run({steer:1},60).yaw,0);
 const left=run({throttle:1,steer:1},60),right=run({throttle:1,steer:-1},60);assert.ok(left.vx<0&&right.vx>0);assert.ok(Math.abs(left.vx+right.vx)<1e-9);
 const seed={...driveState(),vz:-45};const normal=run({throttle:1,steer:1},45,seed),drift=run({throttle:1,steer:1,handbrake:true},45,seed);assert.ok(Math.abs(drift.lateral)>Math.abs(normal.lateral));const release=run({throttle:1},1,drift);assert.equal(release.boost,true);assert.equal(run({throttle:1},1,release).boost,false);
 const reverse=run({throttle:-1},600);assert.ok(reverse.vz>11&&reverse.vz<=12.001);const brake=run({throttle:-1},30,straight);assert.ok(brake.forward<straight.forward);

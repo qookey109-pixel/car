@@ -25,6 +25,7 @@ try{
     const idleVersionBefore=particlePosition.version;
     e.update(1/60,{speedKmh:0,nitroActive:false,isDrifting:false},c);
     const idleVersionAfter=particlePosition.version;
+    const idleDrawHidden=!e.points.visible;
 
     c.updateMatrixWorld(true);
     const lowVehicle={speedKmh:95,nitroActive:false,isDrifting:false};
@@ -68,6 +69,7 @@ try{
     const afterOrange=e.cursor;
     e.burst({x:0,y:1,z:0},v,.2,0x69f5ff);
     const afterCyan=e.cursor;
+    const burstVisible=e.points.visible;
     const colors=e.points.geometry.attributes.color.array;
     const colorAt=i=>Array.from(colors.slice(i*3,i*3+3));
     const orange=colorAt(0),cyan=colorAt(afterOrange);
@@ -82,6 +84,7 @@ try{
       flowProfile:e.speedFlowProfile,
       inactiveHidden:inactiveHidden.every(Boolean),
       idleBufferStable:idleVersionAfter===idleVersionBefore,
+      idleDrawHidden,burstVisible,
       quaternionDelta:Math.hypot(q1.x-cq.x,q1.y-cq.y,q1.z-cq.z,q1.w-cq.w),
       stableXY,movedZ,lowOpacity,highOpacity,lowSpread,highSpread,
       corridor:{minAbsX,maxY,minX,maxX},
@@ -93,6 +96,7 @@ try{
   });
   if(result.flowProfile!=='peripheral-road-rush-v1')throw new Error(`Peripheral road-rush profile missing: ${JSON.stringify(result)}`);
   if(!result.inactiveHidden)throw new Error(`Inactive particles must start hidden: ${JSON.stringify(result)}`);
+  if(!result.idleDrawHidden||!result.burstVisible)throw new Error('Idle particle draw/burst visibility failed: '+JSON.stringify(result));
   if(!result.idleBufferStable)throw new Error(`Idle particle update must not upload the position buffer: ${JSON.stringify(result)}`);
   if(result.quaternionDelta>1e-5)throw new Error(`Speed flow must follow camera quaternion: ${JSON.stringify(result)}`);
   if(!result.stableXY||!result.movedZ)throw new Error(`Same-speed streaks must flow in depth without lateral flicker: ${JSON.stringify(result)}`);

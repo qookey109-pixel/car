@@ -18,7 +18,15 @@ import {AwardPresentation} from './ui/AwardPresentation.js';
 import {FirstRunDirector} from './ui/FirstRunDirector.js';
 
 const app=document.getElementById('app');
-const game=new Game(app);
+// Keep the default player path procedural. Load GLB tooling only for the explicit asset pilot.
+let assets=null;
+if(new URLSearchParams(location.search).get('assets')==='glb'){
+  try{
+    const {AssetManager}=await import('./loaders/AssetManager.js');
+    assets=new AssetManager();await assets.prepare();
+  }catch(e){console.warn('Optional GLB module unavailable',e);}
+}
+const game=new Game(app,assets);
 game.audio.attachVehicle(game.vehicle);
 const stageTransition=new StageTransition(game.hud);
 game.stageTransition=stageTransition;
@@ -62,6 +70,7 @@ window.__NEON_RACER__={
     audio:game.audio.snapshot(),
     quality:{requested:game.quality.requested,effective:game.quality.effective},
     city:game.city.stats,
+    assets:assets?.snapshot()??{profile:'procedural-default-v1',state:'procedural',appliedParts:0},
     routeSignature:atmosphere.routeSignatureSnapshot(),
     traffic:ambientTraffic.snapshot(),
     awardPresentation:awardPresentation.snapshot(),

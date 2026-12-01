@@ -95,7 +95,20 @@ await page.waitForTimeout(4200);
 await page.keyboard.down('Shift');
 await page.waitForTimeout(1800);
 await page.keyboard.up('Shift');
+// Stage a readable chase-camera still at the measured driving speed. Freeze
+// the camera callback only for the still; otherwise the live loop overwrites it.
+await page.evaluate(()=>{
+  const g=window.__NEON_RACER__.game,v=g.vehicle;
+  g.state='paused';
+  g.__captureCamera=g._camera;g._camera=()=>{};
+  v.chassisBody.position.set(0,1.2,24);
+  v.chassisBody.quaternion.setFromEuler(0,0,0);
+  v._syncVisuals();
+  g.camera.position.set(0,5.4,34.5);g.camera.lookAt(0,1.7,13);
+  g._render();
+});
 await page.screenshot({path:`${frames}/06-speed-city.png`,animations:'disabled'});
+await page.evaluate(()=>{const g=window.__NEON_RACER__.game;g._camera=g.__captureCamera;delete g.__captureCamera;g._lookTarget=null;g.state='running'});
 
 await page.keyboard.down('d');
 await page.waitForTimeout(1300);
@@ -122,13 +135,14 @@ await page.evaluate(()=>{
   gr.startedAt=performance.now()-900;
   gr.update();
   g.state='paused';
+  g.__captureCamera=g._camera;g._camera=()=>{};
   g.camera.position.set(4.8,5.2,35);
   g.camera.lookAt(0,1.15,18);
   g._render();
 });
 await page.waitForTimeout(120);
 await page.screenshot({path:`${frames}/07-ghost-pursuit.png`,animations:'disabled'});
-await page.evaluate(()=>{window.__NEON_RACER__.game.state='running'});
+await page.evaluate(()=>{const g=window.__NEON_RACER__.game;g._camera=g.__captureCamera;delete g.__captureCamera;g._lookTarget=null;g.state='running'});
 
 await page.keyboard.down('Shift');
 await page.waitForTimeout(2200);

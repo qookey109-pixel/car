@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import {batchFixedBody} from './FixedBodyBatch.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const expStep=(current,target,rate,dt)=>current+(target-current)*(1-Math.exp(-rate*dt));
 
 export class VehicleController{
-  constructor(scene,world){
+  constructor(scene,world,assets=null){
+    this.assets=assets;
     this.scene=scene;this.world=world;
     this.input={throttle:0,steer:0,handbrake:false,nitro:false};
     this.nitro=1;this.nitroActive=false;this.driftIntensity=0;this.isDrifting=false;
@@ -90,6 +92,8 @@ export class VehicleController{
     this.headlight=new THREE.SpotLight(0xbfefff,34,34,Math.PI*.18,.72,1.4);this.headlight.position.set(0,.38,-1.65);this.headlight.castShadow=false;this.headlightTarget=new THREE.Object3D();this.headlightTarget.position.set(0,-.35,-16);this.visualRoot.add(this.headlight,this.headlightTarget);this.headlight.target=this.headlightTarget;
 
     this.nitroGlow=new THREE.Mesh(new THREE.BoxGeometry(.58,.07,.2),glow);this.nitroGlow.position.set(0,-.02,1.99);this.nitroGlow.visible=false;this.visualRoot.add(this.nitroGlow);
+    this.assets?.applyPlayerBody({Body:body,Shoulder:shoulder,Nose:nose,Hood:hood,Cabin:cabin,Roof:roof,CenterStripe:centerStripe,Splitter:splitter,RearDiffuser:rearDiffuser,Wing:wing,TailBar:tailBar});
+    this.bodyBatch=batchFixedBody(this.visualRoot,new Set([this.underglow,this.nitroGlow]));
     this.scene.add(this.visualRoot);
 
     const tireMat=new THREE.MeshStandardMaterial({color:0x07090c,roughness:.65,metalness:.1});
@@ -136,7 +140,7 @@ export class VehicleController{
     this.chassisBody.angularVelocity.z=clamp(this.chassisBody.angularVelocity.z*damp,-2.1,2.1);
   }
 
-  update(dt){
+  update(dt,syncVisuals=true){
     dt=clamp(Number.isFinite(dt)?dt:1/60,1/240,1/20);
     const signedSpeed=this.vehicle.currentVehicleSpeedKmHour||0;
     const speed=Math.abs(signedSpeed);
@@ -194,7 +198,9 @@ export class VehicleController{
     this.driftIntensity=clamp((lateral-.9)/6.5,0,1)*clamp(speed/50,0,1);
     this.isDrifting=speed>26&&this.driftIntensity>.08&&(this.input.handbrake||Math.abs(this._steerState)>.5);
 
-    this._syncVisuals();
+    // Standalone fixed-step probes keep their original API. The game loop
+    // synchronizes after all physics substeps, not once per substep.
+    if(syncVisuals)this._syncVisuals();
   }
 
   _syncVisuals(){

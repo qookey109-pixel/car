@@ -1,10 +1,11 @@
-name: V0.9.6 City Identity Capture
+name: V0.9.7 GLB Asset Capture
 
 on:
   push:
     branches:
       - feature/v0.9.5-submission-convergence
       - feature/v0.9.6-city-identity
+      - feature/v0.9.7-glb-assets
   workflow_dispatch:
 
 permissions:
@@ -58,6 +59,6 @@ jobs:
       - name: Upload submission package
         uses: actions/upload-artifact@v4
         with:
-          name: v096-city-identity-package
+          name: v097-glb-asset-package
           path: test-results/submission-package
           if-no-files-found: error

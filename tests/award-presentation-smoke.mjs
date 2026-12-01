@@ -20,13 +20,23 @@ try{
   });
   if(pre.snapshot.profile!=='award-presentation-v2'||pre.snapshot.renderGroups!==0)throw new Error(`Award profile failed: ${JSON.stringify(pre.snapshot)}`);
 
+  // Observe the actual start-triggered intro in the same task that creates it.
+  // A later Playwright round trip can outlive the 2.85s cinematic under software rendering.
+  await page.evaluate(()=>{
+    const p=window.__NEON_RACER__.game.awardPresentation,original=p.routeIntro;
+    p.routeIntro=function(args){
+      original.call(this,args);
+      window.__awardStartEvidence=this.snapshot();
+      this.routeIntro=original;
+    };
+  });
   await page.click('#startGame');
-  await page.waitForFunction(()=>window.__NEON_RACER__.snapshot().state==='running');
+  await page.waitForFunction(()=>window.__NEON_RACER__.snapshot().state==='running'&&window.__awardStartEvidence);
   const intro=await page.evaluate(()=>{
     const g=window.__NEON_RACER__.game,p=g.awardPresentation;
     g.state='paused';g.renderer.info.reset();g._render();
     return{
-      snapshot:p.snapshot(),
+      snapshot:window.__awardStartEvidence,
       kicker:p.root.querySelector('.award-route-kicker')?.textContent,
       title:p.root.querySelector('.award-route-title')?.textContent,
       style:p.root.querySelector('.award-route-style')?.textContent,
@@ -38,7 +48,7 @@ try{
       audio:{routeStart:typeof g.audio.routeStart,finishStinger:typeof g.audio.finishStinger}
     };
   });
-  if(!intro.snapshot.routeVisible||intro.snapshot.introCount<1||intro.title!=='河岸東環'||intro.style!=='高速長彎'||!intro.line.includes('夜色'))throw new Error(`Route intro failed: ${JSON.stringify(intro)}`);
+  if(!intro.snapshot.routeVisible||!intro.snapshot.routeFocus||intro.snapshot.introCount<1||intro.title!=='河岸東環'||intro.style!=='高速長彎'||!intro.line.includes('夜色'))throw new Error(`Route intro failed: ${JSON.stringify(intro)}`);
   if(intro.pointer!=='none')throw new Error(`Presentation blocks input: ${intro.pointer}`);
   if(intro.zIndex<=50)throw new Error(`Presentation must sit above result screens: z-index ${intro.zIndex}`);
   if(intro.audio.routeStart!=='function'||intro.audio.finishStinger!=='function')throw new Error(`Award audio methods missing: ${JSON.stringify(intro.audio)}`);

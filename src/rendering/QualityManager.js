@@ -25,6 +25,7 @@ export class QualityManager{
     const qualityScale=this.effective==='low'?(this.softwareRenderer?.45:.82):1;const scale=this.resolution*qualityScale;
     const minRatio=this.softwareRenderer?.45:.6;
     this.renderer.setPixelRatio(Math.max(minRatio,dpr*scale));
+    this.world?.setDetailQuality?.(this.effective);
     this.renderer.shadowMap.enabled=this.shadows&&this.effective!=='low';
     if(this.world?.sun){this.world.sun.castShadow=this.renderer.shadowMap.enabled;const size=this.effective==='high'?1024:this.effective==='medium'?768:512;this.world.sun.shadow.mapSize.set(size,size)}
     if(this.bloomPass){this.bloomPass.enabled=this.bloom&&this.effective!=='low';this.bloomPass.strength=this.effective==='high'?.5:.34}

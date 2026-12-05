@@ -128,3 +128,14 @@
 
 .progress-track #progressBar{background:linear-gradient(90deg,var(--route-accent,#76e7ff),#7cf8cf)}
 .ghost-delta{border-color:var(--route-accent,#76e7ff)}
+
+/* Mobile race pause sits beside, not over, the speed and touch controls. */
+.touch-pause{display:none}
+@media (orientation:landscape) and (max-height:480px) and (any-pointer:coarse){
+  .hud .touch-pause{
+    position:absolute;top:0;right:calc(100% + 8px);display:grid;place-items:center;
+    min-width:44px;min-height:44px;padding:0 7px;border-radius:11px;
+    pointer-events:auto;touch-action:manipulation;background:#102436;color:#e5f8ff;
+    border:1px solid #40637e;font-size:11px;font-weight:800
+  }
+}

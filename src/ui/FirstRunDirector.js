@@ -1,7 +1,7 @@
 const COPY={
   launch:{kicker:'FIRST 30 SECONDS',title:'GO',line:'跟著青色 Gate，把第一段路跑乾淨。'},
   speed:{kicker:'BUILD THE FLOW',title:'KEEP IT CLEAN',line:'直線可用 N₂O；先守住路線，再追速度。'},
-  checkpoint:{kicker:'FIRST GATE',title:'CLEAN',line:'就是這個節奏。下一個 Gate 在前面。'}
+  checkpoint:{kicker:'FIRST GATE',title:'CLEAN',line:'看方向箭頭，找下一個青色 Gate。'}
 };
 
 export class FirstRunDirector{

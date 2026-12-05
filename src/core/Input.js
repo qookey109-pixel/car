@@ -5,7 +5,7 @@ export class Input{
   _bind(){
     addEventListener('keydown',e=>{if(e.target?.matches?.('input,textarea,select,[contenteditable=true]'))return;this.keys.add(e.code);if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()},{passive:false});
     addEventListener('keyup',e=>this.keys.delete(e.code));
-    const clear=()=>{this.keys.clear();for(const k in this.touch)this.touch[k]=false;this.touchSteer=0;document.querySelectorAll('[data-control].active').forEach(el=>el.classList.remove('active'));};addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
+    const clear=()=>this.clear();addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
     document.querySelectorAll('[data-control]').forEach(btn=>{
       const key=btn.dataset.control;
       const set=v=>{this.touch[key]=v;btn.classList.toggle('active',v)};
@@ -13,6 +13,7 @@ export class Input{
       ['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>btn.addEventListener(type,e=>{e.preventDefault();set(false)}));
     });
   }
+  clear(){this.keys.clear();for(const k in this.touch)this.touch[k]=false;this.touchSteer=0;document.querySelectorAll('[data-control].active').forEach(el=>el.classList.remove('active'))}
   sample(){
     const gasPressed=this.keys.has('KeyW')||this.keys.has('ArrowUp')||this.touch.gas;
     const brakePressed=this.keys.has('KeyS')||this.keys.has('ArrowDown')||this.touch.brake;

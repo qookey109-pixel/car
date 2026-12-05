@@ -24,6 +24,22 @@
         <button id="openSettings">設定</button>
         <button id="openControls">操作說明</button>
       </div>
+      <div class="bridge-card">
+        <svg viewBox="0 0 118 142" role="img" aria-label="跨橋環線示意：三重街廓、跨橋、大同折返、回橋">
+          <rect x="6" y="36" width="106" height="31" rx="3" fill="#244b76"/>
+          <path d="M58 129V111H77V94H61V26H77V34H55V94H39V129H58" fill="none" stroke="#fdd28b" stroke-width="2.7" stroke-linejoin="round"/>
+          <circle cx="58" cy="129" r="4" fill="#5ef2d5"/>
+        </svg>
+        <div><b>雙北跨橋環線</b><span>三重連彎 › 跨橋 › 大同折返</span>
+          <a href="https://www.google.com/maps/search/?api=1&amp;query=%E8%87%BA%E5%8C%97%E6%A9%8B%20%E6%B7%A1%E6%B0%B4%E6%B2%B3" target="_blank" rel="noopener noreferrer">Google 地圖位置參考</a>
+          <small>台北橋地景靈感 · 虛構封閉賽道，非真實路網</small>
+        </div>
+        <div class="bridge-actions">
+          <label for="bridgeLaps">圈數</label>
+          <select id="bridgeLaps"><option value="1">1 圈計時</option><option value="2">2 圈</option><option value="3">3 圈</option></select>
+          <button id="startBridge" type="button">跑跨橋</button>
+        </div>
+      </div>
       <div class="tiny-note">鍵盤 · 觸控 · 手把皆可遊玩</div>
     </div>
   </div>
@@ -48,6 +64,7 @@
       <div><span id="speed">0</span><small>km/h</small></div>
       <b id="gear">N</b>
       <div class="nitro-wrap"><span>N₂O</span><div class="nitro-track"><i id="nitroBar"></i></div></div>
+      <button id="touchPause" class="touch-pause" type="button" aria-label="暫停遊戲">暫停</button>
     </div>
     <div class="hud-bottom-left glass score-panel">
       <span>Score</span><b id="score">0</b>
@@ -117,6 +134,7 @@
         <div><span>完成時間</span><b id="finalTime">00:00</b></div>
         <div><span>最佳連段</span><b id="finalCombo">x1.0</b></div>
       </div>
+      <div id="finalLaps" class="record-strip" hidden></div>
       <div id="finalRecord" class="record-strip">PERSONAL BEST</div>
       <div id="replayMomentum" class="replay-momentum" data-profile="replay-momentum-v1" aria-live="polite">
         <div class="replay-tour-row"><span id="replayTour" class="replay-tour">CITY TOUR · 0/3 ROUTES CLEARED</span><span id="replayPips" class="replay-pips" aria-hidden="true"></span></div>

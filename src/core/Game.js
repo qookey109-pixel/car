@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js';
-import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import {FIXED_DT} from '../vehicle/VectorDrive.js';
 import {VehicleController} from '../vehicle/VehicleController.js';
 import {CityWorld} from '../world/CityWorld.js';
+import {bridgeLapCount} from '../gameplay/BridgeCircuit.js';
 import {ChallengeSystem} from '../gameplay/ChallengeSystem.js';
 import {AudioManager} from '../audio/AudioManager.js';
 import {QualityManager} from '../rendering/QualityManager.js';
@@ -33,8 +31,7 @@ export class Game{
     this.renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false});
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.08;
     this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.setSize(innerWidth,innerHeight);this.container.appendChild(this.renderer.domElement);
-    this.composer=new EffectComposer(this.renderer);this.renderPass=new RenderPass(this.scene,this.camera);this.composer.addPass(this.renderPass);
-    this.bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.48,.32,.84);this.composer.addPass(this.bloomPass);
+    this.bloomPass={enabled:false,strength:.34};
   }
 
   _physics(){
@@ -58,7 +55,7 @@ export class Game{
   }
 
   _events(){
-    this.hud.on('start',()=>this.start()).on('resume',()=>this.resume()).on('restart',()=>this.restart()).on('menu',()=>this.menu()).on('settingsPreview',s=>this.applySettings(s)).on('settings',s=>{this.applySettings(s);localStorage.setItem('neon-racer-settings',JSON.stringify(s))});
+    this.hud.on('start',()=>this.start(0)).on('startBridge',n=>this.start(n)).on('pause',()=>this.pause()).on('resume',()=>this.resume()).on('restart',()=>this.restart()).on('menu',()=>this.menu()).on('settingsPreview',s=>this.applySettings(s)).on('settings',s=>{this.applySettings(s);localStorage.setItem('neon-racer-settings',JSON.stringify(s))});
     addEventListener('resize',()=>this._resize());
     addEventListener('keydown',e=>{
       if(e.code==='Escape'){e.preventDefault();if(this.state==='running')this.pause();else if(this.state==='paused')this.resume()}
@@ -73,19 +70,34 @@ export class Game{
     addEventListener('pointermove',e=>{if(!dragging||this.state!=='running')return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;this.cameraYaw=clamp(this.cameraYaw-dx*.0045,-1.1,1.1);this.cameraPitch=clamp(this.cameraPitch+dy*.003,-.05,.42)});
   }
 
-  async start(){
+  _ensureRacePostFX(){
+    return this.racePostFX ??= import('../rendering/RacePostFX.js').then(({createRacePostFX})=>{
+      const current=this.bloomPass;
+      Object.assign(this,createRacePostFX(this.renderer,this.scene,this.camera));
+      this.bloomPass.enabled=current.enabled;
+      this.bloomPass.strength=current.strength;
+      this.quality.bloomPass=this.bloomPass;
+      this._resize();
+    }).catch(error=>{this.racePostFX=null;console.warn('Optional race bloom unavailable',error)});
+  }
+
+  async start(laps=0){
+    this.bridgeLaps=laps?bridgeLapCount(laps):0;
     this.hud.showLoading('點火中…','啟動程序化引擎聲、物理與城市挑戰');
-    try{await this.audio.init()}catch(e){console.warn('Audio init unavailable',e)}
+    await Promise.all([
+      this.audio.init().catch(e=>console.warn('Audio init unavailable',e)),
+      this._ensureRacePostFX()
+    ]);
     this.restart();
   }
 
   restart(){
     this.performanceMonitor?.reset();this.quality.resetWindow();
-    this.vehicle.reset({x:0,y:1.2,z:24},0);this._resetCamera();this.challenges.reset();this.cityAtmosphere?.setRouteSignature(this.challenges.routeName);this.state='running';this.clock.getDelta();this.accumulator=0;this.cameraYaw=0;this.cameraPitch=.13;this.cameraSteer=0;this.cameraRoll=0;this.flipTimer=0;this.recoveryCooldown=0;this.ghostReplay?.start(this.challenges.routeName);this.hud.showGame();this.awardPresentation?.routeIntro({name:this.challenges.routeName,style:this.challenges.routeStyle,focus:this.challenges.routeFocus});this.firstRunDirector?.begin({firstRun:this.records.runs===0});this.audio.routeStart?.(this.challenges.routeIndex);this.hud.toast(`${this.challenges.routeName} · START`);
+    this.vehicle.reset({x:0,y:1.2,z:24},0);this._resetCamera();this.challenges.reset(this.bridgeLaps??0);this.city.setBridgeCircuit(this.challenges.isBridgeCircuit);this.cityAtmosphere?.setRouteSignature(this.challenges.routeName);this.state='running';this.clock.getDelta();this.accumulator=0;this.cameraYaw=0;this.cameraPitch=.13;this.cameraSteer=0;this.cameraRoll=0;this.flipTimer=0;this.recoveryCooldown=0;this.ghostReplay?.start(this.challenges.isBridgeCircuit?`${this.challenges.routeName} ${this.challenges.totalLaps}圈`:this.challenges.routeName);this.hud.showGame();this.awardPresentation?.routeIntro({name:this.challenges.routeName,style:this.challenges.routeStyle,focus:this.challenges.routeFocus});this.firstRunDirector?.begin({firstRun:this.records.runs===0});this.audio.routeStart?.(this.challenges.routeIndex);this.hud.toast(`${this.challenges.routeName} · START`);
   }
-  pause(){if(this.state!=='running')return;this.state='paused';this.vehicle.setInput({throttle:0,steer:0,handbrake:true,nitro:false});this.hud.showPause()}
-  resume(){if(this.state!=='paused')return;this.state='running';this.clock.getDelta();this.hud.hidePause();this.hud.showGame()}
-  menu(){this.state='menu';this.vehicle.setInput({throttle:0,steer:0,handbrake:true,nitro:false});this.ghostReplay?.hide();this.awardPresentation?.hide();this.firstRunDirector?.hide();this.hud.hideGame();this.hud.showOnly('boot')}
+  pause(){if(this.state!=='running')return;this.challenges.pause();this.input.clear();this.state='paused';this.vehicle.setInput({throttle:0,steer:0,handbrake:true,nitro:false});this.hud.showPause()}
+  resume(){if(this.state!=='paused')return;this.challenges.resume();this.state='running';this.clock.getDelta();this.hud.hidePause();this.hud.showGame()}
+  menu(){this.state='menu';this.vehicle.setInput({throttle:0,steer:0,handbrake:true,nitro:false});this.ghostReplay?.hide();this.city.setBridgeCircuit(false);this.awardPresentation?.hide();this.firstRunDirector?.hide();this.hud.hideGame();this.hud.showOnly('boot')}
   _complete(summary){
     this.state='complete';this.vehicle.setInput({throttle:0,steer:0,handbrake:false,nitro:false});
     if(this.tuningActive){
@@ -95,6 +107,20 @@ export class Game{
       const record=document.getElementById('finalRecord');
       if(record){record.classList.remove('new-best');record.textContent='DRIVE LAB · 測試成績不列入紀錄';}
       this.audio.finishStinger?.(summary.rank,false);return;
+    }
+    if(summary.laps){
+      const key='neon-racer-bridge-laps-v1',mode=String(summary.laps);
+      let stored={};
+      try{stored=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch{}
+      const prev=stored[mode]??{},first=!prev.runs;
+      const newTime=first||summary.time<prev.bestTime;
+      const best={runs:(Number(prev.runs)||0)+1,bestTime:newTime?summary.time:prev.bestTime,
+        bestScore:Math.max(Number(prev.bestScore)||0,summary.score),bestCombo:Math.max(Number(prev.bestCombo)||1,summary.bestCombo)};
+      try{localStorage.setItem(key,JSON.stringify({...stored,[mode]:best}));}catch{}
+      this.ghostReplay?.finish({...summary,routeName:`${summary.routeName} ${summary.laps}圈`},newTime);
+      summary.records={...best,first,newTime};
+      this.lastRouteResult=null;this.hud.showComplete(summary);this.audio.finishStinger?.(summary.rank,newTime);
+      return;
     }
     const prev=this.records,first=prev.runs===0;
     const newScore=first||summary.score>prev.bestScore;const newTime=first||prev.bestTime<=0||summary.time<prev.bestTime;const newCombo=first||summary.bestCombo>prev.bestCombo;
@@ -116,7 +142,9 @@ export class Game{
   resetVehicle(){this.vehicle.reset({x:0,y:1.3,z:24},0);this._resetCamera();this.flipTimer=0;this.recoveryCooldown=.8;this.challenges.lastPosition={x:this.vehicle.position.x,z:this.vehicle.position.z};this.hud.toast('車輛已重置')}
   recoverVehicle(){
     const pos=this.vehicle.position;const tq=new THREE.Quaternion(this.vehicle.quaternion.x,this.vehicle.quaternion.y,this.vehicle.quaternion.z,this.vehicle.quaternion.w);const forward=new THREE.Vector3(0,0,-1).applyQuaternion(tq);const yaw=Math.atan2(-forward.x,-forward.z);
-    this.vehicle.reset({x:clamp(pos.x,-210,210),y:1.35,z:clamp(pos.z,-210,210)},yaw);this._resetCamera();this.flipTimer=0;this.recoveryCooldown=2.2;this.challenges.lastPosition={x:this.vehicle.position.x,z:this.vehicle.position.z};this.cameraImpulse=Math.min(.3,this.cameraImpulse+.08);this.hud.toast('AUTO RECOVERY · 回正');
+    const bridge=this.challenges.isBridgeCircuit;const z=clamp(pos.z,bridge?-344:-210,210);
+    const deck=bridge&&Math.abs(pos.x)<9&&z>=-292&&z<=-196;
+    this.vehicle.reset({x:clamp(pos.x,-210,210),y:deck?2.185:1.35,z},yaw);this._resetCamera();this.flipTimer=0;this.recoveryCooldown=2.2;this.challenges.lastPosition={x:this.vehicle.position.x,z:this.vehicle.position.z};this.cameraImpulse=Math.min(.3,this.cameraImpulse+.08);this.hud.toast('AUTO RECOVERY · 回正');
   }
 
   applySettings(s){this.motionEffects=s.motion;this.quality.apply(s);this._resize()}
@@ -151,7 +179,8 @@ export class Game{
     const simDt=Math.max(visualDt,steps*this.fixedDt);
     this.vehicle._syncVisuals();this._recovery(simDt);this.challenges.update(simDt,this.vehicle);this.ghostReplay?.update(simDt);this.ambientTraffic?.update(simDt);this.firstRunDirector?.update(this.vehicle.speedKmh,this.challenges.challengeIndex,this.challenges.sprintIndex);this.audio.update(this.vehicle.speedKmh,input.throttle,this.vehicle.nitroActive);this.hud.update(this.vehicle,this.challenges);
     this.cameraSteer=damp(this.cameraSteer,-this.vehicle._steerState||0,6.5,visualDt);this.cameraYaw=damp(this.cameraYaw,input.cameraX*.8,2.4,visualDt);this.cameraPitch=damp(this.cameraPitch,.13+input.cameraY*.14,2.2,visualDt);
-    if(this.vehicle.position.y<-4||Math.abs(this.vehicle.position.x)>225||Math.abs(this.vehicle.position.z)>225)this.resetVehicle();
+    const {x,y,z}=this.vehicle.position;
+    if(y<-4||Math.abs(x)>225||z>225||z<(this.challenges.isBridgeCircuit?-350:-225))this.resetVehicle();
   }
 
   _recovery(dt){
@@ -213,8 +242,8 @@ export class Game{
     this._lastSafeCamera=safe.clone();return safe;
   }
 
-  _render(){if(this.bloomPass.enabled)this.composer.render();else this.renderer.render(this.scene,this.camera)}
-  _resize(){const w=innerWidth,h=innerHeight;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);this.composer.setSize(w,h)}
+  _render(){if(this.composer&&this.bloomPass.enabled)this.composer.render();else this.renderer.render(this.scene,this.camera)}
+  _resize(){const w=innerWidth,h=innerHeight;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);this.composer?.setSize(w,h)}
 
   _debug(){
     this.debugVisible=new URLSearchParams(location.search).has('debug');this.debug=document.createElement('pre');this.debug.style.cssText='position:fixed;z-index:90;left:8px;top:8px;margin:0;padding:8px 10px;border-radius:9px;background:#000a;color:#9ff;font:10px/1.45 ui-monospace,monospace;pointer-events:none;white-space:pre-wrap';document.body.appendChild(this.debug);this.debug.style.display=this.debugVisible?'block':'none';this.fpsAvg=60

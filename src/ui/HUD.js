@@ -12,7 +12,7 @@ export class HUD{
 
   _bind(){
     const on=(id,event,fn)=>$(id)?.addEventListener(event,fn);
-    on('startGame','click',()=>this.emit('start'));on('resumeGame','click',()=>this.emit('resume'));on('restartGame','click',()=>this.emit('restart'));on('playAgain','click',()=>this.emit('restart'));
+    on('startGame','click',()=>this.emit('start'));on('startBridge','click',()=>this.emit('startBridge',Number($('bridgeLaps')?.value||1)));on('touchPause','click',()=>this.emit('pause'));on('resumeGame','click',()=>this.emit('resume'));on('restartGame','click',()=>this.emit('restart'));on('playAgain','click',()=>this.emit('restart'));
     on('backToMenu','click',()=>this.emit('menu'));on('completeMenu','click',()=>this.emit('menu'));
     on('openSettings','click',()=>this.openSettings());on('pauseSettings','click',()=>this.openSettings(true));on('closeSettings','click',()=>{this.closeSettings();this.emit('settings',this.readSettings())});
     on('openControls','click',()=>this.showOnly('controls'));on('closeControls','click',()=>this.showOnly('boot'));
@@ -119,6 +119,7 @@ export class HUD{
 
   showComplete(summary){
     this.hideGame();$('finalRank').textContent=summary.rank;$('finalScore').textContent=summary.score.toLocaleString();$('finalCombo').textContent=`x${summary.bestCombo.toFixed(1)}`;$('finalTime').textContent=this._formatTime(summary.time);if(this.el.finalRoute)this.el.finalRoute.textContent=`ROUTE · ${summary.routeName||'CITY LOOP'}`;
+    const laps=$('finalLaps');if(laps){laps.hidden=!summary.lapTimes?.length;laps.textContent=summary.lapTimes?.map((t,i)=>`第 ${i+1} 圈 ${this._formatTime(t)}`).join('　')||'';}
     const r=summary.records||{};if(this.el.finalRecord){const fresh=[];if(r.newScore)fresh.push('SCORE');if(r.newTime)fresh.push('TIME');if(r.newCombo)fresh.push('COMBO');this.el.finalRecord.classList.toggle('new-best',Boolean(r.first||fresh.length));this.el.finalRecord.textContent=r.first?'FIRST CLEAR · PERSONAL BEST CREATED':fresh.length?`NEW PERSONAL BEST · ${fresh.join(' · ')}`:`BEST · ${Number(r.bestScore||summary.score).toLocaleString()} pts · ${this._formatTime(r.bestTime||summary.time)} · x${Number(r.bestCombo||summary.bestCombo).toFixed(1)} · ${r.runs||1} clears`}
     this.showOnly('complete')
   }

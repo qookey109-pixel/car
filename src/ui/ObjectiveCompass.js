@@ -43,19 +43,20 @@ export class ObjectiveCompass{
     const challenges=this.game.challenges,c=challenges?.current;
     if(target?.kind!=='sprint'||c?.id!=='sprint'||!Array.isArray(c.points)||!c.points.length)return null;
     const i=Math.min(challenges.sprintIndex,c.points.length-1);
-    if(i>=c.points.length-1)return{kind:'finish'};
+    if(i>=c.points.length-1&&!challenges.isBridgeCircuit)return{kind:'finish'};
+    if(challenges.isBridgeCircuit&&challenges.awaitingLapLine&&challenges.completedLaps+1===challenges.totalLaps)return{kind:'finish'};
 
-    const p=c.points[i],next=c.points[i+1];
+    const p=c.points[i],next=c.points[(i+1)%c.points.length];
     const outgoing=new THREE.Vector3(next[0]-p[0],0,next[1]-p[1]);
     if(outgoing.lengthSq()<1e-6)return{kind:'straight'};
     outgoing.normalize();
 
-    if(i===0){
+    if(i===0&&!challenges.awaitingLapLine){
       const angle=Math.atan2(outgoing.dot(right),outgoing.dot(forward));
       return turnFromAngle(angle);
     }
 
-    const prev=c.points[i-1];
+    const prev=c.points[(i-1+c.points.length)%c.points.length];
     const incoming=new THREE.Vector3(p[0]-prev[0],0,p[1]-prev[1]);
     if(incoming.lengthSq()<1e-6)return{kind:'straight'};
     incoming.normalize();
@@ -89,8 +90,8 @@ export class ObjectiveCompass{
     const maneuver=this._maneuverPresentation(this._plannedManeuver(target,forward,right),distance);
 
     this.arrow.style.transform=`rotate(${angle}rad)`;
-    this.label.textContent=target.label;
-    this.distance.textContent=maneuver?`${fmtDistance(distance)} · ${maneuver.label}`:fmtDistance(distance);
+    this.label.textContent=this.game.challenges.isBridgeCircuit?`找門 · ${target.label.replace('CHECKPOINT ','')}`:target.label;
+    this.distance.textContent=maneuver?`${fmtDistance(distance)} · ${this.game.challenges.isBridgeCircuit&&maneuver.kind!=='finish'?`過門後${{straight:'直行',right:'右轉',left:'左轉'}[maneuver.kind]}`:maneuver.label}`:fmtDistance(distance);
     this.root.dataset.kind=target.kind;
     if(maneuver){this.root.dataset.maneuver=maneuver.kind;this.root.dataset.maneuverPhase=maneuver.phase}else{delete this.root.dataset.maneuver;delete this.root.dataset.maneuverPhase}
     this.root.classList.toggle('near',distance<24);

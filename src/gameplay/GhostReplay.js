@@ -88,7 +88,6 @@ export class GhostReplay{
     this.routeName=routeName||null;
     this.ghost=this.routeName?this.store.routes[this.routeName]||null:null;
     this.recording=[];
-    this.startedAt=performance.now();
     this.nextSampleAt=0;
     this.playIndex=0;
     this.matchIndex=0;
@@ -149,7 +148,7 @@ export class GhostReplay{
 
   update(){
     if(this.game.state!=='running')return;
-    const elapsed=Math.max(0,(performance.now()-this.startedAt)/1000);
+    const elapsed=Math.max(0,this.game.challenges.elapsed);
     if(elapsed+1e-6>=this.nextSampleAt&&this.recording.length<this.maxSamples){
       this.recording.push(this._sample(elapsed));
       this.nextSampleAt=elapsed+this.sampleInterval;

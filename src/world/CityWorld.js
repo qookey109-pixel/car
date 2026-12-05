@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import {addDrivableBridge} from './DrivableBridge.js';
 import {createCityIdentityTextures} from './CityIdentityMaterials.js';
 
 function rng(seed=7331){let s=seed>>>0;return()=>((s=(s*1664525+1013904223)>>>0)/4294967296)}
@@ -169,7 +170,12 @@ export class CityWorld{
 
   _bounds(){
     const walls=[[0,3,-215,430,6,2],[0,3,215,430,6,2],[-215,3,0,2,6,430],[215,3,0,2,6,430]];
-    for(const [x,y,z,sx,sy,sz] of walls){const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(sx/2,sy/2,sz/2)),position:new CANNON.Vec3(x,y,z)});this.physics.addBody(body);this.staticBodies.push(body)}
+    for(const [x,y,z,sx,sy,sz] of walls){const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(sx/2,sy/2,sz/2)),position:new CANNON.Vec3(x,y,z)});this.physics.addBody(body);this.staticBodies.push(body);if(z===-215)this.northBoundary=body}
+  }
+
+  setBridgeCircuit(active){
+    if(active&&!this.setBridgeCircuitActive)this.setBridgeCircuitActive=addDrivableBridge(this);
+    this.setBridgeCircuitActive?.(active);
   }
 
   setShadowQuality(enabled,size=1024){this.sun.castShadow=enabled;this.sun.shadow.mapSize.set(size,size);this.sun.shadow.map?.dispose?.()}

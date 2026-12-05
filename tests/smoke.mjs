@@ -18,7 +18,10 @@ for(const file of jsFiles){const r=spawnSync(process.execPath,['--check',file],{
 const input=fs.readFileSync('src/core/Input.js','utf8');
 for(const token of ['cameraX','cameraY','pointerdown','navigator.getGamepads'])if(!input.includes(token))throw new Error(`Input contract missing ${token}`);
 const game=fs.readFileSync('src/core/Game.js','utf8');
-for(const token of ['Raycaster','EffectComposer','UnrealBloomPass','this.physics.step','this.challenges.update','this.quality.tick'])if(!game.includes(token))throw new Error(`Game loop contract missing ${token}`);
+for(const token of ['Raycaster','_ensureRacePostFX','this.physics.step','this.challenges.update','this.quality.tick'])if(!game.includes(token))throw new Error(`Game loop contract missing ${token}`);
+const post=fs.readFileSync('src/rendering/RacePostFX.js','utf8');
+for(const token of ['EffectComposer','UnrealBloomPass','composer.addPass(bloomPass)'])if(!post.includes(token))throw new Error(`Deferred postprocessing contract missing ${token}`);
+if(!game.includes("import('../rendering/RacePostFX.js')")||!game.includes('this.quality.bloomPass=this.bloomPass'))throw new Error('Deferred bloom must remain wired to the game quality settings');
 const challenge=fs.readFileSync('src/gameplay/ChallengeSystem.js','utf8');
 for(const id of ["id:'sprint'","id:'drift'","id:'speed'"])if(!challenge.includes(id))throw new Error(`Challenge contract missing ${id}`);
 if(challenge.includes('dtForMission'))throw new Error('Legacy fixed drift mission timestep must not return');

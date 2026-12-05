@@ -119,7 +119,7 @@ export class VehicleController{
     this._syncVisuals();
   }
 
-  setInput(next){Object.assign(this.input,next)}
+  setInput(next){Object.assign(this.input,next);this.input.brakeOnly=Boolean(next.brakeOnly)}
   resetDriveParams(){Object.assign(this.driveParams,DRIVE_DEFAULTS);}
   ensureSkids(){return this.skidLoading??=import('./SkidMarks.js').then(({SkidMarks})=>this.skidMarks=new SkidMarks(this.scene)).catch(()=>{this.skidLoading=null;return null;});}
 

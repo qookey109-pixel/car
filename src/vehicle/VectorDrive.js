@@ -14,10 +14,12 @@ export function driveStep(s,input,p,dt=1/60){
   }
   const speed0=Math.hypot(s.vx,s.vz),sin=Math.sin(s.yaw),cos=Math.cos(s.yaw);
   let f=-s.vx*sin-s.vz*cos,r=s.vx*cos-s.vz*sin;
-  const throttle=clamp(input.throttle||0,-1,1),drift=!!input.handbrake;
+  const throttle=input.brakeOnly?-1:clamp(input.throttle||0,-1,1),drift=!!input.handbrake;
   const nitro=!!input.nitro&&throttle>0&&f>6;
   const cap=p.maxSpeed*(nitro?1.15:1);
-  if(throttle>0){
+  if(input.brakeOnly){
+    f=Math.sign(f)*Math.max(0,Math.abs(f)-p.brake*dt);
+  }else if(throttle>0){
     if(f<-.05)f=Math.min(0,f+p.brake*dt*throttle);
     else if(f<cap){const compensation=Math.max(0,f)*(1/p.drag-1)/dt;f=Math.min(cap/p.drag,f+(p.acceleration*(nitro?1.35:1)+compensation)*dt*throttle);}
   }else if(throttle<0){

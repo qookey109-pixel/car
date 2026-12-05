@@ -27,6 +27,7 @@ jobs:
           npm test
           node tests/vector-drive-smoke.mjs
           node tests/adaptive-quality-smoke.mjs
+          node tests/studio-brake-smoke.mjs
           node tests/studio-handling-smoke.mjs
           node tests/studio-performance-smoke.mjs
           npm run build
@@ -50,4 +51,14 @@ jobs:
           name: car-pilot-${{ matrix.browser }}
           path: test-results/
           if-no-files-found: ignore
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: success() && matrix.browser == 'chromium'
+        with:
+          name: car-pilot-tested-build
+          path: |
+            dist/
+            test-results/asset-size.json
+          if-no-files-found: error
           retention-days: 14

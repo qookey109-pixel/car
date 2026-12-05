@@ -1,0 +1,53 @@
+name: Car Design Pilot validation
+on:
+  push:
+    branches: [pilot/multi-designer-20261205]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+      BASE_URL: http://127.0.0.1:4173/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Logic and production budget
+        run: |
+          npm test
+          node tests/vector-drive-smoke.mjs
+          node tests/adaptive-quality-smoke.mjs
+          node tests/studio-handling-smoke.mjs
+          node tests/studio-performance-smoke.mjs
+          npm run build
+          node tests/asset-size-smoke.mjs
+          node -e "const b=require('./test-results/asset-size.json'); if(b.totalBytes>1000000) process.exit(1)"
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Start preview and validate playable game
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/car-pilot.log 2>&1 &
+          for n in {1..40}; do
+            curl -fsS "$BASE_URL" -o /dev/null && break
+            sleep 1
+          done
+          curl -fsS "$BASE_URL" -o /dev/null
+          npm run test:browser
+          node tests/vector-runtime-smoke.mjs
+          if [ "$BROWSER" = chromium ]; then node tests/studio-hud-smoke.mjs; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: car-pilot-${{ matrix.browser }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14

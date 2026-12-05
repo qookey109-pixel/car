@@ -1,0 +1,150 @@
+name: Car Design Pilot Immutable Preview Publish
+on:
+  push:
+    branches: [preview/design-pilot-df1c9dc]
+    paths: [.github/workflows/car-design-pilot-publish.yml]
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+  pages: write
+  id-token: write
+concurrency:
+  group: car-fixed-preview-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: v080-preview
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Require exact acceptance and previous deployment lineage
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo};
+            const ids=[47466392387];
+            let accepted=false;
+            for(let i=0;i<40;i++){
+              const runs=await Promise.all(ids.map(run_id=>github.rest.actions.getWorkflowRun({...repo,run_id})));
+              const values=runs.map(r=>r.data);
+              for(const r of values){
+                if(r.head_sha!=='df1c9dc0a954c06024e30b29ecf4a6bf34d4163f')throw new Error('Exact head mismatch '+r.id);
+                if(r.status==='completed'&&r.conclusion!=='success')throw new Error('Candidate gate failed '+r.id+' '+r.conclusion);
+              }
+              if(values.every(r=>r.status==='completed'&&r.conclusion==='success')){accepted=true;break}
+              await new Promise(resolve=>setTimeout(resolve,15000));
+            }
+            if(!accepted)throw new Error('Candidate acceptance incomplete; no deployment');
+            const {data:jobs}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id:47466392387,per_page:100});
+            for(const engine of ['chromium','webkit']){
+              const job=jobs.jobs.find(j=>j.name==='validate ('+engine+')');
+              if(!job||job.conclusion!=='success')throw new Error('Missing successful exact-head engine '+engine);
+            }
+            const {data:old}=await github.rest.actions.getWorkflowRun({...repo,run_id:46621371939});
+            if(old.head_sha!=='a2e9a3fed61fed04327edf9f111f922bbbbade2f'||old.conclusion!=='success')throw new Error('Prior deployment evidence mismatch');
+            const latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:deployments}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of deployments){
+                const {data:statuses}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                const good=statuses.find(s=>s.state==='success');
+                if(good){latest.push({id:d.id,sha:d.sha,at:good.created_at,environment});break}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            console.log(JSON.stringify(latest));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='a2e9a3fed61fed04327edf9f111f922bbbbade2f'))throw new Error('Unknown current deployment lineage; no deployment');
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-v0101-preservation-evidence
+          run-id: 46621371939
+          github-token: ${{ github.token }}
+          path: previous-evidence
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-pilot-tested-build
+          run-id: 47466392387
+          github-token: ${{ github.token }}
+          path: accepted-build
+      - name: Package and hash exact site
+        run: python scripts/package-design-pilot.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: car-design-pilot-df1c9dc
+          path: candidate-package/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve every prior byte and append candidate only
+        run: python scripts/publish-design-pilot.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: car-pilot-preservation-evidence
+          path: |
+            preservation.json
+            preserved-site/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Recheck deployment lineage immediately before publish
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo};
+            const latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:deployments}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of deployments){
+                const {data:statuses}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                const good=statuses.find(s=>s.state==='success');
+                if(good){latest.push({sha:d.sha,at:good.created_at});break}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='a2e9a3fed61fed04327edf9f111f922bbbbade2f'))throw new Error('Pages lineage changed; publication blocked');
+      - name: Deploy immutable candidate
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify all published file hashes
+        run: python scripts/publish-design-pilot.py --verify
+  live:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+      BASE_URL: https://qookey109-pixel.github.io/car/design-pilot-df1c9dc/
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: df1c9dc0a954c06024e30b29ecf4a6bf34d4163f
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check exact live marker
+        run: test "$(curl -fsS "${BASE_URL}PREVIEW_SHA.txt")" = "df1c9dc0a954c06024e30b29ecf4a6bf34d4163f"
+      - run: npm install
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run test:browser
+      - run: node tests/glb-assets-smoke.mjs
+      - run: node tests/performance-monitor-smoke.mjs
+      - run: node tests/vector-runtime-smoke.mjs
+      - run: node tests/control-direction-smoke.mjs
+      - run: node tests/camera-feel-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: car-pilot-live-${{ matrix.browser }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14

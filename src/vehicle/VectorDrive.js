@@ -6,7 +6,12 @@ export function driveStep(s,input,p,dt=1/60){
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const target=clamp(input.steer||0,-1,1);
   const delta=dt/Math.max(.001,target===0?p.steerReturn:p.steerRise);
-  const steer=s.steer+clamp(target-s.steer,-delta,delta);
+  let steer=s.steer+clamp(target-s.steer,-delta,delta);
+  // Countersteer in grip driving: unwind on the return rate, then build opposite lock.
+  if(!input.handbrake&&target*s.steer<0){
+    const returnTime=Math.max(.001,p.steerReturn),toCenter=Math.abs(s.steer)*returnTime;
+    steer=dt<=toCenter?s.steer*(1-dt/toCenter):Math.sign(target)*Math.min(Math.abs(target),(dt-toCenter)/Math.max(.001,p.steerRise));
+  }
   const speed0=Math.hypot(s.vx,s.vz),sin=Math.sin(s.yaw),cos=Math.cos(s.yaw);
   let f=-s.vx*sin-s.vz*cos,r=s.vx*cos-s.vz*sin;
   const throttle=clamp(input.throttle||0,-1,1),drift=!!input.handbrake;

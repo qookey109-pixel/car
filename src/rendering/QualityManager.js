@@ -56,17 +56,20 @@ export class QualityManager{
     this.samples.length=0;this.sampleTime=0;
     this.slowWindows=(fps<29||slow>.35)?this.slowWindows+1:0;
     this.fastWindows=(fps>55&&slow<.03)?this.fastWindows+1:0;
+    const before=this.effective,scale=this.adaptiveScale;
     if(this.slowWindows>=2&&now-this.lastDecision>=3500){
       if(this.effective==='high')this.effective='medium';
       else if(this.effective==='medium')this.effective='low';
       else this.adaptiveScale=Math.max(.55,Math.round((this.adaptiveScale-.15)*100)/100);
-      this.lastDecision=now;this.slowWindows=0;this.fastWindows=0;this._sync();
+      this.lastDecision=now;this.slowWindows=0;this.fastWindows=0;
     }else if(this.fastWindows>=5&&now-this.lastDecision>=10000){
       if(this.adaptiveScale<1)this.adaptiveScale=Math.min(1,Math.round((this.adaptiveScale+.15)*100)/100);
       else if(this.effective==='low')this.effective='medium';
       else if(this.effective==='medium')this.effective='high';
-      this.lastDecision=now;this.fastWindows=0;this.slowWindows=0;this._sync();
+      this.lastDecision=now;this.fastWindows=0;this.slowWindows=0;
     }
+    // At the adaptive bounds there is nothing to sync; onChange triggers a renderer/composer resize.
+    if(this.effective!==before||this.adaptiveScale!==scale)this._sync();
   }
   snapshot(){return {requested:this.requested,effective:this.effective,adaptiveScale:this.adaptiveScale,pixelRatio:this.renderer.getPixelRatio(),softwareRenderer:this.softwareRenderer}}
 }

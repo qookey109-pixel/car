@@ -14,7 +14,10 @@ export class Input{
     });
   }
   sample(){
-    let throttle=(this.keys.has('KeyW')||this.keys.has('ArrowUp')||this.touch.gas?1:0)-(this.keys.has('KeyS')||this.keys.has('ArrowDown')||this.touch.brake?1:0);
+    const gasPressed=this.keys.has('KeyW')||this.keys.has('ArrowUp')||this.touch.gas;
+    const brakePressed=this.keys.has('KeyS')||this.keys.has('ArrowDown')||this.touch.brake;
+    // Pedal overlap requests a service brake, never reverse.
+    let throttle=brakePressed?-1:gasPressed?1:0,brakeOnly=Boolean(gasPressed&&brakePressed);
     // RaycastVehicle's positive steering angle turns the car toward world-left from the
     // default -Z heading, so logical LEFT inputs must map to +1 and RIGHT inputs to -1.
     const keySteer=(this.keys.has('KeyA')||this.keys.has('ArrowLeft')?1:0)-(this.keys.has('KeyD')||this.keys.has('ArrowRight')?1:0);
@@ -31,10 +34,10 @@ export class Input{
       cameraX=clamp(dz(p.axes[2]||0),-1,1);cameraY=clamp(dz(p.axes[3]||0),-1,1);
       const gas=Math.max(p.buttons[7]?.value||0,p.buttons[0]?.pressed ? .7 : 0);
       const brake=Math.max(p.buttons[6]?.value||0,p.buttons[1]?.pressed ? .7 : 0);
-      if(gas>.05||brake>.05)throttle=gas-brake;
+      if(gas>.05||brake>.05){throttle=gas-brake;brakeOnly=false;}
       handbrake=handbrake||Boolean(p.buttons[2]?.pressed||p.buttons[4]?.pressed);nitro=nitro||Boolean(p.buttons[5]?.pressed||p.buttons[3]?.pressed)
     }
     this.camera.x=cameraX;this.camera.y=cameraY;
-    return{throttle:clamp(throttle,-1,1),steer:clamp(steer,-1,1),handbrake,nitro,cameraX,cameraY}
+    return{throttle:clamp(throttle,-1,1),steer:clamp(steer,-1,1),brakeOnly,handbrake,nitro,cameraX,cameraY}
   }
 }

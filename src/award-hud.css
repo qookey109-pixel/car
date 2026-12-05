@@ -85,7 +85,7 @@
   .hud-top-left{
     top:max(8px,env(safe-area-inset-top));
     left:max(8px,env(safe-area-inset-left));
-    width:286px;
+    width:min(250px,calc(35vw - max(8px,env(safe-area-inset-left))));
     padding:9px 11px;
     border-radius:13px;
   }
@@ -101,7 +101,22 @@
     padding:8px 10px;
     border-radius:13px;
   }
-  .speed-panel #speed{font-size:34px}
+  .hud .speed-panel{
+    display:grid;
+    grid-template-columns:auto 1fr;
+    align-items:end;
+    gap:3px 7px;
+    background:rgba(5,12,20,.87);
+    border-color:rgba(121,242,255,.22);
+    backdrop-filter:none;
+    box-shadow:none;
+  }
+  .speed-panel>div:first-child{grid-column:2;grid-row:1}
+  .speed-panel #speed{font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+  .speed-panel small{font-size:10px;color:#d1e3ec;opacity:1}
+  .speed-panel #gear{grid-column:1;grid-row:1;margin:0 0 2px;font-size:12px}
+  .speed-panel .nitro-wrap{grid-column:1/-1;margin-top:1px}
+  .speed-panel .nitro-track{width:100%}
   .score-panel{
     bottom:max(8px,env(safe-area-inset-bottom));
     left:max(8px,env(safe-area-inset-left));

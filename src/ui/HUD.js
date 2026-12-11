@@ -13,7 +13,7 @@ export class HUD{
   _bind(){
     const on=(id,event,fn)=>$(id)?.addEventListener(event,fn);
     on('startGame','click',()=>this.emit('start'));on('startBridge','click',()=>this.emit('startBridge',Number($('bridgeLaps')?.value||1)));on('touchPause','click',()=>this.emit('pause'));on('resumeGame','click',()=>this.emit('resume'));on('restartGame','click',()=>this.emit('restart'));on('playAgain','click',()=>this.emit('restart'));
-    on('backToMenu','click',()=>this.emit('menu'));on('completeMenu','click',()=>this.emit('menu'));
+    on('cancelLoading','click',()=>this.emit('menu'));on('backToMenu','click',()=>this.emit('menu'));on('completeMenu','click',()=>this.emit('menu'));
     on('openSettings','click',()=>this.openSettings());on('pauseSettings','click',()=>this.openSettings(true));on('closeSettings','click',()=>{this.closeSettings();this.emit('settings',this.readSettings())});
     on('openControls','click',()=>this.showOnly('controls'));on('closeControls','click',()=>this.showOnly('boot'));
     this.el.resolution?.addEventListener('input',()=>this.el.resolutionValue.textContent=`${this.el.resolution.value}%`);

@@ -18,7 +18,7 @@ const damp=(a,b,lambda,dt)=>THREE.MathUtils.lerp(a,b,1-Math.exp(-lambda*dt));
 export class Game{
   constructor(container,assets=null){
     this.assets=assets;
-    this.container=container;this.state='menu';this.clock=new THREE.Clock();this.accumulator=0;this.fixedDt=FIXED_DT;this.frame=0;this.cameraYaw=0;this.cameraPitch=.13;this.cameraSteer=0;this.cameraRoll=0;this.cameraImpulse=0;this.lastCollisionAt=0;this.flipTimer=0;this.recoveryCooldown=0;
+    this.container=container;this.state='menu';this.startGeneration=0;this.clock=new THREE.Clock();this.accumulator=0;this.fixedDt=FIXED_DT;this.frame=0;this.cameraYaw=0;this.cameraPitch=.13;this.cameraSteer=0;this.cameraRoll=0;this.cameraImpulse=0;this.lastCollisionAt=0;this.flipTimer=0;this.recoveryCooldown=0;
     this.tuningActive=new URLSearchParams(location.search).has('tune');this.records=this._readRecords();
     this._renderer();this._physics();this._world();this._systems();this._events();this._restoreSettings();this.hud.setRecords(this.records,this.challenges.routes);this._resize();
     this.performanceMonitor=new PerformanceMonitor(this);
@@ -58,7 +58,7 @@ export class Game{
     this.hud.on('start',()=>this.start(0)).on('startBridge',n=>this.start(n)).on('pause',()=>this.pause()).on('resume',()=>this.resume()).on('restart',()=>this.restart()).on('menu',()=>this.menu()).on('settingsPreview',s=>this.applySettings(s)).on('settings',s=>{this.applySettings(s);localStorage.setItem('neon-racer-settings',JSON.stringify(s))});
     addEventListener('resize',()=>this._resize());
     addEventListener('keydown',e=>{
-      if(e.code==='Escape'){e.preventDefault();if(this.state==='running')this.pause();else if(this.state==='paused')this.resume()}
+      if(e.code==='Escape'){e.preventDefault();if(this.state==='loading')this.menu();else if(this.state==='running')this.pause();else if(this.state==='paused')this.resume()}
       if(e.code==='KeyR'&&this.state==='running')this.resetVehicle();
       if(e.code==='F3')this.toggleDebug();
       if(e.code==='KeyT'&&!e.repeat&&this.state==='running'){this.tuningActive=true;import('./DriveTuning.js').then(m=>m.openDriveTuning(this));}
@@ -82,13 +82,21 @@ export class Game{
   }
 
   async start(laps=0){
-    this.bridgeLaps=laps?bridgeLapCount(laps):0;
+    const generation=++this.startGeneration;
+    const selectedLaps=laps?bridgeLapCount(laps):0;
+    this.state='loading';
+    this.input.clear();
+    this.hud.hideGame();
     this.hud.showLoading('點火中…','啟動程序化引擎聲、物理與城市挑戰');
     await Promise.all([
       this.audio.init().catch(e=>console.warn('Audio init unavailable',e)),
       this._ensureRacePostFX()
     ]);
+    // Optional audio and bloom are shared; late completion must not start a cancelled run.
+    if(generation!==this.startGeneration||this.state!=='loading')return false;
+    this.bridgeLaps=selectedLaps;
     this.restart();
+    return true;
   }
 
   restart(){
@@ -97,7 +105,7 @@ export class Game{
   }
   pause(){if(this.state!=='running')return;this.challenges.pause();this.input.clear();this.state='paused';this.vehicle.setInput({throttle:0,steer:0,handbrake:true,nitro:false});this.hud.showPause()}
   resume(){if(this.state!=='paused')return;this.challenges.resume();this.state='running';this.clock.getDelta();this.hud.hidePause();this.hud.showGame()}
-  menu(){this.state='menu';this.vehicle.setInput({throttle:0,steer:0,handbrake:true,nitro:false});this.ghostReplay?.hide();this.city.setBridgeCircuit(false);this.awardPresentation?.hide();this.firstRunDirector?.hide();this.hud.hideGame();this.hud.showOnly('boot')}
+  menu(){++this.startGeneration;this.state='menu';this.input.clear();this.vehicle.setInput({throttle:0,steer:0,handbrake:true,nitro:false});this.ghostReplay?.hide();this.city.setBridgeCircuit(false);this.awardPresentation?.hide();this.firstRunDirector?.hide();this.hud.hideGame();this.hud.showOnly('boot')}
   _complete(summary){
     this.state='complete';this.vehicle.setInput({throttle:0,steer:0,handbrake:false,nitro:false});
     if(this.tuningActive){
@@ -190,14 +198,14 @@ export class Game{
   }
 
   _ambient(dt){
-    if(this.state==='menu'){const t=performance.now()*.00016;this.camera.position.set(Math.sin(t)*45,25,Math.cos(t)*45+10);this.camera.lookAt(0,4,0)}
+    if(this.state==='menu'||this.state==='loading'){const t=performance.now()*.00016;this.camera.position.set(Math.sin(t)*45,25,Math.cos(t)*45+10);this.camera.lookAt(0,4,0)}
     this.ambientTraffic?.update(dt*.45);this.audio.update(0,0,false);
   }
 
   _resetCamera(){this._lastSafeCamera=null;this._lookTarget=null;this._cameraSnap=true;this.cameraImpulse=0;this.cameraRoll=0;}
 
   _camera(dt){
-    if(this.state==='menu')return;
+    if(this.state==='menu'||this.state==='loading')return;
     const carPos=new THREE.Vector3(this.vehicle.position.x,this.vehicle.position.y,this.vehicle.position.z);
     const carQ=new THREE.Quaternion(this.vehicle.quaternion.x,this.vehicle.quaternion.y,this.vehicle.quaternion.z,this.vehicle.quaternion.w);
     const forward=new THREE.Vector3(0,0,-1).applyQuaternion(carQ).normalize();const right=new THREE.Vector3(1,0,0).applyQuaternion(carQ).normalize();

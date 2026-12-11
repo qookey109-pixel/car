@@ -1,0 +1,52 @@
+name: Sanlu recovery — loading lifecycle validation
+on:
+  push:
+    branches: [feature/sanlu-rebuild-loading-lifecycle]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+      BASE_URL: http://127.0.0.1:4173/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Logic and production budget
+        run: |
+          npm test
+          node tests/start-lifecycle.mjs
+          node tests/bridge-laps.mjs
+          node tests/vector-drive-smoke.mjs
+          npm run build
+          node tests/asset-size-smoke.mjs
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Browser startup, cancellation and existing bridge
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/car-sanlu.log 2>&1 &
+          for n in {1..40}; do
+            curl -fsS "$BASE_URL" -o /dev/null && break
+            sleep 1
+          done
+          curl -fsS "$BASE_URL" -o /dev/null
+          node tests/browser-loading-lifecycle.mjs
+          npm run test:browser
+          node tests/browser-bridge-driven-lap.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sanlu-loading-${{ matrix.browser }}
+          path: |
+            test-results/
+            artifacts/bridge/
+          if-no-files-found: ignore
+          retention-days: 14

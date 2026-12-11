@@ -1,0 +1,7 @@
+# Sanlu recovery: loading lifecycle foundation
+Status: isolated candidate; no deployment. Source baseline: 33e3ee167756a172a348b9dd4ade458c80081d41. The archived December 8 standalone is not the missing latest city candidate.
+Acceptance: from the garage, start, cancel while initialization is pending, return to the garage, then enter a different route; a late completion must never start the cancelled run or reset the new run. Escape and the visible return button must both work. Existing bridge mode and records remain unchanged.
+Before fix: extracted actual baseline start/menu methods run with controlled deferred initialization and mocked dependencies; observed running with one restart after returning to menu (expected menu and zero restarts). This is not a reproduction of the five missing street-resource errors.
+Change: monotonically increasing start generation and explicit loading state, check after asynchronous initialization; invalidate on menu; add accessible return button and Escape. Shared optional bloom/audio initialization may finish and be reused; no claim of aborting underlying network requests.
+Verification: node tests/start-lifecycle.mjs and browser loading lifecycle regression on Chromium/WebKit; inherited static/build/bridge browser tests. See exact branch CI results, do not assume pass. Physical Safari/mobile unverified. No new street geometry or district network is implemented in this step.
+Issue #23 tracks recovery of latest source and future two-loop street-map acceptance.

@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {sideMatches} from './sanlu-archive-integrity.mjs';
+const block={row:['house',null,null,[[[[0,0],[3,0],[3,4],[0,4],[0,0]]]]],origin:[-10,10]};
+const edge=(start,end,id='house:side')=>sideMatches([id,start,end],block);
+assert.ok(edge([-10,10],[-7,10]));
+assert.ok(edge([-7,10],[-10,10.01]));
+assert.equal(edge([-10,10],[-7,14]),false,'diagonal must not match');
+assert.equal(edge([-10,10],[-7,10.2]),false,'same name but different geometry');
+assert.equal(edge([-10,10],[-7,10],'other:side'),false);
+console.log('PASS Sanlu frontage endpoints, orientation, identity and diagonal rejection');

@@ -5,11 +5,14 @@ import {once} from 'node:events';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {extname,resolve,sep} from 'node:path';
+import {verifyCity} from './sanlu-archive-integrity.mjs';
 import {testBrowser} from './browser-engine.mjs';
 
 const source=process.argv[2];
 assert.ok(source,'Pass the unpacked car/ directory with its original garage and sanlu/ files');
 const root=resolve(source);
+const inventory=verifyCity(resolve(root,'sanlu'));
+console.log('Verified archived street files',inventory);
 const asset='/car/sanlu/assets/index-BHF3d6SG.js';
 const pin='eceedf35b3c54544f00e5775525cd19c64b9db64bcc44db57e1f1d76f6735784';
 const original=readFileSync(root+asset.slice(4),'utf8');
@@ -37,7 +40,7 @@ for(const [before,after] of [
 }
 const out='test-results/sanlu-'+(process.env.BROWSER==='webkit'?'webkit':'chromium');
 mkdirSync(out,{recursive:true});
-const report={pin, queueSHA256:createHash('sha256').update(queue).digest('hex'), cases:[]};
+const report={pin, inventory, queueSHA256:createHash('sha256').update(queue).digest('hex'), cases:[]};
 const types={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.glb':'model/gltf-binary'};
 const tile='/car/sanlu/building-tiles/0_-1.json.gz';
 let active;

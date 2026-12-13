@@ -1,5 +1,7 @@
 name: Sanlu recovery — loading lifecycle validation
 on:
+  pull_request:
+    branches: [feature/sanlu-rebuild-loading-lifecycle]
   push:
     branches: [feature/sanlu-rebuild-loading-lifecycle]
 permissions:

@@ -1,0 +1,8 @@
+/* Keep the garage link usable while the city and fallback fonts are loading. */
+#legacy-return {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 2px;
+}

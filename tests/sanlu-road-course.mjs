@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {buildClosedRoadLoop} from '../src/sanlu/ClosedRoadLoop.js';
+import {createRoadCourse,makeLapTracker,sampleVerificationPath} from '../src/sanlu/RoadCourse.js';
+const data=JSON.parse(readFileSync(new URL('../data/sanlu/sanchong-loop-osm.json',import.meta.url)));
+const c=createRoadCourse(buildClosedRoadLoop(data)),path=sampleVerificationPath(c),lap=makeLapTracker(c);
+assert.ok(c.segments.every(s=>s.widthMeters===null&&s.elevationMeters===null));
+assert.ok(path.every(p=>c.clearance(p)>=.7),'verification path leaves road');
+for(const p of path)lap.update(p);
+assert.equal(lap.result.complete,true,JSON.stringify(lap.result));
+const skipped=makeLapTracker(c);skipped.update(c.points[2]);assert.equal(skipped.result.invalid,true);assert.equal(skipped.result.complete,false);
+const outside=makeLapTracker(c),a=c.points[0];
+for(let i=1;i<=12;i++)outside.update({x:a.x+i,z:a.z});
+assert.equal(outside.result.invalid,true);
+const reverse=makeLapTracker(c);for(const p of [...path].reverse())reverse.update(p);
+assert.equal(reverse.result.complete,false);
+console.log('PASS estimated road footprints, ordered lap, reverse, skipped and off-road rejection');

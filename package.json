@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node tests/smoke.mjs && node tests/sanlu-tile-queue.mjs && node tests/sanlu-edge-match.mjs",
+    "test": "node tests/smoke.mjs && node tests/sanlu-tile-queue.mjs && node tests/sanlu-edge-match.mjs && node tests/sanlu-sanchong-road.mjs",
     "test:sanlu-archive": "node tests/browser-sanlu-archive.mjs",
     "test:browser": "node tests/browser-smoke.mjs",
     "capture:submission": "node tests/submission-capture.mjs"

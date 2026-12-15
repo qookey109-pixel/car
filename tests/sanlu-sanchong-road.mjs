@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {buildClosedRoadLoop} from '../src/sanlu/ClosedRoadLoop.js';
+const data=JSON.parse(readFileSync(new URL('../data/sanlu/sanchong-loop-osm.json',import.meta.url),'utf8'));
+const loop=buildClosedRoadLoop(data);
+assert.equal(loop.points.length,8);assert.equal(loop.segments.length,7);
+assert.deepEqual(loop.points[0],loop.points.at(-1));
+assert.equal(loop.points[0].id,'1223756566');
+assert.ok(Math.abs(loop.totalMeters-324.41)<0.1,loop.totalMeters);
+assert.ok(loop.segments.every(s=>s.widthMeters===null&&s.elevationMeters===null));
+assert.deepEqual([...new Set(loop.segments.map(s=>s.wayId))],['105689050','485457002','215471194','493393915']);
+const reverse=structuredClone(data);reverse.ways=reverse.ways.reverse();reverse.ways.forEach(w=>w.nodes.reverse());
+assert.ok(Math.abs(buildClosedRoadLoop(reverse).totalMeters-loop.totalMeters)<1e-8);
+const wrong=structuredClone(data);wrong.ways[1].nodes[1]='nearby';wrong.nodes.nearby=wrong.nodes['4782286472'];
+assert.throws(()=>buildClosedRoadLoop(wrong),/Disconnected/);
+const open=structuredClone(data);open.ways.pop();assert.throws(()=>buildClosedRoadLoop(open),/Open road loop/);
+const missing=structuredClone(data);delete missing.nodes['1217102450'];assert.throws(()=>buildClosedRoadLoop(missing),/Invalid node/);
+console.log('PASS Sanchong road source: 7 segments, closed topology, '+loop.totalMeters.toFixed(2)+' m, reverse order and rejection checks');

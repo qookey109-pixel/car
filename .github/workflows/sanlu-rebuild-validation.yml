@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [feature/sanlu-rebuild-loading-lifecycle]
   push:
-    branches: [feature/sanlu-rebuild-loading-lifecycle]
+    branches: [feature/sanlu-rebuild-loading-lifecycle, feature/sanlu-sanchong-road-source-20261215]
 permissions:
   contents: read
 jobs:

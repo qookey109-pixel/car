@@ -1,0 +1,67 @@
+name: Sanlu Aleph one-shot OSM capture and visual pilot
+on:
+  push:
+    branches: [feature/sanlu-sanchong-road-source-20261215]
+    paths: ['.github/workflows/sanlu-aleph-pilot.yml']
+permissions:
+  contents: read
+concurrency:
+  group: sanlu-aleph-pilot
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate adapters before capture
+        run: |
+          python tests/test_aleph_osm_import.py
+          python tests/test_aleph_scene.py
+      - name: Install reviewed Aleph revision
+        run: |
+          python -m venv "$RUNNER_TEMP/aleph-venv"
+          "$RUNNER_TEMP/aleph-venv/bin/pip" install "git+https://github.com/Belluxx/Aleph.git@1b307cdb7c470a7715da497ba406355dfe7d3163"
+          "$RUNNER_TEMP/aleph-venv/bin/alephgeo" capture create --help
+      - name: Capture only OSM for the verified Sanchong loop
+        run: |
+          mkdir -p test-results/aleph
+          /usr/bin/time -v -o test-results/aleph/capture-timing.txt timeout 600 "$RUNNER_TEMP/aleph-venv/bin/alephgeo" capture create --bbox 25.0712 121.4852 25.0733 121.4877 --sources osm --yes --json --cache-dir "$RUNNER_TEMP/aleph-cache" -o "$RUNNER_TEMP/captures" | tee test-results/aleph/capture.json
+          mapfile -t captures < <(find "$RUNNER_TEMP/captures" -mindepth 1 -maxdepth 1 -type d -name 'aleph-*')
+          test "${#captures[@]}" -eq 1
+          cp "${captures[0]}/manifest.json" test-results/aleph/manifest.json
+          cp "${captures[0]}/map.osm" test-results/aleph/map.osm
+          python tools/import_aleph_osm.py "${captures[0]}" test-results/aleph/imported.json
+          python tools/build_aleph_scene.py test-results/aleph/imported.json data/sanlu/sanchong-loop-osm.json data/sanlu/generated-scene.json | tee test-results/aleph/scene-stats.json
+          cp data/sanlu/generated-scene.json test-results/aleph/
+          sha256sum test-results/aleph/map.osm test-results/aleph/generated-scene.json
+      - name: Build isolated scene from the actual capture
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --config vite.sanlu.config.js
+      - name: Verify full lap with imported buildings (Chromium and WebKit)
+        run: |
+          npx playwright install --with-deps chromium webkit
+          npx vite preview --config vite.sanlu.config.js --host 127.0.0.1 --port 4174 --strictPort >/tmp/car-aleph.log 2>&1 &
+          for n in {1..40}; do curl -fsS http://127.0.0.1:4174/sanlu-lab/ -o /dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4174/sanlu-lab/ -o /dev/null
+          for browser in chromium webkit; do
+            BROWSER="$browser" EXPECT_ALEPH=1 node tests/browser-sanlu-road.mjs
+            mv test-results/sanlu-road "test-results/aleph/$browser"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sanlu-aleph-pilot-evidence
+          path: test-results/aleph/
+          if-no-files-found: ignore
+          retention-days: 3

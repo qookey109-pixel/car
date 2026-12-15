@@ -7,11 +7,16 @@ import {addFlatRoadWorld} from './FlatRoadWorld.js';
 import {VehicleController} from '../vehicle/VehicleController.js';
 import {Input} from '../core/Input.js';
 import {FIXED_DT} from '../vehicle/VectorDrive.js';
+import {addImportedBuildings} from './ImportedBuildings.js';
+const captures=import.meta.glob('../../data/sanlu/generated-scene.json',{eager:true,import:'default'});
+const imported=Object.values(captures)[0]??null;
 
 const course=createRoadCourse(buildClosedRoadLoop(data));
 const scene=new THREE.Scene(),physics=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0)});
 physics.broadphase=new CANNON.SAPBroadphase(physics);physics.defaultContactMaterial.friction=.28;
 const level=addFlatRoadWorld(scene,physics,course);
+const visual=imported?addImportedBuildings(scene,imported):{count:0};
+if(imported)document.querySelector('#info h1').textContent='三重｜OSM 建築輪廓試駕';
 const car=new VehicleController(scene,physics),input=new Input();
 const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.08,250);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'low-power'});
@@ -55,5 +60,5 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 // Explicit test-only API, never exposed by the normal garage build.
-if(new URLSearchParams(location.search).has('qa'))window.__SANLU_LAB__={course,car,level,physics,input,reset,step,render,get result(){return tracker.result;},freeze(){manual=true;input.clear();}};
+if(new URLSearchParams(location.search).has('qa'))window.__SANLU_LAB__={course,car,level,physics,input,visual,reset,step,render,get result(){return tracker.result;},freeze(){manual=true;input.clear();}};
 requestAnimationFrame(frame);

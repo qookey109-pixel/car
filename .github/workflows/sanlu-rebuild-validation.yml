@@ -27,6 +27,7 @@ jobs:
         run: |
           npm test
           python3 tests/test_aleph_osm_import.py
+          python3 tests/test_aleph_scene.py
           node tests/start-lifecycle.mjs
           node tests/bridge-laps.mjs
           node tests/vector-drive-smoke.mjs

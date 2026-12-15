@@ -8,6 +8,11 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:4174/sanlu-lab/?qa=1');
   await page.waitForFunction(()=>window.__SANLU_LAB__?.car);
+  if(process.env.EXPECT_ALEPH==='1'){
+    const imported=await page.evaluate(()=>window.__SANLU_LAB__.visual);
+    assert.ok(imported.count>0,'actual imported building layer must be mounted');
+    console.log('OSM visual layer '+JSON.stringify(imported));
+  }
   const before=await page.evaluate(()=>{const p=window.__SANLU_LAB__.car.position;return {x:p.x,z:p.z};});
   await page.keyboard.down('KeyW');
   await page.waitForFunction(a=>{const p=window.__SANLU_LAB__.car.position;return Math.hypot(p.x-a.x,p.z-a.z)>1.8;},before,{timeout:15000});

@@ -26,6 +26,7 @@ jobs:
       - name: Logic and production budget
         run: |
           npm test
+          python3 tests/test_aleph_osm_import.py
           node tests/start-lifecycle.mjs
           node tests/bridge-laps.mjs
           node tests/vector-drive-smoke.mjs

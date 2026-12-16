@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import {TIME_OF_DAY,normalizeTimeOfDay} from '../world/CityDaylight.js';
 
 // Continuous flat support avoids wheel-ray gaps at road joins. This is an
 // isolated level: off-road terrain shares the collision plane, and road
@@ -34,7 +35,17 @@ export function addFlatRoadWorld(scene,physics,course){
   const gate=new THREE.Mesh(new THREE.RingGeometry(2.6,2.82,32),new THREE.MeshBasicMaterial({color:0x8befb0,side:THREE.DoubleSide}));
   gate.rotation.x=-Math.PI/2;gate.position.set(start.x,.04,start.z);scene.add(gate);
   scene.background=new THREE.Color(0xb5d4e9);scene.fog=new THREE.Fog(0xb5d4e9,90,220);
-  scene.add(new THREE.HemisphereLight(0xd9efff,0x788475,2.0));
+  const hemi=new THREE.HemisphereLight(0xd9efff,0x788475,2.0);scene.add(hemi);
   const sun=new THREE.DirectionalLight(0xfff1d3,2);sun.position.set(-50,80,30);scene.add(sun);
-  return {ground,road};
+  function setTimeOfDay(value){
+    const mode=normalizeTimeOfDay(value),p=TIME_OF_DAY[mode],night=mode==='night';
+    scene.background.setHex(night?0x06111e:p.background);scene.fog.color.copy(scene.background);
+    hemi.color.setHex(night?0x9fd7f5:p.hemi);hemi.groundColor.setHex(night?0x102535:p.ground);
+    hemi.intensity=night?1.4:p.intensity[0];
+    sun.color.setHex(night?0xffc995:p.sun);sun.intensity=night?.85:p.intensity[2];
+    sun.position.set(...(night?[-90,140,60]:p.sunPosition));
+    roadMat.color.setHex(night?0x283744:p.road);
+    return mode;
+  }
+  return {ground,road,setTimeOfDay};
 }

@@ -8,6 +8,7 @@ import {VehicleController} from '../vehicle/VehicleController.js';
 import {Input} from '../core/Input.js';
 import {FIXED_DT} from '../vehicle/VectorDrive.js';
 import {addImportedBuildings} from './ImportedBuildings.js';
+import {normalizeTimeOfDay} from '../world/CityDaylight.js';
 const captures=import.meta.glob('../../data/sanlu/generated-scene.json',{eager:true,import:'default'});
 const imported=Object.values(captures)[0]??null;
 
@@ -16,8 +17,18 @@ const scene=new THREE.Scene(),physics=new CANNON.World({gravity:new CANNON.Vec3(
 physics.broadphase=new CANNON.SAPBroadphase(physics);physics.defaultContactMaterial.friction=.28;
 const level=addFlatRoadWorld(scene,physics,course);
 const visual=imported?addImportedBuildings(scene,imported):{count:0};
-if(imported)document.querySelector('#info h1').textContent='三重｜OSM 建築輪廓試駕';
+if(imported)document.querySelector('#info h1').textContent='三蘆標仔｜三重街景預覽';
 const car=new VehicleController(scene,physics),input=new Input();
+const timeSelect=document.querySelector('#timeOfDaySelect'),settingsKey='neon-racer-settings';
+let timeOfDay='morning';
+function readPreferences(){try{const value=JSON.parse(localStorage.getItem(settingsKey)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch{return {}}}
+function setTimeOfDay(value,save=false){
+  timeOfDay=level.setTimeOfDay(normalizeTimeOfDay(value));
+  timeSelect.value=timeOfDay;document.documentElement.dataset.timeOfDay=timeOfDay;
+  if(save){try{localStorage.setItem(settingsKey,JSON.stringify({...readPreferences(),timeOfDay}))}catch{}}
+}
+setTimeOfDay(readPreferences().timeOfDay);
+timeSelect.addEventListener('change',()=>{input.clear();setTimeOfDay(timeSelect.value,true);timeSelect.blur()});
 const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.08,250);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'low-power'});
 renderer.setPixelRatio(Math.min(1.25,devicePixelRatio));renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -60,5 +71,5 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 // Explicit test-only API, never exposed by the normal garage build.
-if(new URLSearchParams(location.search).has('qa'))window.__SANLU_LAB__={course,car,level,physics,input,visual,reset,step,render,get result(){return tracker.result;},freeze(){manual=true;input.clear();}};
+if(new URLSearchParams(location.search).has('qa'))window.__SANLU_LAB__={course,car,level,physics,input,visual,reset,step,render,get result(){return tracker.result;},get timeOfDay(){return timeOfDay},get skyColor(){return scene.background.getHex()},freeze(){manual=true;input.clear();}};
 requestAnimationFrame(frame);

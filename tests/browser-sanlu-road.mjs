@@ -8,6 +8,16 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:4174/sanlu-lab/?qa=1');
   await page.waitForFunction(()=>window.__SANLU_LAB__?.car);
+  const clock=()=>page.evaluate(()=>({mode:window.__SANLU_LAB__.timeOfDay,sky:window.__SANLU_LAB__.skyColor,bodies:window.__SANLU_LAB__.physics.bodies.length}));
+  const initial=await clock();assert.equal(initial.mode,'morning');
+  for(const [mode,sky] of [['evening',0xe6b397],['night',0x06111e],['morning',0xc5e1f4]]){
+    await page.selectOption('#timeOfDaySelect',mode);
+    assert.deepEqual(await clock(),{mode,sky,bodies:initial.bodies});
+  }
+  await page.selectOption('#timeOfDaySelect','night');
+  await page.reload();await page.waitForFunction(()=>window.__SANLU_LAB__?.car);
+  assert.equal((await clock()).mode,'night');
+  await page.selectOption('#timeOfDaySelect','morning');
   if(process.env.EXPECT_ALEPH==='1'){
     const imported=await page.evaluate(()=>window.__SANLU_LAB__.visual);
     assert.ok(imported.count>0,'actual imported building layer must be mounted');

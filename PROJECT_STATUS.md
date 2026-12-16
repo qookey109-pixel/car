@@ -1,4 +1,4 @@
-# 三蘆行 — Project Status
+# 三蘆標仔 — Project Status
 
 Snapshot date: 2026-12-16 Asia/Taipei. For subsequent work, re-read exact Git refs, workflow results and deployed markers; do not infer deployment from main.
 
@@ -20,4 +20,4 @@ Sanchong lab has verified 324.41 m loop, ordered seven checkpoints and two OSM b
 See [current branch guide](docs/BRANCH_AND_RELEASE_GUIDE.md) and [issue #23](https://github.com/qookey109-pixel/car/issues/23) for current handoff. Historical candidate notes are retained at [historical status](docs/HISTORICAL_RELEASE_STATUS.md), not as current status.
 
 ## Branding
-The accepted development name is 三蘆行. The current main title and submission brief use this name. Existing published URLs, repository slug, storage keys, route identities and historical releases are unchanged. This is a source change, not a Pages deployment.
+The accepted development name is 三蘆標仔. The current main title and submission brief use this name. Existing published URLs, repository slug, storage keys, route identities and historical releases are unchanged. This is a source change, not a Pages deployment.

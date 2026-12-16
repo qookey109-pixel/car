@@ -1,0 +1,162 @@
+name: Car daylight production publication
+on:
+  push:
+    branches: [release/car-daylight-20261216]
+    paths: [.github/workflows/car-daylight-release.yml]
+concurrency:
+  group: car-fixed-preview-publication
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+  pages: write
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: v080-preview
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact accepted source runs and prior deployment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:ds}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of ds){
+                const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                const s=ss.find(s=>s.state==='success');if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='1f1f7319de201d431889c9f7e6c0f9a4f71f3ce1'))throw Error('Published deployment changed; stop');
+            for(const [run_id,sha] of [[49745135203,'c3e79710336008602172f62619d9fc4f9399817d'],[49740055929,'bbc723397e97a2a4f345af51fd1ef6c4895243d0'],[49485819464,'1f1f7319de201d431889c9f7e6c0f9a4f71f3ce1'],[49482704612,'09e48d0fd33ea77ad384244776324bd4350a6c06']]){
+              const {data:r}=await github.rest.actions.getWorkflowRun({...repo,run_id});
+              if(r.head_sha!==sha||r.status!=='completed'||r.conclusion!=='success')throw Error('Acceptance gate failed '+run_id);
+            }
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-cross-bridge-tested-build
+          run-id: 49745135203
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: sanlu-preview-publication-evidence
+          run-id: 49485819464
+          github-token: ${{ github.token }}
+          path: previous
+      - uses: actions/download-artifact@v4
+        with:
+          name: sanlu-aleph-pilot-evidence
+          run-id: 49482704612
+          github-token: ${{ github.token }}
+          path: aleph-evidence
+      - uses: actions/checkout@v4
+        with:
+          ref: bbc723397e97a2a4f345af51fd1ef6c4895243d0
+          path: sanlu-source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Sanlu from exact accepted source and captured OSM
+        run: |
+          echo 'cf2e45ab2fa44af37e5651c60e9e2a256c2b35a6042a522382f4802f3eb497a6  aleph-evidence/map.osm' | sha256sum -c -
+          echo 'a90f067a0315a1ad59abcd82f88a566391737418ff5a5942a0cc3bf4aa37cc87  aleph-evidence/generated-scene.json' | sha256sum -c -
+          cp aleph-evidence/generated-scene.json sanlu-source/data/sanlu/generated-scene.json
+          npm ci --no-audit --no-fund
+          cd sanlu-source
+          npm ci --no-audit --no-fund
+          npm test
+          python3 tests/test_aleph_osm_import.py
+          python3 tests/test_aleph_scene.py
+          npx vite build --config vite.sanlu.config.js
+      - name: Retest real imported scene and daylight switches
+        run: |
+          npx playwright install --with-deps chromium webkit
+          cd sanlu-source
+          npx vite preview --config vite.sanlu.config.js --host 127.0.0.1 --port 4174 --strictPort >/tmp/car-sanlu-preview.log 2>&1 &
+          for n in {1..40}; do curl -fsS http://127.0.0.1:4174/sanlu-lab/ -o /dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4174/sanlu-lab/ -o /dev/null
+          for browser in chromium webkit; do
+            BROWSER="$browser" EXPECT_ALEPH=1 node tests/browser-sanlu-road.mjs
+            mv test-results/sanlu-road "test-results/sanlu-$browser"
+          done
+      - name: Preserve prior published files and assemble release
+        run: python3 scripts/publish-daylight-release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: car-daylight-release-rollback
+          path: |
+            rollback-site/
+            daylight-release-receipt.json
+            sanlu-source/test-results/
+          include-hidden-files: true
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Recheck prior deployment immediately before publish
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:ds}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of ds){
+                const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                const s=ss.find(s=>s.state==='success');if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='1f1f7319de201d431889c9f7e6c0f9a4f71f3ce1'))throw Error('Published deployment changed; stop');
+      - uses: actions/deploy-pages@v4
+        id: deploy
+      - name: Verify public bytes and both exact source markers
+        run: python3 scripts/publish-daylight-release.py --verify
+      - name: Public normal-entry and settings acceptance
+        run: |
+          for browser in chromium webkit; do
+            BROWSER="$browser" BASE_URL=https://qookey109-pixel.github.io/car/ node tests/daylight-smoke.mjs
+            mv test-results/daylight "test-results/live-daylight-$browser"
+            BROWSER="$browser" BASE_URL=https://qookey109-pixel.github.io/car/ node tests/browser-bridge-driven-lap.mjs
+          done
+          node --input-type=module <<'JS'
+          import {chromium,webkit} from 'playwright';
+          import assert from 'node:assert/strict';
+          for(const engine of [chromium,webkit]){
+            const browser=await engine.launch();
+            try{
+              const page=await browser.newPage({viewport:{width:1120,height:700}});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));
+              await page.goto('https://qookey109-pixel.github.io/car/sanlu-preview-bbc7233/');
+              await page.getByRole('link',{name:'開始試駕'}).click();
+              await page.waitForFunction(()=>document.querySelector('#status')?.textContent.includes('檢查點'));
+              assert.equal(await page.locator('#timeOfDaySelect').inputValue(),'morning');
+              await page.selectOption('#timeOfDaySelect','night');
+              await page.reload();
+              await page.waitForFunction(()=>document.documentElement.dataset.timeOfDay==='night');
+              await page.selectOption('#timeOfDaySelect','morning');
+              await page.keyboard.down('KeyW');
+              await page.waitForFunction(()=>parseInt(document.querySelector('#speed')?.textContent)>5);
+              await page.keyboard.up('KeyW');
+              assert.deepEqual(errors,[]);
+            }finally{await browser.close()}
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: car-daylight-live-acceptance
+          path: |
+            test-results/
+            artifacts/bridge/
+          retention-days: 14

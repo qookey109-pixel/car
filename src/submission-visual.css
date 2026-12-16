@@ -44,23 +44,11 @@
 #mobileControls{
   transition:opacity .26s ease,transform .26s ease,filter .26s ease;
 }
-body.award-route-active #hud .hud-top-left,
-body.award-route-active #hud .speed-panel,
-body.award-route-active #hud .score-panel,
-body.award-route-active #hud .ghost-delta,
-body.award-route-active #hud .challenge-toast,
-body.award-route-active #hud .objective-compass,
-body.award-finish-active #hud .hud-top-left,
-body.award-finish-active #hud .speed-panel,
-body.award-finish-active #hud .score-panel,
-body.award-finish-active #hud .ghost-delta,
-body.award-finish-active #hud .challenge-toast,
-body.award-finish-active #hud .objective-compass{
+body:is(.award-route-active,.award-finish-active) #hud :is(.hud-top-left,.speed-panel,.score-panel,.ghost-delta,.challenge-toast,.objective-compass){
   opacity:0!important;
   filter:blur(2px);
 }
-body.award-route-active #mobileControls,
-body.award-finish-active #mobileControls{
+body:is(.award-route-active,.award-finish-active) #mobileControls{
   opacity:.18;
   filter:saturate(.55);
 }
@@ -77,10 +65,8 @@ body.award-finish-active #mobileControls{
 }
 .award-presentation::before{top:0}
 .award-presentation::after{bottom:0;transform:rotate(180deg)}
-body.award-route-active .award-presentation::before,
-body.award-route-active .award-presentation::after,
-body.award-finish-active .award-presentation::before,
-body.award-finish-active .award-presentation::after{opacity:1}
+body:is(.award-route-active,.award-finish-active) .award-presentation::before,
+body:is(.award-route-active,.award-finish-active) .award-presentation::after{opacity:1}
 
 /* Engineering telemetry is available in debug mode, not the normal composition. */
 #hud:not(.debug-visible) #qualityBadge{display:none!important}

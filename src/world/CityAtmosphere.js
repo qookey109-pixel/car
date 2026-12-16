@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {districtFor} from './DistrictMap.js';
 import {RoadMarkBatch} from './RoadMarkBatch.js';
+import {CityDaylight,normalizeTimeOfDay} from './CityDaylight.js';
 
 const ROUTE_SIGNATURES={
   '河岸東環':{
@@ -39,6 +40,13 @@ export class CityAtmosphere{
     this._streetEdgeDetail();
     this._trafficSignals();
     this._facadeLightRhythm();
+    this.timeOfDay='night';
+    this.daylight=new CityDaylight(city,this.roadMaterials,this.facadeLights);
+  }
+
+  setTimeOfDay(value){
+    this.timeOfDay=normalizeTimeOfDay(value);
+    this.setRouteSignature(this.routeSignature?.routeName||'河岸東環');
   }
 
   _nightDepth(){
@@ -406,10 +414,11 @@ export class CityAtmosphere{
     if(this.streetEdgeDetails?.material?.emissive?.isColor)this.streetEdgeDetails.material.emissive.setHex(sig.streetEmissive);
     if(this.roadMaterials?.edge?.color)this.roadMaterials.edge.color.setHex(sig.edge);
     if(this.roadMaterials?.dash?.color)this.roadMaterials.dash.color.setHex(sig.dash);
+    this.daylight?.apply(this.timeOfDay);
     this.roadMarkBatch?.syncColors();
     document.documentElement.dataset.routeSignature=sig.key;
     document.documentElement.style.setProperty('--route-accent',sig.css);
-    this.routeSignature={profile:'route-signature-v1',routeName:routeName||'河岸東環',key:sig.key,accent:sig.css,background:sig.background,fog:sig.fog,renderGroups:0};
+    this.routeSignature={profile:'route-signature-v1',routeName:routeName||'河岸東環',key:sig.key,accent:sig.css,background:scene.background.getHex(),fog:scene.fog.color.getHex(),timeOfDay:this.timeOfDay,renderGroups:0};
     this.city.stats={...(this.city.stats||{}),routeSignatureProfile:this.routeSignature.profile,routeSignatureKey:sig.key};
     return this.routeSignature;
   }

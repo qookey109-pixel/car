@@ -36,6 +36,7 @@ const ghostReplay=new GhostReplay(game);
 game.ghostReplay=ghostReplay;
 const atmosphere=new CityAtmosphere(game.city);
 game.cityAtmosphere=atmosphere;
+atmosphere.setTimeOfDay(game.timeOfDay);
 const ambientTraffic=new AmbientTraffic(game);
 game.ambientTraffic=ambientTraffic;
 const awardPresentation=new AwardPresentation(game);
@@ -73,6 +74,7 @@ window.__NEON_RACER__={
     city:game.city.stats,
     assets:assets?.snapshot()??{profile:'procedural-default-v1',state:'procedural',appliedParts:0},
     routeSignature:atmosphere.routeSignatureSnapshot(),
+    timeOfDay:game.timeOfDay,
     traffic:ambientTraffic.snapshot(),
     awardPresentation:awardPresentation.snapshot(),
     firstRun:firstRunDirector.snapshot(),

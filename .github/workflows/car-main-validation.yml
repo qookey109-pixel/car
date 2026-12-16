@@ -48,6 +48,9 @@ jobs:
           npm run test:browser
           node tests/browser-bridge-driven-lap.mjs
           node tests/vector-runtime-smoke.mjs
+          node tests/daylight-smoke.mjs
+          node tests/route-signature-smoke.mjs
+          node tests/city-atmosphere-smoke.mjs
           if [ "$BROWSER" = chromium ]; then node tests/studio-hud-smoke.mjs; fi
       - uses: actions/upload-artifact@v4
         if: always()

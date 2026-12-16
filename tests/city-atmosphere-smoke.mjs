@@ -9,6 +9,8 @@ try{
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+  // This legacy palette contract explicitly exercises the preserved night preset.
+  await page.addInitScript(()=>{try{const key='neon-racer-settings';localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)||'{}'),timeOfDay:'night'}))}catch{}});
   await page.goto(base,{waitUntil:'networkidle'});
   await page.waitForFunction(()=>window.__NEON_RACER__?.snapshot?.().version==='0.9.2');
   await page.click('#startGame');

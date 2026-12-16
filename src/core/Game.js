@@ -7,6 +7,7 @@ import {bridgeLapCount} from '../gameplay/BridgeCircuit.js';
 import {ChallengeSystem} from '../gameplay/ChallengeSystem.js';
 import {AudioManager} from '../audio/AudioManager.js';
 import {QualityManager} from '../rendering/QualityManager.js';
+import {normalizeTimeOfDay} from '../world/CityDaylight.js';
 import {PerformanceMonitor} from '../rendering/PerformanceMonitor.js';
 import {Effects} from '../vfx/Effects.js';
 import {Input} from './Input.js';
@@ -147,8 +148,8 @@ export class Game{
     this.vehicle.reset({x:clamp(pos.x,-210,210),y:deck?2.185:1.35,z},yaw);this._resetCamera();this.flipTimer=0;this.recoveryCooldown=2.2;this.challenges.lastPosition={x:this.vehicle.position.x,z:this.vehicle.position.z};this.cameraImpulse=Math.min(.3,this.cameraImpulse+.08);this.hud.toast('AUTO RECOVERY · 回正');
   }
 
-  applySettings(s){this.motionEffects=s.motion;this.quality.apply(s);this._resize()}
-  _restoreSettings(){let s={quality:'auto',resolution:1,bloom:true,shadows:true,motion:true};try{s={...s,...JSON.parse(localStorage.getItem('neon-racer-settings')||'{}')}}catch{}this.hud.setSettings(s);this.applySettings(s)}
+  applySettings(s){this.motionEffects=s.motion;this.quality.apply(s);this.timeOfDay=normalizeTimeOfDay(s.timeOfDay??this.timeOfDay);this.cityAtmosphere?.setTimeOfDay(this.timeOfDay);this._resize()}
+  _restoreSettings(){let s={quality:'auto',resolution:1,bloom:true,shadows:true,motion:true,timeOfDay:'morning'};try{s={...s,...JSON.parse(localStorage.getItem('neon-racer-settings')||'{}')}}catch{}s.timeOfDay=normalizeTimeOfDay(s.timeOfDay);this.hud.setSettings(s);this.applySettings(s)}
   _readRecords(){let r={runs:0,bestScore:0,bestTime:0,bestCombo:1,routes:{},routeBests:{}};try{const saved=JSON.parse(localStorage.getItem('neon-racer-records')||'{}');r={...r,...saved,routes:saved.routes&&typeof saved.routes==='object'?saved.routes:{},routeBests:saved.routeBests&&typeof saved.routeBests==='object'?saved.routeBests:{}}}catch{}return r}
 
   _collision(event){

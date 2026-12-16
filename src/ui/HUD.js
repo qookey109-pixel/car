@@ -17,7 +17,7 @@ export class HUD{
     on('openSettings','click',()=>this.openSettings());on('pauseSettings','click',()=>this.openSettings(true));on('closeSettings','click',()=>{this.closeSettings();this.emit('settings',this.readSettings())});
     on('openControls','click',()=>this.showOnly('controls'));on('closeControls','click',()=>this.showOnly('boot'));
     this.el.resolution?.addEventListener('input',()=>this.el.resolutionValue.textContent=`${this.el.resolution.value}%`);
-    ['qualitySelect','resolutionScale','bloomToggle','shadowToggle','motionToggle'].forEach(id=>$(id)?.addEventListener('change',()=>this.emit('settingsPreview',this.readSettings())));
+    ['qualitySelect','resolutionScale','bloomToggle','shadowToggle','motionToggle','timeOfDaySelect'].forEach(id=>$(id)?.addEventListener('change',()=>this.emit('settingsPreview',this.readSettings())));
   }
 
   on(name,fn){(this.handlers[name]||(this.handlers[name]=[])).push(fn);return this}
@@ -124,6 +124,6 @@ export class HUD{
     this.showOnly('complete')
   }
 
-  readSettings(){return{quality:this.el.qualitySelect.value,resolution:Number(this.el.resolution.value)/100,bloom:this.el.bloom.checked,shadows:this.el.shadow.checked,motion:this.el.motion.checked}}
-  setSettings(v){if(v.quality)this.el.qualitySelect.value=v.quality;if(v.resolution){this.el.resolution.value=Math.round(v.resolution*100);this.el.resolutionValue.textContent=`${Math.round(v.resolution*100)}%`}if(typeof v.bloom==='boolean')this.el.bloom.checked=v.bloom;if(typeof v.shadows==='boolean')this.el.shadow.checked=v.shadows;if(typeof v.motion==='boolean')this.el.motion.checked=v.motion}
+  readSettings(){return{timeOfDay:$('timeOfDaySelect').value,quality:this.el.qualitySelect.value,resolution:Number(this.el.resolution.value)/100,bloom:this.el.bloom.checked,shadows:this.el.shadow.checked,motion:this.el.motion.checked}}
+  setSettings(v){if(v.timeOfDay)$('timeOfDaySelect').value=v.timeOfDay;if(v.quality)this.el.qualitySelect.value=v.quality;if(v.resolution){this.el.resolution.value=Math.round(v.resolution*100);this.el.resolutionValue.textContent=`${Math.round(v.resolution*100)}%`}if(typeof v.bloom==='boolean')this.el.bloom.checked=v.bloom;if(typeof v.shadows==='boolean')this.el.shadow.checked=v.shadows;if(typeof v.motion==='boolean')this.el.motion.checked=v.motion}
 }

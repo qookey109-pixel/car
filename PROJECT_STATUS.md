@@ -21,3 +21,6 @@ See [current branch guide](docs/BRANCH_AND_RELEASE_GUIDE.md) and [issue #23](htt
 
 ## Branding
 The accepted development name is 三蘆標仔. The current main title and submission brief use this name. Existing published URLs, repository slug, storage keys, route identities and historical releases are unchanged. This is a source change, not a Pages deployment.
+
+## Time-of-day settings
+Main adds morning/default, evening and preserved night lighting with a persisted setting. The next exact-head CI must pass before this is accepted for release. Existing public builds and active Sanlu branch remain unchanged.

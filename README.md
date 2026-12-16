@@ -51,3 +51,6 @@ npm run preview
 W/A/S/D or arrows: drive; Space: handbrake; Shift: nitro; R: reset; Esc: pause/resume. Landscape touch controls are available.
 
 Develop and validate in approved cloud resources at no additional cost. Main validation does not publish Pages. Production release requires separate authorization, exact-head checks, preserved prior URLs and record compatibility. See [asset credits](THIRD_PARTY_ASSETS.md).
+
+## Time of day
+Garage or pause → Settings → 時段. Morning (08:00) is the default; evening (17:30) and night (21:00) reuse the same map and save the choice with graphics preferences. No new map, collision bodies or external assets.

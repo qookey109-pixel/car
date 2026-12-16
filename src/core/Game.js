@@ -8,7 +8,6 @@ import {ChallengeSystem} from '../gameplay/ChallengeSystem.js';
 import {AudioManager} from '../audio/AudioManager.js';
 import {QualityManager} from '../rendering/QualityManager.js';
 import {normalizeTimeOfDay} from '../world/CityDaylight.js';
-import {PerformanceMonitor} from '../rendering/PerformanceMonitor.js';
 import {Effects} from '../vfx/Effects.js';
 import {Input} from './Input.js';
 import {HUD} from '../ui/HUD.js';
@@ -22,7 +21,7 @@ export class Game{
     this.container=container;this.state='menu';this.clock=new THREE.Clock();this.accumulator=0;this.fixedDt=FIXED_DT;this.frame=0;this.cameraYaw=0;this.cameraPitch=.13;this.cameraSteer=0;this.cameraRoll=0;this.cameraImpulse=0;this.lastCollisionAt=0;this.flipTimer=0;this.recoveryCooldown=0;
     this.tuningActive=new URLSearchParams(location.search).has('tune');this.records=this._readRecords();
     this._renderer();this._physics();this._world();this._systems();this._events();this._restoreSettings();this.hud.setRecords(this.records,this.challenges.routes);this._resize();
-    this.performanceMonitor=new PerformanceMonitor(this);
+    this.performanceMonitor=null;
     this._debug();this._loop=()=>this._tick();requestAnimationFrame(this._loop);
   }
 
@@ -246,15 +245,8 @@ export class Game{
   _render(){if(this.composer&&this.bloomPass.enabled)this.composer.render();else this.renderer.render(this.scene,this.camera)}
   _resize(){const w=innerWidth,h=innerHeight;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);this.composer?.setSize(w,h)}
 
-  _debug(){
-    this.debugVisible=new URLSearchParams(location.search).has('debug');this.debug=document.createElement('pre');this.debug.style.cssText='position:fixed;z-index:90;left:8px;top:8px;margin:0;padding:8px 10px;border-radius:9px;background:#000a;color:#9ff;font:10px/1.45 ui-monospace,monospace;pointer-events:none;white-space:pre-wrap';document.body.appendChild(this.debug);this.debug.style.display=this.debugVisible?'block':'none';this.fpsAvg=60
-  }
-  toggleDebug(){this.debugVisible=!this.debugVisible;this.debug.style.display=this.debugVisible?'block':'none'}
-  _updateDebug(dt){if(!this.debugVisible)return;this.fpsAvg=damp(this.fpsAvg,1/Math.max(.001,dt),2,Math.min(.05,dt));const info=this.renderer.info.render;this.debug.textContent=`V0.9.2 DEBUG\
-FPS ${this.fpsAvg.toFixed(0)} · calls ${info.calls} · tris ${info.triangles}\
-speed ${this.vehicle.speedKmh.toFixed(0)} km/h · nitro ${(this.vehicle.nitro*100).toFixed(0)}%\
-pos ${this.vehicle.position.x.toFixed(1)}, ${this.vehicle.position.y.toFixed(1)}, ${this.vehicle.position.z.toFixed(1)}\
-route ${this.challenges.routeName} · challenge ${this.challenges.challengeIndex+1}/3 · score ${Math.round(this.challenges.score)}\
-quality ${this.quality.requested}/${this.quality.effective}\
-GPU ${this.quality.rendererName}`}
+  _debug(){this.debugVisible=new URLSearchParams(location.search).has('debug');if(this.debugVisible)this._loadDebug()}
+  _loadDebug(){return this.debugLoading??=import('./DebugOverlay.js').then(({installDebug})=>{this.debugUpdate=installDebug(this)}).catch(e=>{this.debugLoading=null;this.debugVisible=false;console.warn('Debug overlay unavailable',e)})}
+  toggleDebug(){this.debugVisible=!this.debugVisible;if(this.debug)this.debug.style.display=this.debugVisible?'block':'none';else if(this.debugVisible)this._loadDebug()}
+  _updateDebug(dt){if(this.debugVisible)this.debugUpdate?.(dt)}
 }

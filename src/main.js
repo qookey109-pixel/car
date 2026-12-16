@@ -27,6 +27,10 @@ if(new URLSearchParams(location.search).get('assets')==='glb'){
   }catch(e){console.warn('Optional GLB module unavailable',e);}
 }
 const game=new Game(app,assets);
+if(new URLSearchParams(location.search).get('perf')==='1'){
+  const {PerformanceMonitor}=await import('./rendering/PerformanceMonitor.js');
+  game.performanceMonitor=new PerformanceMonitor(game);
+}
 game.audio.attachVehicle(game.vehicle);
 const stageTransition=new StageTransition(game.hud);
 game.stageTransition=stageTransition;
@@ -70,7 +74,7 @@ window.__NEON_RACER__={
     district:{profile:'district-awareness-v3',current:game.hud.district,target:game.challenges.targetDistrict,objective:{key:game.hud.navigationTargetKey,distance:game.hud.navigationDistance,trend:game.hud.navigationTrend},route:{...game.challenges.routeDistricts,checkpoints:[...game.challenges.routeDistricts.checkpoints]}},
     audio:game.audio.snapshot(),
     quality:game.quality.snapshot(),
-    performance:game.performanceMonitor.snapshot(),
+    performance:game.performanceMonitor?.snapshot()??{enabled:false},
     city:game.city.stats,
     assets:assets?.snapshot()??{profile:'procedural-default-v1',state:'procedural',appliedParts:0},
     routeSignature:atmosphere.routeSignatureSnapshot(),

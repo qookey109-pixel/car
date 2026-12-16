@@ -1,4 +1,6 @@
-# Car / Neon Racer — 三蘆夜行
+# 三蘆行 / Car — Neon Racer
+
+The current development name is 三蘆行. Previously published builds retain their original title until a separately approved release.
 
 A browser-based 3D urban driving game (Three.js + cannon-es), with keyboard and landscape touch controls.
 

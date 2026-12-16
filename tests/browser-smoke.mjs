@@ -13,6 +13,8 @@ async function runDesktop(browser){
   await page.addInitScript(()=>{try{localStorage.removeItem('neon-racer-records')}catch{}});
   await page.goto(base,{waitUntil:'networkidle'});
   await page.waitForFunction(()=>window.__NEON_RACER__?.snapshot?.().version==='0.9.2');
+  const brand=await page.evaluate(()=>({title:document.title,heading:document.querySelector('#boot h1')?.textContent.trim()}));
+  if(brand.heading!=='三蘆行'||!brand.title.includes('三蘆行'))throw new Error('Game name mismatch: '+JSON.stringify(brand));
   const gl=await page.evaluate(()=>{const c=document.querySelector('canvas');return Boolean(c&&(c.getContext('webgl2')||c.getContext('webgl')))});
   if(!gl)throw new Error('WebGL context unavailable');
   await shot(page,'test-results/menu-desktop.png');

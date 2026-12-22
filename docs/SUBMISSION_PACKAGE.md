@@ -1,14 +1,14 @@
-# 三蘆夜行 — Submission Package
+# 三蘆標仔 — Submission Package
 
 Status date: 2026-10-06 (Asia/Taipei)
 
 ## One-line pitch
 
-**三蘆夜行**是一款以三重／蘆洲夜間城市節奏為核心的短篇瀏覽器駕駛遊戲：玩家不是征服一張大地圖，而是在三條不同性格的路線中讀懂速度、街廓、夜色與自己的節奏。
+**三蘆標仔**是一款以三重／蘆洲夜間城市節奏為核心的短篇瀏覽器駕駛遊戲：玩家不是征服一張大地圖，而是在三條不同性格的路線中讀懂速度、街廓、夜色與自己的節奏。
 
 ## Short description
 
-三蘆夜行把都市夜間駕駛拆成三種可重玩的節奏：FLOW、PRECISION、RHYTHM。玩家從路線身份、Gate、速度、車流與城市色彩自然理解目標，完成後再透過 Rank、Route PB、Replay Momentum 與 Ghost Replay 追逐更乾淨的跑法。作品以瀏覽器原生方式運作，支援鍵盤、觸控與手把，並在嚴格 LOW render budget 下維持完整城市感。
+三蘆標仔把都市夜間駕駛拆成三種可重玩的節奏：FLOW、PRECISION、RHYTHM。玩家從路線身份、Gate、速度、車流與城市色彩自然理解目標，完成後再透過 Rank、Route PB、Replay Momentum 與 Ghost Replay 追逐更乾淨的跑法。作品以瀏覽器原生方式運作，支援鍵盤、觸控與手把，並在嚴格 LOW render budget 下維持完整城市感。
 
 ## Design statement
 

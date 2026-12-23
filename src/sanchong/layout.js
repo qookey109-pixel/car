@@ -59,6 +59,11 @@ export function corners(b,grow=0){
   const s=Math.sin(b.yaw),c=Math.cos(b.yaw),hw=b.w/2+grow,hd=b.d/2+grow;
   return [[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]].map(([x,z])=>({x:b.x+x*c+z*s,z:b.z-x*s+z*c}));
 }
+// Is a point inside a rectangle grown by a margin?
+export function inside(b,p,grow=0){
+  const s=Math.sin(b.yaw),c=Math.cos(b.yaw),dx=p.x-b.x,dz=p.z-b.z;
+  return Math.abs(dx*c-dz*s)<b.w/2+grow&&Math.abs(dx*s+dz*c)<b.d/2+grow;
+}
 export function overlaps(a,b){
   const A=corners(a,-.05),B=corners(b,-.05);
   for(const box of [a,b])for(const angle of [box.yaw,box.yaw+Math.PI/2]){
@@ -170,7 +175,7 @@ export function buildLayout(roads,circuit,{seed=324}={}){
       if(footprintClear({x:p.x,z:p.z,yaw:0,w:.3,d:.3},trimmed.roads,.3))poles.push({...p,nx:-uz,nz:ux,span:off*2});
     }
   }
-  return {...trimmed,buildings,landmark,poles,parked};
+  return {...trimmed,buildings,landmark,poles,parked,walkOffset:()=>FRONT_GAP+1};
 }
 
 export function bounds(layout,pad=14){

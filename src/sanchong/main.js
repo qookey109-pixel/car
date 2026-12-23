@@ -8,12 +8,14 @@ import {Input} from '../core/Input.js';
 import {FIXED_DT} from '../vehicle/VectorDrive.js';
 import {AudioManager} from '../audio/AudioManager.js';
 import {normalizeTimeOfDay} from '../world/CityDaylight.js';
-import {distance,formatTime,makeLapTracker,readRecords,saveBest} from './courses.js';
-import {bounds,colliders} from './layout.js';
+import {distance,distanceToSegment,formatTime,makeLapTracker,readRecords,saveBest} from './courses.js';
+import {bounds,colliders,inside} from './layout.js';
 import {DISTRICTS} from '../districts.js';
 import {buildStreetScene} from './StreetScene.js';
 import {addBrakeLights,drawnSize,fitStreetCar} from './streetCar.js';
 import {makeBrakeDriftKey} from './controls.js';
+import {buildTown} from '../street/town.js';
+import {buildAgents,placeSignals} from '../street/agents.js';
 
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search),qa=params.has('qa');
@@ -27,7 +29,12 @@ $('view').append(renderer.domElement);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(62,1,.1,220);
 // Phones draw the small street clutter only close by.
 const touch=matchMedia('(pointer:coarse)').matches;
-const street=buildStreetScene(scene,layout,area,circuit,{detailRange:touch?26:90,viewRange:touch?district.touchRange:150,theme:district.theme});
+const viewRange=touch?district.touchRange:150;
+// Cars, scooters, people and signal phases; phones get fewer of them.
+const life=buildTown(layout,{vehicles:touch?20:34,people:touch?30:64,reach:viewRange});
+const signals=placeSignals(life.graph,layout,p=>!layout.roads.some(r=>distanceToSegment(p,r.a,r.b)<r.half+.3)&&![...layout.buildings,...(layout.landmarks??[])].some(b=>inside(b,p,.2)));
+const street=buildStreetScene(scene,layout,area,circuit,{detailRange:touch?26:90,viewRange,theme:district.theme,signals});
+const agents=buildAgents(scene,{life,signals});
 
 const physics=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0)});
 physics.broadphase=new CANNON.SAPBroadphase(physics);
@@ -49,6 +56,37 @@ function streamWalls(p){
   }
 }
 
+// The nearest cars and vans are solid; scooters and people swerve away instead.
+const traffic=Array.from({length:8},()=>{
+  const body=new CANNON.Body({type:CANNON.Body.KINEMATIC,mass:0,collisionFilterGroup:2,shape:new CANNON.Box(new CANNON.Vec3(.87,.7,2.1))});
+  return {body,vehicle:null};
+});
+function syncTraffic(p){
+  const near=v=>v.on&&v.solid&&Math.abs(v.x-p.x)<26&&Math.abs(v.z-p.z)<26;
+  for(const t of traffic)if(t.vehicle&&!near(t.vehicle)){physics.removeBody(t.body);t.vehicle=null;}
+  for(const v of life.cars){
+    if(!near(v))continue;
+    let slot=traffic.find(t=>t.vehicle===v);
+    if(!slot){slot=traffic.find(t=>!t.vehicle);if(!slot)break;slot.vehicle=v;physics.addBody(slot.body);}
+    slot.body.position.set(v.x,.72,v.z);slot.body.velocity.set(v.fx*v.v,0,v.fz*v.v);slot.body.quaternion.setFromEuler(0,Math.atan2(-v.fx,-v.fz),0);
+  }
+}
+const player={x:0,z:0,vx:0,vz:0,fx:0,fz:-1};
+function readPlayer(){
+  const p=car.position,v=car.velocity,q=car.quaternion;
+  player.x=p.x;player.z=p.z;player.vx=v.x;player.vz=v.z;
+  const fx=-2*(q.x*q.z+q.w*q.y),fz=-(1-2*(q.x*q.x+q.y*q.y)),l=Math.hypot(fx,fz)||1;player.fx=fx/l;player.fz=fz/l;
+  return player;
+}
+const LEVELS={full:1,light:.45,off:0};
+let level='full',bumpAt=-1e9;
+function repopulate(){for(const t of traffic)if(t.vehicle){physics.removeBody(t.body);t.vehicle=null;}life.restart(readPlayer(),LEVELS[level]);}
+// Passing close by at speed charges the nitro gauge.
+function nearMiss(){
+  const d=car.drive;d.gauge=Math.min(1,(d.gauge||0)+.25);
+  if(d.gauge>=1&&d.charges<2){d.charges++;d.gauge=0;}
+  toast('驚險閃過！氮氣 +',1.1);audio.beep(860,.07,.045);
+}
 const brakeDrift=makeBrakeDriftKey();
 const car=new VehicleController(scene,physics),input=new Input(),audio=new AudioManager().attachVehicle(car);
 await car.ready;
@@ -102,6 +140,7 @@ function recover(){
 function restart(){
   input.clear();tracker.reset();laps=0;lastLap=NaN;
   place(circuit.start,circuit.yaw);
+  repopulate();
   countdown=qa?0:Math.round(3/FIXED_DT);
   lapStart=tick;acc=0;last=performance.now();
 }
@@ -114,7 +153,18 @@ function step(intent){
     intent={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:false};
   }
   intent=brakeDrift(intent,Math.hypot(car.velocity.x,car.velocity.z)*3.6);
+  for(const e of life.step(FIXED_DT,readPlayer())){
+    if(e.type==='miss')nearMiss();else if(e.type==='honk'){audio.beep(392,.22,.05);audio.beep(494,.22,.04);}
+  }
+  syncTraffic(car.position);
   car.setInput(intent);car.update(FIXED_DT,false);physics.step(FIXED_DT);
+  for(const c of physics.contacts){
+    const other=c.bi===car.chassisBody?c.bj:c.bj===car.chassisBody?c.bi:null,hit=other&&traffic.find(t=>t.body===other);
+    if(!hit?.vehicle)continue;
+    life.hit(hit.vehicle);
+    if(tick-bumpAt>45)audio.impact(Math.min(1,Math.hypot(car.velocity.x,car.velocity.z)/14));
+    bumpAt=tick;
+  }
   const braking=countdown===0&&(intent.throttle<0||intent.brakeOnly)&&forwardSpeed()>.5;
   if(braking!==brakeLights.visible){brakeLights.visible=braking;$('dash').classList.toggle('braking',braking);}
   const p=car.position,q=car.quaternion;
@@ -152,7 +202,7 @@ function updateCamera(dt){
   from.set(p.x,p.y+1.6,p.z);to.set(p.x-fx*back,p.y+4,p.z-fz*back);
   ray.reset();
   let fraction=1;
-  if(physics.raycastClosest(from,to,{skipBackfaces:true},ray)&&ray.body!==car.chassisBody){
+  if(physics.raycastClosest(from,to,{skipBackfaces:true,collisionFilterMask:1},ray)&&ray.body!==car.chassisBody){
     const full=from.distanceTo(to);fraction=Math.max(.3,(ray.distance-.3)/full);
   }
   camera.position.set(from.x+(to.x-from.x)*fraction,p.y+4+(1-fraction)*2,from.z+(to.z-from.z)*fraction);
@@ -189,7 +239,7 @@ function hud(){
   ctx.fillStyle='#ff4d5a';ctx.beginPath();ctx.arc(...project(p),3.6,0,Math.PI*2);ctx.fill();
 }
 function render(dt){
-  car._syncVisuals();updateCamera(dt);street.update(car.position);
+  car._syncVisuals();updateCamera(dt);street.update(car.position);agents.update(camera.position,viewRange*1.1);
   const gate=circuit.gates[tracker.next];marker.position.set(gate.x,1.2,gate.z);
   renderer.render(scene,camera);hud();
 }
@@ -200,11 +250,19 @@ addEventListener('resize',resize);resize();
 const SETTINGS='neon-racer-settings';
 const preferences=()=>{try{const v=JSON.parse(localStorage.getItem(SETTINGS)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return {};}};
 const timeSelect=$('timeOfDaySelect');
-timeSelect.value=normalizeTimeOfDay(preferences().timeOfDay);street.setTimeOfDay(timeSelect.value);
+const lightTown=mode=>{street.setTimeOfDay(mode);agents.setNight(mode==='night'?1:mode==='evening'?.6:0);};
+timeSelect.value=normalizeTimeOfDay(preferences().timeOfDay);lightTown(timeSelect.value);
 timeSelect.addEventListener('change',()=>{
-  street.setTimeOfDay(timeSelect.value);
+  lightTown(timeSelect.value);
   try{localStorage.setItem(SETTINGS,JSON.stringify({...preferences(),timeOfDay:timeSelect.value}));}catch{}
   timeSelect.blur();
+});
+const trafficSelect=$('trafficSelect');
+level=Object.hasOwn(LEVELS,preferences().streetTraffic)?preferences().streetTraffic:'full';trafficSelect.value=level;
+trafficSelect.addEventListener('change',()=>{
+  level=trafficSelect.value;repopulate();
+  try{localStorage.setItem(SETTINGS,JSON.stringify({...preferences(),streetTraffic:level}));}catch{}
+  trafficSelect.blur();
 });
 const courseSelect=$('courseSelect');
 for(const c of COURSES){
@@ -233,7 +291,7 @@ function frame(now){
 restart();render(FIXED_DT);
 $('loading').hidden=true;
 // Test-only hook, available with ?qa.
-if(qa)window.__SANCHONG__={course,circuit,layout,car,street,tracker,renderer,scene,camera,
+if(qa)window.__SANCHONG__={course,circuit,layout,car,street,tracker,renderer,scene,camera,life,agents,traffic,
   step,render,restart,recover,
   carSize:()=>drawnSize(car),
   get braking(){return brakeLights.visible;},

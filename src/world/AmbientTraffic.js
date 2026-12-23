@@ -58,7 +58,6 @@ export class AmbientTraffic{
       color:0xffffff,
       emissive:0x0a1820,
       emissiveIntensity:.34,
-      vertexColors:true,
       transparent:true,
       opacity:.88
     });
@@ -71,7 +70,7 @@ export class AmbientTraffic{
 
     const lightGeo=new THREE.BoxGeometry(.16,.11,.08);
     this.headLights=new THREE.InstancedMesh(lightGeo,new THREE.MeshBasicMaterial({color:0xe8fbff,toneMapped:false,transparent:true,opacity:.96}),this.records.length*2);
-    this.tailLights=new THREE.InstancedMesh(lightGeo,new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,vertexColors:true,transparent:true,opacity:.96}),this.records.length*2);
+    this.tailLights=new THREE.InstancedMesh(lightGeo,new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,transparent:true,opacity:.96}),this.records.length*2);
     this.headLights.name='AmbientTrafficHeadLights';
     this.tailLights.name='AmbientTrafficTailLights';
     for(const lights of [this.headLights,this.tailLights]){

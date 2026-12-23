@@ -27,6 +27,8 @@ export class CityDaylight {
     ['hemi','ambient','sun','rim','fill'].forEach((n,i)=>bind(city[n],'intensity',p=>p.intensity[i]));
     const pos=city.sun.position.toArray();
     this.applyVisual.push(p=>city.sun.position.set(...(p?p.sunPosition:pos)));
+    // Walls keep their own paint by day and dim at night.
+    if(city.wallMaterial)color(city.wallMaterial.color,()=>0xffffff);
     for(const n of ['road','walk'])color(road[n].color,p=>p[n]);
   }
   apply(mode){

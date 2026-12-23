@@ -145,6 +145,7 @@ const behind=(_,to)=>{const path=router.route(car.position,to),n=path.find(p=>di
 function newGame(){
   const {circuit,layout}=stage;
   for(const k in stats)stats[k]=0;
+  bestShown.at=-1;
   line.visible=choice.mode==='race';charmMesh.count=0;$('info').dataset.pace='';
   if(choice.mode==='race'){
     ghost=readGhosts(localStorage)[choice.course]??null;delta=null;lapTick=0;recorder.restart();

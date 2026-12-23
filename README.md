@@ -6,20 +6,20 @@ A browser-based 3D urban driving game (Three.js + cannon-es), with keyboard and 
 
 ## Play / 遊玩
 
-- [正式遊戲｜跨橋及既有賽道](https://qookey109-pixel.github.io/car/)
-- [三重街景早期預覽｜324.41 m](https://qookey109-pixel.github.io/car/sanlu-preview-09e48d0/)
-
-The Sanlu preview is an independent, limited experiment with two OSM building footprints, not the complete street game. It does not write the original game records.
+- [遊戲首頁](https://qookey109-pixel.github.io/car/)：三條城市賽道和雙北跨橋環線
+- [三重街區](https://qookey109-pixel.github.io/car/sanchong/)、[蘆洲街區](https://qookey109-pixel.github.io/car/luzhou/)：計時賽、外送快跑、自由探索
+- [作品介紹](https://qookey109-pixel.github.io/car/submission/)
 
 ## Repository layout / 原始碼位置
 
-The default branch `main` contains the complete accepted cross-bridge source, not the unfinished street experiment.
+The default branch `main` contains the complete accepted game, including both street districts.
 
 | Path | Purpose |
 | --- | --- |
 | `src/core/` | Game loop and input |
 | `src/vehicle/` | Vehicle physics and models |
 | `src/world/` | City, bridge and traffic |
+| `src/street/`, `src/sanchong/`, `src/luzhou/` | Street districts: modes, traffic, lighting, layouts |
 | `src/gameplay/` | Routes, challenges and replay |
 | `src/rendering/` | Graphics and adaptive quality |
 | `src/ui/` | Garage, HUD and controls |

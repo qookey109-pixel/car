@@ -36,6 +36,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1620;color:#f4fbff;
 /* Touch screens have no keys to name. */
 @media (hover:none),(pointer:coarse){#controls small{display:none}}
 #info.hurry #more{color:#ff8a8f;font-weight:800}
+#info[data-pace="ahead"] #more{color:#7dffb0;font-weight:700}#info[data-pace="behind"] #more{color:#ffb37a;font-weight:700}
 #guide{font-size:18px;font-weight:700}#arrow{font-size:26px;line-height:1}
 #guide[hidden],[hidden]{display:none!important}
 #toast[data-tone="bad"]{color:#ff8a8f}

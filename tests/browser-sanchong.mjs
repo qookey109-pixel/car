@@ -157,7 +157,7 @@ try{
       const waiting=t.state.countdown;run(200);
       for(let i=0;i<400&&t.view===null;i++){jump(t.game.target);run(3);}
       const race={view:t.view,shown:!$('resultView').hidden,time:$('resultMain').textContent,rank:$('rank').textContent};
-      click('again');run(200);click('pause');const paused=t.view;const at=t.car.position.x;click('resume');const back=t.view;click('pause');click('leave');
+      click('again');run(200);const split=t.game.target;jump(split);run(60);t.render(1/60);const ghost={...t.ghost,more:$('more').textContent};click('pause');const paused=t.view;const at=t.car.position.x;click('resume');const back=t.view;click('pause');click('leave');
       mode('free');click('start');
       for(let i=0;i<60&&t.game.left.length&&round===0;i++)jump(t.game.target??t.game.nearest(t.car.position));
       const charms=t.game.count;click('pause');click('leave');
@@ -167,7 +167,7 @@ try{
       const shift=round===0?{view:t.view,title:$('resultTitle').textContent,main:$('resultMain').textContent}:null;
       if(round===0)click('back');
       place(there);t.render(1/60);place(here);t.render(1/60);
-      out.push({waiting,race,paused,back,charms,first,second,money,shift,memory:t.memory});
+      out.push({waiting,race,ghost,paused,back,charms,first,second,money,shift,memory:t.memory});
     }
     return {out,records:JSON.parse(localStorage.getItem('sanlu-district-records-v1')),progress:JSON.parse(localStorage.getItem('sanlu-street-progress-v1')),same:window.sameTab,district:t.choice.district};
   });
@@ -177,6 +177,7 @@ try{
     assert(r.race.view==='result'&&r.race.shown&&/^\d+:\d\d\.\d\d$/.test(r.race.time)&&/^[SABC]$/.test(r.race.rank),JSON.stringify(r.race));
     assert.deepEqual([r.paused,r.back,r.first,r.second],['pause',null,'pickup','drop']);
     assert(r.money>0,'delivery pays');
+    assert(r.ghost.saved&&/[快慢] \d/.test(r.ghost.more),'best lap to chase '+JSON.stringify(r.ghost));
   }
   assert.equal(one.charms,12);
   assert(one.shift.view==='result'&&one.shift.main.startsWith('$'),JSON.stringify(one.shift));

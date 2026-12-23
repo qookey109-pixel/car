@@ -6,7 +6,7 @@ import {buildLayout} from '../src/sanchong/layout.js';
 import {loadLuzhou} from '../src/luzhou/courses.js';
 import {buildLuzhouLayout} from '../src/luzhou/layout.js';
 import {makeGuide,makeRouter,smooth} from '../src/street/nav.js';
-import {MODES,PROGRESS_KEY,SHIFT_MS,makeDelivery,makeHunt,makeRace,pickSpots,rankFor,readProgress,saveProgress} from '../src/street/modes.js';
+import {GHOST_KEY,ghostAt,makeRecorder,readGhosts,saveGhost,MODES,PROGRESS_KEY,SHIFT_MS,makeDelivery,makeHunt,makeRace,pickSpots,rankFor,readProgress,saveProgress} from '../src/street/modes.js';
 
 assert.deepEqual(MODES.map(m=>m.id),['race','delivery','free']);
 const data=name=>JSON.parse(readFileSync(new URL(`../data/sanlu/${name}.json`,import.meta.url)));
@@ -65,6 +65,17 @@ guide.update({x:-50,z:-60});assert.equal(guide.next().side,'finish');
 const other=makeGuide(smooth([{x:0,z:0},{x:0,z:-60},{x:60,z:-60}]));assert.equal(other.next().side,'right');
 assert(makeGuide(smooth([{x:0,z:0},{x:3,z:-60},{x:0,z:-120}])).turns.length===0,'a gentle bend is not a turn');
 
+// The best lap comes back as a ghost and as split times.
+{
+  const rec=makeRecorder();
+  for(let i=0;i<=60;i++)rec.add({x:0,z:-i*.5},3.1+i*.002);
+  assert.equal(rec.data.length,33);
+  const mid=ghostAt(rec.data,33);assert(Math.abs(mid.z+16.5)<.1&&Math.abs(mid.yaw-3.166)<.02,JSON.stringify(mid));
+  assert.equal(ghostAt(rec.data,600),null);assert.equal(ghostAt(null,0),null);
+  const mem=new Map(),store={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)};
+  assert(saveGhost(store,'big',{path:rec.data}));assert.deepEqual(readGhosts(store).big.path,JSON.parse(JSON.stringify(rec.data)));mem.set(GHOST_KEY,'7');assert.deepEqual(readGhosts(store),{});
+  assert.equal(saveGhost({getItem:()=>null,setItem(){throw Error('full');}},'big',{}),false);
+}
 const hunt=makeHunt([{x:0,z:0},{x:50,z:0}],[1]);
 assert.equal(hunt.count,1);assert.deepEqual(hunt.update({x:1,z:1}),{type:'charm',index:0,done:true});assert.equal(hunt.update({x:1,z:1}),null);
 assert.deepEqual([rankFor(2000,95000),rankFor(1500,95000),rankFor(1200,95000),rankFor(900,95000)],['S','A','B','C']);

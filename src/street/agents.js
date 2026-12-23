@@ -1,7 +1,7 @@
 // Draws the street life of town.js: one instanced mesh each for cars, small
 // trucks, scooters and people, plus one for every signal lamp. Five draw calls.
 import * as THREE from 'three';
-import {Buffer,blob,box,frame} from '../sanchong/meshKit.js';
+import {Buffer,blob,box,extrude as pull,frame,wheelFace} from '../sanchong/meshKit.js';
 
 // Part kinds carried in the vertex alpha.
 const PAINT=20,HEAD=21,TAIL=22,LEFT=23,RIGHT=24,ARM_L=25,ARM_R=26,TAXI=27;
@@ -34,21 +34,8 @@ if(part==${TAIL})vGlow=.12+uNight*.5+act.y*1.2;`);
 }
 
 const at=(x,y,z)=>[x,y,z];
-// A closed side profile (z, y pairs, clockwise seen from +x) pulled out to a width.
-function extrude(buffer,profile,half,hex,top=half){
-  const n=profile.length,cy=profile.reduce((s,p)=>s+p[1],0)/n,lo=Math.min(...profile.map(p=>p[1])),hi=Math.max(...profile.map(p=>p[1]));
-  const w=y=>half+(top-half)*(y-lo)/(hi-lo||1),cz=profile.reduce((s,p)=>s+p[0],0)/n;
-  for(let i=0;i<n;i++){
-    const [z0,y0]=profile[i],[z1,y1]=profile[(i+1)%n];
-    buffer.quad([at(-w(y0),y0,z0),at(-w(y1),y1,z1),at(w(y1),y1,z1),at(w(y0),y0,z0)],hex);
-    buffer.quad([at(w(y0),y0,z0),at(w(y1),y1,z1),at(w(cy),cy,cz),at(w(cy),cy,cz)],hex);
-    buffer.quad([at(-w(y1),y1,z1),at(-w(y0),y0,z0),at(-w(cy),cy,cz),at(-w(cy),cy,cz)],hex);
-  }
-}
-const wheels=(b,half,zs,r)=>{for(const z of zs)for(const s of [-1,1])for(const turn of [0,Math.PI/4]){
-  const y=r,c=Math.cos(turn)*r,k=Math.sin(turn)*r,x=s*half,q=[[z-c,y-k],[z+k,y-c],[z+c,y+k],[z-k,y+c]].map(([wz,wy])=>at(x,wy,wz));
-  b.quad(s>0?q.reverse():q,0x191b1e);
-}};
+const extrude=(buffer,...shape)=>pull(buffer,at,...shape);
+const wheels=(b,half,zs,r)=>{for(const z of zs)for(const s of [-1,1])wheelFace(b,(a,h)=>at(s*half,r+h,z+a),r,0x191b1e,s>0);};
 
 function carGeometry(){
   const b=new Buffer();
@@ -85,9 +72,7 @@ function scooterGeometry(){
   extrude(b,[[-.78,.36],[-.72,.98],[-.55,1],[-.42,.4]],.2,0xffffff,.17);
   extrude(b,[[-.02,.42],[.06,.72],[.86,.78],[.8,.44]],.19,0xffffff,.15);
   b.surf=0;box(b,at,0,.35,-.15,.34,.1,.62,0x2a2d31);box(b,at,0,.8,.36,.26,.1,.72,0x1c1e21);box(b,at,0,1.05,-.6,.62,.05,.06,0x2a2d31);
-  for(const z of [-.7,.66])for(const s of [-1,1])for(const turn of [0,Math.PI/4]){
-    const c=Math.cos(turn)*.27,k=Math.sin(turn)*.27,q=[[z-c,.27-k],[z+k,.27-c],[z+c,.27+k],[z-k,.27+c]].map(([wz,wy])=>at(s*.07,wy,wz));b.quad(s>0?q.reverse():q,0x15171a);
-  }
+  for(const z of [-.7,.66])for(const s of [-1,1])wheelFace(b,(a,h)=>at(s*.07,.27+h,z+a),.27,0x15171a,s>0);
   b.surf=HEAD;box(b,at,0,.9,-.76,.18,.12,.06,0xfff3cf);b.surf=TAIL;box(b,at,0,.68,.86,.2,.08,.05,0xe0261c);
   // Rider: jacket in the scooter's own colour, plain trousers, round helmet.
   b.surf=PAINT;extrude(b,[[-.06,.86],[-.12,1.42],[.12,1.44],[.24,.86]],.2,0xdcdcdc,.22);

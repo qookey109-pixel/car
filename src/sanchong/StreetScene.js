@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import {TIME_OF_DAY} from '../world/CityDaylight.js';
 import {distance,distanceToSegment,lerp} from './courses.js';
 import {SHOPS,corners,random} from './layout.js';
-import {Buffer,SURF,box,flat,frame,front,streetMaterial} from './meshKit.js';
+import {Buffer,SURF,box,flat,frame,front,streetMaterial,extrude,wheelFace} from './meshKit.js';
 import {drawSignals} from '../street/agents.js';
 
 export const CELL=80;
@@ -72,26 +72,35 @@ function paintAtlas(words){
 }
 
 export function scooter(buffer,at,x,z,paint,along){
-  const part=(cx,cy,cz,w,h,d,hex)=>along?box(buffer,at,x+cz,cy,z+cx,d,h,w,hex):box(buffer,at,x+cx,cy,z+cz,w,h,d,hex);
-  // Real scooter size (about 1.75 m long), so the streets read at 1:1.
-  part(0,.6,0,.42,.46,1.34,paint);
-  part(0,.9,-.22,.32,.14,.74,0x222428);
-  part(0,1.05,.62,.5,.46,.18,paint);
-  for(const dz of [-.66,.66])part(0,.26,dz,.14,.52,.42,0x17181a);
+  // Real scooter size (about 1.75 m long), so the streets read at 1:1. Front is +z.
+  const p=along?(a,y,c)=>at(x+c,y,z-a):(a,y,c)=>at(x+a,y,z+c);
+  // A closed side profile (z, y; counter-clockwise from +x) with a width at each point.
+  const shell=(points,hex)=>{
+    const n=points.length;
+    for(let i=0;i<n;i++){const [z0,y0,w0]=points[i],[z1,y1,w1]=points[(i+1)%n];if(y0+y1>.75)buffer.quad([p(w0,y0,z0),p(w1,y1,z1),p(-w1,y1,z1),p(-w0,y0,z0)],hex);}
+    for(let i=1;i<n-1;i+=2){const c=points[Math.min(i+2,n-1)],q=[points[0],points[i],points[i+1],c];buffer.quad(q.map(([a,b,w])=>p(-w,b,a)),hex);buffer.quad(q.reverse().map(([a,b,w])=>p(w,b,a)),hex);}
+  };
+  shell([[-.86,.72,.13],[-.05,.74,.17],[0,.34,.17],[-.7,.42,.14]],paint);
+  shell([[-.84,.86,.12],[.04,.88,.15],[-.02,.74,.15],[-.86,.72,.12]],0x1b1c1f);
+  shell([[.42,1.02,.16],[.6,1,.17],[.86,.44,.11],[.5,.32,.17]],paint);
+  buffer.quad([p(-.16,.34,-.02),p(-.16,.34,.54),p(.16,.34,.54),p(.16,.34,-.02)],0x33363a);
+  for(const [z0,z1,y0,y1] of [[.4,.5,1,1.1]]){buffer.quad([p(-.33,y0,z0),p(-.33,y1,z0),p(.33,y1,z0),p(.33,y0,z0)],0x22252a);buffer.quad([p(.33,y0,z1),p(.33,y1,z1),p(-.33,y1,z1),p(-.33,y0,z1)],0x22252a);buffer.quad([p(-.33,y1,z0),p(-.33,y1,z1),p(.33,y1,z1),p(.33,y1,z0)],0x3a3e44);}
+  buffer.quad([p(.1,.76,.79),p(.1,.9,.72),p(-.1,.9,.72),p(-.1,.76,.79)],0xf1ead2);
+  buffer.quad([p(-.1,.6,-.86),p(-.1,.7,-.88),p(.1,.7,-.88),p(.1,.6,-.86)],0xb8261f);
+  for(const c of [-.6,.68])for(const side of [-1,1])wheelFace(buffer,(a,b)=>p(side*.07,.255+b,c+a),.27,0x17181a,side>0);
 }
 export const SCOOTERS=[0xc23b32,0x2f6fb3,0x2c2f33,0xe8e4da,0x4f9a6a,0x8a8f96];
 const CARS=[0xd9dcdf,0x2b2f36,0x9aa1a8,0x7d1f24,0x26466d,0xeeeae0];
 const AWNINGS=[0x3f7d68,0x4c6f9e,0xa8473c,0xb7bbb4];
 
 function parkedCar(buffer,c){
-  const at=frame(c),paint=CARS[c.paint];
-  box(buffer,at,0,.66,0,3.9,.6,1.78,paint);
-  box(buffer,at,-.2,1.17,0,2.25,.46,1.66,paint);
-  for(const z of [.845,-.845]){
-    const x0=z>0?-1.2:.8,x1=z>0?.8:-1.2;
-    buffer.quad([[x0,1,z],[x1,1,z],[x1,1.33,z],[x0,1.33,z]].map(p=>at(...p)),0x2c3d4c);
-  }
-  for(const x of [-1.25,1.25])for(const z of [-.82,.82])box(buffer,at,x,.3,z,.62,.6,.22,0x15171a);
+  // Same body as the moving cars, turned so its length runs along the kerb.
+  const lot=frame(c),at=(x,y,z)=>lot(z*.95,y,-x),paint=CARS[c.paint];
+  extrude(buffer,at,[[-2.05,.34],[-2.1,.66],[-1.15,.86],[1.35,.9],[2.02,.84],[2.08,.4]],.86,paint,.8);
+  extrude(buffer,at,[[-1.12,.86],[-.42,1.37],[1.2,1.36],[1.72,.88]],.78,0x26333d,.66);
+  extrude(buffer,at,[[-.42,1.36],[-.2,1.44],[.95,1.42],[1.2,1.34]],.66,paint,.62);
+  for(const x of [-.6,.6]){box(buffer,at,x,.64,-2.06,.36,.14,.08,0xe8e2cc);box(buffer,at,x,.7,2.06,.34,.16,.07,0xa8231c);}
+  for(const z of [-1.3,1.28])for(const s of [-1,1])wheelFace(buffer,(a,b)=>at(s*.875,.32+b,z+a),.32,0x191b1e,s>0);
 }
 
 function shopHouse(cell,detail,b,index){

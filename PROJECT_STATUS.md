@@ -1,5 +1,13 @@
 # 三蘆標仔 — Project Status
 
+Snapshot date: 2026-12-24 Asia/Taipei. Re-read exact Git refs, workflow results and `RELEASE_SHA.txt` on the site before relying on this.
+
+- 三重、蘆洲街區、車流行人號誌、三種玩法、選單與結算、夜景與聲音都在 `main`。各輪由 `release/car-*` 分支發布。
+- 驗收狀態見 [驗收結果](docs/ACCEPTANCE_REPORT.md)。未驗證的主要是真手機、真 Safari 和手感。
+- 車庫、選車依需求先不做。
+
+## Before the street districts (2026-12-16, kept for history)
+
 Snapshot date: 2026-12-16 Asia/Taipei. For subsequent work, re-read exact Git refs, workflow results and deployed markers; do not infer deployment from main.
 
 | Surface | Exact accepted source | Evidence |

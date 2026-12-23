@@ -23,7 +23,9 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-per
 renderer.setPixelRatio(Math.min(1.35,devicePixelRatio));renderer.outputColorSpace=THREE.SRGBColorSpace;
 $('view').append(renderer.domElement);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(62,1,.1,220);
-const street=buildStreetScene(scene,layout,area,circuit);
+// Phones draw the small street clutter only close by.
+const touch=matchMedia('(pointer:coarse)').matches;
+const street=buildStreetScene(scene,layout,area,circuit,{detailRange:touch?26:90});
 
 const physics=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0)});
 physics.broadphase=new CANNON.SAPBroadphase(physics);

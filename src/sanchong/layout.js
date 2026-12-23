@@ -80,9 +80,19 @@ export function footprintClear(rect,roads,margin){
   return true;
 }
 
-export const SHOPS=Object.freeze(['阿霞麵店','福氣早餐','大順五金','巷口冰果室','金好呷便當','明亮眼鏡','順風機車行','美美髮廊','來發雜貨','光明電器','春天花坊','老張牛肉麵','阿城米行','四季青草茶','博士文具','和樂洗衣']);
-const WALLS=[0xe8dcc4,0xd9c6a5,0xc9d4cc,0xe4c1b0,0xbfcbd8,0xd7d2c8,0xcdb59a,0xb9c4a8,0xeae4d8,0xc98f76];
-const SIGNS=16;
+export const SHOPS=Object.freeze(['阿霞麵店','福氣早餐','大順五金','巷口冰果室','金好呷便當','明亮眼鏡','順風機車行','美美髮廊','來發雜貨','光明電器','春天花坊','老張牛肉麵','阿城米行','四季青草茶','博士文具','和樂洗衣',
+  '阿明水電行','永春中藥行','大樹下鹹酥雞','金旺彩色沖印','小林豆花','新益鎖匙刻印','明記燒臘','好厝邊超商','阿珠檳榔攤','進興鋁門窗','寶島鐘錶','佳佳童裝','文昌補習班','正宗魷魚羹','清心茶舖','勝利腳踏車']);
+const WALLS=[0xe8dcc4,0xd9c6a5,0xc9d4cc,0xe4c1b0,0xbfcbd8,0xd7d2c8,0xcdb59a,0xa9a49c,0xeae4d8,0xc98f76,0x9ea39f,0xb8a28c];
+const SIGNS=32;
+const CAR={w:3.9,d:1.8};
+
+// Parked scooters stand between the front and the asphalt; the wall the car
+// touches moves out to cover them.
+export const CURB_DEPTH=.75;
+export function solidFootprint(b){
+  if(!b.curb)return b;
+  return {...b,x:b.x+Math.sin(b.yaw)*CURB_DEPTH/2,z:b.z+Math.cos(b.yaw)*CURB_DEPTH/2,d:b.d+CURB_DEPTH};
+}
 
 export function buildLayout(roads,circuit,{seed=324}={}){
   const trimmed=trimRoads(roads,circuit),rand=random(seed);
@@ -90,10 +100,18 @@ export function buildLayout(roads,circuit,{seed=324}={}){
   const buildings=[],taken=[...trimmed.barriers];
   let landmark=null;
 
-  const lot=(road,side,s,w,depth)=>{
+  const parked=[],recent=[];
+  // Neighbouring shops do not repeat a sign.
+  const shop=()=>{
+    let i=Math.floor(rand()*SIGNS);
+    while(recent.includes(i))i=(i+7)%SIGNS;
+    recent.push(i);if(recent.length>12)recent.shift();
+    return i;
+  };
+  const lot=(road,side,s,w,depth,setback=0)=>{
     const len=distance(road.a,road.b),ux=(road.b.x-road.a.x)/len,uz=(road.b.z-road.a.z)/len;
     // side +1 / -1 chooses the outward normal; the front faces back to the road.
-    const ox=-uz*side,oz=ux*side,offset=road.half+FRONT_GAP+depth/2,m=s+w/2;
+    const ox=-uz*side,oz=ux*side,offset=road.half+FRONT_GAP+setback+depth/2,m=s+w/2;
     return {x:road.a.x+ux*m+ox*offset,z:road.a.z+uz*m+oz*offset,yaw:Math.atan2(-ox,-oz),w,d:depth};
   };
   const fits=rect=>footprintClear(rect,trimmed.roads,FRONT_GAP-.1)&&!taken.some(t=>distance(t,rect)<(t.w+t.d+rect.w+rect.d)/2&&overlaps(t,rect));
@@ -114,15 +132,29 @@ export function buildLayout(roads,circuit,{seed=324}={}){
       let s=-1.5;
       while(s<len-2){
         const w=4.4+rand()*2.8,depth=5.6+rand()*2.4;
-        let rect=lot(road,side,s,w,depth);
+        // Some houses stand back and leave room for a parked car.
+        let car=null,rect=null;
+        if(w>4.6&&rand()<.14){
+          const back=lot(road,side,s,w,depth,2),s0=Math.sin(back.yaw),c0=Math.cos(back.yaw),z=back.d/2+1;
+          const spot={x:back.x+s0*z,z:back.z+c0*z,yaw:back.yaw,...CAR};
+          if(fits(back)&&footprintClear(spot,trimmed.roads,.4)&&!taken.some(t=>distance(t,spot)<(t.w+t.d+spot.w+spot.d)/2&&overlaps(t,spot))){rect=back;car=spot;}
+        }
+        if(!rect)rect=lot(road,side,s,w,depth);
         if(!fits(rect))rect=lot(road,side,s,4,4);
         if(!fits(rect)){s+=1.6;continue;}
-        const floors=3+Math.floor(rand()*3);
-        buildings.push({...rect,floors,wall:pick(WALLS),
-          sign:rand()<.86?Math.floor(rand()*SIGNS):-1,
-          blade:rand()<.34?Math.floor(rand()*SIGNS):-1,
-          grille:rand()<.45,balcony:rand()<.3,tank:rand()<.4,shed:rand()<.22,
-          scooters:rand()<.3?1+Math.floor(rand()*3):0,shutter:rand()<.2});
+        if(car){parked.push({...car,paint:Math.floor(rand()*6)});taken.push(car);}
+        const floors=3+Math.floor(rand()*rand()*4);
+        const building={...rect,floors,wall:pick(WALLS),
+          sign:rand()<.93?shop():-1,
+          blade:rand()<.7?shop():-1,blade2:rand()<.25?shop():-1,
+          awning:!car&&rand()<.55?Math.floor(rand()*4):-1,banner:!car&&rand()<.18?shop():-1,
+          grille:rand()<.65,balcony:rand()<.3,tank:rand()<.45,shed:rand()<.4,
+          scooters:rand()<.3?1+Math.floor(rand()*3):0,shutter:rand()<.2,curb:0};
+        if(!car&&building.banner<0&&rand()<.6){
+          const wanted=1+Math.floor(rand()*Math.max(1,Math.floor((rect.w-.4)/1.9)));
+          if(footprintClear(solidFootprint({...building,curb:1}),trimmed.roads,.12))building.curb=wanted;
+        }
+        buildings.push(building);
         taken.push(rect);
         s+=rect.w+(rand()<.1?1.6+rand()*1.4:.04);
       }
@@ -132,12 +164,12 @@ export function buildLayout(roads,circuit,{seed=324}={}){
   const poles=[];
   for(const road of trimmed.course){
     const len=distance(road.a,road.b),ux=(road.b.x-road.a.x)/len,uz=(road.b.z-road.a.z)/len;
-    for(let s=8;s<len-6;s+=26){
+    for(let s=6;s<len-4;s+=19){
       const off=road.half+FRONT_GAP-.05,p={x:road.a.x+ux*s-uz*off,z:road.a.z+uz*s+ux*off};
-      if(footprintClear({x:p.x,z:p.z,yaw:0,w:.3,d:.3},trimmed.roads,.3))poles.push(p);
+      if(footprintClear({x:p.x,z:p.z,yaw:0,w:.3,d:.3},trimmed.roads,.3))poles.push({...p,nx:-uz,nz:ux,span:off*2});
     }
   }
-  return {...trimmed,buildings,landmark,poles};
+  return {...trimmed,buildings,landmark,poles,parked};
 }
 
 export function bounds(layout,pad=14){
@@ -149,7 +181,8 @@ export function bounds(layout,pad=14){
 export function colliders(layout,area){
   const {minX,maxX,minZ,maxZ}=area,mx=(minX+maxX)/2,mz=(minZ+maxZ)/2;
   return [
-    ...layout.buildings.map(b=>({x:b.x,z:b.z,yaw:b.yaw,w:b.w,d:b.d,h:6})),
+    ...layout.buildings.map(solidFootprint).map(b=>({x:b.x,z:b.z,yaw:b.yaw,w:b.w,d:b.d,h:6})),
+    ...layout.parked.map(c=>({x:c.x,z:c.z,yaw:c.yaw,w:c.w,d:c.d,h:1.4})),
     ...(layout.landmark?[{...layout.landmark,h:6}]:[]),
     ...layout.barriers.map(b=>({...b,h:1.4})),
     {x:mx,z:minZ,yaw:0,w:maxX-minX,d:1,h:3},{x:mx,z:maxZ,yaw:0,w:maxX-minX,d:1,h:3},

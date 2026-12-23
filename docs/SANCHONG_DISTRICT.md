@@ -13,6 +13,8 @@ Separate page built by `vite.sanchong.config.js` into `dist/sanchong/`, linked f
 - Widths are estimates (main 9.6 m, lane 8 m). Flat ground only; no elevation, traffic direction, AI traffic or pedestrians.
 - Scale is 1:1 in metres. The shared car is drawn at street-car size on this page only (about 1.8 × 3.9 × 1.4 m); collision box and handling are unchanged.
 - Brake: S / ↓ or the on-screen 煞車 button (holding it after stopping reverses). Space is drift.
+- Street look follows what is typical on the real streets around the loop (overhead cables, awnings, window cages, stacked signs, parked scooters and cars, road paint). Everything is generated; no map-provider imagery or real business names are used. Real lanes are narrower than the 8 m used here.
+- Small clutter is drawn within 90 m on desktop and 26 m on touch devices.
 - Buildings, arcades, shop names, signs and the temple are procedural fiction.
 - Best laps: `localStorage['sanlu-district-records-v1']`. Time of day reuses the main game setting. Existing routes and records are unchanged.
 

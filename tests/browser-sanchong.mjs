@@ -45,7 +45,7 @@ try{
       }
       t.restart();t.render(1/60);
       const car=t.carSize();
-      return {id:t.course.id,calls,triangles,length:t.circuit.length,buildings:t.layout.buildings.length,walls:t.state.liveWalls,car,records:localStorage.getItem('neon-racer-records')};
+      return {id:t.course.id,detail:t.street.stats.detailTriangles,calls,triangles,length:t.circuit.length,buildings:t.layout.buildings.length,walls:t.state.liveWalls,car,records:localStorage.getItem('neon-racer-records')};
     });
     console.log(`::notice title=Sanchong render ${process.env.BROWSER||'chromium'}::${JSON.stringify(result)}`);
     assert.equal(result.id,id);
@@ -84,6 +84,18 @@ try{
     console.log(`Sanchong ${way} brake PASS from ${before} km/h`);
   }
   await laptop.screenshot({path:'test-results/sanchong/desktop.png'});
+  // Desktop draws the street clutter further out; keep that load bounded too.
+  const load=await laptop.evaluate(()=>{
+    const t=window.__SANCHONG__,path=t.circuit.path;t.freeze();
+    let calls=0,triangles=0;
+    for(let i=0;i<path.length-6;i+=12){
+      t.place(path[i],Math.atan2(path[i].x-path[i+6].x,path[i].z-path[i+6].z));
+      calls=Math.max(calls,t.renderer.info.render.calls);triangles=Math.max(triangles,t.renderer.info.render.triangles);
+    }
+    return {calls,triangles};
+  });
+  console.log(`::notice title=Sanchong desktop load::${JSON.stringify(load)}`);
+  assert(load.calls<=110&&load.triangles<=160000,'desktop render load '+JSON.stringify(load));
   assert.deepEqual(problems,[]);
   await desktop.close();
   console.log('Sanchong browser PASS');

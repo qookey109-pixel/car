@@ -1,0 +1,118 @@
+name: Car Sanchong district preview publication
+on:
+  push:
+    branches: [preview/sanchong-district-0ebc516]
+    paths: [.github/workflows/car-sanchong-preview.yml]
+concurrency:
+  group: car-fixed-preview-publication
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+  pages: write
+  id-token: write
+env:
+  PREFIX: sanchong-preview-0ebc516
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: v080-preview
+      url: ${{ steps.deploy.outputs.page_url }}sanchong-preview-0ebc516/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Source must be the tested pull request head plus only this publication
+        run: |
+          test "$(git rev-parse HEAD~1)" = 0ebc516a0836149aa35cf2ca141630caca2ccd3b
+          git diff --quiet HEAD~1 HEAD -- . ':!.github/workflows/car-sanchong-preview.yml' ':!scripts/publish-sanchong-preview.py'
+      - name: Verify tested source and current published deployment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:ds}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of ds){
+                if(d.sha===context.sha)continue;
+                const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                const s=ss.find(s=>s.state==='success');if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='a9c9323fca676800efe1e9358cf20f8953c7ff67'))throw Error('Published deployment changed; stop');
+            const {data:runs}=await github.rest.actions.listWorkflowRunsForRepo({...repo,head_sha:'0ebc516a0836149aa35cf2ca141630caca2ccd3b',per_page:50});
+            const district=runs.workflow_runs.find(r=>r.name==='Sanchong street district validation');
+            if(!district||district.conclusion!=='success')throw Error('District validation gate failed');
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-kart-release-rollback
+          run-id: 51358767028
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Preserve published files and add the preview folder
+        run: python3 scripts/publish-sanchong-preview.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: car-sanchong-preview-rollback
+          path: |
+            site/
+            sanchong-preview-receipt.json
+          include-hidden-files: true
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Recheck deployment immediately before publish
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:ds}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of ds){
+                if(d.sha===context.sha)continue;
+                const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                const s=ss.find(s=>s.state==='success');if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='a9c9323fca676800efe1e9358cf20f8953c7ff67'))throw Error('Published deployment changed; stop');
+            const {data:runs}=await github.rest.actions.listWorkflowRunsForRepo({...repo,head_sha:'0ebc516a0836149aa35cf2ca141630caca2ccd3b',per_page:50});
+            const district=runs.workflow_runs.find(r=>r.name==='Sanchong street district validation');
+            if(!district||district.conclusion!=='success')throw Error('District validation gate failed');
+      - uses: actions/deploy-pages@v4
+        id: deploy
+      - name: Verify public bytes
+        run: python3 scripts/publish-sanchong-preview.py --verify
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Public preview loads and drives
+        run: |
+          node --input-type=module <<'JS'
+          import {chromium,webkit} from 'playwright';
+          import assert from 'node:assert/strict';
+          for(const engine of [chromium,webkit]){
+            const browser=await engine.launch(engine===chromium?{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}:{});
+            try{
+              const page=await browser.newPage({viewport:{width:1120,height:700}});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));
+              await page.goto(`https://qookey109-pixel.github.io/car/${process.env.PREFIX}/`,{waitUntil:'networkidle'});
+              await page.waitForFunction(()=>document.getElementById('loading')?.hidden);
+              await page.keyboard.down('KeyW');
+              await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>20,null,{timeout:60000});
+              await page.keyboard.up('KeyW');
+              assert.deepEqual(errors,[]);
+              console.log('Public preview PASS',engine.name());
+            }finally{await browser.close()}
+          }
+          JS

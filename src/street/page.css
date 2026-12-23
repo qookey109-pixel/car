@@ -1,0 +1,94 @@
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1620;color:#f4fbff;font-family:system-ui,"PingFang TC","Noto Sans TC",sans-serif;user-select:none;-webkit-user-select:none}
+#view{position:fixed;inset:0}#view canvas{display:block}
+.panel{position:fixed;background:rgba(9,24,36,.72);border-radius:10px;padding:8px 12px;pointer-events:none}
+#info{top:8px;left:8px;min-width:190px}
+#courseName{font-size:13px;opacity:.85}
+#lapTime{display:block;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+#info small{display:block;font-size:12px;opacity:.85;font-variant-numeric:tabular-nums}
+#dash{top:8px;right:8px;text-align:right;min-width:120px}
+#speed{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+#nitroTrack{height:6px;margin:4px 0;background:#2c4252;border-radius:3px;overflow:hidden}
+#nitroBar{display:block;height:100%;width:0;background:#48e0ff}
+#charges{letter-spacing:4px;color:#48e0ff}
+#map{position:fixed;right:8px;top:104px;width:140px;height:140px;background:rgba(9,24,36,.6);border-radius:10px;pointer-events:none}
+#guide{position:fixed;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:rgba(9,24,36,.6);border-radius:20px;padding:4px 12px;pointer-events:none}
+#arrow{display:inline-block;font-size:20px;color:#7dffb0}
+#toast{position:fixed;top:24%;left:0;right:0;text-align:center;font-size:40px;font-weight:900;text-shadow:0 2px 10px #000;pointer-events:none}
+#menu{position:fixed;left:50%;top:46px;transform:translateX(-50%);display:flex;gap:6px;white-space:nowrap}
+#menu button{font:inherit;font-size:13px;min-height:44px;padding:4px 12px;border:1px solid #4d7388;border-radius:8px;background:rgba(9,24,36,.8);color:#f4fbff}
+#controls{position:fixed;left:10px;right:10px;bottom:22px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#controls div{display:flex;gap:8px}
+#controls button{padding:0 8px;pointer-events:auto;touch-action:none;min-width:64px;height:64px;border:1px solid #6b93a8;border-radius:14px;background:rgba(9,24,36,.66);color:#fff;font:700 14px system-ui,sans-serif}
+#controls button.active{background:#2b86ad}
+#controls small{display:block;font-size:11px;font-weight:400;opacity:.8}
+#controls em{display:block;font-size:11px;font-style:normal;font-weight:400}
+#controls button[data-control="drift"]{min-width:132px;background:rgba(170,30,40,.85);border-color:#ff8a8f;font-size:17px}
+#controls button[data-control="drift"].active{background:#ff3341}
+#controls button[data-control="gas"]{background:rgba(20,120,80,.8);border-color:#7dffb0}
+#dash.braking #speed{color:#ff6b74}
+#credit{position:fixed;bottom:2px;left:50%;transform:translateX(-50%);font-size:11px;background:rgba(9,24,36,.7);padding:1px 7px;border-radius:4px;white-space:nowrap}
+#credit a{color:#bfeaff}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#0b1620;font-size:18px}
+#loading[hidden]{display:none}
+/* Keyboard players keep the buttons on screen as a clickable key guide. */
+@media (hover:hover) and (pointer:fine){#controls button{height:62px}}
+/* Touch screens have no keys to name. */
+@media (hover:none),(pointer:coarse){#controls small{display:none}}
+#info.hurry #more{color:#ff8a8f;font-weight:800}
+#guide{font-size:18px;font-weight:700}#arrow{font-size:26px;line-height:1}
+#guide[hidden],[hidden]{display:none!important}
+#toast[data-tone="bad"]{color:#ff8a8f}
+/* Behind a panel only the street shows. */
+body:not([data-view="play"]) #hud{visibility:hidden}
+/* Panels are painted like a market signboard: red enamel, cream letters, a
+   yellow band. */
+#board{position:fixed;inset:0;overflow:auto;display:grid;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 26px max(10px,env(safe-area-inset-left))}
+.board{margin:auto auto auto 0;width:min(620px,100%);background:#a81f1c;border:3px solid #f7e8c4;outline:3px solid #a81f1c;border-radius:6px;padding:16px;color:#fff6e0;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.board.small{margin:auto;width:min(380px,100%);display:grid;gap:10px;text-align:center}
+.board h2{margin:0;font-size:26px;letter-spacing:.12em}
+.board header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.board header a{color:#fff6e0;font-size:14px;padding:12px 4px}
+.board button,.board select{font:inherit;min-height:44px;border-radius:4px;border:0;background:#f7e8c4;color:#5d1210;font-weight:700;padding:4px 12px}
+.board button{cursor:pointer}
+.board :is(button,select,input,a):focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
+#districts{display:flex;gap:4px}
+#districts button{font-size:24px;font-weight:900;letter-spacing:.08em;background:transparent;color:#fff6e0;opacity:.72;border-bottom:4px solid transparent;border-radius:0;padding:4px 8px}
+#districts button.live{opacity:1;border-color:#ffd34d}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#modes{display:grid;gap:8px;align-content:start}
+#modes button{display:grid;gap:2px;text-align:left;padding:10px 12px;background:rgba(80,8,8,.55);color:#fff6e0;font-weight:400}
+#modes b{font-size:18px}#modes span{font-size:13px;line-height:1.4}
+#modes button.live{background:#ffd34d;color:#4a0d0b}
+.options{display:grid;gap:7px;align-content:start;grid-column:2;grid-row:1/3}
+.begin{align-self:end}.begin .go{width:100%}
+.options label{display:grid;grid-template-columns:48px 1fr;align-items:center;font-size:14px}
+.options select{width:100%;min-width:0}
+.options input{width:100%;min-height:36px;accent-color:#ffd34d}
+#record{margin:2px 0;font-size:14px;min-height:1.4em;font-variant-numeric:tabular-nums}
+.board .go{background:#ffd34d;color:#4a0d0b;font-size:20px;font-weight:900;letter-spacing:.2em;min-height:52px}
+#rank{font-size:68px;line-height:1;font-weight:900;color:#ffd34d}
+#resultMain{font-size:30px;font-variant-numeric:tabular-nums}
+.fresh #resultTitle{color:#ffd34d}
+#resultList{display:grid;grid-template-columns:1fr auto;gap:5px 14px;margin:0;font-size:15px;text-align:left}
+#resultList dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+@media (max-width:760px),(max-height:430px){
+  #map{width:96px;height:96px;top:96px}
+  #lapTime{font-size:20px}#info{min-width:150px}
+  #guide{top:6px;font-size:15px}
+  #toast{font-size:30px}
+  #controls button{min-width:56px;height:56px}
+  #controls button[data-control="drift"]{min-width:112px}
+}
+/* Short screens: the small panels go two abreast, everything stays reachable. */
+@media (max-height:430px){
+  .board{padding:10px 12px}.board header{margin-bottom:6px}
+  #districts button{font-size:20px}
+  #modes{gap:5px}#modes button{padding:6px 10px}#modes b{font-size:16px}
+  .options{gap:4px}.options label{grid-template-columns:44px 1fr}
+  #startView{width:min(640px,100%)}
+  #resultView{grid-template-columns:1fr 1fr;width:min(560px,100%);align-items:center;gap:6px 14px}
+  #resultTitle,#rank,#resultMain{grid-column:1}#resultList{grid-column:2;grid-row:1/4}#rank{font-size:48px}
+}
+@media (max-width:520px){.columns{grid-template-columns:1fr}.options{grid-column:1;grid-row:auto}.board{margin:auto}}
+@media (prefers-reduced-motion:no-preference){.fresh #rank{animation:stamp .35s ease-out}@keyframes stamp{from{transform:scale(1.8);opacity:0}}}

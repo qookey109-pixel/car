@@ -3,41 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
-  <meta name="theme-color" content="#060b12" />
+  <meta name="theme-color" content="#0b1620" />
   <link rel="icon" href="data:," />
   <title>三蘆標仔｜三重街區</title>
 </head>
 <body data-district="sanchong">
-  <div id="view"></div>
-  <div id="info" class="panel">
-    <span id="courseName">三重街區</span>
-    <b id="lapTime">0:00.00</b>
-    <small id="gates">檢查點 0/0</small>
-    <small>上圈 <span id="lastLap">--:--.--</span> · 最佳 <span id="bestLap">--:--.--</span></small>
-  </div>
-  <div id="dash" class="panel">
-    <span id="speed">0</span> <small>km/h</small>
-    <div id="nitroTrack"><i id="nitroBar"></i></div>
-    <span id="charges">○○</span>
-  </div>
-  <canvas id="map" width="180" height="180" aria-label="街區小地圖"></canvas>
-  <div id="guide"><span id="arrow" aria-hidden="true">⬆</span><span id="gateDistance">0 m</span></div>
-  <div id="menu">
-    <select id="courseSelect" aria-label="路線"></select>
-    <select id="timeOfDaySelect" aria-label="時段"><option value="morning">早上</option><option value="evening">傍晚</option><option value="night">晚上</option></select>
-    <select id="trafficSelect" aria-label="車流"><option value="full">車流多</option><option value="light">車流少</option><option value="off">無車流</option></select>
-    <button id="recover" type="button">回上一點</button>
-    <button id="restart" type="button">重跑</button>
-    <a href="../luzhou/">蘆洲</a>
-    <a href="../">主遊戲</a>
-  </div>
-  <div id="toast" role="status"></div>
-  <div id="controls">
-    <div><button type="button" data-control="left">◀<small>A ←</small></button><button type="button" data-control="right">▶<small>D →</small></button></div>
-    <div><button type="button" data-control="nitro">N₂O<small>Shift</small></button><button type="button" data-control="drift">煞車／甩尾<em>直行煞車 · 轉彎甩尾</em><small>空白鍵（直行煞車也可按 S ↓）</small></button><button type="button" data-control="gas">油門<small>W ↑</small></button></div>
-  </div>
-  <div id="credit">道路 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · ODbL · 店家與建築為虛構</div>
   <div id="loading">三重街區載入中…</div>
-  <script type="module" src="../src/sanchong/main.js"></script>
+  <script type="module" src="../src/street/main.js"></script>
 </body>
 </html>

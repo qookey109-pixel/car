@@ -100,8 +100,8 @@ export function solidFootprint(b){
   return {...b,x:b.x+Math.sin(b.yaw)*depth/2,z:b.z+Math.cos(b.yaw)*depth/2,d:b.d+depth};
 }
 
-export function buildLayout(roads,circuit,{seed=324}={}){
-  const trimmed=trimRoads(roads,circuit),rand=random(seed);
+export function buildLayout(roads,circuit,{seed=324,reach=BRANCH_REACH}={}){
+  const trimmed=trimRoads(roads,circuit,reach),rand=random(seed);
   const pick=list=>list[Math.floor(rand()*list.length)];
   const buildings=[],taken=[...trimmed.barriers];
   let landmark=null;

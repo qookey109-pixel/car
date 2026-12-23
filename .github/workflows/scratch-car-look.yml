@@ -1,0 +1,23 @@
+name: Scratch car look
+on:
+  push:
+    branches: ['scratch/car-look-*']
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/p.log 2>&1 &
+          for n in {1..40}; do curl -fsS http://127.0.0.1:4173/ -o /dev/null && break; sleep 1; done
+          node tests/car-look.mjs || echo LOOK-FAILED
+          for f in test-results/car-look/*.jpg; do echo "IMG $f $(base64 -w0 $f)"; done

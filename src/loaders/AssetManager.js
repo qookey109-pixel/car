@@ -1,7 +1,8 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
-const BODY_PARTS=['Body','Shoulder','Nose','Hood','Cabin','Roof','CenterStripe','Splitter','RearDiffuser','Wing','TailBar'];
 const MODEL_PATH='models/vehicles/player_car.glb';
+// Upper bound for one part; each part is also held to the triangle count it replaces.
+const MAX_PART_TRIANGLES=400;
 const triangleCount=g=>(g.index?.count??g.attributes.position.count)/3;
 const close=(a,b)=>a.distanceTo(b)<1e-4;
 
@@ -35,13 +36,13 @@ export class AssetManager{
       const parts=new Map();
       gltf.scene.traverse(node=>{
         if(!node.isMesh)return;
-        if(!BODY_PARTS.includes(node.name)||parts.has(node.name)||node.isSkinnedMesh||node.isInstancedMesh||Array.isArray(node.material)||node.parent!==gltf.scene)throw new Error('Unexpected model part: '+node.name);
+        if(parts.has(node.name)||node.isSkinnedMesh||node.isInstancedMesh||Array.isArray(node.material)||node.parent!==gltf.scene)throw new Error('Unexpected model part: '+node.name);
         const geom=node.geometry;
-        if(!geom?.attributes?.position||!geom.attributes.normal||!geom.index||triangleCount(geom)>12)throw new Error('Invalid body geometry: '+node.name);
+        if(!geom?.attributes?.position||!geom.attributes.normal||!geom.attributes.color||!geom.index||triangleCount(geom)>MAX_PART_TRIANGLES)throw new Error('Invalid body geometry: '+node.name);
         geom.computeBoundingBox();
         parts.set(node.name,node);
       });
-      if(parts.size!==BODY_PARTS.length)throw new Error('Incomplete player body');
+      if(!parts.size)throw new Error('Empty player body');
       this.parts=parts;
       this.state='ready';
     }catch(e){
@@ -55,7 +56,9 @@ export class AssetManager{
     try{
       // Validate all slots before changing anything. Preserve the original material,
       // object, shadow flags, transforms, physics and wheel/lighting systems.
-      const pairs=BODY_PARTS.map(name=>{
+      const names=Object.keys(targets);
+      if(this.parts.size!==names.length)throw new Error('Incomplete player body');
+      const pairs=names.map(name=>{
         const target=targets[name],source=this.parts.get(name);
         if(!target||!source)throw new Error('Missing part '+name);
         target.geometry.computeBoundingBox();

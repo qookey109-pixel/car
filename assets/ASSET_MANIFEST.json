@@ -215,12 +215,12 @@
       "license": "Existing repository asset; no third-party source",
       "format": "GLB 2.0",
       "path": "public/models/vehicles/player_car.glb",
-      "source": "scripts/export-player-car-glb.mjs",
-      "triangleEstimate": 132,
-      "fileSizeBytes": 19300,
-      "intendedUse": "Replace geometry of 11 existing fixed player-body meshes; original material/transform/physics retained",
+      "source": "src/vehicle/carShape.js via scripts/export-player-car-glb.mjs",
+      "triangleEstimate": 1450,
+      "fileSizeBytes": 118800,
+      "intendedUse": "Original 1980s-style hatch coupé body; same 17 parts as the procedural car, without real makes or badges; physics unchanged",
       "status": "integration-candidate",
-      "performanceRisk": "Low; exact bounds and triangle cap checked; pending CI"
+      "performanceRisk": "Low; exact bounds and triangle cap checked; opt-in, never fetched by default"
     },
     {
       "id": "sanchong-osm-road-data",

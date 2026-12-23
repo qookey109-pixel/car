@@ -425,7 +425,10 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyR'&&view===null)recover();
   if(e.code==='Escape'){if(view===null)pause();else if(view==='pause')resume();}
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&!straight)pause();});
+// Another tab in front: pause, and stop the sound, since no frame will run to fade it.
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(!straight)pause();audio.ctx?.suspend();}else audio.ctx?.resume();
+});
 for(const b of document.querySelectorAll('#board button'))b.addEventListener('click',()=>audio.beep(540,.035,.03));
 const wake=()=>audio.init().then(()=>audio.setVolume(choice.volume*.7)).catch(()=>{});
 addEventListener('keydown',wake,{once:true});addEventListener('pointerdown',wake,{once:true});

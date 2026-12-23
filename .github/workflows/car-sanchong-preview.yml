@@ -1,0 +1,122 @@
+name: Car Sanchong district preview publication
+on:
+  push:
+    branches: [preview/sanchong-district-d0aaaf6]
+    paths: [.github/workflows/car-sanchong-preview.yml]
+concurrency:
+  group: car-fixed-preview-publication
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+  pages: write
+  id-token: write
+env:
+  PREFIX: sanchong-preview-d0aaaf6
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: v080-preview
+      url: ${{ steps.deploy.outputs.page_url }}sanchong-preview-d0aaaf6/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Source must be the tested pull request head plus only this publication
+        run: |
+          test "$(git rev-parse HEAD~1)" = d0aaaf6cf52d723bdda53d1a5fb061576619bf8e
+          git diff --quiet HEAD~1 HEAD -- . ':!.github/workflows/car-sanchong-preview.yml' ':!scripts/publish-sanchong-preview.py'
+      - name: Verify tested source and current published deployment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:ds}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of ds){
+                if(d.sha===context.sha)continue;
+                const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                const s=ss.find(s=>s.state==='success');if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='746340d18164991e5a81ddffd544af4d67f6f5d2'))throw Error('Published deployment changed; stop');
+            const {data:runs}=await github.rest.actions.listWorkflowRunsForRepo({...repo,head_sha:'d0aaaf6cf52d723bdda53d1a5fb061576619bf8e',per_page:50});
+            const district=runs.workflow_runs.find(r=>r.name==='Sanchong street district validation');
+            if(!district||district.conclusion!=='success')throw Error('District validation gate failed');
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-sanchong-preview-rollback
+          run-id: 51368904001
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Preserve published files and add the preview folder
+        run: python3 scripts/publish-sanchong-preview.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: car-sanchong-preview-rollback
+          path: |
+            site/
+            sanchong-preview-receipt.json
+          include-hidden-files: true
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Recheck deployment immediately before publish
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:ds}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of ds){
+                if(d.sha===context.sha)continue;
+                const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                const s=ss.find(s=>s.state==='success');if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='746340d18164991e5a81ddffd544af4d67f6f5d2'))throw Error('Published deployment changed; stop');
+            const {data:runs}=await github.rest.actions.listWorkflowRunsForRepo({...repo,head_sha:'d0aaaf6cf52d723bdda53d1a5fb061576619bf8e',per_page:50});
+            const district=runs.workflow_runs.find(r=>r.name==='Sanchong street district validation');
+            if(!district||district.conclusion!=='success')throw Error('District validation gate failed');
+      - uses: actions/deploy-pages@v4
+        id: deploy
+      - name: Verify public bytes
+        run: python3 scripts/publish-sanchong-preview.py --verify
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Public preview loads and drives
+        run: |
+          node --input-type=module <<'JS'
+          import {chromium,webkit} from 'playwright';
+          import assert from 'node:assert/strict';
+          for(const engine of [chromium,webkit]){
+            const browser=await engine.launch(engine===chromium?{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}:{});
+            try{
+              const page=await browser.newPage({viewport:{width:1120,height:700}});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));
+              await page.goto(`https://qookey109-pixel.github.io/car/${process.env.PREFIX}/`,{waitUntil:'networkidle'});
+              await page.waitForFunction(()=>document.getElementById('loading')?.hidden);
+              await page.keyboard.down('KeyW');
+              await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>20,null,{timeout:60000});
+              await page.keyboard.up('KeyW');
+              assert(await page.locator('#controls button[data-control="drift"]').isVisible());
+              await page.keyboard.down('Space');
+              await page.waitForFunction(()=>document.getElementById('dash').classList.contains('braking'),null,{timeout:60000,polling:'raf'});
+              await page.keyboard.up('Space');
+              assert.deepEqual(errors,[]);
+              console.log('Public preview PASS',engine.name());
+            }finally{await browser.close()}
+          }
+          JS

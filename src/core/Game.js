@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import {FIXED_DT} from '../vehicle/VectorDrive.js';
 import {VehicleController} from '../vehicle/VehicleController.js';
 import {CityWorld} from '../world/CityWorld.js';
 import {bridgeLapCount} from '../gameplay/BridgeCircuit.js';
@@ -18,7 +17,7 @@ const damp=(a,b,lambda,dt)=>THREE.MathUtils.lerp(a,b,1-Math.exp(-lambda*dt));
 export class Game{
   constructor(container,assets=null){
     this.assets=assets;
-    this.container=container;this.state='menu';this.clock=new THREE.Clock();this.accumulator=0;this.fixedDt=FIXED_DT;this.frame=0;this.cameraYaw=0;this.cameraPitch=.13;this.cameraSteer=0;this.cameraRoll=0;this.cameraImpulse=0;this.lastCollisionAt=0;this.flipTimer=0;this.recoveryCooldown=0;
+    this.container=container;this.state='menu';this.clock=new THREE.Clock();this.accumulator=0;this.fixedDt=1/60;this.frame=0;this.cameraYaw=0;this.cameraPitch=.13;this.cameraSteer=0;this.cameraRoll=0;this.cameraImpulse=0;this.lastCollisionAt=0;this.flipTimer=0;this.recoveryCooldown=0;
     this.tuningActive=new URLSearchParams(location.search).has('tune');this.records=this._readRecords();
     this._renderer();this._physics();this._world();this._systems();this._events();this._restoreSettings();this.hud.setRecords(this.records,this.challenges.routes);this._resize();
     this.performanceMonitor=null;
@@ -86,7 +85,8 @@ export class Game{
     this.hud.showLoading('點火中…','啟動程序化引擎聲、物理與城市挑戰');
     await Promise.all([
       this.audio.init().catch(e=>console.warn('Audio init unavailable',e)),
-      this._ensureRacePostFX()
+      this._ensureRacePostFX(),
+      this.vehicle.ready
     ]);
     this.restart();
   }

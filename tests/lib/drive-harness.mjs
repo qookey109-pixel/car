@@ -26,8 +26,9 @@ export function makeWorld({walls=[]}={}){
   return {physics,scene,ground,staticBodies};
 }
 
-export function makeCar(env,{x=0,z=0,yaw=0}={}){
-  const car=new VehicleController(env.scene,env.physics,null);
+// Async: the drive model and wall handling are lazy modules (see VehicleController.ready).
+export async function makeCar(env,{x=0,z=0,yaw=0}={}){
+  const car=new VehicleController(env.scene,env.physics,null);await car.ready;
   car.ensureSkids=()=>null; // skid marks are visual only; skip the lazy import in Node
   // Input.sample() always returns every field; VehicleController.setInput merges, so
   // fill the defaults here or a held handbrake/nitro would latch between test phases.

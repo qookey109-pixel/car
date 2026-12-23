@@ -6,3 +6,4 @@
 @media (max-width:460px) and (orientation:portrait){.bridge-card{grid-template-columns:50px 1fr}.bridge-card svg{width:45px;height:58px}.bridge-actions{grid-column:1/-1;grid-template-columns:auto 1fr 1fr}.bridge-actions button{grid-column:auto}}
 
 @media(orientation:landscape) and (max-height:480px){#settings{padding:6px}#settings .modal-card{max-height:96dvh;overflow:auto;touch-action:pan-y;padding:12px;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}#settings :is(.eyebrow,h2,.menu-actions){grid-column:1/-1;margin:0}#settings h2{font-size:24px}#settings label{margin:0;padding:4px 0}}
+.nitro-wrap::after{content:attr(data-n);color:#6ff;font-size:10px;letter-spacing:1px}

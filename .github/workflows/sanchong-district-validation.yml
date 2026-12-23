@@ -1,13 +1,17 @@
-name: Sanchong street district validation
+name: Street districts validation (三重・蘆洲)
 
 on:
   pull_request:
     paths:
       - 'src/sanchong/**'
       - 'sanchong/**'
+      - 'src/luzhou/**'
+      - 'luzhou/**'
+      - 'src/districts.js'
       - 'data/sanlu/**'
       - 'src/vehicle/**'
       - 'tests/sanchong*.mjs'
+      - 'tests/luzhou*.mjs'
       - 'tests/browser-sanchong.mjs'
       - 'vite.sanchong.config.js'
       - '.github/workflows/sanchong-district-validation.yml'
@@ -36,6 +40,7 @@ jobs:
       - name: District logic and full laps at 60 Hz
         run: |
           node tests/sanchong-district.mjs
+          node tests/luzhou-district.mjs
           node tests/sanchong-lap.mjs
       - name: Production build and budget
         run: |

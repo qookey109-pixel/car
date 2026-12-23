@@ -1,4 +1,4 @@
-// Every district circuit is driven with the real kart car and the real walls at
+// Every 三重 and 蘆洲 circuit is driven with the real kart car and the real walls at
 // the fixed 60 Hz step: the lap must finish without a reset or a stuck car.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,12 +6,15 @@ import * as CANNON from 'cannon-es';
 import {heading,makeCar,makeWorld,planarSpeed,step,upY} from './lib/drive-harness.mjs';
 import {COURSES,distance,loadMap,makeLapTracker} from '../src/sanchong/courses.js';
 import {bounds,buildLayout,colliders} from '../src/sanchong/layout.js';
+import {LUZHOU_COURSES,loadLuzhou} from '../src/luzhou/courses.js';
+import {buildLuzhouLayout} from '../src/luzhou/layout.js';
 
 const read=name=>JSON.parse(fs.readFileSync(new URL('../data/sanlu/'+name,import.meta.url)));
-const data={blocks:read('sanchong-blocks-osm.json'),loop:read('sanchong-loop-osm.json')};
+const data={blocks:read('sanchong-blocks-osm.json'),loop:read('sanchong-loop-osm.json'),luzhou:read('luzhou-osm.json')};
+const routes=[...COURSES.map(c=>({id:c.id,load:loadMap,build:buildLayout})),...LUZHOU_COURSES.map(c=>({id:c.id,load:loadLuzhou,build:buildLuzhouLayout}))];
 
-for(const {id} of COURSES){
-  const {roads,circuit}=loadMap(id,data),layout=buildLayout(roads,circuit),env=makeWorld();
+for(const {id,load,build} of routes){
+  const {roads,circuit}=load(id,data),layout=build(roads,circuit),env=makeWorld();
   for(const w of colliders(layout,bounds(layout))){
     const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(w.w/2,w.h/2,w.d/2)),position:new CANNON.Vec3(w.x,w.h/2,w.z)});
     body.quaternion.setFromEuler(0,w.yaw,0);env.physics.addBody(body);
@@ -44,7 +47,7 @@ for(const {id} of COURSES){
   }
   assert(lapped,`${id}: lap not finished, gate ${tracker.next}/${tracker.total}`);
   assert(wallTicks<120,`${id}: ${wallTicks} steps against walls`);
-  console.log(`Sanchong lap ${id} PASS · ${(ticks/60).toFixed(1)} s · top ${(top*3.6).toFixed(0)} km/h · ${wallTicks} wall steps · ${worst.toFixed(1)} m max off line`);
+  console.log(`District lap ${id} PASS · ${(ticks/60).toFixed(1)} s · top ${(top*3.6).toFixed(0)} km/h · ${wallTicks} wall steps · ${worst.toFixed(1)} m max off line`);
 }
 
 // Braking from speed: what the S key and the on-screen button send.

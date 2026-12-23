@@ -1,24 +1,25 @@
-// Sanchong street district: time trial and free driving on the shared kart car.
+// Street district page (三重 or 蘆洲, chosen by the page's data-district): time
+// trial and free driving on the shared kart car.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
-import blocks from '../../data/sanlu/sanchong-blocks-osm.json';
-import loop from '../../data/sanlu/sanchong-loop-osm.json';
 import './district.css';
 import {VehicleController} from '../vehicle/VehicleController.js';
 import {Input} from '../core/Input.js';
 import {FIXED_DT} from '../vehicle/VectorDrive.js';
 import {AudioManager} from '../audio/AudioManager.js';
 import {normalizeTimeOfDay} from '../world/CityDaylight.js';
-import {COURSES,distance,formatTime,loadMap,makeLapTracker,readRecords,saveBest} from './courses.js';
-import {bounds,buildLayout,colliders} from './layout.js';
+import {distance,formatTime,makeLapTracker,readRecords,saveBest} from './courses.js';
+import {bounds,colliders} from './layout.js';
+import {DISTRICTS} from '../districts.js';
 import {buildStreetScene} from './StreetScene.js';
 import {addBrakeLights,drawnSize,fitStreetCar} from './streetCar.js';
 import {makeBrakeDriftKey} from './controls.js';
 
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search),qa=params.has('qa');
-const {course,roads,circuit}=loadMap(params.get('course'),{blocks,loop});
-const layout=buildLayout(roads,circuit),area=bounds(layout);
+const district=DISTRICTS[document.body.dataset.district]??DISTRICTS.sanchong,COURSES=district.courses;
+const {course,roads,circuit}=district.load(params.get('course'));
+const layout=district.layout(roads,circuit),area=bounds(layout);
 
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(1.35,devicePixelRatio));renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -26,7 +27,7 @@ $('view').append(renderer.domElement);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(62,1,.1,220);
 // Phones draw the small street clutter only close by.
 const touch=matchMedia('(pointer:coarse)').matches;
-const street=buildStreetScene(scene,layout,area,circuit,{detailRange:touch?26:90});
+const street=buildStreetScene(scene,layout,area,circuit,{detailRange:touch?26:90,viewRange:touch?district.touchRange:150,theme:district.theme});
 
 const physics=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0)});
 physics.broadphase=new CANNON.SAPBroadphase(physics);
@@ -232,7 +233,7 @@ function frame(now){
 restart();render(FIXED_DT);
 $('loading').hidden=true;
 // Test-only hook, available with ?qa.
-if(qa)window.__SANCHONG__={course,circuit,layout,car,street,tracker,renderer,
+if(qa)window.__SANCHONG__={course,circuit,layout,car,street,tracker,renderer,scene,camera,
   step,render,restart,recover,
   carSize:()=>drawnSize(car),
   get braking(){return brakeLights.visible;},

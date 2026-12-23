@@ -5,65 +5,28 @@ import * as THREE from 'three';
 import {TIME_OF_DAY} from '../world/CityDaylight.js';
 import {distance,distanceToSegment,lerp} from './courses.js';
 import {SHOPS,corners,random} from './layout.js';
+import {Buffer,SURF,box,flat,frame,front,streetMaterial} from './meshKit.js';
 
 export const CELL=80;
 export const DETAIL_CELL=48;
 const VIEW=150;
-const color=new THREE.Color();
-
-class Buffer{
-  constructor(uv=false){this.position=[];this.normal=[];this.color=[];this.uv=uv?[]:null;}
-  // Four world points, counter-clockwise seen from the visible side.
-  quad(p,hex,uv){
-    const ax=p[1][0]-p[0][0],ay=p[1][1]-p[0][1],az=p[1][2]-p[0][2],bx=p[3][0]-p[0][0],by=p[3][1]-p[0][1],bz=p[3][2]-p[0][2];
-    let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
-    color.setHex(hex);
-    for(const i of [0,1,2,0,2,3]){
-      this.position.push(...p[i]);this.normal.push(nx,ny,nz);this.color.push(color.r,color.g,color.b);
-      if(this.uv)this.uv.push(...uv[i]);
-    }
-  }
-  mesh(material){
-    if(!this.position.length)return null;
-    const g=new THREE.BufferGeometry();
-    g.setAttribute('position',new THREE.Float32BufferAttribute(this.position,3));
-    g.setAttribute('normal',new THREE.Float32BufferAttribute(this.normal,3));
-    g.setAttribute('color',new THREE.Float32BufferAttribute(this.color,3));
-    if(this.uv)g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));
-    g.computeBoundingSphere();
-    return new THREE.Mesh(g,material);
-  }
-}
-
-// Local frame of a lot: +x along the street, +z toward the road.
-function frame(lot){
-  const s=Math.sin(lot.yaw),c=Math.cos(lot.yaw);
-  return (x,y,z)=>[lot.x+x*c+z*s,y,lot.z-x*s+z*c];
-}
-function box(buffer,at,cx,cy,cz,sx,sy,sz,hex,{bottom=false,back=true}={}){
-  const x0=cx-sx/2,x1=cx+sx/2,y0=cy-sy/2,y1=cy+sy/2,z0=cz-sz/2,z1=cz+sz/2;
-  buffer.quad([at(x0,y0,z1),at(x1,y0,z1),at(x1,y1,z1),at(x0,y1,z1)],hex);
-  buffer.quad([at(x1,y0,z1),at(x1,y0,z0),at(x1,y1,z0),at(x1,y1,z1)],hex);
-  buffer.quad([at(x0,y0,z0),at(x0,y0,z1),at(x0,y1,z1),at(x0,y1,z0)],hex);
-  if(back)buffer.quad([at(x1,y0,z0),at(x0,y0,z0),at(x0,y1,z0),at(x1,y1,z0)],hex);
-  buffer.quad([at(x0,y1,z1),at(x1,y1,z1),at(x1,y1,z0),at(x0,y1,z0)],hex);
-  if(bottom)buffer.quad([at(x0,y0,z0),at(x1,y0,z0),at(x1,y0,z1),at(x0,y0,z1)],hex);
-}
-const front=(buffer,at,x0,x1,y0,y1,z,hex,uv)=>buffer.quad([at(x0,y0,z),at(x1,y0,z),at(x1,y1,z),at(x0,y1,z)],hex,uv);
-
-// Sign atlas: 36 horizontal boards on top, 32 vertical blades underneath.
+// Sign atlas: 36 horizontal boards on top, 32 vertical blades underneath, then
+// 16 street-name plates.
 const BOARD_COLORS=['#c8342c','#1f6b45','#1d4f91','#d9791f','#7a2e6e','#0f7c80','#b12a5b','#3a3f45'];
-const atlasUV=(x,y,w,h)=>[[x/2048,1-(y+h)/1024],[(x+w)/2048,1-(y+h)/1024],[(x+w)/2048,1-y/1024],[x/2048,1-y/1024]];
-const boardUV=i=>atlasUV((i%4)*512+2,Math.floor(i/4)*64+2,508,60);
-const bladeUV=i=>atlasUV(i*64+2,578,60,444);
-const TEMPLE_SIGN=32;
+const SHEET_H=1152;
+const atlasUV=(x,y,w,h)=>[[x/2048,1-(y+h)/SHEET_H],[(x+w)/2048,1-(y+h)/SHEET_H],[(x+w)/2048,1-y/SHEET_H],[x/2048,1-y/SHEET_H]];
+export const boardUV=i=>atlasUV((i%4)*512+2,Math.floor(i/4)*64+2,508,60);
+export const bladeUV=i=>atlasUV(i*64+2,578,60,444);
+// Street-name plates: eight across, two rows, under the blades.
+export const plateUV=i=>atlasUV((i%8)*256+2,1024+Math.floor(i/8)*64+2,252,60);
+export const TEMPLE_SIGN=32;
 const FONT='"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
-function signAtlas(){
-  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=1024;
+function signAtlas({shops,temples,plates}){
+  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=SHEET_H;
   const g=canvas.getContext('2d');g.textAlign='center';g.textBaseline='middle';
-  [...SHOPS,'福德宮'].forEach((text,i)=>{
+  [...shops,...temples].forEach((text,i)=>{
     const x=(i%4)*512,y=Math.floor(i/4)*64,style=i%4;
-    const temple=i===TEMPLE_SIGN,base=BOARD_COLORS[(i*3)%BOARD_COLORS.length];
+    const temple=i>=TEMPLE_SIGN,base=BOARD_COLORS[(i*3)%BOARD_COLORS.length];
     g.fillStyle=temple?'#a81f1c':style===1?'#fff4d8':style===3?'#f7f7f2':base;g.fillRect(x,y,512,64);
     // Trim stripes, like the lit boxes over real shopfronts.
     if(style===2){g.fillStyle='#ffd34d';g.fillRect(x,y+52,512,8);}
@@ -71,12 +34,18 @@ function signAtlas(){
     g.fillStyle=temple?'#ffd76a':style===1?'#b3261e':style===3?'#1c2733':'#fffaf0';
     g.font=`bold ${style===2?40:44}px ${FONT}`;g.fillText(text,x+(style===3?292:256),y+(style===2?28:34),style===3?420:490);
   });
-  SHOPS.forEach((text,i)=>{
+  shops.forEach((text,i)=>{
     const x=i*64,light=i%3===0;
     g.fillStyle=light?'#ffe9a8':BOARD_COLORS[(i+3)%BOARD_COLORS.length];g.fillRect(x,576,64,448);
     g.fillStyle=light?'#a3231c':'#ffffff';g.font=`bold 50px ${FONT}`;
     const chars=[...text].slice(0,7),step=430/chars.length;
     chars.forEach((ch,j)=>g.fillText(ch,x+32,586+step*(j+.5),56));
+  });
+  plates.forEach((text,i)=>{
+    const x=(i%8)*256,y=1024+Math.floor(i/8)*64;
+    g.fillStyle='#0d6b43';g.fillRect(x,y,256,64);
+    g.strokeStyle='#f3f7f2';g.lineWidth=4;g.strokeRect(x+5,y+5,246,54);
+    g.fillStyle='#ffffff';g.font=`bold 42px ${FONT}`;g.fillText(text,x+128,y+35,232);
   });
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
   return texture;
@@ -100,7 +69,7 @@ function paintAtlas(words){
   return texture;
 }
 
-function scooter(buffer,at,x,z,paint,along){
+export function scooter(buffer,at,x,z,paint,along){
   const part=(cx,cy,cz,w,h,d,hex)=>along?box(buffer,at,x+cz,cy,z+cx,d,h,w,hex):box(buffer,at,x+cx,cy,z+cz,w,h,d,hex);
   // Real scooter size (about 1.75 m long), so the streets read at 1:1.
   part(0,.6,0,.42,.46,1.34,paint);
@@ -108,7 +77,7 @@ function scooter(buffer,at,x,z,paint,along){
   part(0,1.05,.62,.5,.46,.18,paint);
   for(const dz of [-.66,.66])part(0,.26,dz,.14,.52,.42,0x17181a);
 }
-const SCOOTERS=[0xc23b32,0x2f6fb3,0x2c2f33,0xe8e4da,0x4f9a6a,0x8a8f96];
+export const SCOOTERS=[0xc23b32,0x2f6fb3,0x2c2f33,0xe8e4da,0x4f9a6a,0x8a8f96];
 const CARS=[0xd9dcdf,0x2b2f36,0x9aa1a8,0x7d1f24,0x26466d,0xeeeae0];
 const AWNINGS=[0x3f7d68,0x4c6f9e,0xa8473c,0xb7bbb4];
 
@@ -127,19 +96,23 @@ function shopHouse(cell,detail,b,index){
   const {solid,signs,lit}=cell,at=frame(b),rand=random(index*97+13);
   const w=b.w-.06,d=b.d,arcade=Math.min(2.6,d*.4),ground=3.2,upper=(b.floors-1)*3,top=ground+upper,face=d/2;
   const trim=0x8f877c,shade=0x6f675e,iron=rand()<.5?0xd3d6d2:0x6c7174;
+  const skin=index%4?SURF.tile:SURF.stain;
+  solid.surf=skin;
   box(solid,at,0,ground/2,-arcade/2,w,ground,d-arcade,shade);
   for(const x of [-w/2+.17,w/2-.17])box(solid,at,x,ground/2,face-.17,.34,ground,.34,b.wall);
+  solid.surf=SURF.pave;
   solid.quad([at(-w/2,.03,face),at(w/2,.03,face),at(w/2,.03,face-arcade),at(-w/2,.03,face-arcade)],index%3?0xc3a18a:0xb58a86);
+  solid.surf=SURF.plain;
   const inner=face-arcade+.02;
   if(b.shutter){
     front(solid,at,-w/2+.4,w/2-.4,0,2.6,inner,0x9aa3a8);
     for(let y=.3;y<2.6;y+=.45)front(solid,at,-w/2+.4,w/2-.4,y,y+.05,inner+.01,0x70787d);
   }else{
-    front(solid,at,-w/2+.35,w/2-.35,0,2.45,inner,0x2f4a52);
+    solid.surf=SURF.glass;front(solid,at,-w/2+.35,w/2-.35,0,2.45,inner,0x2f4a52);solid.surf=SURF.plain;
     front(solid,at,-.04,.04,0,2.45,inner+.01,0xb9c2c4);
     front(lit,at,-w/2+.5,w/2-.5,.9,2.25,inner+.02,0xffd9a0);
   }
-  if(upper>0)box(solid,at,0,ground+upper/2,0,w,upper,d,b.wall,{bottom:true});
+  solid.surf=skin;if(upper>0)box(solid,at,0,ground+upper/2,0,w,upper,d,b.wall,{bottom:true});solid.surf=SURF.plain;
   const columns=w>5.2?2:1,span=(w-.5)/columns,wide=Math.min(2.1,span-.45);
   for(let floor=0;floor<b.floors-1;floor++){
     const y=ground+floor*3;
@@ -148,7 +121,7 @@ function shopHouse(cell,detail,b,index){
     for(let c=0;c<columns;c++){
       const x=-w/2+.25+span*(c+.5),x0=x-wide/2,x1=x+wide/2;
       front(solid,at,x0-.1,x1+.1,y+.82,y+2.38,face+.015,trim);
-      front(solid,at,x0,x1,y+.92,y+2.28,face+.03,0x33475c);
+      solid.surf=SURF.glass;front(solid,at,x0,x1,y+.92,y+2.28,face+.03,0x33475c);solid.surf=SURF.plain;
       if(rand()<.5)front(lit,at,x0,x1,y+.92,y+2.28,face+.045,rand()<.5?0xffdc9e:0xcfe4ff);
     }
     // 鐵窗: a barred cage that sticks out from the wall.
@@ -231,7 +204,7 @@ function temple(cell,lot){
   solid.quad([at(-half,eave,zb),at(half,eave,zb),at(half,eave,zf),at(-half,eave,zf)],red);
   box(solid,at,0,ridge+.12,0,half*1.66,.24,.3,gold);
   for(const x of [-half*.82,half*.82]){box(solid,at,x,ridge+.42,0,.3,.5,.3,gold);box(solid,at,x*1.14,ridge+.72,0,.5,.18,.2,gold,{bottom:true});}
-  front(signs,at,-1.5,1.5,3.05,3.62,lot.d/2-.55,0xffffff,boardUV(TEMPLE_SIGN));
+  front(signs,at,-1.5,1.5,3.05,3.62,lot.d/2-.55,0xffffff,boardUV(lot.sign??TEMPLE_SIGN));
   for(const x of [-2.2,2.2])box(solid,at,x,3,lot.d/2-.5,.45,.55,.45,0xd8321f,{bottom:true});
 }
 
@@ -240,13 +213,8 @@ function barrier(cell,b){
   for(let i=0;i<n;i++)box(cell.solid,at,-b.w/2+w*(i+.5),.55,0,w-.04,1.1,b.d,i%2?0xf4f1e6:0xe8762c);
 }
 
-const flat=(buffer,cx,cz,yaw,width,length,y,hex,uv)=>{
-  const at=frame({x:cx,z:cz,yaw});
-  buffer.quad([at(-width/2,y,length/2),at(width/2,y,length/2),at(width/2,y,-length/2),at(-width/2,y,-length/2)],hex,uv);
-};
-
 function roadSurface(roads){
-  const surface=new Buffer();
+  const surface=new Buffer();surface.surf=SURF.asphalt;
   const joints=new Map();
   for(const r of roads){
     const len=distance(r.a,r.b),yaw=Math.atan2(r.b.x-r.a.x,r.b.z-r.a.z);
@@ -265,8 +233,8 @@ function roadSurface(roads){
 }
 
 // Lane paint that stops at junctions, zebra crossings and 紅線 along the lanes.
-function markings(layout){
-  const paint=new Buffer(),roads=layout.roads,boxes=[];
+function markings(layout,paint){
+  const roads=layout.roads,boxes=[];
   const inOther=(p,self,margin=0)=>roads.some(o=>o!==self&&distanceToSegment(p,o.a,o.b)<o.half-margin&&!parallel(o,self));
   const parallel=(o,r)=>{
     const d=(o.b.x-o.a.x)*(r.b.z-r.a.z)-(o.b.z-o.a.z)*(r.b.x-r.a.x);
@@ -308,7 +276,7 @@ function markings(layout){
       else for(const turn of [0,Math.PI/4])flat(paint,p.x,p.z,yaw+turn,.62,.62,.012+turn*.002,0x24272b);
     }
   }
-  return {paint,boxes};
+  return {boxes};
 }
 
 function roadPaint(layout,circuit,boxes){
@@ -341,51 +309,72 @@ function roadPaint(layout,circuit,boxes){
   return {buffer,words};
 }
 
-// Corner traffic lights where three or more street ends meet.
-function trafficLights(layout,cellAt){
-  const nodes=new Map();
+// Corner traffic lights where three or more street ends meet. Districts with
+// street-name plates light only the junctions that touch a wide road.
+function trafficLights(layout,cellAt,theme){
+  const nodes=new Map(),plates=theme.plates;
   for(const r of layout.roads)for(const [p,q] of [[r.a,r.b],[r.b,r.a]]){
     const k=p.x.toFixed(1)+':'+p.z.toFixed(1),n=nodes.get(k)??{p,arms:[]};
-    n.arms.push({yaw:Math.atan2(q.x-p.x,q.z-p.z),half:r.half});nodes.set(k,n);
+    n.arms.push({yaw:Math.atan2(q.x-p.x,q.z-p.z),half:r.half,name:r.name});nodes.set(k,n);
   }
   for(const {p,arms} of nodes.values()){
     if(arms.length<3)continue;
+    const names=[...new Set(arms.map(a=>a.name).filter(n=>plates.includes(n)))];
+    if(plates.length&&names.length<2)continue;
+    const lit=!plates.length||arms.some(a=>a.half>5)||Math.hypot(p.x,p.z)<8;
     const arm=arms[0],half=Math.max(...arms.map(a=>a.half));
     for(const angle of [.75,-.75]){
       const yaw=arm.yaw+angle,spot={x:p.x+Math.sin(yaw)*(half+2.2),z:p.z+Math.cos(yaw)*(half+2.2)};
       if(layout.roads.some(r=>distanceToSegment(spot,r.a,r.b)<r.half+.2))continue;
-      const at=frame({x:spot.x,z:spot.z,yaw:arm.yaw}),buffer=cellAt(spot).solid;
-      box(buffer,at,0,2.8,0,.16,5.6,.16,0x6f767a);
-      box(buffer,at,0,5.4,.1,1.15,.42,.24,0x2b2f33,{bottom:true});
-      [0xff453a,0xffc02e,0x39d97a].forEach((hex,i)=>front(buffer,at,-.46+i*.34,-.22+i*.34,5.28,5.52,.23,hex));
+      const at=frame({x:spot.x,z:spot.z,yaw:arm.yaw}),{solid:buffer,signs}=cellAt(spot);
+      box(buffer,at,0,lit?2.8:1.9,0,.14,lit?5.6:3.8,.14,0x6f767a);
+      if(lit){
+        box(buffer,at,0,5.4,.1,1.15,.42,.24,0x2b2f33,{bottom:true});
+        [0xff453a,0xffc02e,0x39d97a].forEach((hex,i)=>front(buffer,at,-.46+i*.34,-.22+i*.34,5.28,5.52,.23,hex));
+      }
+      // One green plate per street, turned to be read from that street's crossing.
+      names.forEach((name,i)=>{
+        const road=arms.find(a=>a.name===name),plate=frame({x:spot.x,z:spot.z,yaw:road.yaw+Math.PI/2}),y=(lit?4.35:3.3)-i*.62,uv=plateUV(plates.indexOf(name));
+        const x0=.12,x1=2.1;
+        front(signs,plate,x0,x1,y-.25,y+.25,.03,0xffffff,uv);
+        signs.quad([plate(x1,y-.25,-.03),plate(x0,y-.25,-.03),plate(x0,y+.25,-.03),plate(x1,y+.25,-.03)],0xffffff,uv);
+      });
     }
   }
 }
 
-export function buildStreetScene(scene,layout,area,circuit,{detailRange=90}={}){
-  const atlas=signAtlas();
+export const SANCHONG_THEME=Object.freeze({shops:SHOPS,temples:['福德宮'],plates:[],houses:{},landmarks:{}});
+
+export function buildStreetScene(scene,layout,area,circuit,{detailRange=90,viewRange=VIEW,theme=SANCHONG_THEME}={}){
+  const atlas=signAtlas(theme);
   const materials={
-    solid:new THREE.MeshLambertMaterial({vertexColors:true}),
+    solid:streetMaterial(),
     signs:new THREE.MeshBasicMaterial({map:atlas,vertexColors:true}),
     lit:new THREE.MeshBasicMaterial({vertexColors:true})
   };
   const cells=new Map();
   const cellAt=p=>{
     const i=Math.floor(p.x/CELL),j=Math.floor(p.z/CELL),k=i+':'+j;
-    if(!cells.has(k))cells.set(k,{x:(i+.5)*CELL,z:(j+.5)*CELL,solid:new Buffer(),signs:new Buffer(true),lit:new Buffer(),group:new THREE.Group()});
+    if(!cells.has(k))cells.set(k,{x:(i+.5)*CELL,z:(j+.5)*CELL,solid:new Buffer(),signs:new Buffer(true),lit:new Buffer(false,{linear:true}),group:new THREE.Group()});
     return cells.get(k);
   };
   const details=new Map();
   const detailAt=p=>{
     const i=Math.floor(p.x/DETAIL_CELL),j=Math.floor(p.z/DETAIL_CELL),k=i+':'+j;
-    if(!details.has(k))details.set(k,{x:(i+.5)*DETAIL_CELL,z:(j+.5)*DETAIL_CELL,solid:new Buffer(),signs:new Buffer(true),group:new THREE.Group()});
+    if(!details.has(k))details.set(k,{x:(i+.5)*DETAIL_CELL,z:(j+.5)*DETAIL_CELL,solid:new Buffer(),signs:new Buffer(true),lit:new Buffer(false,{linear:true}),group:new THREE.Group()});
     return details.get(k);
   };
-  layout.buildings.forEach((b,i)=>shopHouse(cellAt(b),detailAt(b),b,i));
+  layout.buildings.forEach((b,i)=>(theme.houses[b.look]??shopHouse)(cellAt(b),detailAt(b),b,i));
   layout.parked.forEach(c=>parkedCar(detailAt(c).solid,c));
-  trafficLights(layout,cellAt);
+  trafficLights(layout,cellAt,theme);
   if(layout.landmark)temple(cellAt(layout.landmark),layout.landmark);
+  for(const lot of layout.landmarks??[])(theme.landmarks[lot.kind]??temple)(cellAt(lot),lot,detailAt(lot));
+  for(const prop of layout.props??[])theme.props[prop.kind](cellAt(prop),prop,detailAt(prop));
   layout.barriers.forEach(b=>barrier(cellAt(b),b));
+  // Paint and pavement go into the block they lie on, so far streets cost nothing.
+  const ground={surf:SURF.plain,quad(p,hex,uv){const {solid}=cellAt({x:p[0][0],z:p[0][2]}),kind=solid.surf;solid.surf=this.surf;solid.quad(p,hex,uv);solid.surf=kind;}};
+  if(layout.surfaces)theme.paveStrips(ground,layout.surfaces,(p,room)=>!layout.roads.some(r=>distanceToSegment(p,r.a,r.b)<r.half+room-.05));
+  const marks=markings(layout,ground);
   for(const p of layout.poles){
     const cell=cellAt(p),at=frame({x:p.x,z:p.z,yaw:0});
     box(cell.solid,at,0,4.2,0,.22,8.4,.22,0x9a9b96);
@@ -395,13 +384,11 @@ export function buildStreetScene(scene,layout,area,circuit,{detailRange=90}={}){
   }
 
   const {minX,maxX,minZ,maxZ}=area;
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(maxX-minX+120,maxZ-minZ+120),new THREE.MeshLambertMaterial({color:0xa9aaa0}));
-  ground.rotation.x=-Math.PI/2;ground.position.set((minX+maxX)/2,-.01,(minZ+maxZ)/2);scene.add(ground);
-  const roadMaterial=new THREE.MeshLambertMaterial({color:0x43484f});
+  const land=new THREE.Mesh(new THREE.PlaneGeometry(maxX-minX+120,maxZ-minZ+120),new THREE.MeshLambertMaterial({color:0x9c9d95}));
+  land.rotation.x=-Math.PI/2;land.position.set((minX+maxX)/2,-.01,(minZ+maxZ)/2);scene.add(land);
+  const roadMaterial=streetMaterial({color:0x43484f});
   scene.add(roadSurface(layout.roads).mesh(roadMaterial));
-  const marks=markings(layout),paint=marks.paint.mesh(new THREE.MeshLambertMaterial({vertexColors:true}));
-  if(paint)scene.add(paint);
-  const lettering=roadPaint(layout,circuit,marks.boxes);
+    const lettering=roadPaint(layout,circuit,marks.boxes);
   const letters=lettering.buffer.mesh(new THREE.MeshBasicMaterial({map:paintAtlas(lettering.words),transparent:true,depthWrite:false}));
   if(letters){letters.geometry.deleteAttribute('color');scene.add(letters);}
 
@@ -439,17 +426,17 @@ export function buildStreetScene(scene,layout,area,circuit,{detailRange=90}={}){
   }
   let detailTriangles=0;
   for(const cell of details.values()){
-    for(const name of ['solid','signs']){
+    for(const name of ['solid','signs','lit']){
       const mesh=cell[name].mesh(materials[name]);
       if(!mesh)continue;
-      detailTriangles+=mesh.geometry.attributes.position.count/3;
+      mesh.name=name;detailTriangles+=mesh.geometry.attributes.position.count/3;
       cell.group.add(mesh);
     }
     scene.add(cell.group);
-    cell.solid=cell.signs=null;
+    cell.solid=cell.signs=cell.lit=null;
   }
 
-  scene.background=new THREE.Color();scene.fog=new THREE.Fog(0xffffff,70,185);
+  scene.background=new THREE.Color();scene.fog=new THREE.Fog(0xffffff,viewRange*.47,viewRange*1.235);
   const hemi=new THREE.HemisphereLight(0xffffff,0x777777,2),sun=new THREE.DirectionalLight(0xffffff,2);
   scene.add(hemi,sun);
   let night=false,dusk=false;
@@ -458,7 +445,7 @@ export function buildStreetScene(scene,layout,area,circuit,{detailRange=90}={}){
     update(p){
       for(const cell of details.values())cell.group.visible=Math.hypot(cell.x-p.x,cell.z-p.z)<detailRange+DETAIL_CELL*.7;
       for(const cell of cells.values()){
-        cell.group.visible=Math.hypot(cell.x-p.x,cell.z-p.z)<VIEW;
+        cell.group.visible=Math.hypot(cell.x-p.x,cell.z-p.z)<viewRange;
         const glow=cell.group.getObjectByName('lit');
         if(glow)glow.visible=night||dusk;
       }
@@ -471,6 +458,10 @@ export function buildStreetScene(scene,layout,area,circuit,{detailRange=90}={}){
       sun.color.setHex(night?0x9bb8ff:p.sun);sun.intensity=night?.5:p.intensity[2];
       sun.position.set(...(night?[-90,140,60]:p.sunPosition));
       roadMaterial.color.setHex(night?0x2b323d:p.road);
+      for(const m of [materials.solid,roadMaterial]){
+        m.userData.street.uSky.value.copy(scene.background);
+        m.userData.street.uNight.value=night?1:dusk?.55:0;
+      }
       materials.signs.color.setHex(night?0xffffff:0xeeeeee);
       materials.lit.color.setHex(night?0xffffff:0x9a9a9a);
     },

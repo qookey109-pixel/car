@@ -4,7 +4,7 @@
 import {distance,distanceToSegment,lerp} from './courses.js';
 
 const BRANCH_REACH=36;   // how far side streets continue off the circuit
-const FRONT_GAP=.9;      // asphalt edge to building front
+export const FRONT_GAP=.9;      // asphalt edge to building front
 
 export function random(seed){
   let a=seed>>>0;
@@ -15,7 +15,7 @@ const key=p=>Math.round(p.x*2)+':'+Math.round(p.z*2);
 
 // Keep the circuit streets plus a short reach of every side street, and close
 // each cut end with a barrier.
-export function trimRoads(roads,circuit){
+export function trimRoads(roads,circuit,limit=BRANCH_REACH){
   const onCircuit=r=>[0,.25,.5,.75,1].every(t=>{const p=lerp(r.a,r.b,t);return circuit.path.some(q=>distance(p,q)<3.2);});
   const course=roads.filter(onCircuit),others=roads.filter(r=>!course.includes(r));
   const reach=new Map();
@@ -30,7 +30,7 @@ export function trimRoads(roads,circuit){
       const fromA=reach.has(key(r.a)),fromB=reach.has(key(r.b));
       if(!fromA&&!fromB)continue;
       used.add(r);changed=true;
-      const [s,e]=fromA?[r.a,r.b]:[r.b,r.a],done=reach.get(key(s)),len=distance(s,e),left=BRANCH_REACH-done;
+      const [s,e]=fromA?[r.a,r.b]:[r.b,r.a],done=reach.get(key(s)),len=distance(s,e),left=limit-done;
       if(left<=4){ends.push({at:s,from:e,half:r.half});continue;}
       if(len>left){
         const cut=lerp(s,e,left/len);
@@ -90,8 +90,9 @@ const CAR={w:3.9,d:1.8};
 // touches moves out to cover them.
 export const CURB_DEPTH=.75;
 export function solidFootprint(b){
-  if(!b.curb)return b;
-  return {...b,x:b.x+Math.sin(b.yaw)*CURB_DEPTH/2,z:b.z+Math.cos(b.yaw)*CURB_DEPTH/2,d:b.d+CURB_DEPTH};
+  const depth=b.apron??(b.curb?CURB_DEPTH:0);
+  if(!depth)return b;
+  return {...b,x:b.x+Math.sin(b.yaw)*depth/2,z:b.z+Math.cos(b.yaw)*depth/2,d:b.d+depth};
 }
 
 export function buildLayout(roads,circuit,{seed=324}={}){
@@ -173,7 +174,7 @@ export function buildLayout(roads,circuit,{seed=324}={}){
 }
 
 export function bounds(layout,pad=14){
-  const pts=[...layout.roads.flatMap(r=>[r.a,r.b]),...layout.buildings];
+  const pts=[...layout.roads.flatMap(r=>[r.a,r.b]),...layout.buildings,...(layout.landmarks??[]).flatMap(l=>corners(l))];
   return {minX:Math.min(...pts.map(p=>p.x))-pad,maxX:Math.max(...pts.map(p=>p.x))+pad,minZ:Math.min(...pts.map(p=>p.z))-pad,maxZ:Math.max(...pts.map(p=>p.z))+pad};
 }
 
@@ -184,6 +185,8 @@ export function colliders(layout,area){
     ...layout.buildings.map(solidFootprint).map(b=>({x:b.x,z:b.z,yaw:b.yaw,w:b.w,d:b.d,h:6})),
     ...layout.parked.map(c=>({x:c.x,z:c.z,yaw:c.yaw,w:c.w,d:c.d,h:1.4})),
     ...(layout.landmark?[{...layout.landmark,h:6}]:[]),
+    ...(layout.landmarks??[]).map(l=>({x:l.x,z:l.z,yaw:l.yaw,w:l.w,d:l.d,h:6})),
+    ...(layout.blocks??[]).map(b=>({...b,h:6})),
     ...layout.barriers.map(b=>({...b,h:1.4})),
     {x:mx,z:minZ,yaw:0,w:maxX-minX,d:1,h:3},{x:mx,z:maxZ,yaw:0,w:maxX-minX,d:1,h:3},
     {x:minX,z:mz,yaw:0,w:1,d:maxZ-minZ,h:3},{x:maxX,z:mz,yaw:0,w:1,d:maxZ-minZ,h:3}

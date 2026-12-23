@@ -29,6 +29,6 @@ Examples currently treated as references rather than copied assets:
 - SoundShockAudio — resource index only; individual audio licenses vary and must be reviewed separately.
 - OpenStreetMap — ODbL data source if enabled in a later real-world mode; attribution and usage-policy compliance required.
 
-## Sanchong street district map data
+## Street district map data (三重, 蘆洲)
 
-`data/sanlu/` holds road centrelines © OpenStreetMap contributors, available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) (https://www.openstreetmap.org/copyright). The attribution is shown on the district page. Road widths are estimates; buildings, shop names and signs are generated in code and do not depict real businesses.
+`data/sanlu/` holds road centrelines © OpenStreetMap contributors, available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) (https://www.openstreetmap.org/copyright). The attribution is shown on each district page. Rows marked `est-` in `luzhou-osm.json` are our own estimates, not OSM data. Road widths are estimates; buildings, shop names and signs are generated in code and do not depict real businesses.

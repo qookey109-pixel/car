@@ -111,7 +111,7 @@ export function buildLuzhouLayout(roads,circuit,{seed=247}={}){
       if(footprintClear({...p,yaw:0,w:.3,d:.3},all,.3)&&!landmarks.some(l=>overlaps(l,{...p,yaw:0,w:.6,d:.6})))poles.push({...p,nx:-uz,nz:ux,span:off*2});
     }
   }
-  return {...trimmed,buildings,landmark:null,landmarks,poles,parked,props,blocks,surfaces:strips(all)};
+  return {...trimmed,buildings,landmark:null,landmarks,poles,parked,props,blocks,surfaces:strips(all),walkOffset:road=>road.look==='main'?STRIP.main.gap+1.05:-.5};
 }
 
 // Pavement beside the wide and market streets, painted under the stalls.

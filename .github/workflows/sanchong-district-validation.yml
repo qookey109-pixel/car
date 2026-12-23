@@ -12,6 +12,8 @@ on:
       - 'src/vehicle/**'
       - 'tests/sanchong*.mjs'
       - 'tests/luzhou*.mjs'
+      - 'src/street/**'
+      - 'tests/street-life.mjs'
       - 'tests/browser-sanchong.mjs'
       - 'vite.sanchong.config.js'
       - '.github/workflows/sanchong-district-validation.yml'
@@ -28,8 +30,10 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
+        district: [sanchong, luzhou]
     env:
       BROWSER: ${{ matrix.browser }}
+      DISTRICT: ${{ matrix.district }}
       BASE_URL: http://127.0.0.1:4173/
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +45,7 @@ jobs:
         run: |
           node tests/sanchong-district.mjs
           node tests/luzhou-district.mjs
+          node tests/street-life.mjs
           node tests/sanchong-lap.mjs
       - name: Production build and budget
         run: |
@@ -55,7 +60,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: sanchong-district-${{ matrix.browser }}
+          name: district-${{ matrix.district }}-${{ matrix.browser }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 14

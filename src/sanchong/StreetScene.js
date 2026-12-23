@@ -6,6 +6,7 @@ import {TIME_OF_DAY} from '../world/CityDaylight.js';
 import {distance,distanceToSegment,lerp} from './courses.js';
 import {SHOPS,corners,random} from './layout.js';
 import {Buffer,SURF,box,flat,frame,front,streetMaterial} from './meshKit.js';
+import {drawSignals} from '../street/agents.js';
 
 export const CELL=80;
 export const DETAIL_CELL=48;
@@ -309,33 +310,24 @@ function roadPaint(layout,circuit,boxes){
   return {buffer,words};
 }
 
-// Corner traffic lights where three or more street ends meet. Districts with
-// street-name plates light only the junctions that touch a wide road.
-function trafficLights(layout,cellAt,theme){
-  const nodes=new Map(),plates=theme.plates;
+// Green street-name plates on corner poles, one plate per street.
+function namePlates(layout,cellAt,plates){
+  const nodes=new Map();
   for(const r of layout.roads)for(const [p,q] of [[r.a,r.b],[r.b,r.a]]){
     const k=p.x.toFixed(1)+':'+p.z.toFixed(1),n=nodes.get(k)??{p,arms:[]};
     n.arms.push({yaw:Math.atan2(q.x-p.x,q.z-p.z),half:r.half,name:r.name});nodes.set(k,n);
   }
   for(const {p,arms} of nodes.values()){
-    if(arms.length<3)continue;
     const names=[...new Set(arms.map(a=>a.name).filter(n=>plates.includes(n)))];
-    if(plates.length&&names.length<2)continue;
-    const lit=!plates.length||arms.some(a=>a.half>5)||Math.hypot(p.x,p.z)<8;
+    if(arms.length<3||names.length<2)continue;
     const arm=arms[0],half=Math.max(...arms.map(a=>a.half));
     for(const angle of [.75,-.75]){
       const yaw=arm.yaw+angle,spot={x:p.x+Math.sin(yaw)*(half+2.2),z:p.z+Math.cos(yaw)*(half+2.2)};
       if(layout.roads.some(r=>distanceToSegment(spot,r.a,r.b)<r.half+.2))continue;
-      const at=frame({x:spot.x,z:spot.z,yaw:arm.yaw}),{solid:buffer,signs}=cellAt(spot);
-      box(buffer,at,0,lit?2.8:1.9,0,.14,lit?5.6:3.8,.14,0x6f767a);
-      if(lit){
-        box(buffer,at,0,5.4,.1,1.15,.42,.24,0x2b2f33,{bottom:true});
-        [0xff453a,0xffc02e,0x39d97a].forEach((hex,i)=>front(buffer,at,-.46+i*.34,-.22+i*.34,5.28,5.52,.23,hex));
-      }
-      // One green plate per street, turned to be read from that street's crossing.
+      const {solid,signs}=cellAt(spot);
+      box(solid,frame({x:spot.x,z:spot.z,yaw:arm.yaw}),0,1.9,0,.12,3.8,.12,0x6f767a);
       names.forEach((name,i)=>{
-        const road=arms.find(a=>a.name===name),plate=frame({x:spot.x,z:spot.z,yaw:road.yaw+Math.PI/2}),y=(lit?4.35:3.3)-i*.62,uv=plateUV(plates.indexOf(name));
-        const x0=.12,x1=2.1;
+        const road=arms.find(a=>a.name===name),plate=frame({x:spot.x,z:spot.z,yaw:road.yaw+Math.PI/2}),y=3.3-i*.62,uv=plateUV(plates.indexOf(name)),x0=.12,x1=2.1;
         front(signs,plate,x0,x1,y-.25,y+.25,.03,0xffffff,uv);
         signs.quad([plate(x1,y-.25,-.03),plate(x0,y-.25,-.03),plate(x0,y+.25,-.03),plate(x1,y+.25,-.03)],0xffffff,uv);
       });
@@ -343,9 +335,27 @@ function trafficLights(layout,cellAt,theme){
   }
 }
 
+// 黃網線: the yellow keep-clear grid in a signalled junction.
+function keepClear(paint,s){
+  const arm=s.cluster.arms.reduce((a,b)=>b.road.half>a.road.half?b:a),yaw=Math.atan2(arm.q.x-arm.p.x,arm.q.z-arm.p.z),half=Math.min(...s.cluster.arms.map(a=>a.road.half))*.9;
+  if(arm.road.half<5)return;
+  const at=frame({x:s.p.x,z:s.p.z,yaw}),wide=arm.road.half*.92,line=(x0,z0,x1,z1,w)=>{
+    const l=Math.hypot(x1-x0,z1-z0),nx=-(z1-z0)/l*w/2,nz=(x1-x0)/l*w/2,p=[at(x0+nx,.021,z0+nz),at(x1+nx,.021,z1+nz),at(x1-nx,.021,z1-nz),at(x0-nx,.021,z0-nz)];
+    paint.quad(p,0xe6bb33);
+  };
+  for(const [x0,z0,x1,z1] of [[-wide,-half,wide,-half],[wide,-half,wide,half],[wide,half,-wide,half],[-wide,half,-wide,-half]])line(x0,z0,x1,z1,.18);
+  for(let c=-(wide+half)+1.6;c<wide+half;c+=2.1)for(const m of [1,-1]){
+    // Clip x*m + z = c to the box.
+    const pts=[];
+    for(const x of [-wide,wide]){const z=c-m*x;if(z>=-half&&z<=half)pts.push([x,z]);}
+    for(const z of [-half,half]){const x=(c-z)*m;if(x>-wide&&x<wide)pts.push([x,z]);}
+    if(pts.length>1)line(...pts[0],...pts[1],.12);
+  }
+}
+
 export const SANCHONG_THEME=Object.freeze({shops:SHOPS,temples:['福德宮'],plates:[],houses:{},landmarks:{}});
 
-export function buildStreetScene(scene,layout,area,circuit,{detailRange=90,viewRange=VIEW,theme=SANCHONG_THEME}={}){
+export function buildStreetScene(scene,layout,area,circuit,{detailRange=90,viewRange=VIEW,theme=SANCHONG_THEME,signals=[]}={}){
   const atlas=signAtlas(theme);
   const materials={
     solid:streetMaterial(),
@@ -366,7 +376,8 @@ export function buildStreetScene(scene,layout,area,circuit,{detailRange=90,viewR
   };
   layout.buildings.forEach((b,i)=>(theme.houses[b.look]??shopHouse)(cellAt(b),detailAt(b),b,i));
   layout.parked.forEach(c=>parkedCar(detailAt(c).solid,c));
-  trafficLights(layout,cellAt,theme);
+  if(theme.plates.length)namePlates(layout,cellAt,theme.plates);
+  drawSignals(signals,cellAt);
   if(layout.landmark)temple(cellAt(layout.landmark),layout.landmark);
   for(const lot of layout.landmarks??[])(theme.landmarks[lot.kind]??temple)(cellAt(lot),lot,detailAt(lot));
   for(const prop of layout.props??[])theme.props[prop.kind](cellAt(prop),prop,detailAt(prop));
@@ -375,6 +386,7 @@ export function buildStreetScene(scene,layout,area,circuit,{detailRange=90,viewR
   const ground={surf:SURF.plain,quad(p,hex,uv){const {solid}=cellAt({x:p[0][0],z:p[0][2]}),kind=solid.surf;solid.surf=this.surf;solid.quad(p,hex,uv);solid.surf=kind;}};
   if(layout.surfaces)theme.paveStrips(ground,layout.surfaces,(p,room)=>!layout.roads.some(r=>distanceToSegment(p,r.a,r.b)<r.half+room-.05));
   const marks=markings(layout,ground);
+  for(const s of signals)keepClear(ground,s);
   for(const p of layout.poles){
     const cell=cellAt(p),at=frame({x:p.x,z:p.z,yaw:0});
     box(cell.solid,at,0,4.2,0,.22,8.4,.22,0x9a9b96);

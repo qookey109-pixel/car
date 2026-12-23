@@ -6,8 +6,8 @@ import {testBrowser} from './browser-engine.mjs';
 
 const root=process.env.BASE_URL||'http://127.0.0.1:4173/';
 const only=process.env.DISTRICT;
-// Touch budgets: 三重 keeps the main game's LOW limit; 蘆洲's market is denser.
-const PAGES=[{page:'sanchong',ids:['big','north','south','loop324'],triangles:50000},{page:'luzhou',ids:['lz-big','lz-temple','lz-south','lz-north'],triangles:75000}].filter(p=>!only||p.page===only);
+// Touch budgets with full traffic and people; 蘆洲's market is the denser one.
+const PAGES=[{page:'sanchong',ids:['big','north','south','loop324'],triangles:62000},{page:'luzhou',ids:['lz-big','lz-temple','lz-south','lz-north'],triangles:85000}].filter(p=>!only||p.page===only);
 const browser=await testBrowser.launch({headless:true,args:['--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--no-sandbox']});
 mkdirSync('test-results/sanchong',{recursive:true});
 try{
@@ -58,14 +58,14 @@ try{
     // Drawn at real street-car size, close to the 1.86 x 3.8 m collision box.
     assert(result.car.width>1.65&&result.car.width<1.95&&result.car.length>3.7&&result.car.length<4.1&&result.car.height<1.5,'car size '+JSON.stringify(result.car));
     assert(result.walls>4&&result.walls<200,'wall streaming: '+result.walls);
-    assert(result.calls<=50&&result.triangles<=limit,'district render load '+JSON.stringify(result));
+    assert(result.calls<=56&&result.triangles<=limit,'district render load '+JSON.stringify(result));
     await page.screenshot({path:`test-results/sanchong/${id}.png`});
   }
   assert.deepEqual(errors,[]);
   await context.close();
 
   // Desktop: the brake is on screen, and both the S key and the button stop the car.
-  const desktop=await browser.newContext({viewport:{width:1180,height:660}});
+  const desktop=await browser.newContext({viewport:{width:900,height:500}});
   const laptop=await desktop.newPage(),problems=[];
   laptop.on('pageerror',e=>problems.push(e.message));
   await laptop.goto(`${base}?qa`,{waitUntil:'networkidle'});
@@ -88,6 +88,16 @@ try{
     if(way!=='button')await laptop.keyboard.up(way);else await laptop.mouse.up();
     console.log(`${where} ${way} brake PASS from ${before} km/h`);
   }
+  // Traffic, people and signals run, and the choice is remembered beside the other settings.
+  const lively=await laptop.evaluate(()=>{
+    const t=window.__SANCHONG__,before=t.life.cars.map(v=>v.x+v.z);
+    for(let i=0;i<120;i++)t.step({throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true});
+    t.render(1/60);
+    return {cars:t.life.cars.filter(v=>v.on).length,people:t.life.walkers.filter(w=>w.on).length,moved:t.life.cars.filter((v,i)=>Math.abs(v.x+v.z-before[i])>.5).length,drawn:Object.values(t.agents.meshes).reduce((n,m)=>n+m.count,0)};
+  });
+  assert(lively.cars>20&&lively.people>40&&lively.moved>8&&lively.drawn>10,'street life '+JSON.stringify(lively));
+  await laptop.locator('#trafficSelect').selectOption('off');
+  assert.deepEqual(await laptop.evaluate(()=>[window.__SANCHONG__.life.cars.length,JSON.parse(localStorage.getItem('neon-racer-settings')).streetTraffic]),[0,'off']);
   // Space while steering at speed drifts instead of braking.
   await laptop.keyboard.press('KeyR');
   await laptop.keyboard.down('KeyW');

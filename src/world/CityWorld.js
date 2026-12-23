@@ -62,7 +62,7 @@ export class CityWorld{
   _buildings(){
     const identity=createCityIdentityTextures();
     const bodyGeo=new THREE.BoxGeometry(1,1,1);
-    const bodyMat=new THREE.MeshLambertMaterial({color:0xffffff,map:identity.facade,vertexColors:true,emissive:0x2b4257,emissiveMap:identity.facade,emissiveIntensity:.7});
+    const bodyMat=this.wallMaterial=new THREE.MeshLambertMaterial({color:0x7f8aa0,map:identity.facade,emissive:0x2b4257,emissiveMap:identity.facade,emissiveIntensity:.7});
     const windowGeo=new THREE.PlaneGeometry(1,.28);const windowMat=new THREE.MeshBasicMaterial({color:0x8bdcff,transparent:true,opacity:.94,toneMapped:false});
     const signGeo=new THREE.PlaneGeometry(1,1);const signMat=new THREE.MeshBasicMaterial({color:0xff5fb8,map:identity.sign,transparent:true,opacity:.95,toneMapped:false});
     const shopGeo=new THREE.PlaneGeometry(1,1);const shopMat=new THREE.MeshBasicMaterial({color:0xffc46b,map:identity.shop,transparent:true,opacity:.9,toneMapped:false});

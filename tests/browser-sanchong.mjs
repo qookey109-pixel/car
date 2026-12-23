@@ -23,7 +23,7 @@ try{
   await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>20,null,{timeout:60000});
   await page.keyboard.up('KeyW');
   assert(await speed()>0);
-  for(const box of await Promise.all(['#info','#dash','#map','#menu','#controls button[data-control="gas"]'].map(s=>page.locator(s).boundingBox())))
+  for(const box of await Promise.all(['#info','#dash','#map','#menu','#controls button[data-control="gas"]','#controls button[data-control="drift"]'].map(s=>page.locator(s).boundingBox())))
     assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=845&&box.y+box.height<=391,'HUD outside the landscape screen');
   await page.screenshot({path:'test-results/sanchong/drive.png'});
 
@@ -65,24 +65,33 @@ try{
   laptop.on('pageerror',e=>problems.push(e.message));
   await laptop.goto(`${base}?qa`,{waitUntil:'networkidle'});
   await laptop.waitForFunction(()=>window.__SANCHONG__&&document.getElementById('loading').hidden);
-  const brake=laptop.locator('#controls button[data-control="brake"]');
+  const brake=laptop.locator('#controls button[data-control="drift"]');
   assert(await brake.isVisible());
-  assert((await brake.textContent()).includes('S'));
+  assert((await brake.textContent()).includes('煞車／甩尾'));
   const kmh=()=>Number(document.getElementById('speed').textContent);
-  for(const way of ['key','button']){
+  for(const way of ['KeyS','Space','button']){
     await laptop.keyboard.press('KeyR');
     await laptop.keyboard.down('KeyW');
     await laptop.waitForFunction(()=>Number(document.getElementById('speed').textContent)>40,null,{timeout:60000,polling:'raf'});
     await laptop.keyboard.up('KeyW');
     const before=await laptop.evaluate(kmh);
-    if(way==='key')await laptop.keyboard.down('KeyS');
+    if(way!=='button')await laptop.keyboard.down(way);
     else{await brake.hover();await laptop.mouse.down();}
     await laptop.waitForFunction(()=>window.__SANCHONG__.braking,null,{timeout:30000});
     // The brake lights go out once the car has stopped rolling forward.
     await laptop.waitForFunction(()=>!window.__SANCHONG__.braking,null,{timeout:30000,polling:'raf'});
-    if(way==='key')await laptop.keyboard.up('KeyS');else await laptop.mouse.up();
+    if(way!=='button')await laptop.keyboard.up(way);else await laptop.mouse.up();
     console.log(`Sanchong ${way} brake PASS from ${before} km/h`);
   }
+  // Space while steering at speed drifts instead of braking.
+  await laptop.keyboard.press('KeyR');
+  await laptop.keyboard.down('KeyW');
+  await laptop.waitForFunction(()=>Number(document.getElementById('speed').textContent)>50,null,{timeout:60000,polling:'raf'});
+  await laptop.keyboard.down('KeyA');await laptop.keyboard.down('Space');
+  await laptop.waitForFunction(()=>window.__SANCHONG__.car.drive.drifting,null,{timeout:30000,polling:'raf'});
+  assert.equal(await laptop.evaluate(()=>window.__SANCHONG__.braking),false);
+  for(const code of ['Space','KeyA','KeyW'])await laptop.keyboard.up(code);
+  console.log('Sanchong drift on Space PASS');
   await laptop.screenshot({path:'test-results/sanchong/desktop.png'});
   // Desktop draws the street clutter further out; keep that load bounded too.
   const load=await laptop.evaluate(()=>{

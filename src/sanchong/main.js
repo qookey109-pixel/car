@@ -13,6 +13,7 @@ import {COURSES,distance,formatTime,loadMap,makeLapTracker,readRecords,saveBest}
 import {bounds,buildLayout,colliders} from './layout.js';
 import {buildStreetScene} from './StreetScene.js';
 import {addBrakeLights,drawnSize,fitStreetCar} from './streetCar.js';
+import {makeBrakeDriftKey} from './controls.js';
 
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search),qa=params.has('qa');
@@ -47,6 +48,7 @@ function streamWalls(p){
   }
 }
 
+const brakeDrift=makeBrakeDriftKey();
 const car=new VehicleController(scene,physics),input=new Input(),audio=new AudioManager().attachVehicle(car);
 await car.ready;
 fitStreetCar(car);
@@ -110,6 +112,7 @@ function step(intent){
     if(countdown===0){audio.beep(880,.25);toast('GO！',1);}
     intent={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:false};
   }
+  intent=brakeDrift(intent,Math.hypot(car.velocity.x,car.velocity.z)*3.6);
   car.setInput(intent);car.update(FIXED_DT,false);physics.step(FIXED_DT);
   const braking=countdown===0&&(intent.throttle<0||intent.brakeOnly)&&forwardSpeed()>.5;
   if(braking!==brakeLights.visible){brakeLights.visible=braking;$('dash').classList.toggle('braking',braking);}

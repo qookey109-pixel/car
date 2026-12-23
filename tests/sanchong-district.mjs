@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {COURSES,RECORD_KEY,clearance,distanceToSegment,formatTime,lerp,loadMap,makeLapTracker,saveBest} from '../src/sanchong/courses.js';
+import {makeBrakeDriftKey} from '../src/sanchong/controls.js';
 import {bounds,buildLayout,colliders,corners,footprintClear,overlaps} from '../src/sanchong/layout.js';
 
 const read=name=>JSON.parse(fs.readFileSync(new URL('../data/sanlu/'+name,import.meta.url)));
@@ -44,3 +45,15 @@ assert.equal(JSON.parse(store.get(RECORD_KEY)).big,60000);
 assert.equal(store.get('neon-racer-records'),'{"keep":1}');
 assert.equal(formatTime(61234),'1:01.23');assert.equal(formatTime(NaN),'--:--.--');
 console.log('Sanchong records PASS');
+
+{
+  const key=makeBrakeDriftKey(),space=(steer,throttle=0)=>({steer,throttle,handbrake:true,brakeOnly:false});
+  let r=key(space(0),60);assert(!r.handbrake&&r.throttle===-1&&!r.brakeOnly,'straight: brake');
+  r=key(space(0,1),60);assert(r.throttle===-1&&r.brakeOnly,'gas and brake: stop without reversing');
+  r=key(space(1,1),60);assert(r.handbrake&&r.throttle===1,'turning at speed: drift');
+  r=key(space(0,1),50);assert(r.handbrake,'a drift holds while the wheel passes centre');
+  r=key({steer:0,throttle:1,handbrake:false},50);assert.equal(r.throttle,1);
+  r=key(space(1),10);assert(!r.handbrake&&r.throttle===-1,'slow turn: brake');
+  r=key(space(0),50);assert(!r.handbrake,'released drift starts over');
+  console.log('Sanchong brake/drift key PASS');
+}

@@ -28,3 +28,7 @@ Examples currently treated as references rather than copied assets:
 - Addy's Agent Skills — MIT; engineering workflow / QA reference, not runtime code.
 - SoundShockAudio — resource index only; individual audio licenses vary and must be reviewed separately.
 - OpenStreetMap — ODbL data source if enabled in a later real-world mode; attribution and usage-policy compliance required.
+
+## Sanchong street district map data
+
+`data/sanlu/` holds road centrelines © OpenStreetMap contributors, available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) (https://www.openstreetmap.org/copyright). The attribution is shown on the district page. Road widths are estimates; buildings, shop names and signs are generated in code and do not depict real businesses.

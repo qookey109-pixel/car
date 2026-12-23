@@ -221,6 +221,20 @@
       "intendedUse": "Replace geometry of 11 existing fixed player-body meshes; original material/transform/physics retained",
       "status": "integration-candidate",
       "performanceRisk": "Low; exact bounds and triangle cap checked; pending CI"
+    },
+    {
+      "id": "sanchong-osm-road-data",
+      "name": "Sanchong road centrelines (324 m loop and block streets)",
+      "provider": "OpenStreetMap contributors",
+      "author": "OpenStreetMap contributors",
+      "license": "ODbL-1.0",
+      "attributionRequired": true,
+      "canonicalUrl": "https://www.openstreetmap.org/copyright",
+      "assetType": "map data",
+      "path": "data/sanlu/",
+      "intendedUse": "Road geometry for the Sanchong district page; widths are gameplay estimates, buildings and shop names are procedural fiction",
+      "status": "integration-candidate",
+      "performanceRisk": "low; a few kilobytes of JSON"
     }
   ],
   "firstPartyRuntime": {

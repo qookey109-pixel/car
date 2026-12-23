@@ -1,0 +1,111 @@
+// The district page in a real browser: loads every circuit, drives with the
+// keyboard, keeps records and settings apart, and reports the render load.
+import assert from 'node:assert/strict';
+import {mkdirSync} from 'node:fs';
+import {testBrowser} from './browser-engine.mjs';
+
+const base=(process.env.BASE_URL||'http://127.0.0.1:4173/')+'sanchong/';
+const browser=await testBrowser.launch({headless:true,args:['--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--no-sandbox']});
+mkdirSync('test-results/sanchong',{recursive:true});
+try{
+  const context=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true});
+  const page=await context.newPage(),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+  await page.goto(process.env.BASE_URL||'http://127.0.0.1:4173/',{waitUntil:'networkidle'});
+  await page.evaluate(()=>localStorage.setItem('neon-racer-records','{"keep":1}'));
+  await page.click('a[href="./sanchong/"]');
+  await page.waitForFunction(()=>document.getElementById('loading')?.hidden);
+
+  // Normal entry: countdown, then the keyboard drives the car.
+  const speed=()=>page.locator('#speed').textContent().then(Number);
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>20,null,{timeout:60000});
+  await page.keyboard.up('KeyW');
+  assert(await speed()>0);
+  for(const box of await Promise.all(['#info','#dash','#map','#menu','#controls button[data-control="gas"]','#controls button[data-control="drift"]'].map(s=>page.locator(s).boundingBox())))
+    assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=845&&box.y+box.height<=391,'HUD outside the landscape screen');
+  await page.screenshot({path:'test-results/sanchong/drive.png'});
+
+  await page.locator('#timeOfDaySelect').selectOption('night');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).timeOfDay),'night');
+
+  for(const id of ['big','north','south','loop324']){
+    await page.goto(`${base}?course=${id}&qa`,{waitUntil:'networkidle'});
+    await page.waitForFunction(()=>window.__SANCHONG__&&document.getElementById('loading').hidden);
+    const result=await page.evaluate(()=>{
+      const t=window.__SANCHONG__;t.freeze();
+      let calls=0,triangles=0;
+      // Sample the render load all the way round the circuit.
+      const path=t.circuit.path;
+      for(let i=0;i<path.length-6;i+=12){
+        t.place(path[i],Math.atan2(path[i].x-path[i+6].x,path[i].z-path[i+6].z));
+        calls=Math.max(calls,t.renderer.info.render.calls);
+        triangles=Math.max(triangles,t.renderer.info.render.triangles);
+      }
+      t.restart();t.render(1/60);
+      const car=t.carSize();
+      return {id:t.course.id,detail:t.street.stats.detailTriangles,calls,triangles,length:t.circuit.length,buildings:t.layout.buildings.length,walls:t.state.liveWalls,car,records:localStorage.getItem('neon-racer-records')};
+    });
+    console.log(`::notice title=Sanchong render ${process.env.BROWSER||'chromium'}::${JSON.stringify(result)}`);
+    assert.equal(result.id,id);
+    assert.equal(result.records,'{"keep":1}');
+    // Drawn at real street-car size, close to the 1.86 x 3.8 m collision box.
+    assert(result.car.width>1.65&&result.car.width<1.95&&result.car.length>3.7&&result.car.length<4.1&&result.car.height<1.5,'car size '+JSON.stringify(result.car));
+    assert(result.walls>4&&result.walls<200,'wall streaming: '+result.walls);
+    assert(result.calls<=50&&result.triangles<=50000,'district render load '+JSON.stringify(result));
+    await page.screenshot({path:`test-results/sanchong/${id}.png`});
+  }
+  assert.deepEqual(errors,[]);
+  await context.close();
+
+  // Desktop: the brake is on screen, and both the S key and the button stop the car.
+  const desktop=await browser.newContext({viewport:{width:1180,height:660}});
+  const laptop=await desktop.newPage(),problems=[];
+  laptop.on('pageerror',e=>problems.push(e.message));
+  await laptop.goto(`${base}?qa`,{waitUntil:'networkidle'});
+  await laptop.waitForFunction(()=>window.__SANCHONG__&&document.getElementById('loading').hidden);
+  const brake=laptop.locator('#controls button[data-control="drift"]');
+  assert(await brake.isVisible());
+  assert((await brake.textContent()).includes('煞車／甩尾'));
+  const kmh=()=>Number(document.getElementById('speed').textContent);
+  for(const way of ['KeyS','Space','button']){
+    await laptop.keyboard.press('KeyR');
+    await laptop.keyboard.down('KeyW');
+    await laptop.waitForFunction(()=>Number(document.getElementById('speed').textContent)>40,null,{timeout:60000,polling:'raf'});
+    await laptop.keyboard.up('KeyW');
+    const before=await laptop.evaluate(kmh);
+    if(way!=='button')await laptop.keyboard.down(way);
+    else{await brake.hover();await laptop.mouse.down();}
+    await laptop.waitForFunction(()=>window.__SANCHONG__.braking,null,{timeout:30000});
+    // The brake lights go out once the car has stopped rolling forward.
+    await laptop.waitForFunction(()=>!window.__SANCHONG__.braking,null,{timeout:30000,polling:'raf'});
+    if(way!=='button')await laptop.keyboard.up(way);else await laptop.mouse.up();
+    console.log(`Sanchong ${way} brake PASS from ${before} km/h`);
+  }
+  // Space while steering at speed drifts instead of braking.
+  await laptop.keyboard.press('KeyR');
+  await laptop.keyboard.down('KeyW');
+  await laptop.waitForFunction(()=>Number(document.getElementById('speed').textContent)>50,null,{timeout:60000,polling:'raf'});
+  await laptop.keyboard.down('KeyA');await laptop.keyboard.down('Space');
+  await laptop.waitForFunction(()=>window.__SANCHONG__.car.drive.drifting,null,{timeout:30000,polling:'raf'});
+  assert.equal(await laptop.evaluate(()=>window.__SANCHONG__.braking),false);
+  for(const code of ['Space','KeyA','KeyW'])await laptop.keyboard.up(code);
+  console.log('Sanchong drift on Space PASS');
+  await laptop.screenshot({path:'test-results/sanchong/desktop.png'});
+  // Desktop draws the street clutter further out; keep that load bounded too.
+  const load=await laptop.evaluate(()=>{
+    const t=window.__SANCHONG__,path=t.circuit.path;t.freeze();
+    let calls=0,triangles=0;
+    for(let i=0;i<path.length-6;i+=12){
+      t.place(path[i],Math.atan2(path[i].x-path[i+6].x,path[i].z-path[i+6].z));
+      calls=Math.max(calls,t.renderer.info.render.calls);triangles=Math.max(triangles,t.renderer.info.render.triangles);
+    }
+    return {calls,triangles};
+  });
+  console.log(`::notice title=Sanchong desktop load::${JSON.stringify(load)}`);
+  assert(load.calls<=110&&load.triangles<=160000,'desktop render load '+JSON.stringify(load));
+  assert.deepEqual(problems,[]);
+  await desktop.close();
+  console.log('Sanchong browser PASS');
+}finally{await browser.close()}

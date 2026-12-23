@@ -57,16 +57,20 @@ function ribbon(path,width,y,material){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));
   return new THREE.Mesh(g,material);
 }
-scene.add(ribbon(circuit.path,.45,.03,new THREE.MeshBasicMaterial({color:0x52f0c8,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide})));
+scene.add(ribbon(circuit.path,.45,.03,new THREE.MeshBasicMaterial({color:0x52f0c8,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true})));
 {
   const {start,yaw}=circuit,right={x:Math.cos(yaw),z:-Math.sin(yaw)},forward={x:-Math.sin(yaw),z:-Math.cos(yaw)};
-  const tiles=[new THREE.MeshBasicMaterial({color:0xf5f5ef}),new THREE.MeshBasicMaterial({color:0x14171a})],tile=new THREE.PlaneGeometry(.8,.8);
+  // One merged mesh for the whole chequered line.
+  const v=[],c=[];
   for(let i=-4;i<4;i++)for(let j=0;j<2;j++){
-    const m=new THREE.Mesh(tile,tiles[(i+j+8)%2]),a=(i+.5)*.8,b=(j-.5)*.8;
-    m.rotation.order='YXZ';m.rotation.set(-Math.PI/2,yaw,0);m.position.set(start.x+right.x*a+forward.x*b,.035,start.z+right.z*a+forward.z*b);scene.add(m);
+    const shade=(i+j+8)%2?.01:.9,at=(a,b)=>[start.x+right.x*a+forward.x*b,.035,start.z+right.z*a+forward.z*b];
+    const x0=i*.8,x1=x0+.8,z0=(j-1)*.8,z1=z0+.8;
+    for(const p of [at(x0,z0),at(x1,z0),at(x1,z1),at(x0,z0),at(x1,z1),at(x0,z1)]){v.push(...p);c.push(shade,shade,shade);}
   }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
+  scene.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide})));
 }
-const marker=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,2.4,28,1,true),new THREE.MeshBasicMaterial({color:0x7dffb0,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}));
+const marker=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,2.4,28,1,true),new THREE.MeshBasicMaterial({color:0x7dffb0,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false,forceSinglePass:true}));
 scene.add(marker);
 
 const tracker=makeLapTracker(circuit.gates);

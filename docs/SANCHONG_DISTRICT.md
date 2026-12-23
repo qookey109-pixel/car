@@ -14,4 +14,6 @@ Separate page built by `vite.sanchong.config.js` into `dist/sanchong/`, linked f
 - Buildings, arcades, shop names, signs and the temple are procedural fiction.
 - Best laps: `localStorage['sanlu-district-records-v1']`. Time of day reuses the main game setting. Existing routes and records are unchanged.
 
+Render load is capped in the browser test at 60 draw calls and 60k triangles (the main game's LOW budget is 50 / 50k, which this page does not yet meet on every corner).
+
 Checks: `node tests/sanchong-district.mjs` (logic), `node tests/sanchong-lap.mjs` (physics laps), `node tests/browser-sanchong.mjs` (page, needs `npm run preview`).

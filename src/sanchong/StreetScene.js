@@ -1,11 +1,11 @@
-// Procedural Sanchong street scenery. Geometry is merged per 64 m cell so only
+// Procedural Sanchong street scenery. Geometry is merged per 80 m cell so only
 // nearby blocks are drawn; textures are canvases painted at runtime.
 import * as THREE from 'three';
 import {TIME_OF_DAY} from '../world/CityDaylight.js';
 import {distance,distanceToSegment,lerp} from './courses.js';
 import {SHOPS,corners,random} from './layout.js';
 
-export const CELL=64;
+export const CELL=80;
 const VIEW=150;
 const color=new THREE.Color();
 

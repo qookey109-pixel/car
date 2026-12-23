@@ -50,7 +50,7 @@ try{
     assert.equal(result.id,id);
     assert.equal(result.records,'{"keep":1}');
     assert(result.walls>4&&result.walls<200,'wall streaming: '+result.walls);
-    assert(result.calls<=80&&result.triangles<=100000,'district render load '+JSON.stringify(result));
+    assert(result.calls<=60&&result.triangles<=60000,'district render load '+JSON.stringify(result));
     await page.screenshot({path:`test-results/sanchong/${id}.png`});
   }
   assert.deepEqual(errors,[]);

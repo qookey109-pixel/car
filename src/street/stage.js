@@ -40,6 +40,7 @@ export function buildStage(scene,physics,district,{courseId,open,touch}){
       physics.removeBody(ground);
       for(const w of walls)if(w.live)physics.removeBody(w.body);
       scene.remove(group);
+      street.dispose();
       const materials=new Set();
       group.traverse(o=>{o.geometry?.dispose();if(o.material)materials.add(o.material);if(o.isInstancedMesh)o.dispose();});
       for(const m of materials){m.map?.dispose();m.dispose();}

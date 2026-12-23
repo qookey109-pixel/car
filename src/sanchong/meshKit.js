@@ -2,6 +2,7 @@
 // material that draws tiles, brick, sheet metal, asphalt and glass in the shader.
 // Surfaces cost no textures, no downloads and no extra draw calls.
 import * as THREE from 'three';
+import {LIGHT_BODY,LIGHT_HEAD} from '../street/ambientLight.js';
 
 export const SURF=Object.freeze({plain:0,tile:1,rib:2,brick:3,asphalt:4,pave:5,stain:6,sheet:7,glass:8,windows:9,canvas:10,barred:11});
 
@@ -114,16 +115,16 @@ const BODY=`
   diffuseColor.rgb*=tone;
 }`;
 
-export function streetMaterial(options={}){
+export function streetMaterial({light,...options}={}){
   const material=new THREE.MeshLambertMaterial({vertexColors:true,...options});
-  const uniforms={uSky:{value:new THREE.Color(0xc5e1f4)},uNight:{value:0}};
+  const uniforms={uSky:{value:new THREE.Color(0xc5e1f4)},uNight:{value:0},...light?.uniforms};
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vStreet;varying vec3 vStreetN;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvStreet=(modelMatrix*vec4(position,1.)).xyz;vStreetN=mat3(modelMatrix)*normal;');
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>'+HEAD).replace('#include <color_fragment>',BODY);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>'+HEAD+(light?LIGHT_HEAD:'')).replace('#include <color_fragment>',BODY+(light?LIGHT_BODY:''));
   };
-  material.customProgramCacheKey=()=>'street-surface-1';
+  material.customProgramCacheKey=()=>light?'street-surface-lit-1':'street-surface-1';
   material.userData.street=uniforms;
   return material;
 }

@@ -7,6 +7,7 @@ import {VehicleController} from '../vehicle/VehicleController.js';
 import {Input} from '../core/Input.js';
 import {FIXED_DT} from '../vehicle/VectorDrive.js';
 import {AudioManager} from '../audio/AudioManager.js';
+import {StreetSounds} from '../audio/StreetSounds.js';
 import {normalizeTimeOfDay} from '../world/CityDaylight.js';
 import {distance,formatTime,readRecords,saveBest} from '../sanchong/courses.js';
 import {addBrakeLights,drawnSize,fitStreetCar} from '../sanchong/streetCar.js';
@@ -27,7 +28,7 @@ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(62,1,.1,220);
 const physics=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0)});
 physics.broadphase=new CANNON.SAPBroadphase(physics);
 physics.defaultContactMaterial.friction=.28;physics.defaultContactMaterial.restitution=.015;
-const car=new VehicleController(scene,physics),input=new Input(),audio=new AudioManager().attachVehicle(car);
+const car=new VehicleController(scene,physics),input=new Input(),audio=new AudioManager().attachVehicle(car),street=new StreetSounds(audio);
 await car.ready;
 fitStreetCar(car);
 const brakeLights=addBrakeLights(car),brakeDrift=makeBrakeDriftKey();
@@ -114,7 +115,7 @@ function prepare(){
   if(want!==built){
     clearTraffic();stage?.dispose();
     stage=buildStage(scene,physics,district(),{courseId:open&&!district().sameTown?courses[0].id:choice.course,open,touch});
-    router=makeRouter(stage.layout.roads);built=want;drawMapBase();
+    router=makeRouter(stage.layout.roads);built=want;drawMapBase();street.setPlaces(stage.layout);
   }
   stage.light(choice.time);
 }
@@ -247,7 +248,7 @@ function step(intent){
   }
   intent=brakeDrift(intent,Math.hypot(car.velocity.x,car.velocity.z)*3.6);
   for(const e of stage.life.step(FIXED_DT,readPlayer())){
-    if(e.type==='miss')nearMiss();else if(e.type==='honk'){audio.beep(392,.22,.05);audio.beep(494,.22,.04);}
+    if(e.type==='miss')nearMiss();else if(e.type==='honk')street.horn();
   }
   syncTraffic(car.position);
   car.setInput(intent);car.update(FIXED_DT,false);physics.step(FIXED_DT);
@@ -364,7 +365,7 @@ let bestShown={id:'',ms:NaN,at:-1};
 function readBest(){if(bestShown.id!==choice.course||bestShown.at!==game.times.length)bestShown={id:choice.course,ms:readRecords(localStorage)[choice.course],at:game.times.length};return bestShown.ms;}
 
 function render(dt){
-  car._syncVisuals();updateCamera(dt);stage.street.update(car.position);stage.agents.update(camera.position,stage.viewRange*1.1);
+  car._syncVisuals();updateCamera(dt);stage.street.update(car.position,readPlayer());stage.agents.update(camera.position,stage.viewRange*1.1);
   if(guide)guide.update(car.position);
   const t=target();marker.visible=Boolean(t)&&view!=='start';if(t)marker.position.set(t.x,1.2,t.z);
   if(choice.mode==='free'&&view!=='start'){
@@ -374,6 +375,16 @@ function render(dt){
   }else charmMesh.count=0;
   ribbon.visible=view!=='start'&&Boolean(guide);
   renderer.render(scene,camera);if(view!=='start')hud();
+}
+// Slower phones get a slightly coarser picture instead of a stutter; the choice
+// only ever steps down, so it cannot flicker between two sizes.
+const pace={sum:0,n:0,ratio:renderer.getPixelRatio()};
+function adapt(elapsed){
+  if(view!==null||qa||elapsed>.2)return;
+  pace.sum+=elapsed;
+  if(++pace.n<120)return;
+  const mean=pace.sum/pace.n;pace.sum=pace.n=0;
+  if(mean>1/42&&pace.ratio>.7){pace.ratio=Math.max(.7,pace.ratio*.85);renderer.setPixelRatio(pace.ratio);}
 }
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
@@ -395,6 +406,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Escape'){if(view===null)pause();else if(view==='pause')resume();}
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!straight)pause();});
+for(const b of document.querySelectorAll('#board button'))b.addEventListener('click',()=>audio.beep(540,.035,.03));
 const wake=()=>audio.init().then(()=>audio.setVolume(choice.volume*.7)).catch(()=>{});
 addEventListener('keydown',wake,{once:true});addEventListener('pointerdown',wake,{once:true});
 
@@ -412,6 +424,8 @@ function frame(now){
       // The street stays alive behind the menu and the results.
       if(view!=='pause'){acc=Math.min(.1,acc+elapsed);while(acc>=FIXED_DT){stage.life.step(FIXED_DT,readPlayer());acc-=FIXED_DT;}}
     }
+    street.update(elapsed,readPlayer(),stage.life.cars,choice.time,view==='pause');
+    adapt(elapsed);
     render(elapsed);
   }
   requestAnimationFrame(frame);
@@ -424,6 +438,7 @@ $('loading').hidden=true;
 if(qa)window.__SANCHONG__={car,renderer,scene,camera,traffic,choice,
   step,render,restart,recover,follow,
   get course(){return stage.course;},get circuit(){return stage.circuit;},get layout(){return stage.layout;},get street(){return stage.street;},get life(){return stage.life;},get agents(){return stage.agents;},
+  sounds:street,audio,
   get game(){return game;},get guide(){return guide;},get view(){return view;},
   carSize:()=>drawnSize(car),
   get braking(){return brakeLights.visible;},

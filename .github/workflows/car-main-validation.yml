@@ -33,6 +33,8 @@ jobs:
           node tests/studio-brake-smoke.mjs
           node tests/studio-handling-smoke.mjs
           node tests/studio-performance-smoke.mjs
+          node tests/driving-feel-measure.mjs
+          node tests/collision-smoke.mjs
           npm run build
           node tests/asset-size-smoke.mjs
           node -e "const b=require('./test-results/asset-size.json'); if(b.totalBytes>5000000) process.exit(1)"

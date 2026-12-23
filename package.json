@@ -5,12 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.sanchong.config.js",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node tests/smoke.mjs",
+    "test": "node tests/smoke.mjs && node tests/sanchong-district.mjs",
     "test:browser": "node tests/browser-smoke.mjs",
     "capture:submission": "node tests/submission-capture.mjs",
-    "test:physics": "node tests/driving-feel-measure.mjs && node tests/collision-smoke.mjs"
+    "test:physics": "node tests/driving-feel-measure.mjs && node tests/collision-smoke.mjs && node tests/sanchong-lap.mjs"
   },
   "dependencies": {
     "cannon-es": "^0.20.0",

@@ -35,6 +35,7 @@ The default branch `main` contains the complete accepted cross-bridge source, no
 - [Project status](PROJECT_STATUS.md) — current source, preview and acceptance boundaries.
 - [Branch and release guide](docs/BRANCH_AND_RELEASE_GUIDE.md) — branch ownership and safe development.
 - [Project completion specification](docs/PROJECT_COMPLETION_SPEC.md) — final goals and acceptance targets; not a record of current progress.
+- [三重街區](docs/SANCHONG_DISTRICT.md) and [蘆洲街區](docs/LUZHOU_DISTRICT.md) — street districts at `/sanchong/` and `/luzhou/`.
 - [Active Sanlu source](https://github.com/qookey109-pixel/car/tree/feature/sanlu-sanchong-road-source-20261215) — road data, Aleph import tools, independent 3D lab; not included in the accepted root game.
 - [Coordination and evidence](https://github.com/qookey109-pixel/car/issues/23).
 - [Historical engineering README](docs/HISTORICAL_RELEASE_README.md) — retained for history, not current release authority.

@@ -27,7 +27,7 @@ export const COURSES=Object.freeze([
   {id:'south',map:'blocks',name:'南街廓大道',waypoints:SOUTH},
   {id:'loop324',map:'loop',name:'自強路實驗路段'}
 ]);
-export const courseById=id=>COURSES.find(c=>c.id===id)??COURSES[0];
+export const courseById=(id,courses=COURSES)=>courses.find(c=>c.id===id)??courses[0];
 
 export function blockRoads(data){
   if(data.license!=='ODbL-1.0'||!Array.isArray(data.roads))throw Error('Invalid block road data');

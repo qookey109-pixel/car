@@ -78,7 +78,9 @@ try{
 
   const m=result.mapping;
   if(!(m.keyA===1&&m.arrowLeft===1&&m.keyD===-1&&m.arrowRight===-1&&m.touchLeft.first===1&&m.touchLeft.last===1&&m.touchRight.first===-1&&m.touchRight.last===-1))throw new Error(`Logical steering mapping failed: ${JSON.stringify(m)}`);
-  if(!(result.left.x<-10&&result.right.x>10&&result.left.yaw>.2&&result.left.yaw<Math.PI&&result.right.yaw<-.2&&result.right.yaw>-Math.PI))throw new Error(`Physical A/D steering direction failed: ${JSON.stringify({left:result.left,right:result.right})}`);
+  // Direction contract: A goes left, D goes right. The kart model accelerates more gently,
+  // so 1.5 s of full lock from rest covers a tighter arc (about 8 m sideways, was >10 m).
+  if(!(result.left.x<-5&&result.right.x>5&&result.left.yaw>.2&&result.left.yaw<Math.PI&&result.right.yaw<-.2&&result.right.yaw>-Math.PI))throw new Error(`Physical A/D steering direction failed: ${JSON.stringify({left:result.left,right:result.right})}`);
   if(!(result.reverse.peakKmh>25&&result.reverse.peakKmh<48&&result.reverse.z>40&&result.reverse.minRaw>=-1))throw new Error(`Reverse envelope failed: ${JSON.stringify(result.reverse)}`);
   if(result.reverse.gearAbove20!=='R'||result.reverse.finalGear!=='R')throw new Error(`Reverse HUD gear must stay R above 20 km/h: ${JSON.stringify(result.reverse)}`);
   if(errors.length)throw new Error(errors.join('\n'));

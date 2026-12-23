@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import {batchFixedBody} from './FixedBodyBatch.js';
-import {DRIVE_DEFAULTS,driveState,driveStep} from './VectorDrive.js';
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const expStep=(current,target,rate,dt)=>current+(target-current)*(1-Math.exp(-rate*dt));
@@ -11,11 +10,13 @@ export class VehicleController{
     this.assets=assets;
     this.scene=scene;this.world=world;
     this.input={throttle:0,steer:0,handbrake:false,nitro:false};
-    this.nitro=1;this.nitroActive=false;this.driftIntensity=0;this.isDrifting=false;
+    this.nitro=0;this.nitroActive=false;this.driftIntensity=0;this.isDrifting=false;
     this.engineForce=1950;this.reverseForce=1450;this.reverseLimit=42;this.maxSteer=.42;
     this._throttleState=0;this._steerState=0;this._nitroBlend=0;
     this.spawn={position:new CANNON.Vec3(0,1.2,24),quaternion:new CANNON.Quaternion()};
-    this.driveParams={...DRIVE_DEFAULTS};this.drive=driveState();this.skidMarks=null;this.skidLoading=null;
+    // The drive model and wall handling load right after the menu appears; Game.start waits for them.
+    this.driveParams={maxSpeed:60,highSpeedSteer:.36,slipThreshold:3};this.drive={roll:0,steer:0,slip:0,turbo:0,gauge:0,charges:0,boostT:0};this.nitroCharges=0;this.skidMarks=null;this.skidLoading=null;
+    this.ready=Promise.all([import('./VectorDrive.js'),import('./WallGuard.js')]).then(([d,w])=>{this.dm=d;this.wall=w;Object.assign(this.driveParams,d.DRIVE_DEFAULTS);this.drive=d.driveState();});
     this._buildPhysics();this._buildVisual();
   }
 
@@ -120,7 +121,7 @@ export class VehicleController{
   }
 
   setInput(next){Object.assign(this.input,next);this.input.brakeOnly=Boolean(next.brakeOnly)}
-  resetDriveParams(){Object.assign(this.driveParams,DRIVE_DEFAULTS);}
+  resetDriveParams(){Object.assign(this.driveParams,this.dm?.DRIVE_DEFAULTS);}
   ensureSkids(){return this.skidLoading??=import('./SkidMarks.js').then(({SkidMarks})=>this.skidMarks=new SkidMarks(this.scene)).catch(()=>{this.skidLoading=null;return null;});}
 
   _stabilityAssist(dt,speed){
@@ -146,27 +147,30 @@ export class VehicleController{
 
   update(dt,syncVisuals=true){
     dt=clamp(Number.isFinite(dt)?dt:1/60,1/240,1/20);
+    if(!this.dm){if(syncVisuals)this._syncVisuals();return;}
     const body=this.chassisBody,q=body.quaternion;
+    this.wall.respond(this);
     const upY=1-2*(q.x*q.x+q.z*q.z);
     const heading=Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.y*q.y+q.z*q.z));
     const grounded=this.vehicle.wheelInfos.filter(w=>w.isInContact).length>=2&&upY>.35;
-    const nitroRequested=this.input.nitro&&this.nitro>.02;
-    const next=driveStep({...this.drive,vx:body.velocity.x,vz:body.velocity.z,yaw:heading},{...this.input,nitro:nitroRequested},this.driveParams,dt);
+    const next=this.dm.driveStep({...this.drive,vx:body.velocity.x,vz:body.velocity.z,yaw:heading},this.input,this.driveParams,dt);
     // Suspension and collision are still Cannon's. Only the planar tyre/engine layer
     // is replaced; never teleport the chassis or override its vertical velocity.
     if(grounded){
       body.velocity.x=next.vx;body.velocity.z=next.vz;body.angularVelocity.y=next.yawRate;
       this.drive=next;
     }else{
-      this.drive={...this.drive,steer:next.steer,roll:next.roll,slip:0,turbo:Math.max(0,this.drive.turbo-dt),drifting:false,driftCharge:0};
+      this.drive={...this.drive,steer:next.steer,roll:next.roll,slip:0,turbo:Math.max(0,this.drive.turbo-dt),boostT:Math.max(0,this.drive.boostT-dt),drifting:false,driftCharge:0,nitroHeld:!!this.input.nitro,thr:this.input.throttle};
     }
+    this.wall.predict(this,dt);
     this._steerState=this.drive.steer;
     const speed=Math.hypot(body.velocity.x,body.velocity.z);
     const steer=this._steerState*this.maxSteer*(1-(1-this.driveParams.highSpeedSteer)*clamp(speed/this.driveParams.maxSpeed,0,1));
     this.vehicle.setSteeringValue(steer,0);this.vehicle.setSteeringValue(steer,1);
     for(let i=0;i<4;i++){this.vehicle.applyEngineForce(0,i);this.vehicle.setBrake(0,i);this.vehicle.wheelInfos[i].frictionSlip=0;}
-    this.nitroActive=grounded&&next.nitro;
-    this.nitro=clamp(this.nitro+(this.nitroActive?-.17:.075)*dt,0,1);
+    // HUD bar: the drift gauge, or the time left while a nitro charge burns.
+    this.nitroActive=this.drive.boostT>0;this.nitroCharges=this.drive.charges;
+    this.nitro=this.nitroActive?this.drive.boostT/this.driveParams.boostTime:this.drive.gauge;
     this._nitroBlend=expStep(this._nitroBlend,this.nitroActive||this.drive.turbo>0?1:0,6,dt);
     this.nitroGlow.visible=this._nitroBlend>.04;
     this.underglow.material.opacity=.16+.07*this._nitroBlend;
@@ -198,7 +202,7 @@ export class VehicleController{
   reset(position={x:0,y:1.2,z:24},yaw=0){
     this.chassisBody.position.set(position.x,position.y,position.z);this.chassisBody.velocity.setZero();this.chassisBody.angularVelocity.setZero();
     this.chassisBody.quaternion.setFromEuler(0,yaw,0);this.chassisBody.force.setZero();this.chassisBody.torque.setZero();
-    this.drive=driveState();this.skidMarks?.clear();this.vehicle.currentVehicleSpeedKmHour=0;this.nitro=1;this._throttleState=0;this._steerState=0;this._nitroBlend=0;this.nitroActive=false;
+    this.drive=this.dm?.driveState()??this.drive;this._wallHit=null;this.nitroCharges=0;this.skidMarks?.clear();this.vehicle.currentVehicleSpeedKmHour=0;this.nitro=0;this._throttleState=0;this._steerState=0;this._nitroBlend=0;this.nitroActive=false;
     this.input={throttle:0,steer:0,handbrake:false,nitro:false};
   }
 

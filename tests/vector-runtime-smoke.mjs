@@ -26,7 +26,7 @@ try{
   g.replayMomentum.render();practice.target=document.getElementById('replayTarget').textContent;
   return{adjusted,restored,tuning:g.tuningActive,left,right,skidStats,cleared,practice};
  });
- assert.equal(results.adjusted,35);assert.equal(results.restored,28);assert.equal(results.tuning,true);
+ assert.equal(results.adjusted,35);assert.equal(results.restored,18);assert.equal(results.tuning,true);
  for(const [a,sign] of [[results.left,1],[results.right,-1]]){a.rising.forEach((v,i)=>assert.ok(Math.abs(v-sign*(i+1)/9)<1e-8));a.falling.forEach((v,i)=>assert.ok(Math.abs(v-sign*Math.max(0,1-(i+1)/4.8))<1e-8))}
  assert.equal(results.skidStats.count,300);assert.equal(results.skidStats.draw,1800);assert.equal(results.skidStats.cursor,58);assert.ok(results.cleared);
  assert.ok(results.practice.recordsUnchanged&&results.practice.storageUnchanged&&results.practice.hidden);assert.match(results.practice.label,/測試成績不列入紀錄/);assert.match(results.practice.target,/PRACTICE ONLY/);

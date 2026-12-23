@@ -28,7 +28,6 @@ try{
   await page.screenshot({path:`test-results/sanchong/${where}-start.png`});
   await page.locator('#timeOfDaySelect').selectOption('night');
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).timeOfDay),'night');
-  await page.locator('#timeOfDaySelect').selectOption('morning');
   await page.tap('#start');
 
   // Normal entry: countdown, then the keyboard drives the car.
@@ -102,7 +101,10 @@ try{
     return {cars:t.life.cars.filter(v=>v.on).length,people:t.life.walkers.filter(w=>w.on).length,moved:t.life.cars.filter((v,i)=>Math.abs(v.x+v.z-before[i])>.5).length,drawn:Object.values(t.agents.meshes).reduce((n,m)=>n+m.count,0)};
   });
   assert(lively.cars>20&&lively.people>40&&lively.moved>8&&lively.drawn>10,'street life '+JSON.stringify(lively));
+  // The street is heard once the player has touched a key: traffic hum, passing engines; silent while paused.
+  await laptop.waitForFunction(()=>window.__SANCHONG__.sounds.levels.bed>0&&window.__SANCHONG__.audio.ctx?.state==='running',null,{timeout:15000});
   await laptop.keyboard.press('Escape');
+  await laptop.waitForFunction(()=>window.__SANCHONG__.sounds.levels.bed===0&&window.__SANCHONG__.sounds.levels.passing===0,null,{timeout:15000});
   await laptop.locator('#leave').click();
   await laptop.locator('#trafficSelect').selectOption('off');
   assert.deepEqual(await laptop.evaluate(()=>[window.__SANCHONG__.life.cars.length,JSON.parse(localStorage.getItem('neon-racer-settings')).streetTraffic]),[0,'off']);

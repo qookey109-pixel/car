@@ -1,6 +1,7 @@
 // Procedural Sanchong street scenery. Geometry is merged per 80 m cell so only
 // nearby blocks are drawn; small clutter (window cages, scooters, parked cars)
 // sits in 48 m cells drawn only close to the car. Textures are runtime canvases.
+import {buildAmbientLight} from '../street/ambientLight.js';
 import * as THREE from 'three';
 import {TIME_OF_DAY} from '../world/CityDaylight.js';
 import {distance,distanceToSegment,lerp} from './courses.js';
@@ -356,9 +357,9 @@ function keepClear(paint,s){
 export const SANCHONG_THEME=Object.freeze({shops:SHOPS,temples:['福德宮'],plates:[],houses:{},landmarks:{}});
 
 export function buildStreetScene(scene,layout,area,circuit,{detailRange=90,viewRange=VIEW,theme=SANCHONG_THEME,signals=[]}={}){
-  const atlas=signAtlas(theme);
+  const atlas=signAtlas(theme),light=buildAmbientLight(layout,area);
   const materials={
-    solid:streetMaterial(),
+    solid:streetMaterial({light}),
     signs:new THREE.MeshBasicMaterial({map:atlas,vertexColors:true}),
     lit:new THREE.MeshBasicMaterial({vertexColors:true})
   };
@@ -387,18 +388,25 @@ export function buildStreetScene(scene,layout,area,circuit,{detailRange=90,viewR
   if(layout.surfaces)theme.paveStrips(ground,layout.surfaces,(p,room)=>!layout.roads.some(r=>distanceToSegment(p,r.a,r.b)<r.half+room-.05));
   const marks=markings(layout,ground);
   for(const s of signals)keepClear(ground,s);
-  for(const p of layout.poles){
+  layout.poles.forEach((p,i)=>{
     const cell=cellAt(p),at=frame({x:p.x,z:p.z,yaw:0});
+    // Every other pole carries a street lamp reaching over the road.
+    if(i%2===0){
+      const arm=frame({x:p.x,z:p.z,yaw:Math.atan2(-p.nx,-p.nz)});
+      box(cell.solid,arm,0,6.45,.95,.08,.08,1.9,0x7d8386,{bottom:true});
+      box(cell.solid,arm,0,6.5,1.95,.3,.12,.75,0x8b9296);
+      cell.lit.quad([arm(-.13,6.43,1.62),arm(.13,6.43,1.62),arm(.13,6.43,2.3),arm(-.13,6.43,2.3)].reverse(),0xffe9c0);
+    }
     box(cell.solid,at,0,4.2,0,.22,8.4,.22,0x9a9b96);
     box(cell.solid,at,0,7.9,0,1.5,.1,.1,0x55585a,{bottom:true});
     box(cell.solid,at,0,6.9,.28,.5,.7,.4,0x8b9296,{bottom:true});
     box(cell.solid,at,0,7.35,0,1,.08,.08,0x55585a,{bottom:true});
-  }
+  });
 
   const {minX,maxX,minZ,maxZ}=area;
   const land=new THREE.Mesh(new THREE.PlaneGeometry(maxX-minX+120,maxZ-minZ+120),new THREE.MeshLambertMaterial({color:0x9c9d95}));
   land.rotation.x=-Math.PI/2;land.position.set((minX+maxX)/2,-.01,(minZ+maxZ)/2);scene.add(land);
-  const roadMaterial=streetMaterial({color:0x43484f});
+  const roadMaterial=streetMaterial({color:0x43484f,light});
   scene.add(roadSurface(layout.roads).mesh(roadMaterial));
     const lettering=roadPaint(layout,circuit,marks.boxes);
   const letters=lettering.buffer.mesh(new THREE.MeshBasicMaterial({map:paintAtlas(lettering.words),transparent:true,depthWrite:false}));
@@ -450,11 +458,14 @@ export function buildStreetScene(scene,layout,area,circuit,{detailRange=90,viewR
 
   scene.background=new THREE.Color();scene.fog=new THREE.Fog(0xffffff,viewRange*.47,viewRange*1.235);
   const hemi=new THREE.HemisphereLight(0xffffff,0x777777,2),sun=new THREE.DirectionalLight(0xffffff,2);
-  scene.add(hemi,sun);
+  scene.add(hemi,sun,light.sky);
   let night=false,dusk=false;
   return {
     stats:{cells:cells.size,buildings:layout.buildings.length,triangles,detailTriangles},
-    update(p){
+    // facing: unit vector the player's headlights point along.
+    update(p,facing){
+      light.sky.position.set(p.x,0,p.z);
+      if(facing)light.uniforms.uCar.value.set(p.x,p.z,facing.fx,facing.fz);
       for(const cell of details.values())cell.group.visible=Math.hypot(cell.x-p.x,cell.z-p.z)<detailRange+DETAIL_CELL*.7;
       for(const cell of cells.values()){
         cell.group.visible=Math.hypot(cell.x-p.x,cell.z-p.z)<viewRange;
@@ -465,7 +476,9 @@ export function buildStreetScene(scene,layout,area,circuit,{detailRange=90,viewR
     setTimeOfDay(mode){
       night=mode==='night';dusk=mode==='evening';
       const p=TIME_OF_DAY[mode];
-      scene.background.setHex(night?0x07131f:p.background);scene.fog.color.copy(scene.background);
+      scene.background.setHex(night?0x141b2e:p.background);
+      light.set(mode,p.sunPosition,night?0x050a16:p.skyTop,night?0x141b2e:p.background);
+      scene.fog.color.copy(scene.background);
       hemi.color.setHex(night?0x9fc4ea:p.hemi);hemi.groundColor.setHex(night?0x1a2735:p.ground);hemi.intensity=night?1.15:p.intensity[0];
       sun.color.setHex(night?0x9bb8ff:p.sun);sun.intensity=night?.5:p.intensity[2];
       sun.position.set(...(night?[-90,140,60]:p.sunPosition));
@@ -477,6 +490,7 @@ export function buildStreetScene(scene,layout,area,circuit,{detailRange=90,viewR
       materials.signs.color.setHex(night?0xffffff:0xeeeeee);
       materials.lit.color.setHex(night?0xffffff:0x9a9a9a);
     },
+    dispose:()=>light.dispose(),
     // Test hook: world-space footprint of a building.
     footprint:i=>corners(layout.buildings[i])
   };

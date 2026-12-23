@@ -117,7 +117,7 @@ export function buildLayout(roads,circuit,{seed=324}={}){
         let rect=lot(road,side,s,w,depth);
         if(!fits(rect))rect=lot(road,side,s,4,4);
         if(!fits(rect)){s+=1.6;continue;}
-        const floors=2+Math.floor(rand()*3);
+        const floors=3+Math.floor(rand()*3);
         buildings.push({...rect,floors,wall:pick(WALLS),
           sign:rand()<.86?Math.floor(rand()*SIGNS):-1,
           blade:rand()<.34?Math.floor(rand()*SIGNS):-1,

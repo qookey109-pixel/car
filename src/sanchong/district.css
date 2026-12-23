@@ -21,11 +21,19 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b1620;color:#f4fbff;
 #controls div{display:flex;gap:8px}
 #controls button{pointer-events:auto;touch-action:none;min-width:64px;height:64px;border:1px solid #6b93a8;border-radius:14px;background:rgba(9,24,36,.66);color:#fff;font:700 14px system-ui,sans-serif}
 #controls button.active{background:#2b86ad}
+#controls small{display:block;font-size:11px;font-weight:400;opacity:.8}
+#controls button[data-control="brake"]{min-width:104px;background:rgba(170,30,40,.85);border-color:#ff8a8f;font-size:17px}
+#controls button[data-control="brake"].active{background:#ff3341}
+#controls button[data-control="gas"]{background:rgba(20,120,80,.8);border-color:#7dffb0}
+#dash.braking #speed{color:#ff6b74}
 #credit{position:fixed;bottom:2px;left:50%;transform:translateX(-50%);font-size:11px;background:rgba(9,24,36,.7);padding:1px 7px;border-radius:4px;white-space:nowrap}
 #credit a{color:#bfeaff}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#0b1620;font-size:18px}
 #loading[hidden]{display:none}
-@media (hover:hover) and (pointer:fine){#controls{display:none}}
+/* Keyboard players keep the buttons on screen as a clickable key guide. */
+@media (hover:hover) and (pointer:fine){#controls button{height:52px}}
+/* Touch screens have no keys to name. */
+@media (hover:none),(pointer:coarse){#controls small{display:none}}
 @media (max-width:760px),(max-height:430px){
   #map{width:96px;height:96px;top:96px}
   #lapTime{font-size:20px}#info{min-width:150px}

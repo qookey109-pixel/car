@@ -46,3 +46,20 @@ for(const {id} of COURSES){
   assert(wallTicks<120,`${id}: ${wallTicks} steps against walls`);
   console.log(`Sanchong lap ${id} PASS · ${(ticks/60).toFixed(1)} s · top ${(top*3.6).toFixed(0)} km/h · ${wallTicks} wall steps · ${worst.toFixed(1)} m max off line`);
 }
+
+// Braking from speed: what the S key and the on-screen button send.
+{
+  const env=makeWorld(),car=await makeCar(env,{});
+  for(let i=0;i<90;i++)step(env,[car]);
+  car.setInput({throttle:1});
+  while(planarSpeed(car)<60/3.6)step(env,[car]);
+  const from=car.position.clone();
+  car.setInput({throttle:-1});
+  let ticks=0;
+  while(planarSpeed(car)>.5&&ticks<600){step(env,[car]);ticks++;}
+  const metres=Math.hypot(car.position.x-from.x,car.position.z-from.z);
+  assert(ticks/60<1.5&&metres<14,`braking too weak: ${metres.toFixed(1)} m in ${(ticks/60).toFixed(2)} s`);
+  for(let i=0;i<60;i++)step(env,[car]);
+  assert(car.velocity.z>2,'holding the brake after stopping should reverse');
+  console.log(`Sanchong brake PASS · 60 km/h to stop in ${metres.toFixed(1)} m, ${(ticks/60).toFixed(2)} s, then reverses`);
+}

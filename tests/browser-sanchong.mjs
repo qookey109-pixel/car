@@ -44,16 +44,47 @@ try{
         triangles=Math.max(triangles,t.renderer.info.render.triangles);
       }
       t.restart();t.render(1/60);
-      return {id:t.course.id,calls,triangles,length:t.circuit.length,buildings:t.layout.buildings.length,walls:t.state.liveWalls,records:localStorage.getItem('neon-racer-records')};
+      const car=t.carSize();
+      return {id:t.course.id,calls,triangles,length:t.circuit.length,buildings:t.layout.buildings.length,walls:t.state.liveWalls,car,records:localStorage.getItem('neon-racer-records')};
     });
     console.log(`::notice title=Sanchong render ${process.env.BROWSER||'chromium'}::${JSON.stringify(result)}`);
     assert.equal(result.id,id);
     assert.equal(result.records,'{"keep":1}');
+    // Drawn at real street-car size, close to the 1.86 x 3.8 m collision box.
+    assert(result.car.width>1.65&&result.car.width<1.95&&result.car.length>3.7&&result.car.length<4.1&&result.car.height<1.5,'car size '+JSON.stringify(result.car));
     assert(result.walls>4&&result.walls<200,'wall streaming: '+result.walls);
     assert(result.calls<=50&&result.triangles<=50000,'district render load '+JSON.stringify(result));
     await page.screenshot({path:`test-results/sanchong/${id}.png`});
   }
   assert.deepEqual(errors,[]);
-  console.log('Sanchong browser PASS');
   await context.close();
+
+  // Desktop: the brake is on screen, and both the S key and the button stop the car.
+  const desktop=await browser.newContext({viewport:{width:1180,height:660}});
+  const laptop=await desktop.newPage(),problems=[];
+  laptop.on('pageerror',e=>problems.push(e.message));
+  await laptop.goto(`${base}?qa`,{waitUntil:'networkidle'});
+  await laptop.waitForFunction(()=>window.__SANCHONG__&&document.getElementById('loading').hidden);
+  const brake=laptop.locator('#controls button[data-control="brake"]');
+  assert(await brake.isVisible());
+  assert((await brake.textContent()).includes('S'));
+  const kmh=()=>Number(document.getElementById('speed').textContent);
+  for(const way of ['key','button']){
+    await laptop.keyboard.press('KeyR');
+    await laptop.keyboard.down('KeyW');
+    await laptop.waitForFunction(()=>Number(document.getElementById('speed').textContent)>40,null,{timeout:60000,polling:'raf'});
+    await laptop.keyboard.up('KeyW');
+    const before=await laptop.evaluate(kmh);
+    if(way==='key')await laptop.keyboard.down('KeyS');
+    else{await brake.hover();await laptop.mouse.down();}
+    await laptop.waitForFunction(()=>window.__SANCHONG__.braking,null,{timeout:30000});
+    // The brake lights go out once the car has stopped rolling forward.
+    await laptop.waitForFunction(()=>!window.__SANCHONG__.braking,null,{timeout:30000,polling:'raf'});
+    if(way==='key')await laptop.keyboard.up('KeyS');else await laptop.mouse.up();
+    console.log(`Sanchong ${way} brake PASS from ${before} km/h`);
+  }
+  await laptop.screenshot({path:'test-results/sanchong/desktop.png'});
+  assert.deepEqual(problems,[]);
+  await desktop.close();
+  console.log('Sanchong browser PASS');
 }finally{await browser.close()}

@@ -84,7 +84,7 @@ function paintTexture(text){
 
 function shopHouse(cell,b,index){
   const {solid,signs,lit}=cell,at=frame(b),rand=random(index*97+13);
-  const w=b.w-.06,d=b.d,arcade=Math.min(1.7,d*.36),ground=3.2,upper=(b.floors-1)*3,top=ground+upper,face=d/2;
+  const w=b.w-.06,d=b.d,arcade=Math.min(2.6,d*.4),ground=3.2,upper=(b.floors-1)*3,top=ground+upper,face=d/2;
   const trim=0x8f877c,shade=0x6f675e;
   box(solid,at,0,ground/2,-arcade/2,w,ground,d-arcade,shade);
   for(const x of [-w/2+.17,w/2-.17])box(solid,at,x,ground/2,face-.17,.34,ground,.34,b.wall);
@@ -133,10 +133,11 @@ function shopHouse(cell,b,index){
   for(let i=0;i<b.scooters;i++){
     const x=-w/2+.9+i*.85,z=face-arcade*.5,paint=[0xc23b32,0x2f6fb3,0x2c2f33,0xe8e4da,0x4f9a6a][(index+i)%5];
     if(x>w/2-.6)break;
-    box(solid,at,x,.55,z,.38,.4,1.1,paint);
-    box(solid,at,x,.83,z-.18,.3,.14,.6,0x222428);
-    box(solid,at,x,.95,z+.48,.5,.34,.16,paint);
-    for(const dz of [-.52,.52])box(solid,at,x,.24,z+dz,.14,.46,.34,0x17181a);
+    // Real scooter size (about 1.75 m long), so the streets read at 1:1.
+    box(solid,at,x,.6,z,.42,.46,1.34,paint);
+    box(solid,at,x,.9,z-.22,.32,.14,.74,0x222428);
+    box(solid,at,x,1.05,z+.62,.56,.46,.18,paint);
+    for(const dz of [-.66,.66])box(solid,at,x,.26,z+dz,.14,.52,.42,0x17181a);
   }
 }
 

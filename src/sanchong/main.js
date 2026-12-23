@@ -12,6 +12,7 @@ import {normalizeTimeOfDay} from '../world/CityDaylight.js';
 import {COURSES,distance,formatTime,loadMap,makeLapTracker,readRecords,saveBest} from './courses.js';
 import {bounds,buildLayout,colliders} from './layout.js';
 import {buildStreetScene} from './StreetScene.js';
+import {addBrakeLights,drawnSize,fitStreetCar} from './streetCar.js';
 
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search),qa=params.has('qa');
@@ -46,6 +47,8 @@ function streamWalls(p){
 
 const car=new VehicleController(scene,physics),input=new Input(),audio=new AudioManager().attachVehicle(car);
 await car.ready;
+fitStreetCar(car);
+const brakeLights=addBrakeLights(car);
 
 // Guide line, start line and the next-gate marker.
 function ribbon(path,width,y,material){
@@ -106,6 +109,8 @@ function step(intent){
     intent={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:false};
   }
   car.setInput(intent);car.update(FIXED_DT,false);physics.step(FIXED_DT);
+  const braking=countdown===0&&(intent.throttle<0||intent.brakeOnly)&&forwardSpeed()>.5;
+  if(braking!==brakeLights.visible){brakeLights.visible=braking;$('dash').classList.toggle('braking',braking);}
   const p=car.position,q=car.quaternion;
   if(tick%8===0)streamWalls(p);
   flipped=1-2*(q.x*q.x+q.z*q.z)<.25?flipped+1:0;
@@ -119,6 +124,11 @@ function step(intent){
   }else if(tracker.next!==before)audio.beep(720,.05,.04);
 }
 
+function forwardSpeed(){
+  const v=car.velocity,q=car.quaternion;
+  // Forward of the car is local -Z.
+  return -(v.x*2*(q.x*q.z+q.w*q.y)+v.z*(1-2*(q.x*q.x+q.y*q.y)));
+}
 const forwardVector=new THREE.Vector3(),ray=new CANNON.RaycastResult(),from=new CANNON.Vec3(),to=new CANNON.Vec3();
 let cameraSnap=true;
 function updateCamera(dt){
@@ -132,14 +142,14 @@ function updateCamera(dt){
   }
   const turn=Math.atan2(Math.sin(yaw-cameraYaw),Math.cos(yaw-cameraYaw));
   cameraYaw+=turn*(cameraSnap?1:1-Math.exp(-6*dt));cameraSnap=false;
-  const back=7.4,fx=-Math.sin(cameraYaw),fz=-Math.cos(cameraYaw);
-  from.set(p.x,p.y+1.6,p.z);to.set(p.x-fx*back,p.y+3.7,p.z-fz*back);
+  const back=8,fx=-Math.sin(cameraYaw),fz=-Math.cos(cameraYaw);
+  from.set(p.x,p.y+1.6,p.z);to.set(p.x-fx*back,p.y+4,p.z-fz*back);
   ray.reset();
   let fraction=1;
   if(physics.raycastClosest(from,to,{skipBackfaces:true},ray)&&ray.body!==car.chassisBody){
     const full=from.distanceTo(to);fraction=Math.max(.3,(ray.distance-.3)/full);
   }
-  camera.position.set(from.x+(to.x-from.x)*fraction,p.y+3.7+(1-fraction)*2,from.z+(to.z-from.z)*fraction);
+  camera.position.set(from.x+(to.x-from.x)*fraction,p.y+4+(1-fraction)*2,from.z+(to.z-from.z)*fraction);
   camera.lookAt(p.x+fx*6,p.y+.6,p.z+fz*6);
   const fov=62+10*Math.min(1,speed/60)+(car.nitroActive?7:0);
   camera.fov+=(fov-camera.fov)*(1-Math.exp(-5*dt));camera.updateProjectionMatrix();
@@ -219,6 +229,8 @@ $('loading').hidden=true;
 // Test-only hook, available with ?qa.
 if(qa)window.__SANCHONG__={course,circuit,layout,car,street,tracker,renderer,
   step,render,restart,recover,
+  carSize:()=>drawnSize(car),
+  get braking(){return brakeLights.visible;},
   freeze(){manual=true;input.clear();},
   place(position,yaw){place(position,yaw);render(FIXED_DT);},
   get state(){return {laps,lastLap,best,next:tracker.next,countdown,liveWalls:walls.filter(w=>w.live).length};}

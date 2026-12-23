@@ -177,7 +177,7 @@ try{
     assert(r.race.view==='result'&&r.race.shown&&/^\d+:\d\d\.\d\d$/.test(r.race.time)&&/^[SABC]$/.test(r.race.rank),JSON.stringify(r.race));
     assert.deepEqual([r.paused,r.back,r.first,r.second],['pause',null,'pickup','drop']);
     assert(r.money>0,'delivery pays');
-    assert(r.ghost.saved&&/[快慢] \d/.test(r.ghost.more),'best lap to chase '+JSON.stringify(r.ghost));
+    assert(r.ghost.saved&&/最佳 \d+:\d.*[快慢] \d/.test(r.ghost.more),'best lap to chase '+JSON.stringify(r.ghost));
   }
   assert.equal(one.charms,12);
   assert(one.shift.view==='result'&&one.shift.main.startsWith('$'),JSON.stringify(one.shift));

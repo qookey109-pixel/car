@@ -33,6 +33,24 @@ export class Buffer{
   }
 }
 
+// A round wheel face as three quads. put(a,b) places a point a across, b up from the hub.
+export function wheelFace(buffer,put,r,hex,flip){
+  const v=k=>put(Math.cos((k+.5)*Math.PI/4)*r,Math.sin((k+.5)*Math.PI/4)*r);
+  for(const ids of [[0,1,2,3],[0,3,4,7],[4,5,6,7]])buffer.quad((flip?ids.slice().reverse():ids).map(v),hex);
+}
+
+// A closed side profile (z, y pairs, clockwise seen from +x) pulled out to a width.
+export function extrude(buffer,at,profile,half,hex,top=half){
+  const n=profile.length,cy=profile.reduce((s,p)=>s+p[1],0)/n,lo=Math.min(...profile.map(p=>p[1])),hi=Math.max(...profile.map(p=>p[1]));
+  const w=y=>half+(top-half)*(y-lo)/(hi-lo||1),cz=profile.reduce((s,p)=>s+p[0],0)/n;
+  for(let i=0;i<n;i++){
+    const [z0,y0]=profile[i],[z1,y1]=profile[(i+1)%n];
+    buffer.quad([at(-w(y0),y0,z0),at(-w(y1),y1,z1),at(w(y1),y1,z1),at(w(y0),y0,z0)],hex);
+    buffer.quad([at(w(y0),y0,z0),at(w(y1),y1,z1),at(w(cy),cy,cz),at(w(cy),cy,cz)],hex);
+    buffer.quad([at(-w(y1),y1,z1),at(-w(y0),y0,z0),at(-w(cy),cy,cz),at(-w(cy),cy,cz)],hex);
+  }
+}
+
 // Local frame of a lot: +x along the street, +z toward the road.
 export function frame(lot){
   const s=Math.sin(lot.yaw),c=Math.cos(lot.yaw);

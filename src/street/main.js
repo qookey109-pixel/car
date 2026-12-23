@@ -16,7 +16,7 @@ import {DISTRICTS} from '../districts.js';
 import {buildStage} from './stage.js';
 import {buildUI} from './ui.js';
 import {makeGuide,makeRouter,smooth} from './nav.js';
-import {MODES,makeDelivery,makeHunt,makeRace,pickSpots,readProgress,saveProgress} from './modes.js';
+import {MODES,ghostAt,makeRecorder,readGhosts,saveGhost,makeDelivery,makeHunt,makeRace,pickSpots,readProgress,saveProgress} from './modes.js';
 
 const params=new URLSearchParams(location.search),qa=params.has('qa'),straight=qa&&!params.has('menu'),touch=matchMedia('(pointer:coarse)').matches;
 const ui=buildUI(document.body,DISTRICTS),{$,toast}=ui;
@@ -82,6 +82,18 @@ const charmMesh=(()=>{
   const mesh=new THREE.InstancedMesh(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(v,3)).setAttribute('color',new THREE.Float32BufferAttribute(c,3)),new THREE.MeshBasicMaterial({vertexColors:true}),12);
   mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);return mesh;
 })();
+// The best lap drives along as a pale outline.
+const ghostMesh=(()=>{
+  const v=[],slab=(w0,w1,y0,y1,a0,b0,a1,b1)=>{
+    const p=[[-w0,y0,a0],[w0,y0,a0],[w0,y0,b0],[-w0,y0,b0],[-w1,y1,a1],[w1,y1,a1],[w1,y1,b1],[-w1,y1,b1]];
+    for(const [a,b,c,d] of [[4,7,6,5],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]])for(const i of [a,b,c,a,c,d])v.push(...p[i]);
+  };
+  slab(.84,.8,.25,.82,-2,2,-1.95,1.95);slab(.72,.56,.82,1.28,-.75,1.35,-.15,.95);
+  const mesh=new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(v,3)),new THREE.MeshBasicMaterial({color:0xbfeaff,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}));
+  mesh.visible=false;mesh.frustumCulled=false;scene.add(mesh);return mesh;
+})();
+const recorder=makeRecorder();
+let ghost=null,lapTick=0,delta=null;
 const dummy=new THREE.Object3D();
 
 // ---- Traffic the car can hit. Scooters and people swerve away instead.
@@ -133,9 +145,10 @@ const behind=(_,to)=>{const path=router.route(car.position,to),n=path.find(p=>di
 function newGame(){
   const {circuit,layout}=stage;
   for(const k in stats)stats[k]=0;
-  line.visible=choice.mode==='race';charmMesh.count=0;
+  line.visible=choice.mode==='race';charmMesh.count=0;$('info').dataset.pace='';
   if(choice.mode==='race'){
-    game=makeRace(circuit,choice.laps);guide=makeGuide(circuit.path,{closed:true});drawRibbon(circuit.path);drawStartLine(circuit);
+    ghost=readGhosts(localStorage)[choice.course]??null;delta=null;lapTick=0;recorder.restart();
+    game=makeRace(circuit,choice.laps,ghost?.splits);guide=makeGuide(circuit.path,{closed:true});drawRibbon(circuit.path);drawStartLine(circuit);
   }else if(choice.mode==='free'){
     const spots=pickSpots(layout.roads,12,choice.district==='luzhou'?1872:324,{barriers:layout.barriers});
     game=makeHunt(spots,readProgress(localStorage)[choice.district+'Charms']??[]);
@@ -211,9 +224,11 @@ function finish(){
 function advance(p,speed){
   if(choice.mode==='race'){
     const e=game.update(p,clock());
-    if(e?.type==='gate')audio.beep(720,.05,.04);
+    recorder.add(p,Math.atan2(-player.fx,-player.fz));lapTick++;
+    if(e?.type==='gate'){audio.beep(720,.05,.04);delta=e.delta;}
     if(e?.type==='lap'){
-      if(saveBest(localStorage,choice.course,e.time))game.fresh=true;
+      if(saveBest(localStorage,choice.course,e.time)){game.fresh=true;ghost={ms:Math.round(e.time),splits:e.splits.map(Math.round),path:recorder.data};saveGhost(localStorage,choice.course,ghost);}
+      recorder.restart();lapTick=0;delta=null;
       audio.beep(990,.3);
       if(e.done)return finish();
       toast(`第 ${game.times.length} 圈 ${formatTime(e.time)}`,2.6);
@@ -336,7 +351,8 @@ function hud(){
     $('courseName').textContent=`${stage.course.name} · ${Math.round(stage.circuit.length)} m`;
     $('lapTime').textContent=formatTime(game.lapTime(ms));
     $('gates').textContent=`第 ${game.lap}/${game.laps} 圈 · 檢查點 ${game.tracker.next}/${game.tracker.total}`;
-    $('more').textContent=`最佳 ${formatTime(readBest())}`;
+    $('more').textContent=`最佳 ${formatTime(readBest())}${delta===null?'':`　${delta<0?'快':'慢'} ${(Math.abs(delta)/1000).toFixed(2)} 秒`}`;
+    $('info').dataset.pace=delta===null?'':delta<0?'ahead':'behind';
   }else if(choice.mode==='free'){
     $('courseName').textContent=`${district().name} · 自由探索`;$('lapTime').textContent=`平安符 ${game.count}/12`;
     $('gates').textContent=`已開 ${(stats.metres/1000).toFixed(1)} km`;$('more').textContent='';
@@ -373,6 +389,10 @@ function render(dt){
     for(const c of game.left){dummy.position.set(c.x,1.05+Math.sin(spin*1.6+n)*.12,c.z);dummy.rotation.set(0,spin+n,0);dummy.updateMatrix();charmMesh.setMatrixAt(n++,dummy.matrix);}
     charmMesh.count=n;charmMesh.instanceMatrix.needsUpdate=true;
   }else charmMesh.count=0;
+  const g=choice.mode==='race'&&view!=='start'&&view!=='result'?ghostAt(ghost?.path,lapTick):null;
+  // Fades from the path of a car that is right on top of it.
+  ghostMesh.visible=Boolean(g)&&countdown===0;
+  if(g){ghostMesh.position.set(g.x,0,g.z);ghostMesh.rotation.y=g.yaw;ghostMesh.material.opacity=Math.max(0,Math.min(.36,(distance(g,car.position)-1.5)*.12));}
   ribbon.visible=view!=='start'&&Boolean(guide);
   renderer.render(scene,camera);if(view!=='start')hud();
 }
@@ -405,7 +425,10 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyR'&&view===null)recover();
   if(e.code==='Escape'){if(view===null)pause();else if(view==='pause')resume();}
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&!straight)pause();});
+// Another tab in front: pause, and stop the sound, since no frame will run to fade it.
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(!straight)pause();audio.ctx?.suspend();}else audio.ctx?.resume();
+});
 for(const b of document.querySelectorAll('#board button'))b.addEventListener('click',()=>audio.beep(540,.035,.03));
 const wake=()=>audio.init().then(()=>audio.setVolume(choice.volume*.7)).catch(()=>{});
 addEventListener('keydown',wake,{once:true});addEventListener('pointerdown',wake,{once:true});
@@ -439,7 +462,7 @@ if(qa)window.__SANCHONG__={car,renderer,scene,camera,traffic,choice,
   step,render,restart,recover,follow,
   get course(){return stage.course;},get circuit(){return stage.circuit;},get layout(){return stage.layout;},get street(){return stage.street;},get life(){return stage.life;},get agents(){return stage.agents;},
   sounds:street,audio,
-  get game(){return game;},get guide(){return guide;},get view(){return view;},
+  get game(){return game;},get ghost(){return {saved:Boolean(ghost),visible:ghostMesh.visible};},get guide(){return guide;},get view(){return view;},
   carSize:()=>drawnSize(car),
   get braking(){return brakeLights.visible;},
   freeze(){manual=true;input.clear();},

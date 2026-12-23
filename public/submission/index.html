@@ -3,71 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>三蘆標仔 — Submission Brief</title>
+<title>三蘆標仔 — 作品介紹</title>
+<meta name="description" content="在瀏覽器裡開上三重和蘆洲的真實街道：比單圈、送外送、找平安符。">
 <style>
-:root{color-scheme:dark;--bg:#05080d;--panel:#0b1119;--ink:#f5fbff;--muted:#8ea0af;--cyan:#8ef4ff;--amber:#ffc46b}
-*{box-sizing:border-box}html,body{margin:0;background:radial-gradient(circle at 70% 0,#101d2b 0,transparent 36%),var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif}
-body{min-height:100vh}a{color:inherit;text-decoration:none}.wrap{width:min(1120px,calc(100% - 40px));margin:auto}
-nav{display:flex;justify-content:space-between;align-items:center;padding:24px 0;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
-.brand{color:var(--ink);font-weight:900}.play{border:1px solid rgba(142,244,255,.35);padding:10px 14px;border-radius:999px;color:var(--cyan);font-weight:900}
-.hero{padding:10vh 0 8vh;display:grid;grid-template-columns:1.4fr .8fr;gap:64px;align-items:end}.eyebrow{font-size:11px;letter-spacing:.32em;color:var(--cyan);font-weight:900}.hero h1{font-size:clamp(54px,9vw,116px);line-height:.86;letter-spacing:-.07em;margin:18px 0 22px}.hero p{max-width:720px;font-size:clamp(17px,2vw,24px);line-height:1.5;color:#c9d5df}.meta{border-left:1px solid rgba(255,255,255,.12);padding-left:28px;display:grid;gap:18px}.meta b{display:block;font-size:10px;letter-spacing:.22em;color:var(--muted);margin-bottom:4px}.meta span{font-size:16px;font-weight:800}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:28px 0 84px}.card{min-height:210px;padding:24px;border:1px solid rgba(255,255,255,.08);border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));position:relative;overflow:hidden}.card:before{content:"";position:absolute;width:120px;height:120px;border-radius:50%;filter:blur(54px);background:var(--cyan);opacity:.08;right:-30px;top:-30px}.card small{font-size:9px;letter-spacing:.22em;color:var(--muted)}.card h3{font-size:25px;margin:14px 0 8px}.card p{margin:0;color:#aab8c4;line-height:1.55}.section{padding:68px 0;border-top:1px solid rgba(255,255,255,.08)}.section h2{font-size:clamp(36px,5vw,68px);letter-spacing:-.05em;margin:0 0 22px}.section p{max-width:780px;color:#aebdca;line-height:1.7;font-size:16px}.routes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:28px}.route{padding:20px;border-radius:18px;background:#090f16;border:1px solid rgba(255,255,255,.07);position:relative;overflow:hidden}.route:after{content:"";position:absolute;inset:auto 0 0;height:3px;background:var(--route-accent,var(--amber));opacity:.9}.route b{display:block;font-size:20px;margin-bottom:6px}.route span{font-size:11px;letter-spacing:.2em;color:var(--route-accent,var(--amber))}.route.river{--route-accent:#76e7ff;background:linear-gradient(145deg,#09131c,#081018)}.route.neon{--route-accent:#ff74cc;background:linear-gradient(145deg,#160c1c,#090f16)}.route.viaduct{--route-accent:#ffbd68;background:linear-gradient(145deg,#17130e,#0c1117)}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:28px}.metric{padding:18px;border-radius:16px;background:rgba(255,255,255,.03)}.metric strong{display:block;font-size:28px}.metric small{color:var(--muted)}footer{padding:52px 0 72px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:20px}.cta{display:inline-flex;margin-top:26px;padding:14px 20px;border-radius:999px;background:var(--cyan);color:#031014;font-weight:1000;letter-spacing:.04em}
-@media(max-width:800px){.hero{grid-template-columns:1fr;gap:34px;padding-top:6vh}.meta{border-left:0;border-top:1px solid rgba(255,255,255,.12);padding:24px 0 0}.grid,.routes{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr}.wrap{width:min(100% - 26px,1120px)}.hero h1{font-size:58px}}
+*{box-sizing:border-box}
+body{margin:0;background:#f7efdc;color:#2c1512;font-family:system-ui,"PingFang TC","Noto Sans TC",sans-serif;line-height:1.75}
+a{color:#8d1512}.wrap{width:min(1040px,calc(100% - 32px));margin:auto}
+.sign{background:#a81f1c;color:#fff6e0;padding:44px 0 36px;border-bottom:8px solid #ffd34d}
+.sign small{color:#ffd34d;font-weight:700;letter-spacing:.14em}
+h1{font-size:clamp(56px,11vw,120px);line-height:1.12;margin:6px 0 10px;font-weight:900;letter-spacing:.02em}
+.sign p{max-width:34em;font-size:20px;margin:0 0 22px}
+.go{display:inline-block;margin:0 10px 10px 0;padding:12px 22px;border-radius:4px;background:#ffd34d;color:#4a0d0b;font-weight:900;font-size:18px;text-decoration:none}
+.go.plain{background:#f7e8c4}
+img{display:block;width:100%;height:auto;border-radius:4px}
+figure{margin:28px 0}figcaption{font-size:14px;margin-top:6px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+h2{font-size:30px;margin:44px 0 10px}
+dl{display:grid;grid-template-columns:7em 1fr;gap:8px 18px;margin:0}dt{font-weight:900;color:#8d1512}dd{margin:0}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 10px;border-bottom:1px solid #d9c9a5;vertical-align:top}
+footer{padding:36px 0 60px;font-size:14px}
+@media(max-width:680px){.pair{grid-template-columns:1fr}dl{grid-template-columns:1fr;gap:0}dd{margin-bottom:10px}}
 </style>
 </head>
 <body>
-<div class="wrap">
-<nav><div class="brand">NEON RACER / 三蘆標仔</div><a class="play" href="../">PLAY THE GAME</a></nav>
-<section class="hero">
-<div>
-<div class="eyebrow">AWARD CANDIDATE · V0.9.9</div>
-<h1>三蘆<br>標仔</h1>
-<p>一款把三重／蘆洲夜間城市節奏轉化成短篇駕駛體驗的瀏覽器賽車遊戲。不是追求更大的地圖，而是讓每一條路線都有自己的節奏、記憶與重玩理由。</p>
-<a class="cta" href="../">進入夜行 →</a>
-</div>
-<div class="meta">
-<div><b>FORMAT</b><span>Browser-native driving game</span></div>
-<div><b>CORE LOOP</b><span>Read · Flow · Clear · Replay</span></div>
-<div><b>INPUT</b><span>Keyboard · Touch · Gamepad</span></div>
-<div><b>TECH</b><span>Three.js · cannon-es · Web Audio</span></div>
-</div>
-</section>
+<header class="sign"><div class="wrap">
+<small>AWARD CANDIDATE · 網頁 3D 賽車遊戲</small>
+<h1>三蘆標仔</h1>
+<p>在瀏覽器裡開上三重和蘆洲的街道。路是真的，招牌是編的，騎樓、機車、攤位和廟口都在。</p>
+<a class="go" href="../luzhou/">開蘆洲</a><a class="go" href="../sanchong/">開三重</a><a class="go plain" href="../">遊戲首頁</a>
+</div></header>
+<main class="wrap">
+<figure><img src="./luzhou-night.webp" width="1040" height="585" alt="晚上的蘆洲市場街，兩側攤位亮著燈，一台掀背車開在中間"><figcaption>蘆洲得勝街，晚上。畫面直接取自遊戲。</figcaption></figure>
 
-<div class="grid">
-<article class="card"><small>01 / IDENTITY</small><h3>城市不是背景</h3><p>號誌、車流、街廓、霓虹與夜間節奏共同構成駕駛閱讀的一部分。</p></article>
-<article class="card"><small>02 / FEEL</small><h3>三條路，三種夜色</h3><p>FLOW、PRECISION、RHYTHM 同時存在於路線形狀、速度壓力、fog、lighting、facade 與 HUD accent。</p></article>
-<article class="card"><small>03 / REPLAY</small><h3>跟昨天的自己比</h3><p>Route PB、Ghost Replay 與 Replay Momentum 把短局遊戲轉成可反覆追求的個人節奏。</p></article>
+<h2>作品概念</h2>
+<p>多數賽車遊戲蓋一座不存在的城市。三蘆標仔用公開的道路資料重建兩個每天有人騎車買菜的地方，讓窄巷、騎樓、路邊機車和過馬路的人，變成玩家要讀懂的賽道。</p>
+
+<div class="pair">
+<figure><img src="./sanchong-morning.webp" width="1040" height="585" loading="lazy" alt="早上的三重街道，騎樓柱子、直式招牌和頭頂的電線"><figcaption>三重，早上</figcaption></figure>
+<figure><img src="./luzhou-evening.webp" width="1040" height="585" loading="lazy" alt="傍晚的蘆洲廟口市場，紫橘色天空，路人在攤位前"><figcaption>蘆洲廟口，傍晚</figcaption></figure>
 </div>
 
-<section class="section">
-<h2>Three Routes.<br>Three Personalities.</h2>
-<p>每條路線都以同一座夜城為素材，但要求玩家用不同方式閱讀道路，也讓同一批城市資產在不同夜色下留下不同記憶。</p>
-<div class="routes">
-<div class="route river"><span>FLOW · CYAN / AMBER</span><b>河岸東環</b><small>RIVER EAST LOOP · 高速長彎</small></div>
-<div class="route neon"><span>PRECISION · MAGENTA / CYAN</span><b>霓虹西環</b><small>NEON WEST LOOP · 密集轉向</small></div>
-<div class="route viaduct"><span>RHYTHM · AMBER / STEEL</span><b>高架折返</b><small>VIADUCT RETURN · 煞車節奏</small></div>
-</div>
-</section>
+<h2>怎麼玩</h2>
+<dl>
+<dt>計時賽</dt><dd>兩個街區共八條路線，跑一到三圈。自己最快的一圈會變成半透明的車陪你跑，每個檢查點都看得到快了還是慢了。</dd>
+<dt>外送快跑</dt><dd>三分鐘接單送餐。連續準時會加成，從車縫間驚險閃過有小費。</dd>
+<dt>自由探索</dt><dd>所有街道開放，慢慢找齊 12 個平安符。</dd>
+<dt>原版賽道</dt><dd>三條城市賽道和雙北跨橋環線都保留在首頁。</dd>
+</dl>
 
-<section class="section">
-<h2>Designed for the first 30 seconds.</h2>
-<p>評審不需要先讀說明。路線登場後，首次玩家只會看到短暫的 GO、控制提示與第一個 Gate 確認；提示不暫停遊戲、不攔截輸入，而且第一個 checkpoint 後立即退出。</p>
-<div class="metrics">
-<div class="metric"><strong>0.892 MB</strong><small>V0.9.8 published site build</small></div>
-<div class="metric"><strong>218 KB</strong><small>Entry gzip estimate</small></div>
-<div class="metric"><strong>46</strong><small>High-speed LOW draw calls</small></div>
-<div class="metric"><strong>38,568</strong><small>High-speed LOW triangles</small></div>
-</div>
-<p>效能數據來自已發布 V0.9.8 的 Chromium 軟體渲染驗收，不代表實機 FPS。V0.9.9 候選版沿用相同預算。<a href="../?perf=1">開啟本機 FPS 監測 →</a></p>
-</section>
+<h2>操作</h2>
+<table>
+<tr><th>鍵盤</th><th>手機橫放</th><th>動作</th></tr>
+<tr><td>W A S D 或方向鍵</td><td>左右鍵、油門</td><td>開車</td></tr>
+<tr><td>空白鍵</td><td>煞車／甩尾</td><td>直行時煞車，轉彎時甩尾集氮氣</td></tr>
+<tr><td>Shift</td><td>N₂O</td><td>用氮氣加速</td></tr>
+<tr><td>R、Esc</td><td>回到路上、暫停</td><td>卡住時回路上、暫停</td></tr>
+</table>
 
-<section class="section">
-<h2>Submission intent.</h2>
-<p>三蘆標仔把限制當成設計材料：低 draw-call 預算迫使車流、燈光與城市節奏用批次化與狀態設計完成；短局結構則把注意力集中在駕駛手感、路線身份與重玩動機。最終目標不是模擬一座完整城市，而是留下「在這座夜城開過一次」的記憶。</p>
-<a class="cta" href="../">PLAY AWARD CANDIDATE →</a>
-</section>
+<h2>製作方式</h2>
+<p>Three.js 和 cannon-es。街上的房子、招牌、車、人、燈光和聲音全部由程式產生，沒有買來或下載的模型和音效。車流會等紅燈、讓行人；畫面每次只送出約五十批圖形，整個網站不到 2 MB，裝在免費的靜態網站上，沒有伺服器費用。</p>
 
-<footer><span>NEON RACER — 三蘆標仔</span><span>V0.9.9 Release Candidate</span></footer>
-</div>
+<footer>道路資料 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>，ODbL 授權。路寬、建築和少數路段為推估，店名為虛構，湧蓮寺與學校造型為示意。原始碼在 <a href="https://github.com/qookey109-pixel/car">GitHub</a>。</footer>
+</main>
 </body>
 </html>

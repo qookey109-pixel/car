@@ -10,6 +10,7 @@
 
 - `stage.js` 建立和拆除一個街區（畫面、牆、車流行人），`ui.js` 是選單、暫停、結算和行車畫面，`nav.js` 算最短路線和下一個轉彎，`modes.js` 是三種玩法的規則。
 - 單圈紀錄沿用 `sanlu-district-records-v1`；外送最高收入和平安符存在新的 `sanlu-street-progress-v1`；時段、車流、音量存在共用的 `neon-racer-settings`。舊紀錄都不動。
+- 計時賽會存下最快一圈的分段時間和行車軌跡（`sanlu-street-ghosts-v1`），下次以半透明車重現，並在每個檢查點顯示快慢。
 - 舊網址照常可用，`?course=` 會直接選好那條路線，`?mode=race|delivery|free` 選玩法。
 - `Esc` 或「暫停」暫停，切到別的分頁會自動暫停。
 - 車庫和選車依需求先不做。

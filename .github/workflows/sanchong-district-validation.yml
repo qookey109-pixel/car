@@ -46,6 +46,7 @@ jobs:
           node tests/sanchong-district.mjs
           node tests/luzhou-district.mjs
           node tests/street-life.mjs
+          node tests/street-modes.mjs
           node tests/sanchong-lap.mjs
       - name: Production build and budget
         run: |
@@ -57,6 +58,7 @@ jobs:
           npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/car-preview.log 2>&1 &
           for n in {1..40}; do curl -fsS "$BASE_URL" -o /dev/null && break; sleep 1; done
           node tests/browser-sanchong.mjs
+          node tests/browser-street-soak.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

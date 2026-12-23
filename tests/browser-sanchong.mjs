@@ -22,6 +22,15 @@ try{
   await page.click(`a[href="./${where}/"]`);
   await page.waitForFunction(()=>document.getElementById('loading')?.hidden);
 
+  // The start panel fits a phone in landscape, every choice reachable without scrolling.
+  for(const box of await Promise.all(['#districts','#modes','#courseSelect','#lapSelect','#timeOfDaySelect','#trafficSelect','#volume','#start'].map(s=>page.locator(s).boundingBox())))
+    assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=845&&box.y+box.height<=391,'start panel outside the landscape screen '+JSON.stringify(box));
+  await page.screenshot({path:`test-results/sanchong/${where}-start.png`});
+  await page.locator('#timeOfDaySelect').selectOption('night');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).timeOfDay),'night');
+  await page.locator('#timeOfDaySelect').selectOption('morning');
+  await page.tap('#start');
+
   // Normal entry: countdown, then the keyboard drives the car.
   const speed=()=>page.locator('#speed').textContent().then(Number);
   await page.keyboard.down('KeyW');
@@ -31,9 +40,6 @@ try{
   for(const box of await Promise.all(['#info','#dash','#map','#menu','#controls button[data-control="gas"]','#controls button[data-control="drift"]'].map(s=>page.locator(s).boundingBox())))
     assert(box&&box.x>=0&&box.y>=0&&box.x+box.width<=845&&box.y+box.height<=391,'HUD outside the landscape screen');
   await page.screenshot({path:`test-results/sanchong/${where}-drive.png`});
-
-  await page.locator('#timeOfDaySelect').selectOption('night');
-  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).timeOfDay),'night');
 
   for(const id of ids){
     await page.goto(`${base}?course=${id}&qa`,{waitUntil:'networkidle'});
@@ -96,9 +102,13 @@ try{
     return {cars:t.life.cars.filter(v=>v.on).length,people:t.life.walkers.filter(w=>w.on).length,moved:t.life.cars.filter((v,i)=>Math.abs(v.x+v.z-before[i])>.5).length,drawn:Object.values(t.agents.meshes).reduce((n,m)=>n+m.count,0)};
   });
   assert(lively.cars>20&&lively.people>40&&lively.moved>8&&lively.drawn>10,'street life '+JSON.stringify(lively));
+  await laptop.keyboard.press('Escape');
+  await laptop.locator('#leave').click();
   await laptop.locator('#trafficSelect').selectOption('off');
   assert.deepEqual(await laptop.evaluate(()=>[window.__SANCHONG__.life.cars.length,JSON.parse(localStorage.getItem('neon-racer-settings')).streetTraffic]),[0,'off']);
   // Space while steering at speed drifts instead of braking.
+  await laptop.locator('#start').click();
+  await laptop.waitForFunction(()=>window.__SANCHONG__.view===null);
   await laptop.keyboard.press('KeyR');
   await laptop.keyboard.down('KeyW');
   await laptop.waitForFunction(()=>Number(document.getElementById('speed').textContent)>50,null,{timeout:60000,polling:'raf'});
@@ -122,6 +132,60 @@ try{
   assert(load.calls<=110&&load.triangles<=160000,'desktop render load '+JSON.stringify(load));
   assert.deepEqual(problems,[]);
   await desktop.close();
+
+  // The whole game without a reload: every way to play, results, again, the menu,
+  // the other district and back, three times over, with nothing piling up.
+  const flow=await browser.newContext({viewport:{width:320,height:240}}),tab=await flow.newPage(),faults=[];
+  tab.on('pageerror',e=>faults.push(e.message));
+  await tab.goto(root,{waitUntil:'domcontentloaded'});
+  await tab.evaluate(()=>localStorage.setItem('sanlu-district-records-v1','{"other":4321}'));
+  await tab.goto(`${base}?qa&menu`,{waitUntil:'networkidle'});
+  await tab.waitForFunction(()=>window.__SANCHONG__&&document.getElementById('loading').hidden);
+  const seen=await tab.evaluate(()=>{
+    window.sameTab=true;
+    const t=window.__SANCHONG__,$=id=>document.getElementById(id),idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true},out=[];
+    const click=id=>$(id).click(),mode=id=>document.querySelector(`#modes [data-id=${id}]`).click(),place=id=>document.querySelector(`#districts [data-id=${id}]`).click();
+    t.freeze();
+    const run=n=>{for(let i=0;i<n&&t.view===null;i++)t.step(idle);};
+    const jump=p=>{t.car.position.x=p.x;t.car.position.z=p.z;t.car.velocity.setZero();t.step(idle);};
+    const here=t.choice.district,there=here==='luzhou'?'sanchong':'luzhou';
+    $('trafficSelect').value='off';$('trafficSelect').dispatchEvent(new Event('change'));
+    for(let round=0;round<3;round++){
+      mode('race');click('start');
+      const waiting=t.state.countdown;run(200);
+      for(let i=0;i<400&&t.view===null;i++){jump(t.game.target);run(3);}
+      const race={view:t.view,shown:!$('resultView').hidden,time:$('resultMain').textContent,rank:$('rank').textContent};
+      click('again');run(200);click('pause');const paused=t.view;const at=t.car.position.x;click('resume');const back=t.view;click('pause');click('leave');
+      mode('free');click('start');
+      for(let i=0;i<60&&t.game.left.length&&round===0;i++)jump(t.game.target??t.game.nearest(t.car.position));
+      const charms=t.game.count;click('pause');click('leave');
+      mode('delivery');click('start');run(200);
+      const first=t.game.stage;jump(t.game.target);const second=t.game.stage;jump(t.game.target);const money=t.game.money;
+      if(round===0)run(11000);else{click('pause');click('leave');}
+      const shift=round===0?{view:t.view,title:$('resultTitle').textContent,main:$('resultMain').textContent}:null;
+      if(round===0)click('back');
+      place(there);t.render(1/60);place(here);t.render(1/60);
+      out.push({waiting,race,paused,back,charms,first,second,money,shift,memory:t.memory});
+    }
+    return {out,records:JSON.parse(localStorage.getItem('sanlu-district-records-v1')),progress:JSON.parse(localStorage.getItem('sanlu-street-progress-v1')),same:window.sameTab,district:t.choice.district};
+  });
+  const [one,,three]=seen.out;
+  for(const r of seen.out){
+    assert(r.waiting>100,'countdown before a race');
+    assert(r.race.view==='result'&&r.race.shown&&/^\d+:\d\d\.\d\d$/.test(r.race.time)&&/^[SABC]$/.test(r.race.rank),JSON.stringify(r.race));
+    assert.deepEqual([r.paused,r.back,r.first,r.second],['pause',null,'pickup','drop']);
+    assert(r.money>0,'delivery pays');
+  }
+  assert.equal(one.charms,12);
+  assert(one.shift.view==='result'&&one.shift.main.startsWith('$'),JSON.stringify(one.shift));
+  assert(three.memory.geometries<=one.memory.geometries+2&&three.memory.textures<=one.memory.textures+1&&three.memory.bodies<=one.memory.bodies+6&&three.memory.objects===one.memory.objects,'left behind '+JSON.stringify([one.memory,three.memory]));
+  // Old records stay; new ones are added beside them.
+  assert.equal(seen.records.other,4321);assert(seen.records[ids[0]]>0);
+  assert(seen.progress[where+'Delivery']>0&&seen.progress[where+'Charms'].length===12);
+  assert(seen.same&&seen.district===where);
+  assert.deepEqual(faults,[]);
+  await flow.close();
+  console.log(`${where} full game flow PASS ${JSON.stringify(three.memory)}`);
   console.log(`District ${where} browser PASS`);
  }
 }finally{await browser.close()}

@@ -10,6 +10,6 @@ import {buildLuzhouLayout} from './luzhou/layout.js';
 import {LUZHOU_THEME} from './luzhou/scenery.js';
 
 export const DISTRICTS=Object.freeze({
-  sanchong:{name:'三重街區',courses:COURSES,load:id=>loadMap(id,{blocks,loop}),layout:buildLayout,theme:SANCHONG_THEME,touchRange:150},
-  luzhou:{name:'蘆洲街區',courses:LUZHOU_COURSES,load:id=>loadLuzhou(id,{luzhou}),layout:buildLuzhouLayout,theme:LUZHOU_THEME,touchRange:118}
+  sanchong:{name:'三重街區',courses:COURSES,load:id=>loadMap(id,{blocks,loop}),layout:(roads,circuit,{open=false}={})=>buildLayout(roads,circuit,open?{reach:Infinity}:{}),theme:SANCHONG_THEME,touchRange:150,sameTown:false,fiction:'店家與建築為虛構'},
+  luzhou:{name:'蘆洲街區',courses:LUZHOU_COURSES,load:id=>loadLuzhou(id,{luzhou}),layout:(roads,circuit)=>buildLuzhouLayout(roads,circuit),theme:LUZHOU_THEME,touchRange:118,sameTown:true,fiction:'店家為虛構，湧蓮寺與學校造型為示意'}
 });

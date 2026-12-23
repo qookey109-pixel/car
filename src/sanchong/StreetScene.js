@@ -2,8 +2,8 @@
 // nearby blocks are drawn; textures are canvases painted at runtime.
 import * as THREE from 'three';
 import {TIME_OF_DAY} from '../world/CityDaylight.js';
-import {distance,distanceToSegment,lerp,random} from './courses.js';
-import {SHOPS,corners} from './layout.js';
+import {distance,distanceToSegment,lerp} from './courses.js';
+import {SHOPS,corners,random} from './layout.js';
 
 export const CELL=64;
 const VIEW=150;

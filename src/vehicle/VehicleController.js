@@ -15,7 +15,9 @@ export class VehicleController{
     this.spawn={position:new CANNON.Vec3(0,1.2,24),quaternion:new CANNON.Quaternion()};
     // The drive model and wall handling load right after the menu appears; Game.start waits for them.
     this.driveParams={maxSpeed:60,highSpeedSteer:.36,slipThreshold:3};this.drive={roll:0,steer:0,slip:0,turbo:0,gauge:0,charges:0,boostT:0};this.nitroCharges=0;this.skidMarks=null;this.skidLoading=null;
-    this.ready=Promise.all([import('./VectorDrive.js'),import('./WallGuard.js'),import('./CarBody.js')]).then(([d,w,b])=>{this.dm=d;this.wall=w;Object.assign(this.driveParams,d.DRIVE_DEFAULTS);this.drive=d.driveState();Object.assign(this,b.buildCarBody(this.visualRoot,this.scene,this.assets));this._syncVisuals();});
+    // A dropped connection gets one more try before the page reports it.
+    const parts=()=>Promise.all([import('./VectorDrive.js'),import('./WallGuard.js'),import('./CarBody.js')]);
+    this.ready=parts().catch(()=>new Promise(r=>setTimeout(r,900)).then(parts)).then(([d,w,b])=>{this.dm=d;this.wall=w;Object.assign(this.driveParams,d.DRIVE_DEFAULTS);this.drive=d.driveState();Object.assign(this,b.buildCarBody(this.visualRoot,this.scene,this.assets));this._syncVisuals();});
     this._buildPhysics();this._buildVisual();
   }
 
@@ -49,7 +51,7 @@ export class VehicleController{
     const underMat=new THREE.MeshBasicMaterial({color:0x16dfff,transparent:true,opacity:.16,blending:THREE.AdditiveBlending,depthWrite:false});
     this.underglow=new THREE.Mesh(new THREE.PlaneGeometry(1.8,3.7),underMat);this.underglow.rotation.x=-Math.PI/2;this.underglow.position.y=-.5;
     this.underglowLight=new THREE.PointLight(0x2de8ff,8,7,2);this.underglowLight.position.set(0,-.05,.25);
-    this.headlight=new THREE.SpotLight(0xbfefff,34,34,Math.PI*.18,.72,1.4);this.headlight.position.set(0,.38,-1.65);this.headlight.castShadow=false;this.headlightTarget=new THREE.Object3D();this.headlightTarget.position.set(0,-.35,-16);this.headlight.target=this.headlightTarget;
+    this.headlight=new THREE.SpotLight(0xbfefff,34,34,Math.PI*.18,.72,1.4);this.headlight.position.set(0,.34,-2.2);this.headlight.castShadow=false;this.headlightTarget=new THREE.Object3D();this.headlightTarget.position.set(0,-.35,-16);this.headlight.target=this.headlightTarget;
     this.nitroGlow=new THREE.Mesh(new THREE.BoxGeometry(.58,.07,.2),new THREE.MeshStandardMaterial({color:0x6bf7ff,emissive:0x28dfff,emissiveIntensity:3.2,roughness:.28}));this.nitroGlow.position.set(0,-.36,2.06);this.nitroGlow.visible=false;
     this.visualRoot.add(this.underglow,this.underglowLight,this.headlight,this.headlightTarget,this.nitroGlow);
     this.scene.add(this.visualRoot);

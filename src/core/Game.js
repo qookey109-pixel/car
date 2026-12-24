@@ -87,7 +87,7 @@ export class Game{
       this.audio.init().catch(e=>console.warn('Audio init unavailable',e)),
       this._ensureRacePostFX(),
       this.vehicle.ready
-    ]);
+    ]).catch(error=>{this.hud.showLoading('載入失敗','車子沒有載入成功，請重新整理頁面');throw error;});
     this.restart();
   }
 

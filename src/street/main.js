@@ -29,7 +29,7 @@ const physics=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0)});
 physics.broadphase=new CANNON.SAPBroadphase(physics);
 physics.defaultContactMaterial.friction=.28;physics.defaultContactMaterial.restitution=.015;
 const car=new VehicleController(scene,physics),input=new Input(),audio=new AudioManager().attachVehicle(car),street=new StreetSounds(audio);
-await car.ready;
+try{await car.ready;}catch(error){$('loading').textContent='車子沒有載入成功，請重新整理頁面';throw error;}
 fitStreetCar(car);
 const brakeLights=addBrakeLights(car),brakeDrift=makeBrakeDriftKey();
 

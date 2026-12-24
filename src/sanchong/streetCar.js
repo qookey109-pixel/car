@@ -8,6 +8,8 @@ const TYRE_RADIUS=.37;
 
 export function fitStreetCar(car){
   car.visualRoot.scale.set(CAR_FIT.x,CAR_FIT.y,CAR_FIT.z);
+  // No neon under the car on real streets.
+  car.underglow.visible=false;car.underglowLight.intensity=0;car.headlight.color.setHex(0xfff1d6);
   const inverse=new THREE.Quaternion(),local=new THREE.Vector3(),dummy=new THREE.Object3D(),sync=car._syncVisuals.bind(car);
   const size=new THREE.Vector3(CAR_FIT.wheelWidth,CAR_FIT.wheel,CAR_FIT.wheel);
   car._syncVisuals=()=>{

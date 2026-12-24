@@ -1,0 +1,69 @@
+// Screen furniture of the open city. Holds no game state.
+const HTML=`
+<div id="view"></div>
+<div id="hud">
+  <div id="info" class="panel"><div id="when"><b id="clock">09:10</b><span id="weather"></span></div><span id="area"></span><small id="street"></small></div>
+  <div id="job" class="panel" hidden><span id="jobName"></span><b id="jobMain"></b><small id="jobMore"></small></div>
+  <div id="arrive" role="status"><b></b><span></span></div>
+  <div id="guide" hidden><span id="arrow" aria-hidden="true">⬆</span><span id="gateDistance"></span><em id="guideName"></em></div>
+  <div id="toast" role="status"></div>
+  <button id="prompt" type="button" hidden><kbd>E</kbd><span></span></button>
+  <div id="menu"><button id="openMap" type="button">地圖<kbd>M</kbd></button><button id="recover" type="button">回到路上<kbd>R</kbd></button><button id="pause" type="button">暫停<kbd>Esc</kbd></button></div>
+  <div id="mini"><canvas id="map" width="400" height="400" aria-label="小地圖"></canvas><span id="signal" hidden></span></div>
+  <div id="dash" class="panel"><span id="speed">0</span> <small>km/h</small><div id="nitroTrack"><i id="nitroBar"></i></div><span id="charges">○○</span></div>
+  <div id="keys"><span><kbd>W</kbd> 油門</span><span><kbd>S</kbd> 煞車倒車</span><span><kbd>A</kbd><kbd>D</kbd> 轉向</span><span><kbd>空白鍵</kbd> 煞車／甩尾</span><span><kbd>Shift</kbd> 氮氣</span></div>
+  <div id="controls">
+    <div><button type="button" data-control="left" aria-label="左轉">◀</button><button type="button" data-control="right" aria-label="右轉">▶</button></div>
+    <div><button type="button" data-control="nitro">N₂O</button><button type="button" data-control="drift">煞車／甩尾<em>直行煞車 · 轉彎甩尾</em></button><button type="button" data-control="gas">油門</button></div>
+  </div>
+</div>
+<div id="atlas" hidden role="dialog" aria-label="三蘆地圖">
+  <canvas id="big"></canvas>
+  <section id="legend"><h2>三蘆地圖</h2><p id="progress"></p><div id="places"></div></section>
+  <div id="mapBar"><span id="mapHint">點地圖上任何地方設定導航</span><button id="clearNav" type="button">取消導航</button><button id="closeMap" type="button">回到車上</button></div>
+</div>
+<div id="board" hidden>
+  <section id="pauseView" class="board small" aria-label="暫停">
+    <h2>暫停</h2>
+    <button id="resume" type="button" class="go">繼續開</button><button id="quit" type="button" hidden>結束這次活動</button>
+    <div class="options">
+      <label>時間<select id="timeOfDaySelect"><option value="">跟著時鐘走</option><option value="morning">早上</option><option value="evening">傍晚</option><option value="night">晚上</option></select></label>
+      <label>天氣<select id="weatherSelect"><option value="">自動</option><option value="晴">晴</option><option value="多雲">多雲</option><option value="雨">雨</option></select></label>
+      <label>車流<select id="trafficSelect"><option value="full">多</option><option value="light">少</option><option value="off">無</option></select></label>
+      <label>音量<input id="volume" type="range" min="0" max="100" step="5"></label>
+    </div>
+    <a href="../">回首頁</a>
+  </section>
+  <section id="resultView" class="board small" aria-label="結算" hidden>
+    <h2 id="resultTitle"></h2><div id="rank" aria-label="評價"></div><b id="resultMain"></b><dl id="resultList"></dl>
+    <button id="roam" type="button" class="go">繼續逛</button><button id="again" type="button">再來一次</button>
+  </section>
+</div>
+<div id="credit">道路參考 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · ODbL，路網為簡化版 · 店家與建築為虛構</div>`;
+
+export function buildUI(root){
+  root.insertAdjacentHTML('beforeend',HTML);
+  const $=id=>document.getElementById(id),handlers={},on=(name,fn)=>{handlers[name]=fn;};
+  for(const id of ['openMap','recover','pause','prompt','clearNav','closeMap','resume','quit','roam','again'])$(id).addEventListener('click',e=>{e.currentTarget.blur();handlers[id]?.();});
+  for(const [id,name] of [['timeOfDaySelect','time'],['weatherSelect','weather'],['trafficSelect','traffic']])$(id).addEventListener('change',e=>{handlers[name]?.(e.target.value);e.target.blur();});
+  $('volume').addEventListener('input',e=>handlers.volume?.(Number(e.target.value)/100));
+  let toastUntil=0,arriveTimer=0;
+  return {
+    $,on,
+    toast(text,seconds=2.2,tone=''){$('toast').textContent=text;$('toast').dataset.tone=tone;toastUntil=performance.now()+seconds*1000;},
+    fadeToast(){if(performance.now()>toastUntil&&$('toast').textContent)$('toast').textContent='';},
+    arrive(name,note=''){const a=$('arrive');a.children[0].textContent=name;a.children[1].textContent=note;a.classList.add('on');clearTimeout(arriveTimer);arriveTimer=setTimeout(()=>a.classList.remove('on'),2600);},
+    prompt(text){const b=$('prompt');b.hidden=!text;if(text&&b.lastElementChild.textContent!==text)b.lastElementChild.textContent=text;},
+    show(view){
+      $('board').hidden=view!=='pause'&&view!=='result';$('atlas').hidden=view!=='map';document.body.dataset.view=view??'play';
+      $('pauseView').hidden=view!=='pause';$('resultView').hidden=view!=='result';
+      const focus={pause:'resume',result:'roam',map:'closeMap'}[view];if(focus)requestAnimationFrame(()=>$(focus).focus({preventScroll:true}));
+    },
+    setChoices({time,weather,traffic,volume,busy}){$('timeOfDaySelect').value=time;$('weatherSelect').value=weather;$('trafficSelect').value=traffic;$('volume').value=String(Math.round(volume*100));$('quit').hidden=!busy;},
+    result({title,rank,main,rows,fresh}){
+      $('resultTitle').textContent=title;$('rank').textContent=rank;$('resultMain').textContent=main;$('resultView').classList.toggle('fresh',Boolean(fresh));
+      $('resultList').replaceChildren(...rows.flatMap(([k,v])=>{const t=document.createElement('dt'),d=document.createElement('dd');t.textContent=k;d.textContent=v;return [t,d];}));
+      this.show('result');
+    }
+  };
+}

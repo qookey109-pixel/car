@@ -7,5 +7,5 @@ import base from './vite.config.js';
 export default defineConfig({
   ...base,
   publicDir:false,
-  build:{...base.build,outDir:'dist',emptyOutDir:false,assetsDir:'district',rollupOptions:{input:{sanchong:resolve('sanchong/index.html'),luzhou:resolve('luzhou/index.html')}}}
+  build:{...base.build,outDir:'dist',emptyOutDir:false,assetsDir:'district',rollupOptions:{input:{sanlu:resolve('sanlu/index.html'),sanchong:resolve('sanchong/index.html'),luzhou:resolve('luzhou/index.html')}}}
 });

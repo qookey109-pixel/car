@@ -17,28 +17,15 @@ export function glowSpots(layout){
   return spots;
 }
 
-const hull=points=>{
+export const hull=points=>{
   const p=points.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]),turn=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
   const half=list=>{const h=[];for(const q of list){while(h.length>1&&turn(h.at(-2),h.at(-1),q)<=0)h.pop();h.push(q);}h.pop();return h;};
   return [...half(p),...half(p.reverse())];
 };
 export const buildingHeight=b=>3.6+Math.max(0,(b.floors??1)-1)*3;
 
-export function buildAmbientLight(layout,area,{size=1024}={}){
-  const pad=12,rect={x:area.minX-pad,z:area.minZ-pad,w:area.maxX-area.minX+pad*2,d:area.maxZ-area.minZ+pad*2};
-  const surface=()=>{const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,size,size);return {c,g};};
-  const px=x=>(x-rect.x)/rect.w*size,pz=z=>(z-rect.z)/rect.d*size;
-  const texture=c=>{const t=new THREE.CanvasTexture(c);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t;};
-  const glow=surface(),shade=surface(),glowMap=texture(glow.c),shadeMap=texture(shade.c);
-  glow.g.globalCompositeOperation='lighter';
-  for(const s of glowSpots(layout)){
-    glow.g.save();glow.g.translate(px(s.x),pz(s.z));glow.g.scale(s.r/rect.w*size,s.r/rect.d*size);
-    const f=glow.g.createRadialGradient(0,0,0,0,0,1);
-    f.addColorStop(0,`rgba(${s.hex},${s.a})`);f.addColorStop(.45,`rgba(${s.hex},${s.a*.38})`);f.addColorStop(1,`rgba(${s.hex},0)`);
-    glow.g.fillStyle=f;glow.g.fillRect(-1,-1,2,2);glow.g.restore();
-  }
-  const uniforms={uGlow:{value:glowMap},uShade:{value:shadeMap},uRect:{value:new THREE.Vector4(rect.x,rect.z,1/rect.w,1/rect.d)},uShadow:{value:0},uCar:{value:new THREE.Vector4(0,0,0,-1)}};
-  // Dome with a gradient, thin cloud by day and stars at night.
+// Dome with a gradient, thin cloud by day and stars at night.
+export function makeSky(){
   const sky=new THREE.Mesh(new THREE.SphereGeometry(190,24,12,0,Math.PI*2,0,Math.PI*.56),new THREE.ShaderMaterial({
     side:THREE.BackSide,depthWrite:false,fog:false,
     uniforms:{uTop:{value:new THREE.Color()},uLow:{value:new THREE.Color()},uStars:{value:0}},
@@ -58,6 +45,24 @@ void main(){
   #include <colorspace_fragment>
 }`}));
   sky.renderOrder=-10;sky.frustumCulled=false;
+  return sky;
+}
+
+export function buildAmbientLight(layout,area,{size=1024}={}){
+  const pad=12,rect={x:area.minX-pad,z:area.minZ-pad,w:area.maxX-area.minX+pad*2,d:area.maxZ-area.minZ+pad*2};
+  const surface=()=>{const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,size,size);return {c,g};};
+  const px=x=>(x-rect.x)/rect.w*size,pz=z=>(z-rect.z)/rect.d*size;
+  const texture=c=>{const t=new THREE.CanvasTexture(c);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t;};
+  const glow=surface(),shade=surface(),glowMap=texture(glow.c),shadeMap=texture(shade.c);
+  glow.g.globalCompositeOperation='lighter';
+  for(const s of glowSpots(layout)){
+    glow.g.save();glow.g.translate(px(s.x),pz(s.z));glow.g.scale(s.r/rect.w*size,s.r/rect.d*size);
+    const f=glow.g.createRadialGradient(0,0,0,0,0,1);
+    f.addColorStop(0,`rgba(${s.hex},${s.a})`);f.addColorStop(.45,`rgba(${s.hex},${s.a*.38})`);f.addColorStop(1,`rgba(${s.hex},0)`);
+    glow.g.fillStyle=f;glow.g.fillRect(-1,-1,2,2);glow.g.restore();
+  }
+  const uniforms={uGlow:{value:glowMap},uShade:{value:shadeMap},uRect:{value:new THREE.Vector4(rect.x,rect.z,1/rect.w,1/rect.d)},uShadow:{value:0},uCar:{value:new THREE.Vector4(0,0,0,-1)}};
+  const sky=makeSky();
   return {
     uniforms,sky,rect,
     // sun: direction toward the sun. Shadows fall the other way, h/tan(elevation) long.

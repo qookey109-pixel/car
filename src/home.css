@@ -8,7 +8,8 @@
 #boot .hero-copy{color:#ffe9c9;font-size:16px;line-height:1.6}
 .home-streets{display:grid;gap:10px;padding-top:8px}
 .home-streets a{display:grid;gap:2px;padding:12px 16px;border-radius:4px;background:#ffd34d;color:#4a0d0b;text-decoration:none}
-.home-streets b{font-size:22px;letter-spacing:.08em}.home-streets span{font-size:13px}
+.home-streets .go b{font-size:38px;letter-spacing:.3em}.home-streets div{display:grid;grid-template-columns:1fr 1fr;gap:10px}.home-streets div a{background:#f7e8c4;color:#5d1210}
+.home-streets b{font-size:18px;letter-spacing:.08em}.home-streets span{font-size:13px}
 #boot .home-classic{grid-column:2;grid-row:1/5;padding:14px;border-radius:4px;background:rgba(80,8,8,.55)}
 #boot .route-signatures{margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #boot .route-signatures span{min-width:0;padding:7px 4px;border-radius:4px;border-color:transparent;background:rgba(0,0,0,.22);color:#fff6e0;text-align:center}
@@ -31,7 +32,7 @@
   #boot{padding:8px}
   #boot .hero-card{padding:12px 16px;gap:2px 16px}
   #boot h1{font-size:46px}#boot .hero-copy{font-size:13px;line-height:1.45}
-  .home-streets{gap:7px;padding-top:4px}.home-streets a{padding:8px 12px}.home-streets b{font-size:19px}.home-streets span{font-size:12px}
+  .home-streets{gap:7px;padding-top:4px}.home-streets a{padding:8px 12px}.home-streets b{font-size:16px}.home-streets .go b{font-size:28px}.home-streets span{font-size:12px}
   #boot .home-classic{padding:9px}
   #boot .tiny-note{font-size:11px}
 }

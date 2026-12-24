@@ -23,7 +23,7 @@ export const bladeUV=i=>atlasUV(i*64+2,578,60,444);
 export const plateUV=i=>atlasUV((i%8)*256+2,1024+Math.floor(i/8)*64+2,252,60);
 export const TEMPLE_SIGN=32;
 const FONT='"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
-function signAtlas({shops,temples,plates}){
+export function signAtlas({shops,temples,plates}){
   const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=SHEET_H;
   const g=canvas.getContext('2d');g.textAlign='center';g.textBaseline='middle';
   [...shops,...temples].forEach((text,i)=>{
@@ -53,7 +53,7 @@ function signAtlas({shops,temples,plates}){
   return texture;
 }
 // Road paint atlas: one 128 px column per marking, read from far to near.
-function paintAtlas(words){
+export function paintAtlas(words){
   const canvas=document.createElement('canvas');canvas.width=128*words.length;canvas.height=640;
   const g=canvas.getContext('2d');g.textAlign='center';g.textBaseline='middle';g.fillStyle=g.strokeStyle='#f4f1e4';
   words.forEach((word,i)=>{
@@ -93,7 +93,7 @@ export const SCOOTERS=[0xc23b32,0x2f6fb3,0x2c2f33,0xe8e4da,0x4f9a6a,0x8a8f96];
 const CARS=[0xd9dcdf,0x2b2f36,0x9aa1a8,0x7d1f24,0x26466d,0xeeeae0];
 const AWNINGS=[0x3f7d68,0x4c6f9e,0xa8473c,0xb7bbb4];
 
-function parkedCar(buffer,c){
+export function parkedCar(buffer,c){
   // Same body as the moving cars, turned so its length runs along the kerb.
   const lot=frame(c),at=(x,y,z)=>lot(z*.95,y,-x),paint=CARS[c.paint];
   extrude(buffer,at,[[-2.05,.34],[-2.1,.66],[-1.15,.86],[1.35,.9],[2.02,.84],[2.08,.4]],.86,paint,.8);
@@ -103,7 +103,7 @@ function parkedCar(buffer,c){
   for(const z of [-1.3,1.28])for(const s of [-1,1])wheelFace(buffer,(a,b)=>at(s*.875,.32+b,z+a),.32,0x191b1e,s>0);
 }
 
-function shopHouse(cell,detail,b,index){
+export function shopHouse(cell,detail,b,index){
   const {solid,signs,lit}=cell,at=frame(b),rand=random(index*97+13);
   const w=b.w-.06,d=b.d,arcade=Math.min(2.6,d*.4),ground=3.2,upper=(b.floors-1)*3,top=ground+upper,face=d/2;
   const trim=0x8f877c,shade=0x6f675e,iron=rand()<.5?0xd3d6d2:0x6c7174;
@@ -200,7 +200,7 @@ function shopHouse(cell,detail,b,index){
 }
 
 // A small neighbourhood Tudigong temple: the block's landmark.
-function temple(cell,lot){
+export function temple(cell,lot){
   const {solid,signs,lit}=cell,at=frame(lot),red=0xa8261f,gold=0xd9a93a,tile=0x1f6a58;
   box(solid,at,0,.2,0,lot.w,.4,lot.d,0xb9b2a4);
   box(solid,at,0,2,-lot.d*.2,lot.w-1.2,3.2,lot.d*.55,0xc4432f);
@@ -219,12 +219,12 @@ function temple(cell,lot){
   for(const x of [-2.2,2.2])box(solid,at,x,3,lot.d/2-.5,.45,.55,.45,0xd8321f,{bottom:true});
 }
 
-function barrier(cell,b){
+export function barrier(cell,b){
   const at=frame(b),n=Math.max(3,Math.round(b.w/1.1)),w=b.w/n;
   for(let i=0;i<n;i++)box(cell.solid,at,-b.w/2+w*(i+.5),.55,0,w-.04,1.1,b.d,i%2?0xf4f1e6:0xe8762c);
 }
 
-function roadSurface(roads){
+export function roadSurface(roads){
   const surface=new Buffer();surface.surf=SURF.asphalt;
   const joints=new Map();
   for(const r of roads){
@@ -244,14 +244,15 @@ function roadSurface(roads){
 }
 
 // Lane paint that stops at junctions, zebra crossings and 紅線 along the lanes.
-function markings(layout,paint){
+// count: only the first so many roads are painted; the rest are neighbours to stop at.
+export function markings(layout,paint,count=Infinity){
   const roads=layout.roads,boxes=[];
   const inOther=(p,self,margin=0)=>roads.some(o=>o!==self&&distanceToSegment(p,o.a,o.b)<o.half-margin&&!parallel(o,self));
   const parallel=(o,r)=>{
     const d=(o.b.x-o.a.x)*(r.b.z-r.a.z)-(o.b.z-o.a.z)*(r.b.x-r.a.x);
     return Math.abs(d)/(distance(o.a,o.b)*distance(r.a,r.b)||1)<.2;
   };
-  for(const r of roads){
+  for(const r of roads.slice(0,count)){
     const len=distance(r.a,r.b);if(len<2)continue;
     const ux=(r.b.x-r.a.x)/len,uz=(r.b.z-r.a.z)/len,yaw=Math.atan2(ux,uz);
     const at=(s,off)=>({x:r.a.x+ux*s-uz*off,z:r.a.z+uz*s+ux*off});
@@ -346,7 +347,7 @@ function namePlates(layout,cellAt,plates){
 }
 
 // 黃網線: the yellow keep-clear grid in a signalled junction.
-function keepClear(paint,s){
+export function keepClear(paint,s){
   const arm=s.cluster.arms.reduce((a,b)=>b.road.half>a.road.half?b:a),yaw=Math.atan2(arm.q.x-arm.p.x,arm.q.z-arm.p.z),half=Math.min(...s.cluster.arms.map(a=>a.road.half))*.9;
   if(arm.road.half<5)return;
   const at=frame({x:s.p.x,z:s.p.z,yaw}),wide=arm.road.half*.92,line=(x0,z0,x1,z1,w)=>{

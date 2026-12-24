@@ -6,7 +6,8 @@ A browser-based 3D urban driving game (Three.js + cannon-es), with keyboard and 
 
 ## Play / 遊玩
 
-- [遊戲首頁](https://qookey109-pixel.github.io/car/)：三條城市賽道和雙北跨橋環線
+- [三蘆開放地圖](https://qookey109-pixel.github.io/car/sanlu/)：三重和蘆洲一整張，隨便開，路上有計時賽、外送、地標和平安符
+- [遊戲首頁](https://qookey109-pixel.github.io/car/)：入口，另有三條城市賽道和雙北跨橋環線
 - [三重街區](https://qookey109-pixel.github.io/car/sanchong/)、[蘆洲街區](https://qookey109-pixel.github.io/car/luzhou/)：計時賽、外送快跑、自由探索
 - [作品介紹](https://qookey109-pixel.github.io/car/submission/)
 
@@ -20,6 +21,7 @@ The default branch `main` contains the complete accepted game, including both st
 | `src/vehicle/` | Vehicle physics and models |
 | `src/world/` | City, bridge and traffic |
 | `src/street/`, `src/sanchong/`, `src/luzhou/` | Street districts: modes, traffic, lighting, layouts |
+| `src/city/`, `data/sanlu/open-map.json` | The open 三蘆 map: network, streaming scenery, map screen, activities |
 | `src/gameplay/` | Routes, challenges and replay |
 | `src/rendering/` | Graphics and adaptive quality |
 | `src/ui/` | Garage, HUD and controls |
@@ -35,6 +37,7 @@ The default branch `main` contains the complete accepted game, including both st
 - [Project status](PROJECT_STATUS.md) — current source, preview and acceptance boundaries.
 - [Branch and release guide](docs/BRANCH_AND_RELEASE_GUIDE.md) — branch ownership and safe development.
 - [Project completion specification](docs/PROJECT_COMPLETION_SPEC.md) — final goals and acceptance targets; not a record of current progress.
+- [三蘆開放地圖](docs/OPEN_CITY.md) — one connected city at `/sanlu/`.
 - [三重街區](docs/SANCHONG_DISTRICT.md) and [蘆洲街區](docs/LUZHOU_DISTRICT.md) — street districts at `/sanchong/` and `/luzhou/`.
 - [Active Sanlu source](https://github.com/qookey109-pixel/car/tree/feature/sanlu-sanchong-road-source-20261215) — road data, Aleph import tools, independent 3D lab; not included in the accepted root game.
 - [Coordination and evidence](https://github.com/qookey109-pixel/car/issues/23).

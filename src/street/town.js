@@ -165,7 +165,7 @@ export function signalState(cluster,group,time){
   return {light:'red',left:CYCLE-t};
 }
 
-export function buildTown(layout,{seed=88,vehicles=30,people=44,reach=120}={}){
+export function buildTown(layout,{seed=88,vehicles=30,people=44,reach=120,stream=false}={}){
   const graph=buildGraph(layout.roads),{lanes,clusters}=graph;
   let rand=random(seed),time=0;
   const gapOf=layout.walkOffset??(()=>-.45);
@@ -184,11 +184,19 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,reach=120}={}){
   const spot={};
 
   const cars=[],walkers=[];
+  // In a big city only the streets around the player are worth picking from.
+  let pool=lanes,walks=paths,poolAt=null;
+  const touches=(line,p,r)=>line.some((q,i)=>i&&distanceToSegment(p,line[i-1],q)<r);
+  function gather(p){
+    if(!stream||poolAt&&distance(poolAt,p)<24)return;
+    poolAt={x:p.x,z:p.z};pool=lanes.filter(l=>touches(l.path.points,p,reach));walks=paths.filter(w=>touches(w.line.points,p,reach*.8));
+    if(!pool.length)pool=lanes;if(!walks.length)walks=paths;
+  }
   const laneFor=kind=>{
-    let total=0;const weights=lanes.map(l=>{const w=l.path.length<(l.to.signal?20:9)?0:APPEAL[kind][l.look]*l.path.length*(l.dead||l.from.arms.length===1?.25:1);total+=w;return w;});
+    let total=0;const weights=pool.map(l=>{const w=l.path.length<(l.to.signal?20:9)?0:APPEAL[kind][l.look]*l.path.length*(l.dead||l.from.arms.length===1?.25:1);total+=w;return w;});
     let pick=rand()*total;
-    for(let i=0;i<lanes.length;i++){pick-=weights[i];if(pick<=0)return lanes[i];}
-    return lanes[0];
+    for(let i=0;i<pool.length;i++){pick-=weights[i];if(pick<=0)return pool[i];}
+    return pool[0];
   };
   const chooseLink=(lane,kind)=>{
     let total=0;const w=lane.next.map(l=>{const k=APPEAL[kind][l.to.look]*(Math.abs(l.turn)<.5?2.2:1)*(l.to.dead?.12:1);total+=k;return k;});
@@ -213,7 +221,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,reach=120}={}){
   }
   function placeWalker(w,player,opening){
     for(let n=0;n<30;n++){
-      const path=paths[Math.floor(rand()*paths.length)];
+      const path=walks[Math.floor(rand()*walks.length)];
       if(w.still?path.look!=='market'&&rand()<.9:path.look==='market'&&rand()<.25)continue;
       const s=rand()*path.length,p=sample(path.line,s,{}),d=distance(p,player);
       const ahead=d&&((p.x-player.x)*player.fx+(p.z-player.z)*player.fz)/d;
@@ -370,13 +378,13 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,reach=120}={}){
     get time(){return time;},
     // amount 0..1 scales how many vehicles and people there are.
     restart(player,amount=1){
-      rand=random(seed);time=0;populate(amount);
+      rand=random(seed);time=0;populate(amount);poolAt=null;gather(player);
       for(const v of cars)placeVehicle(v,player,true);
       for(const w of walkers)placeWalker(w,player,true);
     },
     // player: {x,z,vx,vz,fx,fz}. Returns events for sound and scoring.
     step(dt,player){
-      const events=[];time+=dt;
+      const events=[];time+=dt;gather(player);
       for(const v of cars){
         if(!v.on||distance(v,player)>reach*1.12){if((Math.floor(time*60)+v.id)%12===0||!v.on&&time<.1)placeVehicle(v,player,false);if(!v.on)continue;}
         stepVehicle(v,dt,player,events);

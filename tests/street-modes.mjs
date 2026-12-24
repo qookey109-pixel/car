@@ -1,4 +1,4 @@
-// Rules of the district page without a browser: directions, laps, charms, deliveries.
+// Rules of the district page without a browser: directions, laps.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {distance,distanceToSegment,loadMap} from '../src/sanchong/courses.js';
@@ -6,9 +6,9 @@ import {buildLayout} from '../src/sanchong/layout.js';
 import {loadLuzhou} from '../src/luzhou/courses.js';
 import {buildLuzhouLayout} from '../src/luzhou/layout.js';
 import {makeGuide,makeRouter,smooth} from '../src/street/nav.js';
-import {GHOST_KEY,ghostAt,makeRecorder,readGhosts,saveGhost,MODES,PROGRESS_KEY,SHIFT_MS,makeDelivery,makeHunt,makeRace,pickSpots,rankFor,readProgress,saveProgress} from '../src/street/modes.js';
+import {GHOST_KEY,ghostAt,makeRecorder,readGhosts,saveGhost,MODES,PROGRESS_KEY,makeRace,rankFor,readProgress,saveProgress} from '../src/street/modes.js';
 
-assert.deepEqual(MODES.map(m=>m.id),['race','delivery','free']);
+assert.deepEqual(MODES.map(m=>m.id),['race','free']);
 const data=name=>JSON.parse(readFileSync(new URL(`../data/sanlu/${name}.json`,import.meta.url)));
 // The same towns the page builds for the open modes.
 const towns={
@@ -18,12 +18,10 @@ const towns={
 for(const [id,build] of Object.entries(towns)){
   const {circuit,layout}=build(),router=makeRouter(layout.roads);
   const onRoad=p=>layout.roads.some(r=>distanceToSegment(p,r.a,r.b)<=r.half);
-  const charms=pickSpots(layout.roads,12,id==='luzhou'?1872:324,{barriers:layout.barriers}),stops=pickSpots(layout.roads,40,2026,{gap:34,barriers:layout.barriers});
-  assert.equal(charms.length,12);assert(stops.length>=20,`${id} stops ${stops.length}`);
-  for(const p of [...charms,...stops])assert(onRoad(p),`${id} spot off the road`);
-  // Every charm and stop can be reached from the start, staying on the streets.
+  const stops=layout.roads.filter(r=>distance(r.a,r.b)>6).map(r=>({x:(r.a.x+r.b.x)/2,z:(r.a.z+r.b.z)/2}));assert(stops.length>=20,`${id} stops ${stops.length}`);
+  // Every street can be reached from the start, staying on the streets.
   let longest=0;
-  for(const p of [...charms,...stops]){
+  for(const p of stops){
     const raw=router.route(circuit.start,p),path=smooth(raw);
     assert(distance(path.at(-1),p)<1,`${id} route stops short`);
     for(const q of path)assert(onRoad(q),`${id} route leaves the road at ${q.x.toFixed()},${q.z.toFixed()}`);
@@ -41,20 +39,7 @@ for(const [id,build] of Object.entries(towns)){
   for(let i=0;i<2&&!done;i++){ms+=1000;const e=race.update(circuit.gates[i],ms);if(e?.type==='lap'){laps++;done=e.done;}}
   assert.equal(laps,2);assert(done);assert.equal(race.result().total,race.times.reduce((a,b)=>a+b,0));
 
-  // A whole shift: pull up at each stop at a fair pace, get paid, and time runs out.
-  const job=makeDelivery(stops,7,(a,b)=>makeGuide(router.route(a,b)).total);
-  let at=circuit.start,t=0,guard=0;job.start(at);
-  assert.equal(job.update(job.target,0,20),null,'drove through without stopping');
-  while(guard++<200){
-    t+=1500+makeGuide(router.route(at,job.target)).total/13*1000;at=job.target;
-    const e=job.update(at,t,3);if(e?.type==='over')break;assert(['pickup','paid'].includes(e?.type),`${id} ${JSON.stringify(e)}`);
-  }
-  const r=job.result();
-  assert(t>=SHIFT_MS&&r.orders>=4&&r.late===0&&r.money>=400,`${id} ${JSON.stringify(r)}`);
-  // Being late loses the streak, not the money already earned.
-  const slow=makeDelivery(stops,7,()=>100);slow.start(circuit.start);slow.update(slow.target,1000,0);
-  assert.equal(slow.update(circuit.start,60000,0).type,'late');assert.equal(slow.streak,0);
-  console.log(`${id} modes PASS: ${metres.toFixed()} m open, ${stops.length} stops, longest route ${longest.toFixed()} m, shift ${r.orders} orders $${r.money}`);
+  console.log(`${id} modes PASS: ${metres.toFixed()} m open, ${stops.length} stops, longest route ${longest.toFixed()} m`);
 }
 
 // Turn hints: forward is -Z, so heading north and then toward -X is a left turn.
@@ -76,14 +61,12 @@ assert(makeGuide(smooth([{x:0,z:0},{x:3,z:-60},{x:0,z:-120}])).turns.length===0,
   assert(saveGhost(store,'big',{path:rec.data}));assert.deepEqual(readGhosts(store).big.path,JSON.parse(JSON.stringify(rec.data)));mem.set(GHOST_KEY,'7');assert.deepEqual(readGhosts(store),{});
   assert.equal(saveGhost({getItem:()=>null,setItem(){throw Error('full');}},'big',{}),false);
 }
-const hunt=makeHunt([{x:0,z:0},{x:50,z:0}],[1]);
-assert.equal(hunt.count,1);assert.deepEqual(hunt.update({x:1,z:1}),{type:'charm',index:0,done:true});assert.equal(hunt.update({x:1,z:1}),null);
 assert.deepEqual([rankFor(2000,95000),rankFor(1500,95000),rankFor(1200,95000),rankFor(900,95000)],['S','A','B','C']);
 
 // Progress has its own key and never touches the lap records; bad data is ignored.
 const box=new Map([['sanlu-district-records-v1','{"big":1}']]),storage={getItem:k=>box.get(k)??null,setItem:(k,v)=>box.set(k,v)};
-saveProgress(storage,{sanchongDelivery:300});saveProgress(storage,{sanchongCharms:[0,3]});
-assert.deepEqual(readProgress(storage),{sanchongDelivery:300,sanchongCharms:[0,3]});
+saveProgress(storage,{sanluStamps:['湧蓮寺']});saveProgress(storage,{sanluLast:[0,3]});
+assert.deepEqual(readProgress(storage),{sanluStamps:['湧蓮寺'],sanluLast:[0,3]});
 assert.equal(box.get('sanlu-district-records-v1'),'{"big":1}');
 box.set(PROGRESS_KEY,'[broken');assert.deepEqual(readProgress(storage),{});
 assert.notEqual(PROGRESS_KEY,'sanlu-district-records-v1');

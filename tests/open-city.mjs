@@ -4,10 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {buildNetwork,pieces} from '../src/city/network.js';
 import {buildCityLayout,fillPolygon,insideOutline,makeIndex} from '../src/city/layout.js';
-import {buildActivities,clockText,makeAreas,makeStamps,partOfDay,weatherAt,CHARMS,TRIP} from '../src/city/activities.js';
+import {buildActivities,clockText,makeAreas,makeStamps,partOfDay,weatherAt} from '../src/city/activities.js';
 import {makeGuide,makeRouter,smooth} from '../src/street/nav.js';
 import {buildTown} from '../src/street/town.js';
-import {makeDelivery} from '../src/street/modes.js';
 import {distance,distanceToSegment} from '../src/sanchong/courses.js';
 import {corners,overlaps,solidFootprint} from '../src/sanchong/layout.js';
 
@@ -68,17 +67,10 @@ for(const r of act.routes){
   for(let i=8;i<path.length-8;i++){const a=path[i-8],b=path[i],c=path[i+8],k=((b.x-a.x)*(c.x-b.x)+(b.z-a.z)*(c.z-b.z))/((distance(a,b)*distance(b,c))||1);assert(k>-.9,r.name+' turns straight back at '+JSON.stringify(b));}
   assert(gates.length>4);
 }
-assert.equal(act.charms.length,CHARMS);
-for(const p of [...act.charms,...act.stops,...act.routes,...act.shops])assert(router.snap(p).d<.5&&!gone(p));
+for(const p of act.routes)assert(router.snap(p).d<.5&&!gone(p));
 // Anywhere to anywhere: the navigator always finds a street route.
 let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
 for(let i=0;i<60;i++){const a=net.nodes[Math.floor(rnd()*net.nodes.length)],b=net.nodes[Math.floor(rnd()*net.nodes.length)];if(a===b)continue;const g=makeGuide(smooth(router.route(a,b)));assert(g.total>=distance(a,b)*.95&&g.total<distance(a,b)*3+400);}
-for(const shop of act.shops){
-  const near=act.stops.filter(q=>distance(q,shop)<620);assert(near.length>12,shop.name);
-  const d=makeDelivery(near,5,(a,b)=>makeGuide(router.route(a,b)).total,undefined,{drop:TRIP});let ms=0,p=shop;d.start(p);
-  for(let n=0;n<40&&ms<180000;n++){const leg=makeGuide(router.route(p,d.target)).total;ms+=leg/12*1000;p=d.target;d.update(p,ms,1);}
-  assert(d.orders>=3,`${shop.name} ${d.orders} orders`);
-}
 // Traffic follows the car across town instead of staying behind.
 const life=buildTown(layout,{vehicles:44,people:72,reach:165,stream:true}),t0=performance.now();
 let steps=0;

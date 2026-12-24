@@ -1,7 +1,6 @@
 // Things to do in the city, each one a place you drive up to: timed routes,
-// delivery shops, landmarks to visit and charms to find. Pure rules, no drawing.
+// and landmarks to visit. Pure rules, no drawing.
 import {buildCircuit,distance} from '../sanchong/courses.js';
-import {pickSpots} from '../street/modes.js';
 
 // Corners of each timed route, in map picture points; streets in between follow the
 // shortest way.
@@ -13,13 +12,6 @@ export const ROUTES=Object.freeze([
   {id:'city-zhongxiao',name:'忠孝正義環',via:[[783,357],[848,366],[880,449],[838,457],[788,431],[738,398],[756,378]]},
   {id:'city-grand',name:'三蘆大圈',via:[[576,174],[684,264],[717,275],[842,351],[923,431],[838,457],[788,431],[702,381],[626,353],[616,313],[645,265],[600,203]]}
 ]);
-export const SHOPS=Object.freeze([
-  {id:'shop-temple',name:'得勝街便當',at:[650,243]},{id:'shop-hsuhui',name:'徐匯鹽酥雞',at:[742,274]},
-  {id:'shop-night',name:'三和夜市小吃',at:[915,408]},{id:'shop-cailiao',name:'菜寮麵店',at:[822,469]},{id:'shop-erchong',name:'二重埔早餐',at:[702,381]}
-]);
-export const CHARMS=36;
-// Straight-line metres between a pickup and its customer.
-export const TRIP=Object.freeze([100,330]);
 
 export function buildActivities(network,router){
   const nodes=network.nodes,node=p=>{const q=network.at(p);let best=nodes[0];for(const n of nodes)if(distance(n,q)<distance(best,q))best=n;return best;};
@@ -31,8 +23,7 @@ export function buildActivities(network,router){
     for(const g of circuit.gates)g.radius+=1.5;
     return {id,name,kind:'race',x:circuit.start.x,z:circuit.start.z,circuit};
   });
-  const shops=SHOPS.map(s=>{const p=router.snap(node(s.at)).at;return {...s,kind:'delivery',x:p.x,z:p.z};});
-  return {routes,shops,charms:pickSpots(network.roads,CHARMS,1872,{gap:210}),stops:pickSpots(network.roads,260,2026,{gap:62,prefer:r=>r.look==='market'?1:r.wide?.35:.7})};
+  return {routes};
 }
 
 // Marks a landmark as visited when the car comes close.

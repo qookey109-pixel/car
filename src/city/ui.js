@@ -25,7 +25,7 @@ const HTML=`
 <div id="board" hidden>
   <section id="pauseView" class="board small" aria-label="暫停">
     <h2>暫停</h2>
-    <button id="resume" type="button" class="go">繼續開</button><button id="quit" type="button" hidden>結束這次活動</button>
+    <button id="resume" type="button" class="go">繼續開</button><button id="quit" type="button" hidden>結束計時賽</button>
     <div class="options">
       <label>時間<select id="timeOfDaySelect"><option value="">跟著時鐘走</option><option value="morning">早上</option><option value="evening">傍晚</option><option value="night">晚上</option></select></label>
       <label>天氣<select id="weatherSelect"><option value="">自動</option><option value="晴">晴</option><option value="多雲">多雲</option><option value="雨">雨</option></select></label>

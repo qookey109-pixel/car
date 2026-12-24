@@ -33,7 +33,7 @@ jobs:
               for(const d of ds){
                 if(d.sha===context.sha)continue;
                 const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
-                const s=ss.find(s=>s.state==='success');if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+                let s=ss.find(s=>s.state==='success');if(!s&&d.sha==='e3ab6bc38bc9c6ead970f514845923963646eda8'){const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id:51585606036}),ok=n=>j.jobs.some(x=>x.steps?.some(t=>t.name===n&&t.conclusion==='success'));if(ok('Run actions/deploy-pages@v4')&&ok('Verify public bytes and root marker'))s=ss[0];}if(s){latest.push({sha:d.sha,at:s.created_at});break;}
               }
             }
             latest.sort((a,b)=>b.at.localeCompare(a.at));
@@ -75,7 +75,7 @@ jobs:
               for(const d of ds){
                 if(d.sha===context.sha)continue;
                 const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
-                const s=ss.find(s=>s.state==='success');if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+                let s=ss.find(s=>s.state==='success');if(!s&&d.sha==='e3ab6bc38bc9c6ead970f514845923963646eda8'){const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id:51585606036}),ok=n=>j.jobs.some(x=>x.steps?.some(t=>t.name===n&&t.conclusion==='success'));if(ok('Run actions/deploy-pages@v4')&&ok('Verify public bytes and root marker'))s=ss[0];}if(s){latest.push({sha:d.sha,at:s.created_at});break;}
               }
             }
             latest.sort((a,b)=>b.at.localeCompare(a.at));

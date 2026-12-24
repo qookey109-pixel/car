@@ -20,6 +20,7 @@ export function buildMaps({mini,big,network,layout}){
       for(const r of roads)if(test(r)){g.lineWidth=Math.max(thin*(r.wide?1.7:r.look==='main'?1.2:.8),r.half*2*k*scale);g.beginPath();g.moveTo(...at(r.a));g.lineTo(...at(r.b));g.stroke();}
     }
     g.strokeStyle='rgba(150,165,235,.55)';g.lineWidth=Math.max(2,20*k);trace(g,network.freeway,at,false);g.stroke();
+    g.strokeStyle='rgba(120,190,215,.5)';g.lineWidth=Math.max(1.5,9*k);trace(g,network.rail,at,false);g.stroke();
   }
   const badge=(g,x,y,kind,r,dim=false)=>{
     const i=ICONS[kind];g.globalAlpha=dim?.45:1;g.fillStyle=i.color;g.strokeStyle='#fff';g.lineWidth=r*.18;g.beginPath();g.arc(x,y,r,0,7);g.fill();g.stroke();
@@ -49,7 +50,7 @@ export function buildMaps({mini,big,network,layout}){
   const at=p=>[(p.x-view.x)*view.k*ratio+big.width/2,(p.z-view.z)*view.k*ratio+big.height/2];
   const ground=(x,y)=>{const r=big.getBoundingClientRect();return {x:(x-r.left-r.width/2)/view.k+view.x,z:(y-r.top-r.height/2)/view.k+view.z};};
   // The longest straight of each named street carries its name.
-  const labels=new Map();for(const r of roads){const d=distance(r.a,r.b),o=labels.get(r.name);if(!o||d>o.d)labels.set(r.name,{d,r,rank:r.wide?0:r.look==='main'?1:2});}
+  const labels=new Map();for(const r of roads){if(!r.name)continue;const d=distance(r.a,r.b),o=labels.get(r.name);if(!o||d>o.d)labels.set(r.name,{d,r,rank:r.wide?0:r.look==='main'?1:2});}
   function open(p){
     ratio=Math.min(2,devicePixelRatio||1);const r=big.getBoundingClientRect();big.width=Math.round(r.width*ratio);big.height=Math.round(r.height*ratio);
     const side=r.width>760?310:0;view.fit=Math.min((r.width-side-20)/(maxX-minX-160),(r.height-(side?70:150))/(maxZ-minZ));view.k=view.fit;

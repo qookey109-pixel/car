@@ -12,6 +12,7 @@ import {LUZHOU_THEME} from '../luzhou/scenery.js';
 import {drawSignals} from '../street/agents.js';
 import {fillPolygon,insideOutline} from './layout.js';
 import {buildCityLight} from './light.js';
+import {makeHorizon,makeTrain} from './horizon.js';
 
 export const CELL=80,TILE=240;
 const THEME={...LUZHOU_THEME,temples:['湧蓮寺','忠義廟','學　校','三和夜市'],plates:[]};
@@ -98,7 +99,7 @@ const cellOf=(p,size)=>key(Math.floor(p.x/size),Math.floor(p.z/size));
 export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
   const nearRange=touch?118:150,farRange=touch?270:430,detailRange=touch?30:88;
   const light=buildCityLight(layout,{size:touch?768:1024});
-  const names=[...new Set(network.roads.map(r=>r.name))].map(text=>({text,color:'#0d6b43'}));
+  const names=[...new Set(network.roads.map(r=>r.name).filter(Boolean))].map(text=>({text,color:'#0d6b43'}));
   const streetNames=names.length;
   for(const l of layout.landmarks){l.nameId=names.length;names.push({text:l.name,color:l.kind==='mrt'?'#1d63b0':'#7a4a26'});}
   for(const b of layout.barriers){b.nameId=names.length;names.push({text:b.name+' 封閉',color:'#8a1c18'});}
@@ -181,7 +182,7 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
   }
   function plates(nodes,main){
     for(const {p,arms} of nodes){
-      const own=[...new Set(arms.map(a=>a.name))];
+      const own=[...new Set(arms.map(a=>a.name).filter(Boolean))];
       if(arms.length<3||own.length<2)continue;
       const arm=arms[0],half=Math.max(...arms.map(a=>a.half));
       for(const angle of [.75,-.75]){
@@ -228,6 +229,10 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
     for(let s=6;s<246;s+=20)put(p(s+10),'deck',{a:p(s),b:p(s+20),y0:Math.min(8,(s-6)*.13),y1:Math.min(8,(s+14)*.13),half:b.half,tower:s===146});
   }
   for(const c of layout.freeway.columns)put(c,'deck',{column:c});
+  const rail=layout.rail;
+  for(let i=1;i<rail.path.length;i++){const a=rail.path[i-1],b=rail.path[i],n=Math.ceil(distance(a,b)/40);for(let k=0;k<n;k++)put(lerp(a,b,(k+.5)/n),'deck',{rail:true,a:lerp(a,b,k/n),b:lerp(a,b,(k+1)/n),y0:rail.y,y1:rail.y,half:rail.half});}
+  for(const c of rail.columns)put(c,'deck',{column:c,high:rail.y-1.7});
+  if(rail.station)put(rail.station,'deck',{station:rail.station});
   const BACK={main:2.3,market:1.6,arcade:2.7,street:.15};
   function drawTile(k){
     const f=far.get(k),solid=new Buffer(),group=new THREE.Group();
@@ -244,7 +249,22 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
       solid.quad([at(w.w/2,3.4,-w.d/2),at(-w.w/2,3.4,-w.d/2),at(-w.w/2,-.05,-w.d/2-9),at(w.w/2,-.05,-w.d/2-9)],0x5f8a4b);
     }
     for(const d of f.deck){
-      if(d.column){const c=d.column,at=frame(c);box(solid,at,0,4.1,0,c.w,8.2,c.d,0xb4b2aa,{top:false});continue;}
+      if(d.column){
+        const c=d.column,at=frame(c),h=d.high??8.2;box(solid,at,0,h/2,0,c.w,h,c.d,0xb4b2aa,{top:false});
+        if(d.high)box(solid,at,0,h+.3,0,8.4,1.6,2.4,0xa9a79f,{bottom:true});
+        continue;
+      }
+      if(d.station){
+        // Two platforms, glass sides and a curved roof over both tracks.
+        const at=frame(d.station),y=rail.y,l=88;
+        for(const s of [-1,1]){
+          box(solid,at,s*6.6,y+.45,0,3.6,1.1,l,0xc9c6bd,{bottom:true});solid.surf=SURF.glass;box(solid,at,s*8.3,y+2.6,0,.2,3.2,l,0x9fc0cc);solid.surf=SURF.plain;
+          for(let z=-l/2+4;z<l/2;z+=16){box(solid,at,s*8.4,(y+5)/2,z,.7,y+5,.7,0xaeb4b6,{top:false});}
+          const roof=(x0,y0,x1,y1)=>{solid.quad([at(s*x0,y+y0,l/2+2),at(s*x1,y+y1,l/2+2),at(s*x1,y+y1,-l/2-2),at(s*x0,y+y0,-l/2-2)],0xe3e8ea);solid.quad([at(s*x1,y+y1,l/2+2),at(s*x0,y+y0,l/2+2),at(s*x0,y+y0,-l/2-2),at(s*x1,y+y1,-l/2-2)],0xc3cacd);};
+          roof(0,7.4,4.6,6.9);roof(4.6,6.9,9.3,5);
+        }
+        continue;
+      }
       const len=distance(d.a,d.b),yaw=Math.atan2(d.b.x-d.a.x,d.b.z-d.a.z),half=d.half??layout.freeway.half,y0=d.y0??8.6,y1=d.y1??8.6,at=frame({x:(d.a.x+d.b.x)/2,z:(d.a.z+d.b.z)/2,yaw}),l=len/2+.3;
       const slab=(x0,x1,lo,hi,hex)=>{
         const v=(x,y,z)=>at(x,(z<0?y0:y1)+y,z*l);
@@ -252,6 +272,7 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
         solid.quad([v(x1,lo,1),v(x1,lo,-1),v(x1,hi,-1),v(x1,hi,1)],hex);solid.quad([v(x0,lo,-1),v(x0,lo,1),v(x0,hi,1),v(x0,hi,-1)],hex);
       };
       slab(-half,half,-.9,0,d.half?0x4a5057:0x9fa09a);for(const s of [-1,1])slab(s*half-.25,s*half+.25,0,1.1,d.half?0xd9d6cc:0xc4c2ba);
+      if(d.rail){for(const x of [-2.8,-1.4,1.4,2.8])slab(x-.08,x+.08,0,.2,0x8d8f90);slab(-1.6,1.6,-2,-.9,0xb4b2aa);continue;}
       if(!d.half&&Math.round(d.a.x)%2===0)slab(-half+1,half-1,-1.9,-.9,0xb4b2aa);
       if(d.half&&y0>3)for(const s of [-1,1])box(solid,at,s*(half-1),y0/2-.5,0,1.4,y0-1,1.6,0xb4b2aa,{top:false});
       if(d.tower){for(const s of [-1,1])box(solid,at,s*(half+.8),20,0,1.2,40,1.6,0xc9402f);for(const y of [15,37])box(solid,at,0,y,0,half*2+2,1.6,1.4,0xc9402f,{bottom:true});}
@@ -277,7 +298,8 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
 
   scene.background=new THREE.Color();scene.fog=new THREE.Fog(0xffffff,farRange*.3,farRange);
   const hemi=new THREE.HemisphereLight(0xffffff,0x777777,2),sun=new THREE.DirectionalLight(0xffffff,2);
-  light.sky.scale.setScalar(farRange*1.25/190);scene.add(hemi,sun,light.sky);
+  light.sky.scale.setScalar(farRange*1.25/190);
+  const horizon=makeHorizon(farRange*1.15),train=makeTrain(scene,layout.rail);scene.add(hemi,sun,light.sky,horizon.mesh);
 
   let job=null,jobKey='',mode='morning',dark=0;
   const seenCell=(p,range,use)=>{const r=Math.ceil(range/CELL),ci=Math.floor(p.x/CELL),cj=Math.floor(p.z/CELL);for(let i=ci-r;i<=ci+r;i++)for(let j=cj-r;j<=cj+r;j++){const d=Math.hypot((i+.5)*CELL-p.x,(j+.5)*CELL-p.z);if(d<range)use(key(i,j),d);}};
@@ -295,14 +317,14 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
     return false;
   }
   return {
-    group:scene,materials,light,
+    group:scene,materials,light,train,horizon,
     stats:()=>({cells:cells.size,tiles:tiles.size,buildings:layout.buildings.length,stock:stock.size}),
     // Finish everything around a point, for arrivals behind a loading screen.
     settle(p){for(let n=0;n<4000&&!work(p,50);n++);this.update(p,null,0);},
     update(p,facing,budget=touch?3:4){
       if(budget)work(p,budget);
       light.move(p,mode);
-      light.sky.position.set(p.x,0,p.z);if(facing)light.uniforms.uCar.value.set(p.x,p.z,facing.fx,facing.fz);
+      light.sky.position.set(p.x,0,p.z);horizon.mesh.position.set(p.x,0,p.z);if(facing)light.uniforms.uCar.value.set(p.x,p.z,facing.fx,facing.fz);
       for(const [k,c] of cells){
         const d=Math.hypot(c.x-p.x,c.z-p.z);
         if(d>nearRange+130){drop(c);cells.delete(k);continue;}
@@ -321,7 +343,7 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
       mode=next;const night=mode==='night',p=TIME_OF_DAY[mode],grey=(hex,k)=>new THREE.Color(hex).lerp(new THREE.Color(night?0x10151f:0x9aa6ad),k).getHex(),k=rain*.75;
       dark=night?1:mode==='evening'?.55:rain===1?.4:0;
       const back=grey(night?0x141b2e:p.background,k),top=grey(night?0x050a16:p.skyTop,k);
-      scene.background.setHex(back);light.set(mode,p.sunPosition,top,back,rain);
+      scene.background.setHex(back);light.set(mode,p.sunPosition,top,back,rain);horizon.set(back,mode,dark*(1-rain*.4));train.light(dark);
       scene.fog.color.copy(scene.background);scene.fog.near=farRange*(rain?.12:.3);scene.fog.far=farRange*(rain?.8:1);
       hemi.color.setHex(night?0x9fc4ea:p.hemi);hemi.groundColor.setHex(night?0x1a2735:p.ground);hemi.intensity=(night?1.15:p.intensity[0])*(1-rain*.15);
       sun.color.setHex(night?0x9bb8ff:p.sun);sun.intensity=(night?.5:p.intensity[2])*(1-rain*.75);sun.position.set(...(night?[-90,140,60]:p.sunPosition));

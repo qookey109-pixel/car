@@ -75,7 +75,7 @@ export const SHIFT_MS=180000;
 const DISHES=['切仔麵','紅糟肉','鹽酥雞','豬血湯','肉圓','青草茶','蚵仔煎','滷肉飯'];
 // behind(from,to) tells whether the way there starts with a U-turn; such places are
 // picked only when nothing else fits.
-export function makeDelivery(spots,seed,routeLength,behind=()=>false){
+export function makeDelivery(spots,seed,routeLength,behind=()=>false,{drop=[110,420]}={}){
   const rand=random(seed);
   let at=null,stage='pickup',target=null,deadline=0,budget=0,dish='',streak=0,money=0,orders=0,late=0,bonus=0;
   const choose=(from,min,max)=>{
@@ -98,7 +98,7 @@ export function makeDelivery(spots,seed,routeLength,behind=()=>false){
       if(stage==='drop'&&ms>deadline){streak=0;late++;const lost=dish;next(p,ms);return {type:'late',dish:lost};}
       if(distance(p,target)>5.5||speed>9)return null;
       if(stage==='pickup'){
-        const from=target;target=choose(from,110,420);stage='drop';bonus=0;
+        const from=target;target=choose(from,...drop);stage='drop';bonus=0;
         budget=9000+routeLength(from,target)/11.5*1000;deadline=ms+budget;
         return {type:'pickup',dish};
       }

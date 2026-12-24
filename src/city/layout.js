@@ -74,9 +74,17 @@ export function buildCityLayout(network,{seed=1224}={}){
       for(let k=0;k<n;k++){const p={x:a.x+(b.x-a.x)*k/n,z:a.z+(b.z-a.z)*k/n};for(const r of list)if(distanceToSegment(p,r.a,r.b)<r.half+margin)return false;}
     }
     // A street running right through the middle.
-    return !list.some(r=>{for(let t=0;t<=1;t+=.05){const x=r.a.x+(r.b.x-r.a.x)*t-rect.x,z=r.a.z+(r.b.z-r.a.z)*t-rect.z,s=Math.sin(rect.yaw),k=Math.cos(rect.yaw);if(Math.abs(x*k-z*s)<rect.w/2&&Math.abs(x*s+z*k)<rect.d/2)return true;}return false;});
+    const s=Math.sin(rect.yaw),k=Math.cos(rect.yaw);
+    return !list.some(r=>{
+      const ax=r.a.x-rect.x,az=r.a.z-rect.z,bx=r.b.x-rect.x,bz=r.b.z-rect.z;let t0=0,t1=1;
+      for(const [p,q,h] of [[ax*k-az*s,bx*k-bz*s,rect.w/2],[ax*s+az*k,bx*s+bz*k,rect.d/2]]){
+        const d=q-p;if(Math.abs(d)<1e-9){if(Math.abs(p)>h)return false;continue;}
+        const u=(-h-p)/d,v=(h-p)/d;t0=Math.max(t0,Math.min(u,v));t1=Math.min(t1,Math.max(u,v));if(t0>t1)return false;
+      }
+      return true;
+    });
   };
-  const free=rect=>!taken.near(rect.x,rect.z,(rect.w+rect.d)/2).some(t=>distance(t,rect)<(t.w+t.d+rect.w+rect.d)/2&&overlaps(t,rect));
+  const free=rect=>!taken.near(rect.x,rect.z,(rect.w+rect.d)/2).some(t=>distance(t,rect)<(Math.hypot(t.w,t.d)+Math.hypot(rect.w,rect.d))/2&&overlaps(t,rect));
   const take=rect=>taken.addRect(rect);
 
   const outline=network.outline,outer=(r,side)=>{
@@ -98,6 +106,26 @@ export function buildCityLayout(network,{seed=1224}={}){
     for(let s=-1.2;s<=end;s+=.5)if(roadNear(at(s),.75)||ways.some(w=>distanceToSegment(at(s),w.a,w.b)<7.6)){if(from<s-.6)put(s-.5);from=s+.5;}
     put(end);
   }
+  const facing=(a,b,n)=>{const l=distance(a,b)||1,x=-(b.z-a.z)/l,z=(b.x-a.x)/l,k=(n.x-a.x)*x+(n.z-a.z)*z<0?-1:1;return Math.atan2(x*k,z*k);};
+  // Where the rim bends outward the two walls leave a wedge open; close it.
+  const ends=new Map();
+  for(const [r,side] of rim){
+    const len=distance(r.a,r.b),off=side*(r.half+1.7),nx=-(r.b.z-r.a.z)/len*off,nz=(r.b.x-r.a.x)/len*off;
+    for(const n of [r.a,r.b]){if(!ends.has(n))ends.set(n,[]);ends.get(n).push({x:n.x+nx,z:n.z+nz});}
+  }
+  for(const [n,list] of ends){
+    if(list.length!==2)continue;const [p,q]=list,d=distance(p,q),mid={x:(p.x+q.x)/2,z:(p.z+q.z)/2};
+    if(d<1.6||distance(mid,n)<4)continue;
+    // Step round the bend at full distance, so nothing cuts across the street.
+    const a0=Math.atan2(p.x-n.x,p.z-n.z),turn=Math.atan2(Math.sin(Math.atan2(q.x-n.x,q.z-n.z)-a0),Math.cos(Math.atan2(q.x-n.x,q.z-n.z)-a0)),dp=distance(p,n),dq=distance(q,n),slim=Math.abs(turn)<.4,steps=Math.max(1,Math.ceil(Math.abs(turn)/.45)),round=i=>{const k=i/steps,a=a0+turn*k,far=slim?Math.max(dp,dq):dp+(dq-dp)*k;return {x:n.x+Math.sin(a)*far,z:n.z+Math.cos(a)*far};};
+    for(let i=0;i<steps;i++){
+      const a=round(i),b=round(i+1),m={x:(a.x+b.x)/2,z:(a.z+b.z)/2};if(roadNear(m,.6)||ways.some(w=>distanceToSegment(m,w.a,w.b)<7.6))continue;
+      const wall={...m,yaw:facing(a,b,n),w:slim?6:distance(a,b)+.7,d:1.1};
+      for(let k=0;k<20&&corners(wall).some(p=>roadNear(p,0));k++)if(k%4<3){const d=distance(wall,n)||1;wall.x+=(wall.x-n.x)/d*.3;wall.z+=(wall.z-n.z)/d*.3;}else wall.w-=.3;
+      if(corners(wall).some(p=>roadNear(p,0)))continue;
+      if(wall.w>.6){walls.push(wall);take({...wall,d:3});}
+    }
+  }
   // Freeway columns stand clear of the streets under the deck.
   const freeway={path:network.freeway,half:13,columns:[]};
   const way=network.freeway;
@@ -108,6 +136,18 @@ export function buildCityLayout(network,{seed=1224}={}){
       const c={x:a.x+ux*s-uz*off,z:a.z+uz*s+ux*off,yaw:Math.atan2(ux,uz),w:2,d:2.6};
       if(!clear(c,1.6)||!insideOutline(c,outline)&&!insideOutline({x:c.x+30,z:c.z},outline)&&!insideOutline({x:c.x-30,z:c.z},outline))continue;
       freeway.columns.push(c);take(c);
+    }
+  }
+
+  // The elevated airport line, all of it on the river side of the wall.
+  const rail={path:network.rail,half:4.7,y:13.6,columns:[],stop:0};
+  {
+    const station=network.marks.find(m=>m.name==='三重站'),line=network.rail;let run=0,best=1e9;
+    for(let i=1;i<line.length;i++){
+      const a=line[i-1],b=line[i],len=distance(a,b),ux=(b.x-a.x)/len,uz=(b.z-a.z)/len;
+      for(let s=0;s<len;s+=2){const p={x:a.x+ux*s,z:a.z+uz*s},d=station?distance(p,station):1e9;if(d<best){best=d;rail.stop=run+s;rail.station={...p,yaw:Math.atan2(ux,uz)};}}
+      for(let s=8;s<len;s+=32){const c={x:a.x+ux*s,z:a.z+uz*s,yaw:Math.atan2(ux,uz),w:2.2,d:2.2};if(!ways.some(w=>distanceToSegment(c,w.a,w.b)<10))rail.columns.push(c);}
+      run+=len;
     }
   }
 
@@ -204,13 +244,13 @@ export function buildCityLayout(network,{seed=1224}={}){
     });
   }
 
-  const poles=[];
+  const poles=[],lots=makeIndex();for(const l of [...landmarks,...corners_])lots.addRect(l);
   for(const road of roads){
     if(road.look==='lane')continue;
     const len=distance(road.a,road.b),ux=(road.b.x-road.a.x)/len,uz=(road.b.z-road.a.z)/len,side=rim.get(road)===1?-1:1,off=side*(road.half+(STRIP[road.look].apron?.62:.6));
     for(let s=9;s<len-6;s+=road.look==='main'?28:24){
       const p={x:road.a.x+ux*s-uz*off,z:road.a.z+uz*s+ux*off};
-      if(!roadNear(p,.3)&&free({...p,yaw:0,w:.5,d:.5}))poles.push({...p,nx:-uz*side,nz:ux*side,span:Math.abs(off)*2,road});
+      if(!roadNear(p,.3)&&!lots.near(p.x,p.z,.5).some(l=>overlaps(l,{...p,yaw:0,w:.6,d:.6})))poles.push({...p,nx:-uz*side,nz:ux*side,span:Math.abs(off)*2,road});
     }
   }
   // Bridges, closed at the flood wall.
@@ -219,6 +259,6 @@ export function buildCityLayout(network,{seed=1224}={}){
     return {name:b.name,x:b.at.x+ux*s,z:b.at.z+uz*s,yaw:Math.atan2(ux,uz),w:half*2+1,d:.8,half,at:b.at};
   });
   const surfaces=roads.filter(r=>STRIP[r.look].apron).map(r=>({a:r.a,b:r.b,inner:r.half,outer:r.half+STRIP[r.look].gap,look:r.look,skip:rim.get(r)}));
-  return {roads,buildings,landmarks,props,corners:corners_,poles,barriers,walls,freeway,surfaces,blocks:blocked,parked:[],landmark:null,outline,lost,streets,roadNear,
+  return {roads,buildings,landmarks,props,corners:corners_,poles,barriers,walls,freeway,rail,surfaces,blocks:blocked,parked:[],landmark:null,outline,lost,streets,roadNear,
     walkOffset:road=>road.look==='main'?STRIP.main.gap+1.05:-.5,rim};
 }

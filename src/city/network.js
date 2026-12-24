@@ -51,6 +51,15 @@ export function buildNetwork(map,{tie=16}={}){
     if(!o||RANK[e.cls]<RANK[o.cls])seen.set(k,e);
   }
   edges=[...seen.values()];
+  // Corners a few steps apart become one, the busier corner staying put.
+  for(let short;(short=edges.find(e=>distance(e.a,e.b)<9));){
+    const busy=c=>edges.reduce((n,e)=>n+(e.a===c||e.b===c?1+e.half:0),0),[keep,gone]=busy(short.a)>=busy(short.b)?[short.a,short.b]:[short.b,short.a],pairs=new Map();
+    for(const e of edges){
+      if(e.a===gone)e.a=keep;if(e.b===gone)e.b=keep;if(e.a===e.b)continue;
+      const k=[id.get(e.a),id.get(e.b)].sort((p,q)=>p-q).join(':'),o=pairs.get(k);if(!o||RANK[e.cls]<RANK[o.cls])pairs.set(k,e);
+    }
+    edges=[...pairs.values()];
+  }
   for(let cut=true;cut;){
     const degree=new Map();for(const e of edges)for(const c of [e.a,e.b])degree.set(c,(degree.get(c)??0)+1);
     const kept=edges.filter(e=>degree.get(e.a)>1&&degree.get(e.b)>1);cut=kept.length<edges.length;edges=kept;
@@ -63,7 +72,7 @@ export function buildNetwork(map,{tie=16}={}){
       const p=at(a),q=at(b);let near=null;for(const n of nodes.values())if(!near||distance(n,p)<distance(near,p))near=n;
       return {name,at:near,out:{x:near.x+q.x-p.x,z:near.z+q.z-p.z}};
     }),
-    outline:map.outline.map(at),river:map.river.map(at),freeway:map.freeway.map(at),marks:map.marks.map(([kind,name,x,z])=>({kind,name,...at([x,z])})),areas:map.areas.map(([name,x,z])=>({name,...at([x,z])}))};
+    outline:map.outline.map(at),river:map.river.map(at),freeway:map.freeway.map(at),rail:map.rail.map(at),marks:map.marks.map(([kind,name,x,z])=>({kind,name,...at([x,z])})),areas:map.areas.map(([name,x,z])=>({name,...at([x,z])}))};
 }
 // How many separate pieces the network has; one means everywhere can be reached.
 export function pieces(roads){

@@ -18,6 +18,8 @@ export const SHOPS=Object.freeze([
   {id:'shop-night',name:'三和夜市小吃',at:[915,408]},{id:'shop-cailiao',name:'菜寮麵店',at:[822,469]},{id:'shop-erchong',name:'二重埔早餐',at:[702,381]}
 ]);
 export const CHARMS=36;
+// Straight-line metres between a pickup and its customer.
+export const TRIP=Object.freeze([100,330]);
 
 export function buildActivities(network,router){
   const nodes=network.nodes,node=p=>{const q=network.at(p);let best=nodes[0];for(const n of nodes)if(distance(n,q)<distance(best,q))best=n;return best;};

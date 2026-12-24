@@ -22,7 +22,7 @@ import {MODES,ghostAt,makeRecorder,readGhosts,saveGhost,makeDelivery,makeHunt,ma
 const params=new URLSearchParams(location.search),qa=params.has('qa'),straight=qa&&!params.has('menu'),touch=matchMedia('(pointer:coarse)').matches;
 const ui=buildUI(document.body,DISTRICTS),{$,toast}=ui;
 
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch(error){$('loading').textContent='這個瀏覽器沒有開啟 3D 繪圖，請換一個瀏覽器，或到設定打開硬體加速';throw error;}
 renderer.setPixelRatio(Math.min(1.35,devicePixelRatio));renderer.outputColorSpace=THREE.SRGBColorSpace;
 $('view').append(renderer.domElement);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(62,1,.1,220);

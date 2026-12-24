@@ -23,14 +23,14 @@ import {buildNetwork} from './network.js';
 import {buildCityLayout,insideOutline,makeIndex} from './layout.js';
 import {buildCityScene} from './CityScene.js';
 import {buildMaps,ICONS} from './map.js';
-import {START_AT,buildActivities,clockText,makeAreas,makeStamps,partOfDay,weatherAt} from './activities.js';
+import {START_AT,TRIP,buildActivities,clockText,makeAreas,makeStamps,partOfDay,weatherAt} from './activities.js';
 import {makeCountdowns,makeRain} from './effects.js';
 import {buildUI} from './ui.js';
 
 const params=new URLSearchParams(location.search),qa=params.has('qa'),touch=matchMedia('(pointer:coarse)').matches;
 const ui=buildUI(document.body),{$,toast}=ui,say=text=>{$('loading').textContent=text;},breathe=()=>new Promise(r=>setTimeout(r,0));
 
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch(error){say('這個瀏覽器沒有開啟 3D 繪圖，請換一個瀏覽器，或到設定打開硬體加速');throw error;}
 renderer.setPixelRatio(Math.min(1.35,devicePixelRatio));renderer.outputColorSpace=THREE.SRGBColorSpace;$('view').append(renderer.domElement);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(62,1,.35,touch?420:640);
 const physics=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0)});physics.broadphase=new CANNON.SAPBroadphase(physics);
@@ -124,7 +124,7 @@ function startJob(place_){
     place(place_.circuit.start,place_.circuit.yaw);traffic.clear();countdown=qa&&!params.has('count')?0:Math.round(3/FIXED_DT);startTick=tick;job.game.begin(0);
   }else{
     const spots=activities.stops.filter(s=>distance(s,place_)<620);
-    job={kind:'delivery',place:place_,game:makeDelivery(spots,Math.floor(performance.now())%99991+1,(a,b)=>makeGuide(router.route(a,b)).total,behind)};
+    job={kind:'delivery',place:place_,game:makeDelivery(spots,Math.floor(performance.now())%99991+1,(a,b)=>makeGuide(router.route(a,b)).total,behind,{drop:TRIP})};
     startTick=tick;job.game.start(car.position);follow(job.game.target);toast(`${place_.name} 開工，三分鐘`,2.4);audio.beep(720,.12);
   }
 }
@@ -168,7 +168,7 @@ function advance(p,speed){
   if(tick%15===0){
     const stamp=stamps.update(p);if(stamp){saveProgress(localStorage,{sanluStamps:stamps.list});audio.checkpoint(1,2);toast(`到訪 ${stamp.name}　${stamps.count}/${stamps.total}`,2.2);}
     const {area,fresh}=areaAt(p);if(fresh&&!busy())ui.arrive(area.name,area.x<-120&&area.z<-360?'蘆洲區':area.x<0&&area.z<-380?'蘆洲區':'三重區');
-    streetName=router.snap(p).road.name;
+    streetName=router.snap(p).road.name||'巷弄';
     if(!insideOutline(p,layout.outline)&&router.snap(p).d>24)recover();
   }
   if(guide&&job?.kind!=='race'&&tick%20===0){offRoute=guide.update(p)>16?offRoute+1:0;if(offRoute>2)follow(job?job.game.target:nav);}
@@ -247,7 +247,7 @@ function hud(){
 const beacons=places.map(()=>new THREE.Mesh(marker.geometry,marker.material));for(const b of beacons)scene.add(b);
 function render(dt){
   car._syncVisuals();chase.update(dt,{view});setSky(false);
-  city.update(car.position,readPlayer());agents.update(camera.position,range*1.1);counts.update(car.position);rain.update(dt,camera.position,sky==='雨');
+  city.update(car.position,readPlayer());city.train.update(dt,car.position,touch?270:430);agents.update(camera.position,range*1.1);counts.update(car.position);rain.update(dt,camera.position,sky==='雨');
   if(guide)guide.update(car.position);
   const t=goal();marker.visible=Boolean(t);if(t)marker.position.set(t.x,1.2,t.z);
   places.forEach((q,i)=>{const b=beacons[i];b.visible=!job&&q!==t&&distance(q,car.position)<range;if(b.visible)b.position.set(q.x,1.2,q.z);});
@@ -274,7 +274,7 @@ function openMap(){
 const closeMap=()=>{if(view==='map'){view=null;acc=0;last=performance.now();ui.show(null);}};
 function aimAt(target){if(busy())return;setNav(target);closeMap();}
 maps.onPick=(p,reach)=>{const hit=icons(true).filter(i=>i.kind!=='charm').map(i=>({i,d:distance(i,p)})).sort((a,b)=>a.d-b.d)[0];
-  if(hit&&hit.d<reach)return aimAt(targetOf(hit.i));const s=router.snap(p);if(s.d<220)aimAt({x:s.at.x,z:s.at.z,name:s.road.name});};
+  if(hit&&hit.d<reach)return aimAt(targetOf(hit.i));const s=router.snap(p);if(s.d<220)aimAt({x:s.at.x,z:s.at.z,name:s.road.name||'巷弄'});};
 const targetOf=i=>{const l=layout.landmarks.find(q=>q.name===i.name&&q.kind===i.kind);return l?{x:l.stop.x,z:l.stop.z,name:l.name}:{x:i.x,z:i.z,name:i.name,kind:i.kind,reach:6};};
 for(const [title,kinds] of [['活動',['race','delivery']],['捷運站',['mrt']],['地標',['palace','temple','night','park','school','hospital']]]){
   const box=document.createElement('div'),h=document.createElement('h3');h.textContent=title;box.append(h);

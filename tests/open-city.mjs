@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {buildNetwork,pieces} from '../src/city/network.js';
-import {buildCityLayout,fillPolygon,makeIndex} from '../src/city/layout.js';
-import {buildActivities,clockText,makeAreas,makeStamps,partOfDay,weatherAt,CHARMS} from '../src/city/activities.js';
+import {buildCityLayout,fillPolygon,insideOutline,makeIndex} from '../src/city/layout.js';
+import {buildActivities,clockText,makeAreas,makeStamps,partOfDay,weatherAt,CHARMS,TRIP} from '../src/city/activities.js';
 import {makeGuide,makeRouter,smooth} from '../src/street/nav.js';
 import {buildTown} from '../src/street/town.js';
 import {makeDelivery} from '../src/street/modes.js';
@@ -17,25 +17,44 @@ assert.equal(pieces(roads),1,'the city must be one connected network');
 for(const r of roads)for(const n of [r.a,r.b])degree.set(n,(degree.get(n)??0)+1);
 assert([...degree.values()].every(d=>d>1),'no street may end in nothing');
 assert(roads.every(r=>distance(r.a,r.b)>8),'no sliver streets');
-const metres=roads.reduce((s,r)=>s+distance(r.a,r.b),0);assert(metres>50000,'street length '+metres);
-const names=new Set(roads.map(r=>r.name));for(const n of ['三民路','三和路','重新路','重陽路','集賢路','中正北路','中正路','長榮路','得勝街','環河北路','新北大道','自強路','正義南路','龍門路'])assert(names.has(n),n);
+const metres=roads.reduce((s,r)=>s+distance(r.a,r.b),0);assert(metres>65000,'street length '+metres);
+const names=new Set(roads.map(r=>r.name).filter(Boolean));for(const n of ['三民路','三和路','重新路','重陽路','集賢路','中正北路','中正路','長榮路','得勝街','環河北路','新北大道','自強路','正義南路','龍門路'])assert(names.has(n),n);
 // Q's circled block (先嗇宮) lies west of the flood channel: x<718, y>425 on the picture.
 const gone=p=>{const x=p.x/map.metresPerPixel+map.origin[0],y=p.z/map.metresPerPixel+map.origin[1];return ((x-637)/84)**2+((y-535)/112)**2<1;};
 
 const layout=buildCityLayout(net),again=buildCityLayout(buildNetwork(map));
 assert.deepEqual(layout.lost,[]);assert.equal(layout.buildings.length,again.buildings.length);assert.deepEqual(layout.buildings[5000],again.buildings[5000],'same town every time');
-assert(layout.buildings.length>9000);
+assert(layout.buildings.length>9000);assert(layout.poles.length>1900,'street lamps '+layout.poles.length);
 const solids=[...layout.buildings.map(solidFootprint),...layout.landmarks,...layout.props,...layout.corners,...layout.freeway.columns];
 for(const b of solids)for(const p of [...corners(b,-.03),b])assert(!layout.streets.near(p.x,p.z,1).some(r=>distanceToSegment(p,r.a,r.b)<r.half),'something stands in '+JSON.stringify(b).slice(0,120));
 for(const w of layout.walls)for(const p of corners(w,-.03))assert(!layout.roadNear(p,-.1),'flood wall on a street');
 const index=makeIndex();let clash=0;for(const b of solids){if(index.near(b.x,b.z,(b.w+b.d)/2).some(o=>overlaps(o,b)))clash++;index.addRect(b);}
 assert.equal(clash,0,'overlapping buildings');
 for(const [what,list] of [['street',net.nodes],['house',solids],['mark',net.marks],['area',net.areas]])assert(!list.some(gone),what+' left in the removed block');
+// The airport line keeps to the river side, clear of the wall and of the removed block.
+const rail=layout.rail;assert(rail.columns.length>50&&rail.station&&rail.stop>200);
+for(const c of rail.columns)assert(!insideOutline(c,layout.outline)&&!gone(c)&&!layout.roadNear(c,2)&&!layout.walls.some(w=>distance(w,c)<w.w/2+4&&overlaps(w,c)),'viaduct column misplaced '+JSON.stringify(c));
+{
+  // The train stops once at the platform, then leaves; hills stay low over the roofs.
+  const scene={add(){}},ctx=new Proxy({},{get:()=>()=>{},set:()=>true});globalThis.document={createElement:()=>({getContext:()=>ctx})};
+  const {makeTrain,hillAt}=await import('../src/city/horizon.js'),train=makeTrain(scene,rail);let still=0,seen=0,last=null;
+  for(let i=0;i<6000;i++){train.update(.05,rail.station,300);const p=train.at,d=distance(p,rail.station);if(d<12&&last&&distance(p,last)<1e-6)still++;seen=Math.max(seen,train.mesh.count);last=p;}
+  assert(still>120,'the train does not stop at the station');assert.equal(seen,4);delete globalThis.document;
+  let top=0;for(let b=0;b<360;b++){const h=hillAt(b);assert(h>0&&h<8);if(h>hillAt(top))top=b;}assert(top>300&&top<325,'觀音山 stands to the north-west');
+}
 // The rim is closed: stepping off any outer street meets the wall or a closed bridge.
 let open=0,checked=0;
 for(const [r,side] of layout.rim){const len=distance(r.a,r.b),ux=(r.b.x-r.a.x)/len,uz=(r.b.z-r.a.z)/len;
   for(let s=2;s<len-2;s+=4){checked++;const p={x:r.a.x+ux*s-uz*side*(r.half+1.7),z:r.a.z+uz*s+ux*side*(r.half+1.7)};
     if(![...layout.walls].some(w=>distance(w,p)<w.w/2+1.2&&overlaps(w,{...p,yaw:w.yaw,w:.6,d:.6}))&&!net.bridges.some(b=>distanceToSegment(p,b.at,b.out)<9)&&!layout.roadNear(p,.8)){open++;console.log('gap',r.name,p);}}}
+// Nor is there a way out round the outside of a bend.
+for(const n of new Set([...layout.rim.keys()].flatMap(r=>[r.a,r.b]))){
+  const half=Math.max(...[...layout.rim.keys()].filter(r=>r.a===n||r.b===n).map(r=>r.half));
+  for(let a=0;a<Math.PI*2;a+=.09){const at=d=>({x:n.x+Math.sin(a)*d,z:n.z+Math.cos(a)*d});
+    if(insideOutline(at(half+7),net.outline)||net.bridges.some(b=>distanceToSegment(at(half+3),b.at,b.out)<10))continue;
+    checked++;let shut=false;for(let d=0;d<half+7&&!shut;d+=.4)shut=layout.walls.some(w=>distance(w,at(d))<w.w/2+2&&overlaps(w,{...at(d),yaw:w.yaw,w:.9,d:.6}))||(d>half+1&&layout.roadNear(at(d),0));
+    if(!shut){open++;console.log('bend',n,a.toFixed(2));}}
+}
 assert.equal(open,0,`${open} of ${checked} gaps in the flood wall`);
 
 const shoelace=l=>Math.abs(l.reduce((s,p,i)=>{const q=l[(i+1)%l.length];return s+p.x*q.z-q.x*p.z;},0))/2;
@@ -56,7 +75,7 @@ let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
 for(let i=0;i<60;i++){const a=net.nodes[Math.floor(rnd()*net.nodes.length)],b=net.nodes[Math.floor(rnd()*net.nodes.length)];if(a===b)continue;const g=makeGuide(smooth(router.route(a,b)));assert(g.total>=distance(a,b)*.95&&g.total<distance(a,b)*3+400);}
 for(const shop of act.shops){
   const near=act.stops.filter(q=>distance(q,shop)<620);assert(near.length>12,shop.name);
-  const d=makeDelivery(near,5,(a,b)=>makeGuide(router.route(a,b)).total);let ms=0,p=shop;d.start(p);
+  const d=makeDelivery(near,5,(a,b)=>makeGuide(router.route(a,b)).total,undefined,{drop:TRIP});let ms=0,p=shop;d.start(p);
   for(let n=0;n<40&&ms<180000;n++){const leg=makeGuide(router.route(p,d.target)).total;ms+=leg/12*1000;p=d.target;d.update(p,ms,1);}
   assert(d.orders>=3,`${shop.name} ${d.orders} orders`);
 }

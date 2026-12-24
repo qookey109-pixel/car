@@ -20,7 +20,7 @@ on:
       - 'tests/browser-city.mjs'
       - 'tests/street-life.mjs'
       - 'tests/browser-sanchong.mjs'
-      - 'vite.sanchong.config.js'
+      - 'vite.config.js'
       - '.github/workflows/sanchong-district-validation.yml'
   workflow_dispatch:
 

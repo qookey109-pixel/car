@@ -53,7 +53,7 @@ await breathe();
 const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪三重和蘆洲的街道…');await breathe();
 const layout=buildCityLayout(network),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
 const life=buildTown(layout,{vehicles:touch?24:44,people:touch?32:72,reach:range,stream:true});
-const lots=makeIndex();for(const b of [...layout.buildings,...layout.landmarks])lots.addRect(b);
+const lots=makeIndex();for(const b of [...layout.buildings,...layout.landmarks,...layout.corners])lots.addRect(b);
 const signals=placeSignals(life.graph,layout,p=>!layout.roadNear(p,.3)&&!lots.near(p.x,p.z,.3).some(b=>inside(b,p,.2)));
 const city=buildCityScene(scene,network,layout,signals,{touch}),agents=buildAgents(scene,{life,signals}),counts=makeCountdowns(scene,{life,signals}),rain=makeRain(scene);
 street.setPlaces(layout);
@@ -65,7 +65,7 @@ const ground=new CANNON.Body({mass:0,material:new CANNON.Material('asphalt'),sha
 // Walls join the physics world only while the car is close to them.
 const walls=makeIndex(48),live=new Map();
 const wall=(b,h)=>walls.addRect({x:b.x,z:b.z,yaw:b.yaw,w:b.w,d:b.d,h});
-layout.buildings.map(solidFootprint).forEach(b=>wall(b,6));for(const b of layout.props)wall(b,6);for(const b of layout.landmarks)wall(b,6);
+layout.buildings.map(solidFootprint).forEach(b=>wall(b,6));for(const b of layout.props)wall(b,6);for(const b of layout.landmarks)wall(b,6);for(const b of layout.corners)wall(b,1.2);
 for(const b of layout.walls)wall(b,5);for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
 function streamWalls(p){
   const want=new Set(walls.near(p.x,p.z,34));
@@ -178,6 +178,9 @@ function nearMiss(){
   stats.miss++;const d=car.drive;d.gauge=Math.min(1,(d.gauge||0)+.25);if(d.gauge>=1&&d.charges<2){d.charges++;d.gauge=0;}
   if(job?.kind==='delivery')job.game.tip(10);toast('驚險閃過！氮氣 +',1.1);audio.beep(860,.07,.045);
 }
+// Come back tomorrow and the car is where it was left.
+const park=()=>{if(!qa)saveProgress(localStorage,{sanluLast:[Math.round(player.x),Math.round(player.z),Math.round(player.yaw*100)/100]});};
+addEventListener('pagehide',park);
 function forwardSpeed(){const v=car.velocity;return v.x*player.fx+v.z*player.fz;}
 function step(intent){
   tick++;minute+=FIXED_DT;
@@ -278,7 +281,7 @@ for(const [title,kinds] of [['活動',['race','delivery']],['捷運站',['mrt']]
   for(const i of [...places,...layout.landmarks].filter(i=>kinds.includes(i.kind))){const b=document.createElement('button');b.type='button';const dot=document.createElement('i');dot.textContent=ICONS[i.kind].glyph;dot.style.background=ICONS[i.kind].color;b.append(dot,i.name);b.addEventListener('click',()=>aimAt(targetOf(i)));box.append(b);}
   $('places').append(box);
 }
-const pause=()=>{if(view===null){view='pause';input.clear();ui.setChoices({...choice,busy:busy()});ui.show('pause');}},resume=()=>{if(view==='pause'){view=null;acc=0;last=performance.now();ui.show(null);}};
+const pause=()=>{if(view===null){view='pause';park();input.clear();ui.setChoices({...choice,busy:busy()});ui.show('pause');}},resume=()=>{if(view==='pause'){view=null;acc=0;last=performance.now();ui.show(null);}};
 const roam=()=>{parked=job?.place??null;endJob();view=null;acc=0;last=performance.now();ui.show(null);};
 ui.on('openMap',()=>view==='map'?closeMap():openMap());ui.on('closeMap',closeMap);ui.on('clearNav',()=>{setNav(null);closeMap();});ui.on('recover',recover);ui.on('pause',pause);ui.on('resume',resume);
 ui.on('quit',()=>{view=null;roam();});ui.on('roam',roam);ui.on('again',()=>{const q=job.place;endJob();startJob(q);});ui.on('prompt',()=>{if(near&&!job)startJob(near);});
@@ -287,6 +290,7 @@ ui.on('traffic',v=>{choice.traffic=v;remember({streetTraffic:v});traffic.clear()
 addEventListener('keydown',e=>{
   if(e.repeat)return;
   if(e.code==='KeyR'&&view===null)recover();if(e.code==='KeyM'){if(view==='map')closeMap();else openMap();}
+  if(e.code==='KeyH'&&view===null){street.horn();life.hoot(player);}
   if(e.code==='KeyE'&&view===null&&near&&!job)startJob(near);
   if(e.code==='Escape'){if(view===null)pause();else if(view==='pause')resume();else if(view==='map')closeMap();}
 });
@@ -300,13 +304,14 @@ function frame(now){
       acc=Math.min(.25,acc+elapsed);const intent=input.sample();while(view===null&&acc+1e-9>=FIXED_DT){step(intent);acc=Math.max(0,acc-FIXED_DT);}
       audio.update(Math.hypot(car.velocity.x,car.velocity.z)*3.6,intent.throttle,car.nitroActive);
     }else{audio.update(0,0,false,0);if(view==='result'){acc=Math.min(.1,acc+elapsed);while(acc>=FIXED_DT){life.step(FIXED_DT,readPlayer());acc-=FIXED_DT;}}}
-    street.update(elapsed,readPlayer(),life.cars,mode,view==='pause');adapt(elapsed);render(elapsed);
+    street.update(elapsed,readPlayer(),life.cars,mode,view==='pause');street.rain(sky==='雨'&&view!=='pause');adapt(elapsed);render(elapsed);
   }else if(view==='map')audio.update(0,0,false,0);
   requestAnimationFrame(frame);
 }
-// The day starts on 忠孝路 in 三重, in the driving lane; ?at=x,z starts elsewhere.
+// The first day starts on 忠孝路 in 三重; later ones where the car was left. ?at=x,z
+// starts elsewhere.
 {
-  const want=params.get('at')?.split(',').map(Number),s=router.snap(want?.length===2&&want.every(Number.isFinite)?{x:want[0],z:want[1]}:network.at([806,356])),{a,b}=s.road,yaw=Math.atan2(a.x-b.x,a.z-b.z),off=s.road.half*.42;
+  const left=qa?null:readProgress(localStorage).sanluLast,want=params.get('at')?.split(',').map(Number)??left,s=router.snap(want?.length>=2&&want.every(Number.isFinite)?{x:want[0],z:want[1]}:network.at([806,356])),{a,b}=s.road,base=Math.atan2(a.x-b.x,a.z-b.z),yaw=left&&Math.cos(base-(left[2]??base))<0?base+Math.PI:base,off=s.road.half*.42;
   setSky(true);place({x:s.at.x+Math.cos(yaw)*off,z:s.at.z-Math.sin(yaw)*off},yaw);life.restart(readPlayer(),LEVELS[choice.traffic]);
 }
 ui.show(null);render(FIXED_DT);$('loading').hidden=true;last=performance.now();

@@ -188,13 +188,29 @@ export function buildCityLayout(network,{seed=1224}={}){
     props.push({...rect,kind:'flats',floors,wall:pick([0xcfc6b8,0xb9bcb8,0xd8cdb9,0xb58f80,0xc4ccd0,0xa9a094])});take(rect);
   }
 
+  // Tight corners get a planted bed instead of bare ground.
+  const corners_=[],arms=new Map();
+  for(const r of roads)for(const [p,q] of [[r.a,r.b],[r.b,r.a]]){if(!arms.has(p))arms.set(p,[]);arms.get(p).push({turn:Math.atan2(q.x-p.x,q.z-p.z),half:r.half});}
+  for(const [p,list] of arms){
+    list.sort((a,b)=>a.turn-b.turn);
+    list.forEach((a,i)=>{
+      const b=list[(i+1)%list.length],open=(b.turn-a.turn+Math.PI*2)%(Math.PI*2)||Math.PI*2;if(open>2.6)return;
+      const mid=a.turn+open/2,first=Math.max(a.half,b.half)/Math.sin(open/2);
+      for(let s=first+1.5;s<first+34;s+=2.6)for(const size of [4.4,3,1.9]){
+        const bed={x:p.x+Math.sin(mid)*s,z:p.z+Math.cos(mid)*s,yaw:mid,w:size,d:size};
+        if(!clear(bed,1.5)||!free({...bed,w:size+1.2,d:size+1.2})||underDeck(bed))continue;
+        corners_.push(bed);take(bed);break;
+      }
+    });
+  }
+
   const poles=[];
   for(const road of roads){
     if(road.look==='lane')continue;
     const len=distance(road.a,road.b),ux=(road.b.x-road.a.x)/len,uz=(road.b.z-road.a.z)/len,side=rim.get(road)===1?-1:1,off=side*(road.half+(STRIP[road.look].apron?.62:.6));
     for(let s=9;s<len-6;s+=road.look==='main'?28:24){
       const p={x:road.a.x+ux*s-uz*off,z:road.a.z+uz*s+ux*off};
-      if(!roadNear(p,.3)&&!landmarks.some(l=>distance(l,p)<l.w&&overlaps(l,{...p,yaw:0,w:.6,d:.6})))poles.push({...p,nx:-uz*side,nz:ux*side,span:Math.abs(off)*2,road});
+      if(!roadNear(p,.3)&&free({...p,yaw:0,w:.5,d:.5}))poles.push({...p,nx:-uz*side,nz:ux*side,span:Math.abs(off)*2,road});
     }
   }
   // Bridges, closed at the flood wall.
@@ -203,6 +219,6 @@ export function buildCityLayout(network,{seed=1224}={}){
     return {name:b.name,x:b.at.x+ux*s,z:b.at.z+uz*s,yaw:Math.atan2(ux,uz),w:half*2+1,d:.8,half,at:b.at};
   });
   const surfaces=roads.filter(r=>STRIP[r.look].apron).map(r=>({a:r.a,b:r.b,inner:r.half,outer:r.half+STRIP[r.look].gap,look:r.look,skip:rim.get(r)}));
-  return {roads,buildings,landmarks,props,poles,barriers,walls,freeway,surfaces,blocks:blocked,parked:[],landmark:null,outline,lost,streets,roadNear,
+  return {roads,buildings,landmarks,props,corners:corners_,poles,barriers,walls,freeway,surfaces,blocks:blocked,parked:[],landmark:null,outline,lost,streets,roadNear,
     walkOffset:road=>road.look==='main'?STRIP.main.gap+1.05:-.5,rim};
 }

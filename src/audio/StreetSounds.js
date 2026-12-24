@@ -72,6 +72,13 @@ export class StreetSounds{
     }
   }
 
+  // Steady rain: a soft wide hiss that fades in and out with the weather.
+  rain(on){
+    const a=this.audio,c=a.ctx;if(!c||!a.enabled||!this.ready||on===this.wet)return;this.wet=on;
+    if(!this.hiss){const n=a._loopNoise(),f=c.createBiquadFilter(),g=c.createGain();f.type='highpass';f.frequency.value=1500;g.gain.value=0;n.connect(f);f.connect(g);g.connect(a.master);n.start();this.hiss=g;}
+    this.hiss.gain.setTargetAtTime(on?.05:0,c.currentTime,1.2);
+  }
+
   horn(){
     const c=this.audio.ctx;if(!c||!this.audio.enabled)return;
     const t=c.currentTime,f=c.createBiquadFilter(),g=c.createGain();f.type='lowpass';f.frequency.value=1700;

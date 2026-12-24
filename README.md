@@ -6,9 +6,9 @@ A browser-based 3D urban driving game (Three.js + cannon-es), with keyboard and 
 
 ## Play / 遊玩
 
-- [三蘆開放地圖](https://qookey109-pixel.github.io/car/sanlu/)：三重和蘆洲一整張，隨便開，路上有計時賽、外送、地標和平安符
+- [三蘆開放地圖](https://qookey109-pixel.github.io/car/sanlu/)：三重和蘆洲一整張，隨便開，路上有計時賽和地標
 - [遊戲首頁](https://qookey109-pixel.github.io/car/)：入口，另有三條城市賽道和雙北跨橋環線
-- [三重街區](https://qookey109-pixel.github.io/car/sanchong/)、[蘆洲街區](https://qookey109-pixel.github.io/car/luzhou/)：計時賽、外送快跑、自由探索
+- [三重街區](https://qookey109-pixel.github.io/car/sanchong/)、[蘆洲街區](https://qookey109-pixel.github.io/car/luzhou/)：計時賽、自由探索
 - [作品介紹](https://qookey109-pixel.github.io/car/submission/)
 
 ## Repository layout / 原始碼位置

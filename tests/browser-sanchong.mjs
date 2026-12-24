@@ -159,32 +159,24 @@ try{
       const race={view:t.view,shown:!$('resultView').hidden,time:$('resultMain').textContent,rank:$('rank').textContent};
       click('again');run(200);const split=t.game.target;jump(split);run(60);t.render(1/60);const ghost={...t.ghost,more:$('more').textContent};click('pause');const paused=t.view;const at=t.car.position.x;click('resume');const back=t.view;click('pause');click('leave');
       mode('free');click('start');
-      for(let i=0;i<60&&t.game.left.length&&round===0;i++)jump(t.game.target??t.game.nearest(t.car.position));
-      const charms=t.game.count;click('pause');click('leave');
-      mode('delivery');click('start');run(200);
-      const first=t.game.stage;jump(t.game.target);const second=t.game.stage;jump(t.game.target);const money=t.game.money;
-      if(round===0)run(11000);else{click('pause');click('leave');}
-      const shift=round===0?{view:t.view,title:$('resultTitle').textContent,main:$('resultMain').textContent}:null;
-      if(round===0)click('back');
+      const start={...t.car.position};run(5);for(let i=0;i<240;i++)t.step({...idle,throttle:1,brakeOnly:false});t.render(1/60);
+      const roam={view:t.view,moved:Math.hypot(t.car.position.x-start.x,t.car.position.z-start.z),text:$('lapTime').textContent,arrow:$('guide').hidden};click('pause');click('leave');
       place(there);t.render(1/60);place(here);t.render(1/60);
-      out.push({waiting,race,ghost,paused,back,charms,first,second,money,shift,memory:t.memory});
+      out.push({waiting,race,ghost,paused,back,roam,memory:t.memory});
     }
-    return {out,records:JSON.parse(localStorage.getItem('sanlu-district-records-v1')),progress:JSON.parse(localStorage.getItem('sanlu-street-progress-v1')),same:window.sameTab,district:t.choice.district};
+    return {out,records:JSON.parse(localStorage.getItem('sanlu-district-records-v1')),same:window.sameTab,district:t.choice.district};
   });
   const [one,,three]=seen.out;
   for(const r of seen.out){
     assert(r.waiting>100,'countdown before a race');
     assert(r.race.view==='result'&&r.race.shown&&/^\d+:\d\d\.\d\d$/.test(r.race.time)&&/^[SABC]$/.test(r.race.rank),JSON.stringify(r.race));
-    assert.deepEqual([r.paused,r.back,r.first,r.second],['pause',null,'pickup','drop']);
-    assert(r.money>0,'delivery pays');
+    assert.deepEqual([r.paused,r.back],['pause',null]);
+    assert(r.roam.view===null&&r.roam.moved>8&&/km$/.test(r.roam.text)&&r.roam.arrow,'free roaming '+JSON.stringify(r.roam));
     assert(r.ghost.saved&&/最佳 \d+:\d.*[快慢] \d/.test(r.ghost.more),'best lap to chase '+JSON.stringify(r.ghost));
   }
-  assert.equal(one.charms,12);
-  assert(one.shift.view==='result'&&one.shift.main.startsWith('$'),JSON.stringify(one.shift));
   assert(three.memory.geometries<=one.memory.geometries+2&&three.memory.textures<=one.memory.textures+1&&three.memory.bodies<=one.memory.bodies+6&&three.memory.objects===one.memory.objects,'left behind '+JSON.stringify([one.memory,three.memory]));
   // Old records stay; new ones are added beside them.
   assert.equal(seen.records.other,4321);assert(seen.records[ids[0]]>0);
-  assert(seen.progress[where+'Delivery']>0&&seen.progress[where+'Charms'].length===12);
   assert(seen.same&&seen.district===where);
   assert.deepEqual(faults,[]);
   await flow.close();

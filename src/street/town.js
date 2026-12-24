@@ -9,9 +9,10 @@ const HALF_CYCLE=PHASE.green+PHASE.yellow+PHASE.clear,CYCLE=HALF_CYCLE*2;
 export const KINDS=Object.freeze({
   car:{length:4.2,width:1.74,speed:8.2,accel:2.4,solid:true},
   truck:{length:4.6,width:1.72,speed:7,accel:1.8,solid:true},
-  scooter:{length:1.9,width:.75,speed:9,accel:3.2,solid:false}
+  scooter:{length:1.9,width:.75,speed:9,accel:3.2,solid:false},
+  bus:{length:9.8,width:2.36,speed:7.4,accel:1.5,solid:true}
 });
-const APPEAL={car:{main:5,market:.5,street:1.2,lane:.3},truck:{main:4,market:.7,street:1.2,lane:.3},scooter:{main:3,market:2.2,street:1.6,lane:1}};
+const APPEAL={car:{main:5,market:.5,street:1.2,lane:.3},truck:{main:4,market:.7,street:1.2,lane:.3},scooter:{main:3,market:2.2,street:1.6,lane:1},bus:{main:5,market:.001,street:.02,lane:.001}};
 const lookOf=r=>r.look??(r.cls==='main'?'main':'street');
 const key=p=>p.x.toFixed(1)+':'+p.z.toFixed(1);
 const angleOf=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
@@ -165,7 +166,7 @@ export function signalState(cluster,group,time){
   return {light:'red',left:CYCLE-t};
 }
 
-export function buildTown(layout,{seed=88,vehicles=30,people=44,reach=120,stream=false}={}){
+export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false}={}){
   const graph=buildGraph(layout.roads),{lanes,clusters}=graph;
   let rand=random(seed),time=0;
   const gapOf=layout.walkOffset??(()=>-.45);
@@ -199,7 +200,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,reach=120,stream
     return pool[0];
   };
   const chooseLink=(lane,kind)=>{
-    let total=0;const w=lane.next.map(l=>{const k=APPEAL[kind][l.to.look]*(Math.abs(l.turn)<.5?2.2:1)*(l.to.dead?.12:1);total+=k;return k;});
+    let total=0;const w=lane.next.map(l=>{const k=APPEAL[kind][l.to.look]*(Math.abs(l.turn)<.5?kind==='bus'?9:2.2:1)*(l.to.dead?.12:1);total+=k;return k;});
     let pick=rand()*total;
     for(let i=0;i<w.length;i++){pick-=w[i];if(pick<=0)return lane.next[i];}
     return lane.next[0];
@@ -213,7 +214,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,reach=120,stream
       const ahead=d&&(dx*player.fx+dz*player.fz)/d;
       if(d>reach)continue;
       if(opening?(d<16||ahead>.8&&d<48):d<(ahead>.55?reach*.86:reach*.42))continue;
-      if(cars.some(o=>o!==v&&o.on&&distance(o,p)<8))continue;
+      if(cars.some(o=>o!==v&&o.on&&distance(o,p)<(o.length+v.length)/2+3.8))continue;
       Object.assign(v,p,{on:true,lane,link:null,plan:chooseLink(lane,v.kind),s,v:v.top*.7,stun:0,dodge:0,blocked:0,brake:false,missed:0,shift:0,hx:0,hz:0,passing:false,patience:0});
       return true;
     }
@@ -233,7 +234,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,reach=120,stream
     w.on=false;return false;
   }
 
-  const palette={car:[0xe9e8e3,0xb9bec3,0x2d3238,0xf2c21c,0xf2c21c,0x7d1f24,0x3a5f8a,0xe9e8e3],truck:[0x2f62a8,0x2f62a8,0xe7e4da,0x3b7f6a],scooter:[0xc23b32,0x2f6fb3,0x2c2f33,0xe8e4da,0x4f9a6a,0xd98a2b]};
+  const palette={car:[0xe9e8e3,0xb9bec3,0x2d3238,0xf2c21c,0xf2c21c,0x7d1f24,0x3a5f8a,0xe9e8e3],truck:[0x2f62a8,0x2f62a8,0xe7e4da,0x3b7f6a],scooter:[0xc23b32,0x2f6fb3,0x2c2f33,0xe8e4da,0x4f9a6a,0xd98a2b],bus:[0x2f8f6b,0x2f6fb3,0xc9563a]};
   const shirts=[0xd9628a,0x3f6fb0,0xe8e2d5,0x4b4f57,0xd8a53a,0x5b9a8b,0xb0463b,0x8f7fb6,0xf0c9b8,0x6fa3c8];
   function populate(amount){
     for(const v of cars)leave(v);
@@ -242,6 +243,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,reach=120,stream
       const kind=i%5===4?'truck':i%5<2?'car':'scooter',list=palette[kind],paint=list[Math.floor(rand()*list.length)];
       cars.push({id:i,kind,...KINDS[kind],top:KINDS[kind].speed*(.85+rand()*.3),paint,taxi:paint===0xf2c21c,on:false,x:0,z:0,fx:0,fz:-1});
     }
+    for(let i=0;i<Math.round(buses*amount);i++)cars.push({id:vehicles+i,kind:'bus',...KINDS.bus,top:KINDS.bus.speed*(.9+rand()*.2),paint:palette.bus[i%3],taxi:false,on:false,x:0,z:0,fx:0,fz:-1});
     for(let i=0;i<Math.round(people*amount);i++)walkers.push({id:i,on:false,still:i%5<2,pace:.95+rand()*.55,phase:rand()*6.28,tint:shirts[Math.floor(rand()*shirts.length)],tall:.9+rand()*.18,x:0,z:0,yaw:0});
   }
 

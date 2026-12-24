@@ -1,4 +1,4 @@
-// Pieces every street page shares: route ribbon, target ring, start line, charms,
+// Pieces every street page shares: route ribbon, target ring, start line,
 // ghost car, traffic the car can hit, and the chase camera.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
@@ -27,21 +27,6 @@ export function makeRouteMarks(scene){
     }
     line.geometry.dispose();line.geometry=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(v,3)).setAttribute('color',new THREE.Float32BufferAttribute(c,3));
   }
-  // Charms show how many are drawn; spin is a slow clock in radians.
-  const dummy=new THREE.Object3D();
-  // 平安符: a small red pouch with a gold band and cord.
-  const charmMesh=(()=>{
-    const v=[],c=[],quad=(p,rgb)=>{for(const i of [0,1,2,0,2,3]){v.push(...p[i]);c.push(...rgb);}};
-    const slab=(w,h,d,y,rgb)=>{const x=w/2,z=d/2;for(const s of [1,-1]){quad([[-x*s,y,z*s],[x*s,y,z*s],[x*s,y+h,z*s],[-x*s,y+h,z*s]],rgb);quad([[x*s,y,z*s],[x*s,y,-z*s],[x*s,y+h,-z*s],[x*s,y+h,z*s]],rgb.map(k=>k*.75));}quad([[-x,y+h,z],[x,y+h,z],[x,y+h,-z],[-x,y+h,-z]],rgb);};
-    slab(1,1.25,.28,0,[.72,.03,.03]);slab(1.06,.2,.32,.86,[1,.62,.08]);slab(.42,.62,.31,.16,[1,.72,.16]);slab(.1,.55,.1,1.25,[1,.62,.08]);
-    const mesh=new THREE.InstancedMesh(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(v,3)).setAttribute('color',new THREE.Float32BufferAttribute(c,3)),new THREE.MeshBasicMaterial({vertexColors:true}),12);
-    mesh.count=0;mesh.frustumCulled=false;scene.add(mesh);return mesh;
-  })();
-  function drawCharms(list,spin){
-    let n=0;
-    for(const c of list){if(n>=charmMesh.instanceMatrix.count)break;dummy.position.set(c.x,1.05+Math.sin(spin*1.6+n)*.12,c.z);dummy.rotation.set(0,spin+n,0);dummy.updateMatrix();charmMesh.setMatrixAt(n++,dummy.matrix);}
-    charmMesh.count=n;charmMesh.instanceMatrix.needsUpdate=true;
-  }
   // The best lap drives along as a pale outline.
   const ghostMesh=(()=>{
     const v=[],slab=(w0,w1,y0,y1,a0,b0,a1,b1)=>{
@@ -52,12 +37,13 @@ export function makeRouteMarks(scene){
     const mesh=new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(v,3)),new THREE.MeshBasicMaterial({color:0xbfeaff,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}));
     mesh.visible=false;mesh.frustumCulled=false;scene.add(mesh);return mesh;
   })();
-  return {ribbon,drawRibbon,marker,line,drawStartLine,charmMesh,drawCharms,ghostMesh};
+  return {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh};
 }
 
 // Traffic the car can hit. Scooters and people swerve away instead.
 export function makeTraffic(physics){
-  const slots=Array.from({length:8},()=>({body:new CANNON.Body({type:CANNON.Body.KINEMATIC,mass:0,collisionFilterGroup:2,shape:new CANNON.Box(new CANNON.Vec3(.87,.7,2.1))}),vehicle:null}));
+  const slot=(kind,w,h,l)=>({kind,body:new CANNON.Body({type:CANNON.Body.KINEMATIC,mass:0,collisionFilterGroup:2,shape:new CANNON.Box(new CANNON.Vec3(w,h,l))}),vehicle:null});
+  const slots=[...Array.from({length:8},()=>slot('car',.87,.7,2.1)),slot('bus',1.18,1.4,4.9),slot('bus',1.18,1.4,4.9)];
   return {
     slots,
     clear(){for(const t of slots)if(t.vehicle){physics.removeBody(t.body);t.vehicle=null;}},
@@ -66,9 +52,9 @@ export function makeTraffic(physics){
       for(const t of slots)if(t.vehicle&&!near(t.vehicle)){physics.removeBody(t.body);t.vehicle=null;}
       for(const v of cars){
         if(!near(v))continue;
-        let slot=slots.find(t=>t.vehicle===v);
-        if(!slot){slot=slots.find(t=>!t.vehicle);if(!slot)break;slot.vehicle=v;physics.addBody(slot.body);}
-        slot.body.position.set(v.x,.72,v.z);slot.body.velocity.set(v.fx*v.v,0,v.fz*v.v);slot.body.quaternion.setFromEuler(0,Math.atan2(-v.fx,-v.fz),0);
+        const big=v.kind==='bus';let slot=slots.find(t=>t.vehicle===v);
+        if(!slot){slot=slots.find(t=>!t.vehicle&&(t.kind==='bus')===big);if(!slot)continue;slot.vehicle=v;physics.addBody(slot.body);}
+        slot.body.position.set(v.x,big?1.45:.72,v.z);slot.body.velocity.set(v.fx*v.v,0,v.fz*v.v);slot.body.quaternion.setFromEuler(0,Math.atan2(-v.fx,-v.fz),0);
       }
     }
   };

@@ -13,10 +13,12 @@ try{
     await page.evaluate(()=>window.__SANCHONG__.freeze());
     const minutes=[];
     for(let minute=0;minute<10;minute++)minutes.push(await page.evaluate(()=>{
-      const t=window.__SANCHONG__,car=t.car,time=[];
+      const t=window.__SANCHONG__,car=t.car,time=[],roads=t.layout.roads;window.visits??=0;
+      const next=()=>{const r=roads[(window.visits*37+5)%roads.length];t.guideTo({x:(r.a.x+r.b.x)/2,z:(r.a.z+r.b.z)/2});};
       let stuck=0;
       for(let i=0;i<3600;i++){
         // A simple driver: steer along the guide, back out when stuck.
+        if(!t.guide)next();else{const e=t.guide.path.at(-1);if(Math.hypot(e.x-car.position.x,e.z-car.position.z)<6||i%1800===1799){window.visits++;next();}}
         const g=t.guide,v=Math.hypot(car.velocity.x,car.velocity.z);let steer=0;
         if(g){
           g.update(car.position);
@@ -33,16 +35,16 @@ try{
       }
       time.sort((a,b)=>a-b);globalThis.gc?.();
       let meshes=0;t.scene.traverse(o=>{if(o.geometry)meshes++;});
-      return {meshes,median:time[1800],p99:time[3564],heap:performance.memory?.usedJSHeapSize??0,charms:t.game.count,x:car.position.x,z:car.position.z,y:car.position.y,area:t.layout.roads.length,...t.memory};
+      return {meshes,median:time[1800],p99:time[3564],heap:performance.memory?.usedJSHeapSize??0,visits:window.visits,x:car.position.x,z:car.position.z,y:car.position.y,area:t.layout.roads.length,...t.memory};
     }));
     const first=minutes[1],last=minutes.at(-1);
-    console.log(`::notice title=Ten minutes ${where} ${process.env.BROWSER||'chromium'}::${JSON.stringify({medianMs:[first.median,last.median].map(v=>+v.toFixed(3)),p99Ms:last.p99,heapMB:[first.heap,last.heap].map(v=>+(v/1e6).toFixed(1)),charms:last.charms,geometries:[first.geometries,last.geometries]})}`);
+    console.log(`::notice title=Ten minutes ${where} ${process.env.BROWSER||'chromium'}::${JSON.stringify({medianMs:[first.median,last.median].map(v=>+v.toFixed(3)),p99Ms:last.p99,heapMB:[first.heap,last.heap].map(v=>+(v/1e6).toFixed(1)),visits:last.visits,geometries:[first.geometries,last.geometries]})}`);
     assert(last.median<Math.max(2,first.median*2.5),'steps slowed down');
     assert(!last.heap||last.heap<first.heap*1.3+4e6,'memory grew');
     // Street blocks reach the graphics card when first seen; never more than the district has.
     assert(last.geometries<=last.meshes+12,'geometries piled up');assert(last.objects<=first.objects+1,'objects piled up');
     assert(minutes.every(m=>m.y>-1&&m.y<3),'car left the road surface');
-    assert(last.charms>=3,'driver got nowhere');
+    assert(last.visits>=12,'driver got nowhere');
     assert.deepEqual(errors,[]);
     await page.close();
   }

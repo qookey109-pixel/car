@@ -3,7 +3,6 @@ kbd{font:700 11px system-ui,sans-serif;border:1px solid rgba(255,255,255,.55);bo
 #when{display:flex;align-items:baseline;gap:8px}#clock{font-size:24px;font-variant-numeric:tabular-nums}#weather{font-size:14px;opacity:.9}
 #area{font-size:15px;font-weight:700;color:#a8ead2}#street{opacity:.9}
 #job{top:104px;left:10px;min-width:190px;border-left:4px solid #ffd34d}#jobName{font-size:13px;opacity:.9}#jobMain{display:block;font-size:26px;font-variant-numeric:tabular-nums}#jobMore{font-size:13px;font-variant-numeric:tabular-nums}
-#job.hurry #jobMore{color:#ff8a8f;font-weight:800}
 #arrive{position:fixed;left:0;right:0;top:16%;text-align:center;pointer-events:none;opacity:0;transition:opacity .5s}
 #arrive.on{opacity:1}#arrive b{display:block;font-size:46px;font-weight:900;letter-spacing:.18em;text-indent:.18em;text-shadow:0 2px 14px rgba(0,0,0,.75)}
 #arrive span{display:inline-block;margin-top:4px;padding:2px 14px;background:#a81f1c;color:#fff6e0;font-size:15px;letter-spacing:.3em;text-indent:.3em;border-radius:3px}

@@ -17,7 +17,7 @@ import {buildStage} from './stage.js';
 import {buildUI} from './ui.js';
 import {makeGuide,makeRouter,smooth} from './nav.js';
 import {makeChaseCamera,makeRouteMarks,makeTraffic} from './parts.js';
-import {MODES,ghostAt,makeRecorder,readGhosts,saveGhost,makeDelivery,makeHunt,makeRace,pickSpots,readProgress,saveProgress} from './modes.js';
+import {MODES,ghostAt,makeRecorder,readGhosts,saveGhost,makeRace} from './modes.js';
 
 const params=new URLSearchParams(location.search),qa=params.has('qa'),straight=qa&&!params.has('menu'),touch=matchMedia('(pointer:coarse)').matches;
 const ui=buildUI(document.body,DISTRICTS),{$,toast}=ui;
@@ -48,11 +48,11 @@ const choice={
   volume:Number.isFinite(saved.streetVolume)?Math.max(0,Math.min(1,saved.streetVolume)):.6
 };
 
-let stage=null,built='',router=null,game=null,guide=null,view='start',tick=0,startTick=0,countdown=0,flipped=0,manual=false,acc=0,last=performance.now(),bumpAt=-1e9,offRoute=0;
+let stage=null,built='',router=null,game=null,guide=null,view='start',tick=0,startTick=0,countdown=0,flipped=0,manual=false,acc=0,last=performance.now(),bumpAt=-1e9;
 const stats={miss:0,crash:0,top:0,metres:0};
 const clock=()=>(tick-startTick)*FIXED_DT*1000;
 
-const {ribbon,drawRibbon,marker,line,drawStartLine,charmMesh,drawCharms,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics);
+const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics);
 const traffic=makeTraffic(physics);
 const recorder=makeRecorder();
 let ghost=null,lapTick=0,delta=null;
@@ -86,43 +86,27 @@ function place(position,yaw){
   for(let i=0;i<50;i++)physics.step(FIXED_DT);
   car.velocity.setZero();chase.aim(yaw);flipped=0;
 }
-function follow(target){
-  guide=makeGuide(smooth(router.route(car.position,target)));drawRibbon(guide.path);offRoute=0;
-}
-// Does the way to this place start behind the car?
-const behind=(_,to)=>{const path=router.route(car.position,to),n=path.find(p=>distance(p,path[0])>2);readPlayer();return Boolean(n)&&(n.x-path[0].x)*player.fx+(n.z-path[0].z)*player.fz<0;};
 function newGame(){
-  const {circuit,layout}=stage;
+  const {circuit}=stage;
   for(const k in stats)stats[k]=0;
   bestShown.at=-1;
-  line.visible=choice.mode==='race';charmMesh.count=0;$('info').dataset.pace='';
+  line.visible=choice.mode==='race';$('info').dataset.pace='';
   if(choice.mode==='race'){
     ghost=readGhosts(localStorage)[choice.course]??null;delta=null;lapTick=0;recorder.restart();
     game=makeRace(circuit,choice.laps,ghost?.splits);guide=makeGuide(circuit.path,{closed:true});drawRibbon(circuit.path);drawStartLine(circuit);
-  }else if(choice.mode==='free'){
-    const spots=pickSpots(layout.roads,12,choice.district==='luzhou'?1872:324,{barriers:layout.barriers});
-    game=makeHunt(spots,readProgress(localStorage)[choice.district+'Charms']??[]);
-    if(!game.left.length)game=makeHunt(spots,[]);
   }else{
-    const spots=pickSpots(layout.roads,40,2026,{gap:34,barriers:layout.barriers,prefer:r=>r.look==='market'?1:.55});
-    game=makeDelivery(spots,Math.floor(performance.now())%99991+1,(a,b)=>makeGuide(router.route(a,b)).total,behind);
+    game={};guide=null;drawRibbon([]);
   }
 }
 function restart(){
   prepare();refreshChoices();input.clear();newGame();
   place(stage.circuit.start,stage.circuit.yaw);
-  if(choice.mode==='free'){
-    // Set off facing the first charm.
-    follow(game.nearest(car.position));const way=guide.direction();
-    place(stage.circuit.start,Math.atan2(-way.x,-way.z));
-  }
-  if(choice.mode==='delivery'){game.start(car.position);follow(game.target);}
   traffic.clear();stage.life.restart(readPlayer(),LEVELS[choice.traffic]);
   countdown=straight||choice.mode==='free'?0:Math.round(3/FIXED_DT);
   startTick=tick;acc=0;last=performance.now();
   if(choice.mode==='race')game.begin(0);
   view=null;ui.show(null);
-  if(choice.mode==='free')toast('找找看，平安符藏在街上',2.6);
+  if(choice.mode==='free')toast('隨便開',2);
 }
 function menu(){
   view='start';input.clear();prepare();
@@ -131,9 +115,7 @@ function menu(){
 }
 function recordText(){
   if(choice.mode==='race'){const best=readRecords(localStorage)[choice.course];return best?`最佳單圈 ${formatTime(best)}`:'還沒有單圈紀錄';}
-  const p=readProgress(localStorage);
-  if(choice.mode==='delivery'){const best=p[choice.district+'Delivery'];return best?`最高收入 $${best}`:'還沒有外送紀錄';}
-  return `平安符 ${(p[choice.district+'Charms']??[]).length}/12`;
+  return '全部街道開放';
 }
 const refreshChoices=()=>ui.setChoices({...choice,courses:district().courses,record:recordText()});
 
@@ -154,24 +136,15 @@ function nearMiss(){
   stats.miss++;
   const d=car.drive;d.gauge=Math.min(1,(d.gauge||0)+.25);
   if(d.gauge>=1&&d.charges<2){d.charges++;d.gauge=0;}
-  if(choice.mode==='delivery')game.tip(10);
   toast('驚險閃過！氮氣 +',1.1);audio.beep(860,.07,.045);
 }
 function finish(){
   input.clear();view='result';
-  const common=[['極速',`${Math.round(stats.top*3.6)} km/h`],['驚險閃過',`${stats.miss} 次`],['碰撞',`${stats.crash} 次`]];
-  if(choice.mode==='race'){
-    const r=game.result();
-    ui.result({title:game.fresh?'新紀錄！':'完賽',rank:r.rank,main:formatTime(r.total),fresh:game.fresh,rows:[['最佳單圈',formatTime(r.best)],['歷來最佳',formatTime(readRecords(localStorage)[choice.course])],...common]});
-    audio.finishStinger(r.rank,game.fresh);
-  }else{
-    const r=game.result(),key=choice.district+'Delivery',best=readProgress(localStorage)[key]??0,fresh=r.money>best;
-    if(fresh)saveProgress(localStorage,{[key]:r.money});
-    ui.result({title:fresh?'新紀錄！':'收工',rank:r.rank,main:`$${r.money}`,fresh,rows:[['送達',`${r.orders} 單`],['逾時',`${r.late} 單`],['最高收入',`$${Math.max(best,r.money)}`],...common]});
-    audio.finishStinger(r.rank,fresh);
-  }
+  const r=game.result();
+  ui.result({title:game.fresh?'新紀錄！':'完賽',rank:r.rank,main:formatTime(r.total),fresh:game.fresh,rows:[['最佳單圈',formatTime(r.best)],['歷來最佳',formatTime(readRecords(localStorage)[choice.course])],['極速',`${Math.round(stats.top*3.6)} km/h`],['驚險閃過',`${stats.miss} 次`],['碰撞',`${stats.crash} 次`]]});
+  audio.finishStinger(r.rank,game.fresh);
 }
-function advance(p,speed){
+function advance(p){
   if(choice.mode==='race'){
     const e=game.update(p,clock());
     recorder.add(p,Math.atan2(-player.fx,-player.fz));lapTick++;
@@ -183,25 +156,7 @@ function advance(p,speed){
       if(e.done)return finish();
       toast(`第 ${game.times.length} 圈 ${formatTime(e.time)}`,2.6);
     }
-  }else if(choice.mode==='free'){
-    const e=game.update(p);
-    if(e){
-      saveProgress(localStorage,{[choice.district+'Charms']:game.found});
-      audio.success();toast(e.done?'12 個平安符都找到了！':`平安符 ${game.count}/12`,e.done?5:2);
-      const t=game.nearest(p);if(t)follow(t);else{guide=null;drawRibbon([]);}
-    }
-  }else{
-    const e=game.update(p,clock(),speed);
-    if(e?.type==='over')return finish();
-    if(e){
-      if(e.type==='pickup'){toast(`拿到${e.dish}，趁熱送到！`,2);audio.checkpoint(1,3);}
-      else if(e.type==='paid'){toast(`+$${e.pay}${e.streak>1?`　連送 ${e.streak}`:''}`,2);audio.success();}
-      else{toast('太慢了，客人取消',2,'bad');audio.beep(220,.25,.05);}
-      follow(game.target);
-    }
   }
-  // Re-plan when the player takes another street.
-  if(choice.mode!=='race'&&guide&&tick%20===0){offRoute=guide.update(p)>16?offRoute+1:0;if(offRoute>2)follow(choice.mode==='free'?game.nearest(p):game.target);}
 }
 function step(intent){
   tick++;
@@ -231,7 +186,7 @@ function step(intent){
   if(tick%8===0)stage.streamWalls(p);
   flipped=1-2*(q.x*q.x+q.z*q.z)<.25?flipped+1:0;
   if(flipped>90||p.y<-4){recover();return;}
-  if(countdown===0)advance(p,speed);
+  if(countdown===0)advance(p);
 }
 function forwardSpeed(){
   const v=car.velocity,q=car.quaternion;
@@ -252,7 +207,7 @@ function drawMapBase(){
   stage.trace=circuit.path;
 }
 const dot=(p,r,fill)=>{ctx.fillStyle=fill;ctx.beginPath();ctx.arc(...project(p),r,0,Math.PI*2);ctx.fill();};
-const target=()=>choice.mode==='free'?game.nearest(car.position):game?.target;
+const target=()=>game?.target;
 const ARROWS={left:'↰',right:'↱',straight:'⬆',finish:'⚑'};
 function hud(){
   readPlayer();
@@ -266,15 +221,9 @@ function hud(){
     $('gates').textContent=`第 ${game.lap}/${game.laps} 圈 · 檢查點 ${game.tracker.next}/${game.tracker.total}`;
     $('more').textContent=`最佳 ${formatTime(readBest())}${delta===null?'':`　${delta<0?'快':'慢'} ${(Math.abs(delta)/1000).toFixed(2)} 秒`}`;
     $('info').dataset.pace=delta===null?'':delta<0?'ahead':'behind';
-  }else if(choice.mode==='free'){
-    $('courseName').textContent=`${district().name} · 自由探索`;$('lapTime').textContent=`平安符 ${game.count}/12`;
-    $('gates').textContent=`已開 ${(stats.metres/1000).toFixed(1)} km`;$('more').textContent='';
   }else{
-    const left=game.left(ms),order=game.orderLeft(ms);
-    $('courseName').textContent=game.stage==='drop'?`送${game.dish}`:'去接下一單';$('lapTime').textContent=`$${game.money}`;
-    $('gates').textContent=`剩 ${Math.floor(left/60000)}:${String(Math.floor(left/1000)%60).padStart(2,'0')} · 連送 ${game.streak}`;
-    $('more').textContent=game.stage==='drop'?`這單還有 ${Math.ceil(order/1000)} 秒`:'';
-    $('info').classList.toggle('hurry',game.stage==='drop'&&order<6000);
+    $('courseName').textContent=`${district().name} · 自由探索`;$('lapTime').textContent=`${(stats.metres/1000).toFixed(1)} km`;
+    $('gates').textContent='';$('more').textContent='';
   }
   const next=guide?.next(),t=target();
   $('guide').hidden=!next;
@@ -286,7 +235,6 @@ function hud(){
   if(countdown>0)$('toast').textContent=String(Math.ceil(countdown*FIXED_DT));else ui.fadeToast();
   ctx.clearRect(0,0,map.width,map.height);ctx.drawImage(base,0,0);
   if(guide){ctx.strokeStyle='#52f0c8';ctx.lineWidth=1.8;ctx.beginPath();guide.path.forEach((q,i)=>i%3?0:i?ctx.lineTo(...project(q)):ctx.moveTo(...project(q)));ctx.stroke();}
-  if(choice.mode==='free')for(const c of game.left)dot(c,2.6,'#ff6a4d');
   if(t)dot(t,4,'#ffd34d');
   dot(p,3.6,'#ff4d5a');
 }
@@ -297,9 +245,6 @@ function render(dt){
   car._syncVisuals();chase.update(dt,{view});stage.street.update(car.position,readPlayer());stage.agents.update(camera.position,stage.viewRange*1.1);
   if(guide)guide.update(car.position);
   const t=target();marker.visible=Boolean(t)&&view!=='start';if(t)marker.position.set(t.x,1.2,t.z);
-  if(choice.mode==='free'&&view!=='start'){
-    drawCharms(game.left,performance.now()/600);
-  }else charmMesh.count=0;
   const g=choice.mode==='race'&&view!=='start'&&view!=='result'?ghostAt(ghost?.path,lapTick):null;
   // Fades from the path of a car that is right on top of it.
   ghostMesh.visible=Boolean(g)&&countdown===0;
@@ -370,7 +315,7 @@ render(FIXED_DT);
 $('loading').hidden=true;
 // Test-only hook, available with ?qa.
 if(qa)window.__SANCHONG__={car,renderer,scene,camera,traffic:traffic.slots,choice,
-  step,render,restart,recover,follow,
+  step,render,restart,recover,guideTo(p){guide=makeGuide(smooth(router.route(car.position,p)));},
   get course(){return stage.course;},get circuit(){return stage.circuit;},get layout(){return stage.layout;},get street(){return stage.street;},get life(){return stage.life;},get agents(){return stage.agents;},
   sounds:street,audio,
   get game(){return game;},get ghost(){return {saved:Boolean(ghost),visible:ghostMesh.visible};},get guide(){return guide;},get view(){return view;},

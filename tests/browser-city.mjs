@@ -1,5 +1,5 @@
 // The open city in a real browser: straight onto the street from the front page,
-// every timed route driven by a simple autopilot, a delivery shift started, the map
+// every timed route driven by a simple autopilot, a race started by pulling up, the map
 // and navigation used, and the render load kept inside its budget all the way.
 import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
@@ -65,7 +65,7 @@ try{
   assert.equal(kept.main,'{"keep":1}');assert.equal(kept.laps.big,61000);assert(kept.laps['city-temple']>10000);
   assert.deepEqual(errors,[]);await phone.close();
 
-  // Desktop: keys, map, navigation, a delivery, the clock and the weather.
+  // Desktop: keys, map, navigation, a race start, the clock and the weather.
   const desk=await browser.newContext({viewport:{width:1280,height:720}}),tab=await desk.newPage(),faults=[];watch(tab,faults);
   await tab.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await tab.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});await tab.evaluate(PILOT);
   await fits(tab,['#info','#dash','#mini','#menu','#keys'],1280,720);
@@ -78,13 +78,12 @@ try{
   assert(trip.calls<=190&&trip.triangles<=260000,'desktop render load '+JSON.stringify(trip));
   await tab.screenshot({path:shots+'temple.png'});
   const work=await tab.evaluate(()=>{
-    const t=__CITY__,q=t.places.find(p=>p.id==='shop-temple'),idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};
+    const t=__CITY__,q=t.places.find(p=>p.id==='city-temple'),idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};
     t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1},1);t.place(q,0);t.step(idle);t.render(1/60);for(let i=0;i<7;i++)t.render(1/60);const offer=document.getElementById('prompt').textContent;
-    for(let i=0;i<130;i++)t.step(idle);const kind=t.job?.kind,dish=t.job?.game.stage;pilot(()=>t.guide,{seconds:70,every:120,until:()=>t.job?.game.orders>0,top:17});
-    const orders=t.job.game.orders;t.render(1/60);const lively={cars:t.life.cars.filter(v=>v.on).length,people:t.life.walkers.filter(w=>w.on).length};
-    t.endJob();return {offer,kind,dish,orders,lively,digits:t.counts.mesh.count};
+    for(let i=0;i<130;i++)t.step(idle);const kind=t.job?.kind;t.render(1/60);const lively={buses:t.life.cars.filter(v=>v.on&&v.kind==='bus').length,cars:t.life.cars.filter(v=>v.on).length,people:t.life.walkers.filter(w=>w.on).length};
+    t.endJob();return {offer,kind,lively,digits:t.counts.mesh.count};
   });
-  console.log(`::notice title=City delivery::${JSON.stringify(work)}`);assert(work.offer.includes('得勝街便當')&&work.kind==='delivery'&&work.lively.cars>30&&work.lively.people>40&&work.digits>0);
+  console.log(`::notice title=City life::${JSON.stringify(work)}`);assert(work.offer.includes('計時賽：廟口一圈')&&work.kind==='race'&&work.lively.cars>30&&work.lively.buses>0&&work.lively.people>40&&work.digits>0);
   const sky=await tab.evaluate(()=>{const t=__CITY__,seen=[];t.choice.time='';for(const m of [550,1020,1260,1440+760]){t.minute=m;t.render(1/60);seen.push(t.mode+t.sky);}return seen;});
   assert.deepEqual(sky.map(s=>s.replace(/晴|多雲|雨/,'')),['morning','evening','night','morning']);
   await tab.keyboard.press('Escape');assert.equal(await tab.evaluate(()=>__CITY__.view),'pause');await tab.locator('#timeOfDaySelect').selectOption('night');await tab.locator('#weatherSelect').selectOption('雨');await tab.locator('#resume').click();

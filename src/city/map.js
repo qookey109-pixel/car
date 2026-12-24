@@ -2,7 +2,7 @@
 import {distance,lerp} from '../sanchong/courses.js';
 
 export const ICONS=Object.freeze({
-  race:{glyph:'賽',color:'#e8472f',name:'計時賽'},delivery:{glyph:'送',color:'#f0a21c',name:'外送'},charm:{glyph:'符',color:'#c9252b',name:'平安符'},
+  race:{glyph:'賽',color:'#e8472f',name:'計時賽'},
   mrt:{glyph:'捷',color:'#1d63b0',name:'捷運站'},palace:{glyph:'廟',color:'#a5551f',name:'廟宇'},temple:{glyph:'廟',color:'#a5551f',name:'廟宇'},park:{glyph:'園',color:'#2f8f4a',name:'公園'},
   school:{glyph:'校',color:'#6a5aa8',name:'學校'},hospital:{glyph:'醫',color:'#c94a7c',name:'醫院'},night:{glyph:'夜',color:'#b8377f',name:'夜市'}
 });
@@ -37,7 +37,7 @@ export function buildMaps({mini,big,network,layout}){
     const cos=Math.cos(yaw),sin=Math.sin(yaw),at=q=>{const dx=(q.x-p.x)*zoom,dz=(q.z-p.z)*zoom;return [half+dx*cos-dz*sin,half*1.16+dx*sin+dz*cos];};
     m.save();m.translate(half,half*1.16);m.rotate(yaw);m.scale(zoom/K,zoom/K);m.drawImage(sheet,-(p.x-minX)*K,-(p.z-minZ)*K);m.restore();
     if(path){m.strokeStyle='#52f0c8';m.lineWidth=6;m.lineCap=m.lineJoin='round';m.beginPath();path.forEach((q,i)=>{if(i%4&&i<path.length-1)return;const [x,y]=at(q);i?m.lineTo(x,y):m.moveTo(x,y);});m.stroke();}
-    for(const i of icons){const [x,y]=at(i),d=Math.hypot(x-half,y-half);if(d<half-16)badge(m,x,y,i.kind,i.kind==='charm'?10:15,i.done);}
+    for(const i of icons){const [x,y]=at(i),d=Math.hypot(x-half,y-half);if(d<half-16)badge(m,x,y,i.kind,15,i.done);}
     if(target){let [x,y]=at(target);const d=Math.hypot(x-half,y-half),lim=half-24;if(d>lim){x=half+(x-half)/d*lim;y=half+(y-half)/d*lim;}m.fillStyle='#ffd34d';m.strokeStyle='#3a2500';m.lineWidth=4;m.beginPath();m.arc(x,y,11,0,7);m.fill();m.stroke();}
     arrow(m,half,half*1.16,0,16);m.restore();
     m.strokeStyle='#f3ead2';m.lineWidth=6;m.beginPath();m.arc(half,half,half-6,0,7);m.stroke();
@@ -62,7 +62,7 @@ export function buildMaps({mini,big,network,layout}){
     if(path){g.strokeStyle='#52f0c8';g.lineWidth=4*ratio;g.beginPath();path.forEach((q,i)=>i?g.lineTo(...at(q)):g.moveTo(...at(q)));g.stroke();}
     g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
     const used=[],room=(x,y,w,h)=>{if(used.some(u=>Math.abs(u[0]-x)<(u[2]+w)/2&&Math.abs(u[1]-y)<(u[3]+h)/2))return false;used.push([x,y,w,h]);return true;};
-    for(const i of icons){const [x,y]=at(i),r=(i.kind==='charm'?5:9.5)*ratio;if(i.kind!=='charm')used.push([x,y,r*2.4,r*2.4]);badge(g,x,y,i.kind,r,i.done);}
+    for(const i of icons){const [x,y]=at(i),r=9.5*ratio;used.push([x,y,r*2.4,r*2.4]);badge(g,x,y,i.kind,r,i.done);}
     const write=(text,x,y,px,color,turn=0)=>{const w=text.length*px,c=Math.abs(Math.cos(turn)),s=Math.abs(Math.sin(turn));if(!room(x,y,w*c+px*s+4,w*s+px*c+4))return;g.save();g.translate(x,y);g.rotate(turn);g.font=`600 ${px}px ${FONT}`;g.strokeStyle='rgba(12,22,28,.85)';g.lineWidth=px*.28;g.strokeText(text,0,0);g.fillStyle=color;g.fillText(text,0,0);g.restore();};
     for(const a of areas)write(a.name,...at(a),15*ratio,'#a8ead2');
     for(const [name,{r,rank}] of [...labels].sort((a,b)=>a[1].rank-b[1].rank)){
@@ -70,7 +70,7 @@ export function buildMaps({mini,big,network,layout}){
       let turn=Math.atan2(r.b.z-r.a.z,r.b.x-r.a.x);if(Math.abs(turn)>Math.PI/2)turn-=Math.sign(turn)*Math.PI;
       write(name,...at(lerp(r.a,r.b,.5)),(rank?11:12.5)*ratio,rank?'#dfe8ea':'#ffe7b0',turn);
     }
-    for(const i of icons)if(i.label&&i.kind!=='charm'){const [x,y]=at(i);write(i.name,x,y+17*ratio,11*ratio,'#fff');}
+    for(const i of icons)if(i.label){const [x,y]=at(i);write(i.name,x,y+17*ratio,11*ratio,'#fff');}
     if(target){const [x,y]=at(target);g.fillStyle='#ffd34d';g.strokeStyle='#3a2500';g.lineWidth=2.5*ratio;g.beginPath();g.arc(x,y,8*ratio,0,7);g.fill();g.stroke();}
     arrow(g,...at(p),-yaw,10*ratio);
   }

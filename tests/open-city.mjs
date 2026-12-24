@@ -4,10 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {buildNetwork,pieces} from '../src/city/network.js';
 import {buildCityLayout,fillPolygon,insideOutline,makeIndex} from '../src/city/layout.js';
-import {buildActivities,clockText,makeAreas,makeStamps,partOfDay,weatherAt,CHARMS,TRIP} from '../src/city/activities.js';
+import {buildActivities,clockText,makeAreas,makeStamps,partOfDay,weatherAt} from '../src/city/activities.js';
 import {makeGuide,makeRouter,smooth} from '../src/street/nav.js';
 import {buildTown} from '../src/street/town.js';
-import {makeDelivery} from '../src/street/modes.js';
 import {distance,distanceToSegment} from '../src/sanchong/courses.js';
 import {corners,overlaps,solidFootprint} from '../src/sanchong/layout.js';
 
@@ -68,17 +67,10 @@ for(const r of act.routes){
   for(let i=8;i<path.length-8;i++){const a=path[i-8],b=path[i],c=path[i+8],k=((b.x-a.x)*(c.x-b.x)+(b.z-a.z)*(c.z-b.z))/((distance(a,b)*distance(b,c))||1);assert(k>-.9,r.name+' turns straight back at '+JSON.stringify(b));}
   assert(gates.length>4);
 }
-assert.equal(act.charms.length,CHARMS);
-for(const p of [...act.charms,...act.stops,...act.routes,...act.shops])assert(router.snap(p).d<.5&&!gone(p));
+for(const p of act.routes)assert(router.snap(p).d<.5&&!gone(p));
 // Anywhere to anywhere: the navigator always finds a street route.
 let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
 for(let i=0;i<60;i++){const a=net.nodes[Math.floor(rnd()*net.nodes.length)],b=net.nodes[Math.floor(rnd()*net.nodes.length)];if(a===b)continue;const g=makeGuide(smooth(router.route(a,b)));assert(g.total>=distance(a,b)*.95&&g.total<distance(a,b)*3+400);}
-for(const shop of act.shops){
-  const near=act.stops.filter(q=>distance(q,shop)<620);assert(near.length>12,shop.name);
-  const d=makeDelivery(near,5,(a,b)=>makeGuide(router.route(a,b)).total,undefined,{drop:TRIP});let ms=0,p=shop;d.start(p);
-  for(let n=0;n<40&&ms<180000;n++){const leg=makeGuide(router.route(p,d.target)).total;ms+=leg/12*1000;p=d.target;d.update(p,ms,1);}
-  assert(d.orders>=3,`${shop.name} ${d.orders} orders`);
-}
 // Traffic follows the car across town instead of staying behind.
 const life=buildTown(layout,{vehicles:44,people:72,reach:165,stream:true}),t0=performance.now();
 let steps=0;
@@ -90,6 +82,20 @@ for(const at of [[806,356],[640,245],[520,200],[923,431],[812,537]]){
 }
 const each=(performance.now()-t0)/steps;
 assert(life.graph.signals.length>90,'signals '+life.graph.signals.length);
+
+{
+  // Buses keep to the big streets, keep moving and never stand inside a house or another car.
+  const lines=buildTown(layout,{vehicles:44,people:30,buses:4,reach:165,stream:true}),c=router.snap(net.at([850,456])).at,player={...c,vx:0,vz:0,fx:0,fz:-1};lines.restart(player,1);
+  const houses=makeIndex();for(const b of layout.buildings)houses.addRect(solidFootprint(b));let seen=0,main=0,moved=0,wedged=0,touching=0;
+  for(let i=0;i<60*240;i++){
+    lines.step(1/60,player);if(i%30)continue;
+    for(const v of lines.cars){if(v.kind!=='bus'||!v.on)continue;seen++;if(v.lane.look==='main')main++;if(v.v>1)moved++;
+      const box={x:v.x,z:v.z,yaw:Math.atan2(-v.fx,-v.fz),w:v.width,d:v.length};if(houses.near(v.x,v.z,6).some(b=>overlaps(b,box)))wedged++;
+      for(const o of lines.cars)if(o!==v&&o.on&&o.solid&&distance(o,v)<8&&overlaps({x:o.x,z:o.z,yaw:Math.atan2(-o.fx,-o.fz),w:o.width-.2,d:o.length-.3},box))touching++;}
+  }
+  const share=n=>n/seen;console.log(`buses ${seen} looks · ${Math.round(share(main)*100)}% on main streets · ${Math.round(share(moved)*100)}% moving · ${wedged} in a house · ${touching} touching`);
+  assert(seen>1200&&share(main)>.85&&share(moved)>.3);assert.equal(wedged,0);assert(share(touching)<.03);
+}
 
 const stamps=makeStamps(layout.landmarks,['湧蓮寺']);assert.equal(stamps.total,21);assert.equal(stamps.count,1);
 for(const l of layout.landmarks){stamps.update(l.stop);assert(router.snap(l.stop).d<1);}assert.equal(stamps.count,21,'every landmark can be visited from the street');

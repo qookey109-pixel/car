@@ -13,6 +13,11 @@ on:
       - 'tests/sanchong*.mjs'
       - 'tests/luzhou*.mjs'
       - 'src/street/**'
+      - 'src/city/**'
+      - 'sanlu/**'
+      - 'index.html'
+      - 'tests/open-city.mjs'
+      - 'tests/browser-city.mjs'
       - 'tests/street-life.mjs'
       - 'tests/browser-sanchong.mjs'
       - 'vite.sanchong.config.js'
@@ -25,12 +30,12 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        district: [sanchong, luzhou]
+        district: [sanchong, luzhou, sanlu]
     env:
       BROWSER: ${{ matrix.browser }}
       DISTRICT: ${{ matrix.district }}
@@ -47,6 +52,7 @@ jobs:
           node tests/luzhou-district.mjs
           node tests/street-life.mjs
           node tests/street-modes.mjs
+          node tests/open-city.mjs
           node tests/sanchong-lap.mjs
       - name: Production build and budget
         run: |
@@ -57,6 +63,7 @@ jobs:
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/car-preview.log 2>&1 &
           for n in {1..40}; do curl -fsS "$BASE_URL" -o /dev/null && break; sleep 1; done
+          if [ "$DISTRICT" = sanlu ]; then node tests/browser-city.mjs; exit; fi
           node tests/browser-sanchong.mjs
           node tests/browser-street-soak.mjs
       - uses: actions/upload-artifact@v4

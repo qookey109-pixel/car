@@ -1,0 +1,94 @@
+// The open city in a real browser: straight onto the street from the front page,
+// every timed route driven by a simple autopilot, a delivery shift started, the map
+// and navigation used, and the render load kept inside its budget all the way.
+import assert from 'node:assert/strict';
+import {mkdirSync} from 'node:fs';
+import {testBrowser} from './browser-engine.mjs';
+
+const root=process.env.BASE_URL||'http://127.0.0.1:4173/',shots='test-results/city/';mkdirSync(shots,{recursive:true});
+const browser=await testBrowser.launch({headless:true,args:['--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--no-sandbox']});
+const watch=(page,list)=>{page.on('pageerror',e=>list.push(e.message));page.on('console',m=>{if(m.type()==='error')list.push(m.text());});};
+const fits=async(page,ids,w,h)=>{for(const id of ids){const b=await page.locator(id).boundingBox();assert(b&&b.x>=0&&b.y>=0&&b.x+b.width<=w+1&&b.y+b.height<=h+1,`${id} outside ${w}x${h} `+JSON.stringify(b));}};
+// Installed in the page: follow a line at a sensible speed.
+const PILOT=()=>{
+  window.pilot=(guide,{seconds=400,until=()=>false,every=24,top=24}={})=>{
+    const t=__CITY__,out={calls:0,triangles:0,time:0,stuck:0,resets:0,off:0};let still=0;
+    for(let n=0;n<seconds*60&&!until();n++){
+      const g=guide();if(!g)break;const p=t.car.position,off=g.update(p),P=g.path,v=t.car.velocity,speed=Math.hypot(v.x,v.z);
+      let i=P.findIndex(q=>q===g.path[0]);i=0;let best=1e9;const s=g.progress;// nearest index by progress
+      if(!g.at){g.at=[0];for(let k=1;k<P.length;k++)g.at.push(g.at[k-1]+Math.hypot(P[k].x-P[k-1].x,P[k].z-P[k-1].z));}
+      let lo=0;while(lo<P.length-1&&g.at[lo]<s)lo++;
+      const pick=d=>{let k=lo;const end=g.at[P.length-1];let want=s+d;if(want>end){if(g.closed){want-=end;k=0;}else return P[P.length-1];}while(k<P.length-1&&g.at[k]<want)k++;return P[k];};
+      const aim=pick(5+speed*.42),q=t.car.quaternion,fx=-2*(q.x*q.z+q.w*q.y),fz=-(1-2*(q.x*q.x+q.y*q.y));
+      const dx=aim.x-p.x,dz=aim.z-p.z,turn=Math.atan2(fz*dx-fx*dz,fx*dx+fz*dz);
+      // Slow for what the line does over the next stretch.
+      let bend=0;for(const d of [8,16,26,38]){const a=pick(d),b=pick(d+7);bend=Math.max(bend,Math.abs(Math.atan2(Math.sin(Math.atan2(b.x-a.x,b.z-a.z)-Math.atan2(fx,fz)),Math.cos(Math.atan2(b.x-a.x,b.z-a.z)-Math.atan2(fx,fz))))*(1-d/70));}
+      const want=Math.max(6.5,top*(1-Math.min(.72,bend*.75)));
+      t.step({throttle:speed<want?1:speed>want+3?-1:0,steer:Math.max(-1,Math.min(1,turn*2.4)),handbrake:false,nitro:false,brakeOnly:speed>want+3});
+      still=speed<.6?still+1:0;if(still>150){t.recover();still=0;out.resets++;}
+      if(n%every===0){t.render(every/60);const r=t.renderer.info.render;out.calls=Math.max(out.calls,r.calls);out.triangles=Math.max(out.triangles,r.triangles);}
+      out.off=Math.max(out.off,off);out.time=n/60;
+    }
+    return out;
+  };
+};
+try{
+  // Phone in landscape: one tap from the front page and the car is on the street.
+  const phone=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),page=await phone.newPage(),errors=[];watch(page,errors);
+  await page.goto(root,{waitUntil:'networkidle'});await page.evaluate(()=>{localStorage.setItem('neon-racer-records','{"keep":1}');localStorage.setItem('sanlu-district-records-v1','{"big":61000}');});
+  await page.click('a[href="./sanlu/"]');await page.waitForFunction(()=>document.getElementById('loading')?.hidden,null,{timeout:90000});
+  await fits(page,['#info','#dash','#mini','#menu','#controls button[data-control="gas"]','#controls button[data-control="drift"]','#controls button[data-control="left"]'],844,390);
+  assert.equal(await page.locator('#board').isVisible(),false,'no menu before driving');
+  await page.keyboard.down('KeyW');await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>20,null,{timeout:60000});await page.keyboard.up('KeyW');
+  await page.screenshot({path:shots+'phone.png'});
+  await page.tap('#openMap');await fits(page,['#closeMap','#legend'],844,390);await page.screenshot({path:shots+'phone-map.png'});await page.tap('#closeMap');
+
+  await page.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await page.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});await page.evaluate(PILOT);
+  const routes=await page.evaluate(()=>{__CITY__.freeze();return __CITY__.activities.routes.map(r=>r.id);});
+  for(const id of routes){
+    const run=await page.evaluate(id=>{
+      const t=__CITY__,q=t.places.find(p=>p.id===id);t.choice.traffic='off';if(id===t.places[0].id)t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1},0);
+      t.startJob(q);t.guide.closed=true;const r=pilot(()=>t.guide,{seconds:600,every:id==='city-temple'?24:150,until:()=>t.view==='result'});
+      const done=t.view==='result',shown=document.getElementById('resultMain').textContent;document.getElementById('roam').click();
+      return {id,...r,done,shown,view:t.view,job:t.job,memory:t.memory};
+    },id);
+    console.log(`::notice title=City route ${process.env.BROWSER||'chromium'}::${JSON.stringify(run)}`);
+    assert(run.done&&run.resets===0,`${id} not finished cleanly`);assert(run.view===null&&run.job===null);
+    assert(run.calls<=95&&run.triangles<=130000,'touch render load '+JSON.stringify(run));assert(run.memory.cells<45&&run.memory.bodies<260,'streaming '+JSON.stringify(run.memory));
+  }
+  // Standing still in twenty places across town with everything loaded.
+  const load=await page.evaluate(()=>{const t=__CITY__,out={calls:0,triangles:0,at:''},P=t.network.nodes;for(let i=0;i<P.length;i+=20){t.place(P[i],i);const r=t.renderer.info.render;if(r.triangles>out.triangles)out.at=JSON.stringify(P[i]);out.calls=Math.max(out.calls,r.calls);out.triangles=Math.max(out.triangles,r.triangles);}return {...out,...t.memory};});
+  console.log(`::notice title=City touch load::${JSON.stringify(load)}`);assert(load.calls<=95&&load.triangles<=130000,'touch render load');
+  const kept=await page.evaluate(()=>({main:localStorage.getItem('neon-racer-records'),laps:JSON.parse(localStorage.getItem('sanlu-district-records-v1'))}));
+  assert.equal(kept.main,'{"keep":1}');assert.equal(kept.laps.big,61000);assert(kept.laps['city-temple']>10000);
+  assert.deepEqual(errors,[]);await phone.close();
+
+  // Desktop: keys, map, navigation, a delivery, the clock and the weather.
+  const desk=await browser.newContext({viewport:{width:1280,height:720}}),tab=await desk.newPage(),faults=[];watch(tab,faults);
+  await tab.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await tab.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});await tab.evaluate(PILOT);
+  await fits(tab,['#info','#dash','#mini','#menu','#keys'],1280,720);
+  await tab.keyboard.press('KeyM');assert.equal(await tab.evaluate(()=>__CITY__.view),'map');await tab.screenshot({path:shots+'map.png'});
+  // A tap on the map sets a destination and goes back to the car.
+  await tab.mouse.click(900,300);assert.equal(await tab.evaluate(()=>__CITY__.view),null);assert(await tab.evaluate(()=>__CITY__.nav&&__CITY__.guide.total>30));
+  await tab.keyboard.press('KeyM');await tab.getByRole('button',{name:'湧蓮寺'}).click();assert.equal(await tab.evaluate(()=>__CITY__.nav.name),'湧蓮寺');
+  const trip=await tab.evaluate(()=>{const t=__CITY__;t.freeze();t.choice.traffic='off';t.life.restart({x:t.car.position.x,z:t.car.position.z,vx:0,vz:0,fx:0,fz:-1},0);const far=t.guide.total,r=pilot(()=>t.guide,{seconds:400,every:90,until:()=>!t.nav});return {far,...r,arrived:!t.nav,stamps:t.stamps.list};});
+  console.log(`::notice title=City navigation::${JSON.stringify(trip)}`);assert(trip.arrived&&trip.far>1000&&trip.stamps.includes('湧蓮寺')&&trip.resets===0);
+  assert(trip.calls<=190&&trip.triangles<=260000,'desktop render load '+JSON.stringify(trip));
+  await tab.screenshot({path:shots+'temple.png'});
+  const work=await tab.evaluate(()=>{
+    const t=__CITY__,q=t.places.find(p=>p.id==='shop-temple'),idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};
+    t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1},1);t.place(q,0);t.step(idle);t.render(1/60);for(let i=0;i<7;i++)t.render(1/60);const offer=document.getElementById('prompt').textContent;
+    for(let i=0;i<130;i++)t.step(idle);const kind=t.job?.kind,dish=t.job?.game.stage;pilot(()=>t.guide,{seconds:70,every:120,until:()=>t.job?.game.orders>0,top:17});
+    const orders=t.job.game.orders;t.render(1/60);const lively={cars:t.life.cars.filter(v=>v.on).length,people:t.life.walkers.filter(w=>w.on).length};
+    t.endJob();return {offer,kind,dish,orders,lively,digits:t.counts.mesh.count};
+  });
+  console.log(`::notice title=City delivery::${JSON.stringify(work)}`);assert(work.offer.includes('得勝街便當')&&work.kind==='delivery'&&work.lively.cars>30&&work.lively.people>40&&work.digits>0);
+  const sky=await tab.evaluate(()=>{const t=__CITY__,seen=[];t.choice.time='';for(const m of [550,1020,1260,1440+760]){t.minute=m;t.render(1/60);seen.push(t.mode+t.sky);}return seen;});
+  assert.deepEqual(sky.map(s=>s.replace(/晴|多雲|雨/,'')),['morning','evening','night','morning']);
+  await tab.keyboard.press('Escape');assert.equal(await tab.evaluate(()=>__CITY__.view),'pause');await tab.locator('#timeOfDaySelect').selectOption('night');await tab.locator('#weatherSelect').selectOption('雨');await tab.locator('#resume').click();
+  await tab.evaluate(()=>__CITY__.render(1/60));assert.deepEqual(await tab.evaluate(()=>[__CITY__.mode,__CITY__.sky,JSON.parse(localStorage.getItem('neon-racer-settings')).cityTime]),['night','雨','night']);await tab.screenshot({path:shots+'night-rain.png'});
+  // Off the map on purpose: the car is put back on a street.
+  assert(await tab.evaluate(()=>{const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};t.place({x:t.layout.outline[0].x+200,z:t.layout.outline[0].z-60},0);for(let i=0;i<40;i++)t.step(idle);return t.router.snap(t.car.position).d<8;}));
+  assert.deepEqual(faults,[]);await desk.close();
+  console.log('Open city browser PASS');
+}finally{await browser.close();}

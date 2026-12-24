@@ -1,0 +1,47 @@
+kbd{font:700 11px system-ui,sans-serif;border:1px solid rgba(255,255,255,.55);border-radius:4px;padding:1px 5px;margin:0 2px 0 5px;background:rgba(255,255,255,.12)}
+#info{top:10px;left:10px;min-width:150px;display:grid;gap:1px}
+#when{display:flex;align-items:baseline;gap:8px}#clock{font-size:24px;font-variant-numeric:tabular-nums}#weather{font-size:14px;opacity:.9}
+#area{font-size:15px;font-weight:700;color:#a8ead2}#street{opacity:.9}
+#job{top:104px;left:10px;min-width:190px;border-left:4px solid #ffd34d}#jobName{font-size:13px;opacity:.9}#jobMain{display:block;font-size:26px;font-variant-numeric:tabular-nums}#jobMore{font-size:13px;font-variant-numeric:tabular-nums}
+#job.hurry #jobMore{color:#ff8a8f;font-weight:800}
+#arrive{position:fixed;left:0;right:0;top:16%;text-align:center;pointer-events:none;opacity:0;transition:opacity .5s}
+#arrive.on{opacity:1}#arrive b{display:block;font-size:46px;font-weight:900;letter-spacing:.18em;text-indent:.18em;text-shadow:0 2px 14px rgba(0,0,0,.75)}
+#arrive span{display:inline-block;margin-top:4px;padding:2px 14px;background:#a81f1c;color:#fff6e0;font-size:15px;letter-spacing:.3em;text-indent:.3em;border-radius:3px}
+#toast{top:33%;font-size:32px}
+#guide{top:10px}#guideName{font-style:normal;font-size:14px;opacity:.85;font-weight:500}#guideName:empty{display:none}
+#menu{left:auto;right:10px;top:10px;transform:none}#menu button{cursor:pointer}
+#prompt{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);font:700 18px system-ui,"PingFang TC","Noto Sans TC",sans-serif;min-height:52px;padding:8px 20px;border:3px solid #f7e8c4;border-radius:8px;background:#a81f1c;color:#fff6e0;cursor:pointer;white-space:nowrap}
+#prompt kbd{font-size:14px;margin:0 10px 0 0;background:#ffd34d;color:#4a0d0b;border:0;padding:3px 9px}
+#mini{position:fixed;left:14px;bottom:26px;width:200px;height:200px;pointer-events:none}
+#map{position:static;width:100%;height:100%;background:none;border-radius:50%;filter:drop-shadow(0 3px 10px rgba(0,0,0,.45))}
+#signal{position:absolute;right:-22px;top:4px;min-width:46px;padding:3px 0;text-align:center;border-radius:8px;border:2px solid #f3ead2;background:#101418;font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
+#signal[data-light="red"]{color:#ff5a4a}#signal[data-light="yellow"]{color:#ffc12e}#signal[data-light="green"]{color:#45ea86}
+#dash{top:auto;right:14px;bottom:26px;min-width:150px;padding:10px 16px}#speed{font-size:46px;line-height:1}
+#keys{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);display:flex;gap:12px;padding:6px 14px;background:rgba(9,24,36,.6);border-radius:8px;font-size:13px;white-space:nowrap;pointer-events:none}
+#controls{display:none}
+#credit{font-size:10px;opacity:.85}
+.board.small a{color:#fff6e0;padding:10px}.board .options{grid-column:auto;grid-row:auto;text-align:left}
+#atlas{position:fixed;inset:0;background:#1a2a20}
+#big{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#legend{position:absolute;left:0;top:0;bottom:0;width:300px;overflow:auto;padding:16px;background:rgba(9,24,36,.86)}
+#legend h2{margin:0;font-size:24px;letter-spacing:.12em}#legend p{margin:4px 0 8px;font-size:14px;color:#a8ead2}
+#legend h3{margin:12px 0 4px;font-size:14px;color:#ffd34d}
+#legend button{display:flex;align-items:center;gap:9px;width:100%;min-height:36px;padding:3px 6px;border:0;border-radius:5px;background:none;color:#f4fbff;font:inherit;font-size:15px;text-align:left;cursor:pointer}
+#legend button:hover{background:rgba(255,255,255,.12)}#legend i{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-style:normal;font-size:13px;font-weight:700;border:1.5px solid #fff}
+#mapBar{position:absolute;right:14px;top:14px;display:flex;align-items:center;gap:8px;font-size:14px}
+#mapBar button{font:700 15px system-ui,"PingFang TC","Noto Sans TC",sans-serif;min-height:44px;padding:4px 16px;border:0;border-radius:6px;background:#ffd34d;color:#4a0d0b;cursor:pointer}#clearNav{background:#f7e8c4!important}
+#mapHint{background:rgba(9,24,36,.8);padding:6px 12px;border-radius:6px}
+#atlas button:focus-visible,#menu button:focus-visible,#prompt:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
+@media (hover:none),(pointer:coarse){
+  kbd,#keys{display:none}#controls{display:flex}
+  #mini{left:10px;top:10px;bottom:auto;width:128px;height:128px}#info{left:148px;top:10px;min-width:0;padding:6px 10px}#clock{font-size:18px}#job{left:148px;top:92px;min-width:0;padding:6px 10px}#jobMain{font-size:20px}
+  #dash{bottom:auto;top:62px;right:10px;min-width:104px;padding:6px 10px}#speed{font-size:30px}#menu button{padding:4px 10px}
+  #prompt{bottom:104px;font-size:16px}#arrive b{font-size:34px}#toast{font-size:26px;top:38%}#signal{right:-14px;font-size:17px;min-width:36px}
+}
+@media (max-width:760px){
+  #legend{top:auto;right:0;width:auto;height:38%;padding:10px 14px}#places{columns:2}#legend h2{font-size:18px}#mapHint{display:none}
+  #keys{display:none}
+}
+@media (max-width:560px) and (orientation:portrait){#menu{top:auto;bottom:112px;left:10px;right:auto}#guide{top:150px}#prompt{bottom:172px}#dash{top:10px}#arrive{top:26%}#job{top:98px}}
+@media (max-height:430px){#legend{width:250px;height:auto;top:0;right:auto}#places{columns:1}#mini{width:108px;height:108px}#info,#job{left:126px}#job{top:84px}}
+@media (prefers-reduced-motion:reduce){#arrive{transition:none}}

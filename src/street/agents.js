@@ -106,12 +106,20 @@ export function buildAgents(scene,town){
   // Lamps: three per head, lit by colour alone.
   const lamps=[];
   for(const s of town.signals)for(const head of s.heads)head.lamps.forEach((p,i)=>lamps.push({...p,yaw:head.yaw,i,cluster:s.cluster,group:head.group,size:p.size}));
-  const lampMesh=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10),new THREE.MeshBasicMaterial({color:0xffffff}),Math.max(1,lamps.length));
-  lampMesh.frustumCulled=false;lampMesh.count=lamps.length;
-  lamps.forEach((l,i)=>{dummy.position.set(l.x,l.y,l.z);dummy.rotation.set(0,l.yaw,0);dummy.scale.setScalar(l.size);dummy.updateMatrix();lampMesh.setMatrixAt(i,dummy.matrix);lampMesh.setColorAt(i,tint.setHex(0x111111));});
+  // A big city has thousands of lamps; only those near the camera are drawn.
+  const ROOM=Math.min(360,Math.max(1,lamps.length)),near=[],lampAt={x:1e9,z:1e9};
+  const lampMesh=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10),new THREE.MeshBasicMaterial({color:0xffffff}),ROOM);
+  lampMesh.frustumCulled=false;lampMesh.count=0;
+  const ON=[0xff3b30,0xffc02e,0x35e07a],OFF=[0x3a100d,0x3a2c0c,0x0d3319],shown=new Int8Array(ROOM).fill(-1);
+  for(let i=0;i<ROOM;i++)lampMesh.setColorAt(i,tint.setHex(0x111111));
   if(lamps.length)scene.add(lampMesh);
-  dummy.scale.set(1,1,1);
-  const ON=[0xff3b30,0xffc02e,0x35e07a],OFF=[0x3a100d,0x3a2c0c,0x0d3319],shown=new Int8Array(lamps.length).fill(-1);
+  function pickLamps(p){
+    if(near.length&&(lamps.length<=ROOM||Math.hypot(p.x-lampAt.x,p.z-lampAt.z)<14))return;
+    lampAt.x=p.x;lampAt.z=p.z;near.length=0;
+    for(const l of lamps)if(lamps.length<=ROOM||near.length<ROOM&&Math.hypot(l.x-p.x,l.z-p.z)<170)near.push(l);
+    near.forEach((l,i)=>{dummy.position.set(l.x,l.y,l.z);dummy.rotation.set(0,l.yaw,0);dummy.scale.setScalar(l.size);dummy.updateMatrix();lampMesh.setMatrixAt(i,dummy.matrix);});
+    dummy.scale.set(1,1,1);lampMesh.count=near.length;lampMesh.instanceMatrix.needsUpdate=true;shown.fill(-1);
+  }
 
   function put(mesh,x,y,z,yaw,scale,hex,a,b,c,tilt=0){
     const i=mesh.count;if(i>=mesh.instanceMatrix.count)return;
@@ -137,8 +145,8 @@ export function buildAgents(scene,town){
         put(meshes.person,w.x,.02,w.z,w.yaw,w.tall,w.tint,w.phase,moving?(w.run?.95:.55):w.run?.5:0,w.run?1:0);
       }
       for(const m of Object.values(meshes)){m.instanceMatrix.needsUpdate=true;m.geometry.attributes.tint.needsUpdate=true;m.geometry.attributes.act.needsUpdate=true;}
-      let dirty=false;
-      lamps.forEach((l,i)=>{
+      let dirty=false;pickLamps(camera);
+      near.forEach((l,i)=>{
         const {light}=town.life.signal(l.cluster,l.group),on=light===['red','yellow','green'][l.i]?1:0;
         if(on===shown[i])return;
         shown[i]=on;dirty=true;lampMesh.setColorAt(i,tint.setHex(on?ON[l.i]:OFF[l.i]));

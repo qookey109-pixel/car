@@ -1,0 +1,133 @@
+name: Car city-load-20261224 production publication
+on:
+  push:
+    branches: [release/car-city-load-20261224]
+    paths: [.github/workflows/car-city-load-20261224-release.yml]
+concurrency:
+  group: car-fixed-preview-publication
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+  pages: write
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: v080-preview
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact accepted source run and prior deployment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:ds}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of ds){
+                if(d.sha===context.sha)continue;
+                const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                let s=ss.find(s=>s.state==='success');if(!s&&d.sha==='22bb5ccebfee715df786346066be67faffe377a8'){const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id:51592854089}),ok=n=>j.jobs.some(x=>x.steps?.some(t=>t.name===n&&t.conclusion==='success'));if(ok('Run actions/deploy-pages@v4')&&ok('Verify public bytes and root marker'))s=ss[0];}if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='22bb5ccebfee715df786346066be67faffe377a8'))throw Error('Published deployment changed; stop');
+            const {data:r}=await github.rest.actions.getWorkflowRun({...repo,run_id:51593615668});
+            if(r.head_sha!=='89e0b2a53e01980ef7f6253aba79da292aa75608'||r.status!=='completed'||r.conclusion!=='success')throw Error('Main validation gate failed');
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-cross-bridge-tested-build
+          run-id: 51593615668
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-city-round3-20261224-release-rollback
+          run-id: 51592854089
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Preserve prior published files and assemble release
+        run: python3 scripts/publish-city-load-20261224-release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: car-city-load-20261224-release-rollback
+          path: |
+            rollback-site/
+            car-release-receipt.json
+          include-hidden-files: true
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Recheck prior deployment immediately before publish
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:ds}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of ds){
+                if(d.sha===context.sha)continue;
+                const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                let s=ss.find(s=>s.state==='success');if(!s&&d.sha==='22bb5ccebfee715df786346066be67faffe377a8'){const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id:51592854089}),ok=n=>j.jobs.some(x=>x.steps?.some(t=>t.name===n&&t.conclusion==='success'));if(ok('Run actions/deploy-pages@v4')&&ok('Verify public bytes and root marker'))s=ss[0];}if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='22bb5ccebfee715df786346066be67faffe377a8'))throw Error('Published deployment changed; stop');
+            const {data:r}=await github.rest.actions.getWorkflowRun({...repo,run_id:51593615668});
+            if(r.head_sha!=='89e0b2a53e01980ef7f6253aba79da292aa75608'||r.status!=='completed'||r.conclusion!=='success')throw Error('Main validation gate failed');
+      - uses: actions/deploy-pages@v4
+        id: deploy
+      - name: Verify public bytes and root marker
+        run: python3 scripts/publish-city-load-20261224-release.py --verify
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Public normal-entry, records, bridge and district acceptance
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium webkit || (sleep 20; npx playwright install --with-deps chromium webkit)
+          for browser in chromium webkit; do
+            BROWSER="$browser" BASE_URL=https://qookey109-pixel.github.io/car/ node tests/daylight-smoke.mjs
+            mv test-results/daylight "test-results/live-daylight-$browser"
+            BROWSER="$browser" BASE_URL=https://qookey109-pixel.github.io/car/ node tests/browser-bridge-driven-lap.mjs
+          done
+          node --input-type=module <<'JS'
+          import {chromium,webkit} from 'playwright';
+          import assert from 'node:assert/strict';
+          for(const engine of [chromium,webkit]){
+            const browser=await engine.launch(engine===chromium?{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}:{});
+            try{
+              const page=await browser.newPage({viewport:{width:1120,height:700}});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));
+              for(const where of ['sanlu','sanchong','luzhou']){
+              await page.goto('https://qookey109-pixel.github.io/car/',{waitUntil:'networkidle'});
+              await page.click(`a[href="./${where}/"]`);
+              await page.waitForFunction(()=>document.getElementById('loading')?.hidden);
+              if(where!=='sanlu')await page.click('#start');
+              await page.keyboard.down('KeyW');
+              await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>20,null,{timeout:60000,polling:'raf'});
+              await page.keyboard.up('KeyW');
+              await page.keyboard.down('Space');
+              await page.waitForFunction(()=>document.getElementById('dash').classList.contains('braking'),null,{timeout:60000,polling:'raf'});
+              await page.keyboard.up('Space');
+              }
+              assert.deepEqual(errors,[]);
+              console.log('Public district PASS',engine.name());
+            }finally{await browser.close()}
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: car-city-load-20261224-live-acceptance
+          path: |
+            test-results/
+            artifacts/bridge/
+          retention-days: 14

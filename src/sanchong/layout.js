@@ -64,13 +64,12 @@ export function inside(b,p,grow=0){
   const s=Math.sin(b.yaw),c=Math.cos(b.yaw),dx=p.x-b.x,dz=p.z-b.z;
   return Math.abs(dx*c-dz*s)<b.w/2+grow&&Math.abs(dx*s+dz*c)<b.d/2+grow;
 }
+// Two turned rectangles, each a touch smaller than drawn, on the four axes of their
+// sides. Plain numbers only: laying out a city asks this a few hundred thousand times.
 export function overlaps(a,b){
-  const A=corners(a,-.05),B=corners(b,-.05);
-  for(const box of [a,b])for(const angle of [box.yaw,box.yaw+Math.PI/2]){
-    const nx=Math.cos(angle),nz=-Math.sin(angle),pa=A.map(p=>p.x*nx+p.z*nz),pb=B.map(p=>p.x*nx+p.z*nz);
-    if(Math.max(...pa)<Math.min(...pb)||Math.max(...pb)<Math.min(...pa))return false;
-  }
-  return true;
+  const s=Math.sin(b.yaw-a.yaw),c=Math.cos(b.yaw-a.yaw),S=Math.abs(s),C=Math.abs(c),dx=b.x-a.x,dz=b.z-a.z;
+  const aw=a.w/2-.05,ad=a.d/2-.05,bw=b.w/2-.05,bd=b.d/2-.05,ac=Math.cos(a.yaw),as=Math.sin(a.yaw),bc=Math.cos(b.yaw),bs=Math.sin(b.yaw);
+  return Math.abs(dx*ac-dz*as)<=aw+bw*C+bd*S&&Math.abs(dx*as+dz*ac)<=ad+bw*S+bd*C&&Math.abs(dx*bc-dz*bs)<=bw+aw*C+ad*S&&Math.abs(dx*bs+dz*bc)<=bd+aw*S+ad*C;
 }
 // Sample the whole footprint so a narrow lane cannot slip between the corners.
 export function footprintClear(rect,roads,margin){

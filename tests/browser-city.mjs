@@ -11,6 +11,8 @@ const watch=(page,list)=>{page.on('pageerror',e=>list.push(e.message));page.on('
 const fits=async(page,ids,w,h)=>{for(const id of ids){const b=await page.locator(id).boundingBox();assert(b&&b.x>=0&&b.y>=0&&b.x+b.width<=w+1&&b.y+b.height<=h+1,`${id} outside ${w}x${h} `+JSON.stringify(b));}};
 // Installed in the page: follow a line at a sensible speed.
 const PILOT=()=>{
+  // Software drawing falls behind the script; wait for it so later screenshots are not queued behind.
+  const pixel=new Uint8Array(4);window.drained=()=>{const g=__CITY__.renderer.getContext();g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,pixel);};
   window.pilot=(guide,{seconds=400,until=()=>false,every=24,top=24}={})=>{
     const t=__CITY__,out={calls:0,triangles:0,time:0,stuck:0,resets:0,off:0};let still=0;
     for(let n=0;n<seconds*60&&!until();n++){
@@ -26,7 +28,7 @@ const PILOT=()=>{
       const want=Math.max(6.5,top*(1-Math.min(.72,bend*.75)));
       t.step({throttle:speed<want?1:speed>want+3?-1:0,steer:Math.max(-1,Math.min(1,turn*2.4)),handbrake:false,nitro:false,brakeOnly:speed>want+3});
       still=speed<.6?still+1:0;if(still>150){t.recover();still=0;out.resets++;}
-      if(n%every===0){t.render(every/60);const r=t.renderer.info.render;out.calls=Math.max(out.calls,r.calls);out.triangles=Math.max(out.triangles,r.triangles);}
+      if(n%every===0){t.render(every/60);drained();const r=t.renderer.info.render;out.calls=Math.max(out.calls,r.calls);out.triangles=Math.max(out.triangles,r.triangles);}
       out.off=Math.max(out.off,off);out.time=n/60;
     }
     return out;
@@ -57,7 +59,7 @@ try{
     assert(run.calls<=95&&run.triangles<=130000,'touch render load '+JSON.stringify(run));assert(run.memory.cells<45&&run.memory.bodies<260,'streaming '+JSON.stringify(run.memory));
   }
   // Standing still in twenty places across town with everything loaded.
-  const load=await page.evaluate(()=>{const t=__CITY__,out={calls:0,triangles:0,at:''},P=t.network.nodes;for(let i=0;i<P.length;i+=20){t.place(P[i],i);const r=t.renderer.info.render;if(r.triangles>out.triangles)out.at=JSON.stringify(P[i]);out.calls=Math.max(out.calls,r.calls);out.triangles=Math.max(out.triangles,r.triangles);}return {...out,...t.memory};});
+  const load=await page.evaluate(()=>{const t=__CITY__,out={calls:0,triangles:0,at:''},P=t.network.nodes;for(let i=0;i<P.length;i+=20){t.place(P[i],i);drained();const r=t.renderer.info.render;if(r.triangles>out.triangles)out.at=JSON.stringify(P[i]);out.calls=Math.max(out.calls,r.calls);out.triangles=Math.max(out.triangles,r.triangles);}return {...out,...t.memory};});
   console.log(`::notice title=City touch load::${JSON.stringify(load)}`);assert(load.calls<=95&&load.triangles<=130000,'touch render load');
   const kept=await page.evaluate(()=>({main:localStorage.getItem('neon-racer-records'),laps:JSON.parse(localStorage.getItem('sanlu-district-records-v1'))}));
   assert.equal(kept.main,'{"keep":1}');assert.equal(kept.laps.big,61000);assert(kept.laps['city-temple']>10000);

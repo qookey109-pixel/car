@@ -91,6 +91,20 @@ for(const at of [[806,356],[640,245],[520,200],[923,431],[812,537]]){
 const each=(performance.now()-t0)/steps;
 assert(life.graph.signals.length>90,'signals '+life.graph.signals.length);
 
+{
+  // Buses keep to the big streets, keep moving and never stand inside a house or another car.
+  const lines=buildTown(layout,{vehicles:44,people:30,buses:4,reach:165,stream:true}),c=router.snap(net.at([850,456])).at,player={...c,vx:0,vz:0,fx:0,fz:-1};lines.restart(player,1);
+  const houses=makeIndex();for(const b of layout.buildings)houses.addRect(solidFootprint(b));let seen=0,main=0,moved=0,wedged=0,touching=0;
+  for(let i=0;i<60*240;i++){
+    lines.step(1/60,player);if(i%30)continue;
+    for(const v of lines.cars){if(v.kind!=='bus'||!v.on)continue;seen++;if(v.lane.look==='main')main++;if(v.v>1)moved++;
+      const box={x:v.x,z:v.z,yaw:Math.atan2(-v.fx,-v.fz),w:v.width,d:v.length};if(houses.near(v.x,v.z,6).some(b=>overlaps(b,box)))wedged++;
+      for(const o of lines.cars)if(o!==v&&o.on&&o.solid&&distance(o,v)<8&&overlaps({x:o.x,z:o.z,yaw:Math.atan2(-o.fx,-o.fz),w:o.width-.2,d:o.length-.3},box))touching++;}
+  }
+  const share=n=>n/seen;console.log(`buses ${seen} looks · ${Math.round(share(main)*100)}% on main streets · ${Math.round(share(moved)*100)}% moving · ${wedged} in a house · ${touching} touching`);
+  assert(seen>1200&&share(main)>.85&&share(moved)>.3);assert.equal(wedged,0);assert(share(touching)<.03);
+}
+
 const stamps=makeStamps(layout.landmarks,['湧蓮寺']);assert.equal(stamps.total,21);assert.equal(stamps.count,1);
 for(const l of layout.landmarks){stamps.update(l.stop);assert(router.snap(l.stop).d<1);}assert.equal(stamps.count,21,'every landmark can be visited from the street');
 const area=makeAreas(net.areas);assert(area(net.at([640,243])).fresh);assert(!area(net.at([641,243])).fresh);

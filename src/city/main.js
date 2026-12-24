@@ -52,10 +52,10 @@ const choice={time:pick(params.get('time')??saved.cityTime,['morning','evening',
 await breathe();
 const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪三重和蘆洲的街道…');await breathe();
 const layout=buildCityLayout(network),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
-const life=buildTown(layout,{vehicles:touch?24:44,people:touch?32:72,reach:range,stream:true});
+const life=buildTown(layout,{vehicles:touch?24:44,people:touch?32:72,buses:touch?2:4,reach:range,stream:true});
 const lots=makeIndex();for(const b of [...layout.buildings,...layout.landmarks,...layout.corners])lots.addRect(b);
 const signals=placeSignals(life.graph,layout,p=>!layout.roadNear(p,.3)&&!lots.near(p.x,p.z,.3).some(b=>inside(b,p,.2)));
-const city=buildCityScene(scene,network,layout,signals,{touch}),agents=buildAgents(scene,{life,signals}),counts=makeCountdowns(scene,{life,signals}),rain=makeRain(scene);
+const city=buildCityScene(scene,network,layout,signals,{touch}),agents=buildAgents(scene,{life,signals,buses:true}),counts=makeCountdowns(scene,{life,signals}),rain=makeRain(scene);
 street.setPlaces(layout);
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});
 const {ribbon,drawRibbon,marker,line,drawStartLine,charmMesh,drawCharms,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics),traffic=makeTraffic(physics);

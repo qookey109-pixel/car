@@ -66,6 +66,21 @@ function truckGeometry(){
   b.surf=0;wheels(b,.84,[-1.4,1.3],.3);
   return b;
 }
+// City bus: white body with a coloured skirt, wide glass and a lit route board.
+function busGeometry(){
+  const b=new Buffer(),L=4.9,W=1.18;
+  box(b,at,0,1.72,0,W*2,2.3,L*2,0xeceee9);box(b,at,0,2.94,0,W*2-.2,.18,L*2-.5,0xd5d9d6);box(b,at,0,3.1,1.2,1.5,.2,2.2,0xc3c8c6);
+  b.surf=PAINT;box(b,at,0,.74,0,W*2+.03,.62,L*2+.03,0xffffff);for(const s of [-1,1])box(b,at,s*(W+.005),2.72,0,.03,.24,L*2,0xffffff);
+  b.surf=0;for(const s of [-1,1]){box(b,at,s*(W+.005),1.92,.1,.03,.98,L*2-1.5,0x26333d);for(let z=-3;z<4.2;z+=1.45)box(b,at,s*(W+.02),1.92,z,.03,.98,.1,0xdfe2dd);}
+  // Doors are on the kerb side, which is the right.
+  for(const z of [-3.9,.4])box(b,at,W+.03,1.5,z,.03,2,1.05,0x33434d);
+  box(b,at,0,1.75,-L-.01,W*2-.24,1.25,.05,0x26333d);box(b,at,0,2,L+.01,W*2-.6,.7,.05,0x26333d);box(b,at,0,.36,0,W*2-.2,.2,L*2-.5,0x22262a);
+  for(const s of [-1,1])box(b,at,s*(W+.16),2.1,-L-.12,.1,.5,.2,0x22262a);
+  b.surf=HEAD;box(b,at,0,2.62,-L-.03,1.5,.26,.05,0xffb347);for(const x of [-.86,.86])box(b,at,x,.72,-L-.04,.34,.2,.06,0xfff3cf);
+  b.surf=TAIL;for(const x of [-.95,.95])box(b,at,x,.95,L+.03,.18,.42,.06,0xe0261c);
+  b.surf=0;box(b,at,0,.62,L+.04,.6,.16,.04,0xf2f2ee);wheels(b,W+.02,[-3.05,2.6],.48);
+  return b;
+}
 function scooterGeometry(){
   const b=new Buffer();
   b.surf=PAINT;
@@ -101,7 +116,7 @@ export function buildAgents(scene,town){
     return mesh;
   };
   const LIMIT=64;
-  const meshes={car:make(carGeometry(),LIMIT),truck:make(truckGeometry(),24),scooter:make(scooterGeometry(),LIMIT),person:make(personGeometry(),96)};
+  const meshes={car:make(carGeometry(),LIMIT),truck:make(truckGeometry(),24),scooter:make(scooterGeometry(),LIMIT),...(town.buses?{bus:make(busGeometry(),6)}:{}),person:make(personGeometry(),96)};
 
   // Lamps: three per head, lit by colour alone.
   const lamps=[];

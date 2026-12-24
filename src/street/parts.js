@@ -57,7 +57,8 @@ export function makeRouteMarks(scene){
 
 // Traffic the car can hit. Scooters and people swerve away instead.
 export function makeTraffic(physics){
-  const slots=Array.from({length:8},()=>({body:new CANNON.Body({type:CANNON.Body.KINEMATIC,mass:0,collisionFilterGroup:2,shape:new CANNON.Box(new CANNON.Vec3(.87,.7,2.1))}),vehicle:null}));
+  const slot=(kind,w,h,l)=>({kind,body:new CANNON.Body({type:CANNON.Body.KINEMATIC,mass:0,collisionFilterGroup:2,shape:new CANNON.Box(new CANNON.Vec3(w,h,l))}),vehicle:null});
+  const slots=[...Array.from({length:8},()=>slot('car',.87,.7,2.1)),slot('bus',1.18,1.4,4.9),slot('bus',1.18,1.4,4.9)];
   return {
     slots,
     clear(){for(const t of slots)if(t.vehicle){physics.removeBody(t.body);t.vehicle=null;}},
@@ -66,9 +67,9 @@ export function makeTraffic(physics){
       for(const t of slots)if(t.vehicle&&!near(t.vehicle)){physics.removeBody(t.body);t.vehicle=null;}
       for(const v of cars){
         if(!near(v))continue;
-        let slot=slots.find(t=>t.vehicle===v);
-        if(!slot){slot=slots.find(t=>!t.vehicle);if(!slot)break;slot.vehicle=v;physics.addBody(slot.body);}
-        slot.body.position.set(v.x,.72,v.z);slot.body.velocity.set(v.fx*v.v,0,v.fz*v.v);slot.body.quaternion.setFromEuler(0,Math.atan2(-v.fx,-v.fz),0);
+        const big=v.kind==='bus';let slot=slots.find(t=>t.vehicle===v);
+        if(!slot){slot=slots.find(t=>!t.vehicle&&(t.kind==='bus')===big);if(!slot)continue;slot.vehicle=v;physics.addBody(slot.body);}
+        slot.body.position.set(v.x,big?1.45:.72,v.z);slot.body.velocity.set(v.fx*v.v,0,v.fz*v.v);slot.body.quaternion.setFromEuler(0,Math.atan2(-v.fx,-v.fz),0);
       }
     }
   };

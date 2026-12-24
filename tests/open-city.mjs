@@ -14,16 +14,30 @@ const map=JSON.parse(fs.readFileSync(new URL('../data/sanlu/open-map.json',impor
 const net=buildNetwork(map),{roads}=net,degree=new Map();
 assert.equal(pieces(roads),1,'the city must be one connected network');
 for(const r of roads)for(const n of [r.a,r.b])degree.set(n,(degree.get(n)??0)+1);
-assert([...degree.values()].every(d=>d>1),'no street may end in nothing');
-assert(roads.every(r=>distance(r.a,r.b)>8),'no sliver streets');
-const metres=roads.reduce((s,r)=>s+distance(r.a,r.b),0);assert(metres>65000,'street length '+metres);
-const names=new Set(roads.map(r=>r.name).filter(Boolean));for(const n of ['三民路','三和路','重新路','重陽路','集賢路','中正北路','中正路','長榮路','得勝街','環河北路','新北大道','自強路','正義南路','龍門路'])assert(names.has(n),n);
+const metres=roads.reduce((s,r)=>s+distance(r.a,r.b),0);assert(metres>220000&&metres<250000,'street length '+metres);
+assert(roads.every(r=>distance(r.a,r.b)>4),'no sliver streets');
+const lanes=roads.filter(r=>r.look==='lane').reduce((s,r)=>s+distance(r.a,r.b),0),deadEnds=[...degree].filter(([,d])=>d===1).map(([n])=>n);assert(lanes>110000&&deadEnds.length>70,`back lanes ${lanes} dead ends ${deadEnds.length}`);
+// The two stations stand as far apart as they really do, about 4 km.
+{const at=n=>net.marks.find(m=>m.name===n),d=distance(at('蘆洲站'),at('三重站'));assert(d>4000&&d<4700,'scale '+d);}
+const names=new Set(roads.map(r=>r.name).filter(Boolean));for(const n of ['三民路','三和路','重新路','重陽路','集賢路','中正北路','中正路','長榮路','得勝街','環河北路','環堤大道','新北大道','自強路','正義南路','龍門路'])assert(names.has(n),n);
 // Q's circled block (先嗇宮) lies west of the flood channel: x<718, y>425 on the picture.
 const gone=p=>{const x=p.x/map.metresPerPixel+map.origin[0],y=p.z/map.metresPerPixel+map.origin[1];return ((x-637)/84)**2+((y-535)/112)**2<1;};
 
 const layout=buildCityLayout(net),again=buildCityLayout(buildNetwork(map));
-assert.deepEqual(layout.lost,[]);assert.equal(layout.buildings.length,again.buildings.length);assert.deepEqual(layout.buildings[5000],again.buildings[5000],'same town every time');
-assert(layout.buildings.length>9000);assert(layout.poles.length>1900,'street lamps '+layout.poles.length);
+{
+  // The town is filled in block by block; arriving from two different sides gives the
+  // very same houses, and only what is near is worked out.
+  let blocks=0;layout.onBlock(()=>blocks++);const first=performance.now();layout.work(net.at([806,356]),500);const near=layout.buildings.length;assert(near>3000&&near<20000&&blocks<45,`${near} houses in ${blocks} blocks`);
+  const slice=[];again.work(net.at([600,200]),500);for(let n=0;n<4000;n++){const t=performance.now(),done=again.work(net.at([700,300]),2000,2);slice.push(performance.now()-t);if(done)break;}
+  slice.sort((a,b)=>a-b);assert(slice[Math.floor(slice.length*.95)]<12,'filling stutters '+slice.at(-1));
+  layout.all();again.all();const flat=l=>l.buildings.map(b=>[b.id,b.x,b.z,b.w,b.d,b.floors,b.sign,b.wall].join()).sort();assert.deepEqual(flat(layout),flat(again),'same town every time');
+}
+assert.deepEqual(layout.lost,[]);assert(layout.buildings.length>40000);assert(layout.poles.length>6000,'street lamps '+layout.poles.length);
+// Most dead-end lanes stop at a house; none is a way out of the street plan.
+{const index=makeIndex();for(const b of layout.buildings)index.addRect(b);const shut=deadEnds.filter(n=>index.near(n.x,n.z,14).some(b=>distance(b,n)<14)).length;assert(shut>deadEnds.length*.8,`${shut} of ${deadEnds.length} dead ends closed`);}
+// Nothing but trees and streets on the flood channel.
+for(const b of [...layout.buildings,...layout.props])assert(!net.greens.some(g=>insideOutline(b,g)),'house on the flood channel');
+assert(layout.trees.length>150&&layout.trees.every(t=>!layout.inPool(t)&&!layout.roadNear(t,2)));
 const solids=[...layout.buildings.map(solidFootprint),...layout.landmarks,...layout.props,...layout.corners,...layout.freeway.columns];
 for(const b of solids)for(const p of [...corners(b,-.03),b])assert(!layout.streets.near(p.x,p.z,1).some(r=>distanceToSegment(p,r.a,r.b)<r.half),'something stands in '+JSON.stringify(b).slice(0,120));
 for(const w of layout.walls)for(const p of corners(w,-.03))assert(!layout.roadNear(p,-.1),'flood wall on a street');
@@ -31,7 +45,7 @@ const index=makeIndex();let clash=0;for(const b of solids){if(index.near(b.x,b.z
 assert.equal(clash,0,'overlapping buildings');
 for(const [what,list] of [['street',net.nodes],['house',solids],['mark',net.marks],['area',net.areas]])assert(!list.some(gone),what+' left in the removed block');
 // The airport line keeps to the river side, clear of the wall and of the removed block.
-const rail=layout.rail;assert(rail.columns.length>50&&rail.station&&rail.stop>200);
+const rail=layout.rail;assert(rail.columns.length>90&&rail.station&&rail.stop>200);
 for(const c of rail.columns)assert(!insideOutline(c,layout.outline)&&!gone(c)&&!layout.roadNear(c,2)&&!layout.walls.some(w=>distance(w,c)<w.w/2+4&&overlaps(w,c)),'viaduct column misplaced '+JSON.stringify(c));
 {
   // The train stops once at the platform, then leaves; hills stay low over the roofs.
@@ -57,11 +71,11 @@ for(const n of new Set([...layout.rim.keys()].flatMap(r=>[r.a,r.b]))){
 assert.equal(open,0,`${open} of ${checked} gaps in the flood wall`);
 
 const shoelace=l=>Math.abs(l.reduce((s,p,i)=>{const q=l[(i+1)%l.length];return s+p.x*q.z-q.x*p.z;},0))/2;
-for(const l of [net.outline,net.river])assert(Math.abs(fillPolygon(l).reduce((s,t)=>s+shoelace(t),0)-shoelace(l))<1,'ground does not fill its outline');
+for(const l of [net.outline,net.river,...net.greens,...net.pools])assert(Math.abs(fillPolygon(l).reduce((s,t)=>s+shoelace(t),0)-shoelace(l))<1,'ground does not fill its outline');
 
 const router=makeRouter(roads),act=buildActivities(net,router);
 for(const r of act.routes){
-  const {path,length,gates}=r.circuit;assert(length>700,r.name+' '+length);
+  const {path,length,gates}=r.circuit;assert(gates.every(g=>Number.isFinite(g.yaw)));assert(length>700,r.name+' '+length);
   for(let i=0;i<path.length;i+=2)assert(roads.some(o=>distanceToSegment(path[i],o.a,o.b)<o.half-1),r.name+' leaves the street');
   // No doubling back along a street: headings a few metres apart never reverse.
   for(let i=8;i<path.length-8;i++){const a=path[i-8],b=path[i],c=path[i+8],k=((b.x-a.x)*(c.x-b.x)+(b.z-a.z)*(c.z-b.z))/((distance(a,b)*distance(b,c))||1);assert(k>-.9,r.name+' turns straight back at '+JSON.stringify(b));}
@@ -100,5 +114,6 @@ assert(life.graph.signals.length>90,'signals '+life.graph.signals.length);
 const stamps=makeStamps(layout.landmarks,['湧蓮寺']);assert.equal(stamps.total,21);assert.equal(stamps.count,1);
 for(const l of layout.landmarks){stamps.update(l.stop);assert(router.snap(l.stop).d<1);}assert.equal(stamps.count,21,'every landmark can be visited from the street');
 const area=makeAreas(net.areas);assert(area(net.at([640,243])).fresh);assert(!area(net.at([641,243])).fresh);
+assert.equal(new Set(act.routes.map(r=>r.id)).size,7);assert(act.routes.every(r=>r.id.startsWith('real-')),'records of the smaller map are never compared');
 assert.deepEqual([partOfDay(550),partOfDay(1020),partOfDay(1300),partOfDay(60)],['morning','evening','night','night']);assert.equal(clockText(1445),'00:05');assert.equal(weatherAt(550),'晴');
 console.log(`Open city PASS · ${(metres/1000).toFixed(1)} km · ${names.size} street names · ${layout.buildings.length} houses · ${life.graph.signals.length} signals · town step ${each.toFixed(2)} ms · routes ${act.routes.map(r=>r.name+' '+Math.round(r.circuit.length)).join(', ')}`);

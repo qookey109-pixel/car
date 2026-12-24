@@ -32,3 +32,5 @@ Examples currently treated as references rather than copied assets:
 ## Street district map data (三重, 蘆洲)
 
 `data/sanlu/` holds road centrelines © OpenStreetMap contributors, available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) (https://www.openstreetmap.org/copyright). The attribution is shown on each district page. Rows marked `est-` in `luzhou-osm.json` are our own estimates, not OSM data. Road widths are estimates; buildings, shop names and signs are generated in code and do not depict real businesses.
+
+`data/sanlu/open-map.json` was traced on 2026-12-24 from the road overview picture of 三重 and 蘆洲 supplied by the project owner; its look and content derive from OpenStreetMap, so the ODbL credit above applies to it as well. The boundary follows a red line the owner drew on a map screenshot; that screenshot was only looked at, and nothing from it is in the game. Street names were read off public maps by eye.

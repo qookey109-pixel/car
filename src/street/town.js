@@ -47,7 +47,8 @@ function trimLine(points,s,e){
   return [{x:first.x,z:first.z},...points.filter((p,i)=>line.at[i]>from+.05&&line.at[i]<to-.05),{x:last.x,z:last.z}];
 }
 
-export function buildGraph(roads){
+// quiet: corners where only back lanes meet get no signal.
+export function buildGraph(roads,{quiet=false}={}){
   const nodes=new Map();
   for(const road of roads)for(const [p,q] of [[road.a,road.b],[road.b,road.a]]){
     const k=key(p),n=nodes.get(k)??{p,links:[],arms:[]};
@@ -92,7 +93,7 @@ export function buildGraph(roads){
     c.junction=c.arms.length>=3;c.half=Math.max(...c.arms.map(a=>a.run.half),3.5);
   }
   // Signals: every junction on a wide road first, then the busiest corners, kept apart.
-  const wanted=clusters.filter(c=>c.junction).map(c=>({c,score:Math.max(...c.arms.map(a=>a.run.half))*2+c.arms.length+(new Set(c.arms.map(a=>a.run.name).filter(Boolean)).size>1?4:0)})).sort((p,q)=>q.score-p.score||p.c.id-q.c.id);
+  const wanted=clusters.filter(c=>c.junction&&(!quiet||c.arms.some(a=>a.run.look!=='lane'))).map(c=>({c,score:Math.max(...c.arms.map(a=>a.run.half))*2+c.arms.length+(new Set(c.arms.map(a=>a.run.name).filter(Boolean)).size>1?4:0)})).sort((p,q)=>q.score-p.score||p.c.id-q.c.id);
   const signals=[];
   for(const {c} of wanted){
     if(signals.some(s=>distance(s.p,c.p)<66))continue;
@@ -138,8 +139,10 @@ export function buildGraph(roads){
     for(let k=0;k<=8;k++){const t=k/8;pts.push(lerp(lerp(p,c,t),lerp(c,q,t),t));}
     return polyline(pts);
   };
+  const arriving=new Map(clusters.map(c=>[c,[]])),leaving=new Map(clusters.map(c=>[c,[]]));
+  for(const l of lanes){arriving.get(l.to).push(l);leaving.get(l.from).push(l);}
   for(const c of clusters){
-    const into=lanes.filter(l=>l.to===c),out=lanes.filter(l=>l.from===c);
+    const into=arriving.get(c),out=leaving.get(c);
     c.links=[];
     for(const a of into){
       const choices=out.filter(b=>b!==a.reverse);
@@ -167,7 +170,7 @@ export function signalState(cluster,group,time){
 }
 
 export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false}={}){
-  const graph=buildGraph(layout.roads),{lanes,clusters}=graph;
+  const graph=buildGraph(layout.roads,{quiet:stream}),{lanes,clusters}=graph;
   let rand=random(seed),time=0;
   const gapOf=layout.walkOffset??(()=>-.45);
   // Footpaths on both sides of every street, with a crossing at each signal.

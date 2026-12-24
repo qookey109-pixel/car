@@ -403,6 +403,10 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,reach=120,stream
       }
       return events;
     },
+    // The player's horn: people crossing nearby hurry on.
+    hoot(player){
+      for(const w of walkers)if(w.on&&w.mode==='cross'&&distance(w,player)<22)w.cross+=.6;
+    },
     hit(v){if(v.stun<=0){v.stun=1.4;v.v=0;}},
     signal:(c,group)=>signalState(c,group,time)
   };

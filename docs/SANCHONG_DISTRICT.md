@@ -1,6 +1,6 @@
 # 三重街區（`/sanchong/`）
 
-Separate page built by `vite.sanchong.config.js` into `dist/sanchong/`, linked from the main menu. It shares its script (`dist/district/`) with [蘆洲](LUZHOU_DISTRICT.md). It does not add to the main game's first load.
+Separate page at `dist/sanchong/`, linked from the main menu and built together with the other pages. It shares its script with [蘆洲](LUZHOU_DISTRICT.md). It does not add to the main game's first load.
 
 | Route | Length | Source |
 | --- | --- | --- |

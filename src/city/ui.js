@@ -11,7 +11,7 @@ const HTML=`
   <div id="menu"><button id="openMap" type="button">地圖<kbd>M</kbd></button><button id="recover" type="button">回到路上<kbd>R</kbd></button><button id="pause" type="button">暫停<kbd>Esc</kbd></button></div>
   <div id="mini"><canvas id="map" width="400" height="400" aria-label="小地圖"></canvas><span id="signal" hidden></span></div>
   <div id="dash" class="panel"><span id="speed">0</span> <small>km/h</small><div id="nitroTrack"><i id="nitroBar"></i></div><span id="charges">○○</span></div>
-  <div id="keys"><span><kbd>W</kbd> 油門</span><span><kbd>S</kbd> 煞車倒車</span><span><kbd>A</kbd><kbd>D</kbd> 轉向</span><span><kbd>空白鍵</kbd> 煞車／甩尾</span><span><kbd>Shift</kbd> 氮氣</span></div>
+  <div id="keys"><span><kbd>W</kbd> 油門</span><span><kbd>S</kbd> 煞車倒車</span><span><kbd>A</kbd><kbd>D</kbd> 轉向</span><span><kbd>空白鍵</kbd> 煞車／甩尾</span><span><kbd>Shift</kbd> 氮氣</span><span><kbd>H</kbd> 喇叭</span></div>
   <div id="controls">
     <div><button type="button" data-control="left" aria-label="左轉">◀</button><button type="button" data-control="right" aria-label="右轉">▶</button></div>
     <div><button type="button" data-control="nitro">N₂O</button><button type="button" data-control="drift">煞車／甩尾<em>直行煞車 · 轉彎甩尾</em></button><button type="button" data-control="gas">油門</button></div>

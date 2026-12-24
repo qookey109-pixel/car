@@ -31,6 +31,11 @@ function nameAtlas(names){
 const nameUV=i=>{const x=(i%NAME_COLS)*256+2,y=Math.floor(i/NAME_COLS)*64+2,w=252,h=60,H=NAME_ROWS*64;return [[x/2048,1-(y+h)/H],[(x+w)/2048,1-(y+h)/H],[(x+w)/2048,1-y/H],[x/2048,1-y/H]];};
 
 const tree=(solid,at,x,z,k=1)=>{box(solid,at,x,1.4*k,z,.24,2.8*k,.24,0x6b5540);blob(solid,at,x,3.7*k,z,1.8*k,2.6*k,0x3f7f43,7);blob(solid,at,x+.6*k,4.8*k,z-.3,1.2*k,1.8*k,0x57994f,6);};
+// A raised bed on a corner too tight for a house: hedge, one tree, now and then a bench.
+function corner({solid},c){
+  const at=frame(c),w=c.w,d=c.d;box(solid,at,0,.24,0,w,.48,d,0xa9a297);box(solid,at,0,.62,0,w-.3,.4,d-.3,0x5b8a49);
+  if(w>2.6)tree(solid,at,0,0,Math.min(1,.55+w*.09));else blob(solid,at,0,1.1,0,.7,.8,0x4c8a4a,6);
+}
 const board=(names,at,id,x0,x1,y0,y1,z)=>{
   front(names,at,x0,x1,y0,y1,z,0xffffff,nameUV(id));
   names.quad([at(x1,y0,z-.06),at(x0,y0,z-.06),at(x0,y1,z-.06),at(x1,y1,z-.06)],0xffffff,nameUV(id));
@@ -109,9 +114,9 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
   };
 
   // What stands in each cell, sorted once; nothing is drawn yet.
-  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],landmarks:[],poles:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
+  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],poles:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
   layout.buildings.forEach((b,i)=>take(b,'buildings',i));
-  for(const kind of ['props','landmarks','poles','barriers'])for(const x of layout[kind])take(x,kind,x);
+  for(const kind of ['props','corners','landmarks','poles','barriers'])for(const x of layout[kind])take(x,kind,x);
   for(const s of signals)take(s.p,'signals',s);
   const along=(r,set)=>{const n=Math.ceil(distance(r.a,r.b)/20);for(let i=0;i<=n;i++){const p=lerp(r.a,r.b,i/n);for(const dx of [-9,9])for(const dz of [-9,9])stock.get(cellOf({x:p.x+dx,z:p.z+dz},CELL))?.[set].add(r);}};
   // Every cell a street touches needs an entry, houses or not.
@@ -149,6 +154,7 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
     let n=0;
     for(const i of s.buildings){const b=layout.buildings[i];(THEME.houses[b.look]??shopHouse)(main,detail,b,i);if(++n%5===0)yield;}
     for(const p of s.props)THEME.props.flats(main,p,detail);
+    for(const c of s.corners)corner(main,c);
     for(const l of s.landmarks){LOTS[l.kind](main,l,l.nameId);yield;}
     for(const b of s.barriers){
       // A gantry over the closed bridge names it.
@@ -264,7 +270,9 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
   };
   const line=layout.outline,cx=line.reduce((s,p)=>s+p.x,0)/line.length,cz=line.reduce((s,p)=>s+p.z,0)/line.length;
   const grass=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.MeshLambertMaterial({color:0x6d8f57}));grass.rotation.x=-Math.PI/2;grass.position.set(cx,-.2,cz);scene.add(grass);
-  const town=shape(line,0x9c9d95,-.06);
+  // Paved ground between the houses, lit and shaded like the streets.
+  const floor=new Buffer();floor.surf=SURF.pave;for(const [a,b,c] of fillPolygon(line)){const p=[c,b,a].map(q=>[q.x,-.06,q.z]);floor.quad([...p,p[2]],0xa39f94);}
+  const town=floor.mesh(materials.far);town.matrixAutoUpdate=false;scene.add(town);
   const wet=network.river,water=shape(wet,0x5f8ea3,-.13);
 
   scene.background=new THREE.Color();scene.fog=new THREE.Fog(0xffffff,farRange*.3,farRange);

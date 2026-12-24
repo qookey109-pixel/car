@@ -25,7 +25,7 @@ const gone=p=>{const x=p.x/map.metresPerPixel+map.origin[0],y=p.z/map.metresPerP
 const layout=buildCityLayout(net),again=buildCityLayout(buildNetwork(map));
 assert.deepEqual(layout.lost,[]);assert.equal(layout.buildings.length,again.buildings.length);assert.deepEqual(layout.buildings[5000],again.buildings[5000],'same town every time');
 assert(layout.buildings.length>9000);
-const solids=[...layout.buildings.map(solidFootprint),...layout.landmarks,...layout.props,...layout.freeway.columns];
+const solids=[...layout.buildings.map(solidFootprint),...layout.landmarks,...layout.props,...layout.corners,...layout.freeway.columns];
 for(const b of solids)for(const p of [...corners(b,-.03),b])assert(!layout.streets.near(p.x,p.z,1).some(r=>distanceToSegment(p,r.a,r.b)<r.half),'something stands in '+JSON.stringify(b).slice(0,120));
 for(const w of layout.walls)for(const p of corners(w,-.03))assert(!layout.roadNear(p,-.1),'flood wall on a street');
 const index=makeIndex();let clash=0;for(const b of solids){if(index.near(b.x,b.z,(b.w+b.d)/2).some(o=>overlaps(o,b)))clash++;index.addRect(b);}

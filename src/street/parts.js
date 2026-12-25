@@ -87,14 +87,14 @@ export function makeChaseCamera(camera,car,physics){
     }
     const turn=Math.atan2(Math.sin(yaw-cameraYaw),Math.cos(yaw-cameraYaw));
     cameraYaw+=turn*(snap?1:1-Math.exp(-6*dt));snap=false;
-    const back=8,fx=-Math.sin(cameraYaw),fz=-Math.cos(cameraYaw);
-    from.set(p.x,p.y+1.6,p.z);to.set(p.x-fx*back,p.y+4,p.z-fz*back);
+    const {back,up}=car.chase??{back:8,up:4},fx=-Math.sin(cameraYaw),fz=-Math.cos(cameraYaw);
+    from.set(p.x,p.y+1.6,p.z);to.set(p.x-fx*back,p.y+up,p.z-fz*back);
     ray.reset();
     let fraction=1;
     if(physics.raycastClosest(from,to,{skipBackfaces:true,collisionFilterMask:1},ray)&&ray.body!==car.chassisBody){
       const full=from.distanceTo(to);fraction=Math.max(.3,(ray.distance-.3)/full);
     }
-    camera.position.set(from.x+(to.x-from.x)*fraction,p.y+4+(1-fraction)*2,from.z+(to.z-from.z)*fraction);
+    camera.position.set(from.x+(to.x-from.x)*fraction,p.y+up+(1-fraction)*2,from.z+(to.z-from.z)*fraction);
     camera.lookAt(p.x+fx*6,p.y+.6,p.z+fz*6);
     const fov=62+10*Math.min(1,speed/60)+(car.nitroActive?7:0);
     camera.fov+=(fov-camera.fov)*(1-Math.exp(-5*dt));camera.updateProjectionMatrix();

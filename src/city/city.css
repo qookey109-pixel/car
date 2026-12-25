@@ -44,3 +44,13 @@ kbd{font:700 11px system-ui,sans-serif;border:1px solid rgba(255,255,255,.55);bo
 @media (max-width:560px) and (orientation:portrait){#menu{top:auto;bottom:112px;left:10px;right:auto}#guide{top:150px}#prompt{bottom:172px}#dash{top:10px}#arrive{top:26%}#job{top:98px}}
 @media (max-height:430px){#legend{width:250px;height:auto;top:0;right:auto}#places{columns:1}#mini{width:108px;height:108px}#info,#job{left:126px}#job{top:84px}}
 @media (prefers-reduced-motion:reduce){#arrive{transition:none}}
+#rideView{width:min(860px,94vw)}
+#rideList{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%}
+#rideList button{display:grid;gap:2px;justify-items:center;padding:8px 8px 12px;border:3px solid transparent;border-radius:10px;background:rgba(255,246,224,.12);color:#fff6e0;font:inherit;cursor:pointer;min-width:0}
+#rideList button[aria-pressed="true"]{border-color:#ffd34d}#rideList button:hover,#rideList button:focus-visible{background:rgba(255,246,224,.24);outline:none;border-color:#fff6e0}
+#rideList canvas{width:100%;height:auto;border-radius:6px}#rideList b{font-size:18px}#rideList small{font-size:13px;line-height:1.35;opacity:.92}
+#gearChoice{display:flex;align-items:center;gap:10px;justify-content:center;font-size:15px}
+#gearBox{display:flex;align-items:center;gap:5px;margin-top:2px}#gearBox[hidden]{display:none}#gearNow{font-size:24px;font-variant-numeric:tabular-nums}
+#gearBox button{display:none;min-width:44px;min-height:44px;border:0;border-radius:8px;background:#ffd34d;color:#4a0d0b;font:900 22px system-ui;pointer-events:auto}
+@media (hover:none),(pointer:coarse){#gearBox[data-mode="manual"] button{display:block}}
+@media (max-width:760px),(max-height:430px){#rideList{grid-template-columns:repeat(2,1fr);gap:6px}#rideList canvas{max-height:16vh;width:auto;max-width:100%}#rideList b{font-size:15px}#rideList small{font-size:12px}}

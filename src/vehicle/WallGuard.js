@@ -16,7 +16,7 @@ export function predict(car,dt){
   const body=car.chassisBody,v=body.velocity,sp=Math.hypot(v.x,v.z);
   if(sp<2)return;
   const dx=v.x/sp,dz=v.z/sp,len=sp*dt+.08;let best=null;
-  for(const [lx,lz] of PROBES){
+  for(const [lx,lz] of car.probes??PROBES){
     from.set(lx,.12,lz);body.quaternion.vmult(from,from);
     if(from.x*dx+from.z*dz<-.2)continue; // trailing side cannot hit this step
     from.vadd(body.position,from);to.set(from.x+dx*len,from.y,from.z+dz*len);

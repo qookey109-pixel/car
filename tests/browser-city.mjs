@@ -81,6 +81,8 @@ try{
   const trip=await tab.evaluate(()=>{const t=__CITY__;t.freeze();t.choice.traffic='off';t.life.restart({x:t.car.position.x,z:t.car.position.z,vx:0,vz:0,fx:0,fz:-1},0);const far=t.guide.total,r=pilot(()=>t.guide,{seconds:400,every:90,until:()=>!t.nav});return {far,...r,arrived:!t.nav,stamps:t.stamps.list};});
   console.log(`::notice title=City navigation::${JSON.stringify(trip)}`);assert(trip.arrived&&trip.far>1000&&trip.stamps.includes('湧蓮寺')&&trip.resets===0);
   assert(trip.calls<=190&&trip.triangles<=260000,'desktop render load '+JSON.stringify(trip));
+  await tab.evaluate(()=>{for(let i=0;i<40&&!__CITY__.city.ready(__CITY__.car.position);i++)__CITY__.render(1/60);});
+  assert(await tab.evaluate(()=>__CITY__.city.ready(__CITY__.car.position)&&__CITY__.memory.cells>3),'the streets around the temple are there');
   await shot({path:shots+'temple.png'});
   const work=await tab.evaluate(()=>{
     const t=__CITY__,q=t.places.find(p=>p.id==='real-temple'),idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};

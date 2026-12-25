@@ -343,8 +343,14 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
     }while(performance.now()<until);
     return false;
   }
+  // Whether the streets around p are filled in and the cell under it is dressed; if not,
+  // the picture may wait a little longer rather than show bare ground.
+  const ready=p=>{
+    const i=Math.floor(p.x/BLOCK),j=Math.floor(p.z/BLOCK);for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)if(!layout.filled(a,b))return false;
+    let done=true;seenCell(p,CELL*.75,k=>{if(stock.has(k)&&!cells.has(k))done=false;});return done;
+  };
   return {
-    group:scene,materials,light,train,horizon,addBlock,reach:farRange+TILE*.75,
+    ready,group:scene,materials,light,train,horizon,addBlock,reach:farRange+TILE*.75,
     stats:()=>({cells:cells.size,tiles:tiles.size,buildings:layout.buildings.length,stock:stock.size}),
     // Finish everything around a point, for arrivals behind a loading screen.
     settle(p){for(let n=0;n<4000&&!work(p,50);n++);this.update(p,null,0);},

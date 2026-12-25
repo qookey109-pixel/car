@@ -3,7 +3,7 @@
 // forecourt, halls on one axis, drum and bell towers, several storeys under
 // double-eaved roofs); proportions, heights and ornament are our own estimate.
 import {SURF,blob,box,flat,frame,front} from '../sanchong/meshKit.js';
-import {boardUV} from '../sanchong/StreetScene.js';
+import {boardUV} from './signs.js';
 import {sweepRoof} from '../luzhou/scenery.js';
 
 const RED=0xb3261d,DEEP=0x7a1f18,GOLD=0xe0ab35,STONE=0x9ba19b,JADE=0x2f8f86,INK=0x24546b,TILE=0xd9702c;

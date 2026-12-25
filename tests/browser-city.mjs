@@ -6,6 +6,8 @@ import {mkdirSync} from 'node:fs';
 import {testBrowser} from './browser-engine.mjs';
 
 const root=process.env.BASE_URL||'http://127.0.0.1:4173/',shots='test-results/city/';mkdirSync(shots,{recursive:true});
+// PART=phone or desk runs one half, ROUTES=a,b only some routes; CI runs everything.
+const part=process.env.PART,only=process.env.ROUTES?.split(',');
 const browser=await testBrowser.launch({headless:true,args:['--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--no-sandbox']});
 const watch=(page,list)=>{page.on('pageerror',e=>list.push(e.message));page.on('console',m=>{if(m.type()==='error')list.push(m.text());});};
 const fits=async(page,ids,w,h)=>{for(const id of ids){const b=await page.locator(id).boundingBox();assert(b&&b.x>=0&&b.y>=0&&b.x+b.width<=w+1&&b.y+b.height<=h+1,`${id} outside ${w}x${h} `+JSON.stringify(b));}};
@@ -35,6 +37,7 @@ const PILOT=()=>{
   };
 };
 try{
+  if(part!=='desk'){
   // Phone in landscape: one tap from the front page and the car is on the street.
   const phone=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),page=await phone.newPage(),errors=[];watch(page,errors);
   await page.goto(root,{waitUntil:'networkidle'});await page.evaluate(()=>{localStorage.setItem('neon-racer-records','{"keep":1}');localStorage.setItem('sanlu-district-records-v1','{"big":61000}');});
@@ -46,7 +49,7 @@ try{
   await page.tap('#openMap');await fits(page,['#closeMap','#legend'],844,390);await page.screenshot({path:shots+'phone-map.png'});await page.tap('#closeMap');
 
   await page.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await page.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});await page.evaluate(PILOT);
-  const routes=await page.evaluate(()=>{__CITY__.freeze();return __CITY__.activities.routes.map(r=>r.id);});
+  const routes=await page.evaluate(()=>{__CITY__.freeze();return __CITY__.activities.routes.map(r=>r.id);}).then(list=>only?list.filter(id=>only.includes(id)):list);
   for(const id of routes){
     const run=await page.evaluate(id=>{
       const t=__CITY__,q=t.places.find(p=>p.id===id);t.choice.traffic='off';if(id===t.places[0].id)t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1},0);
@@ -62,9 +65,11 @@ try{
   const load=await page.evaluate(()=>{const t=__CITY__,out={calls:0,triangles:0,at:''},P=t.network.nodes;for(let i=0;i<P.length;i+=97){t.place(P[i],i);drained();const r=t.renderer.info.render;if(r.triangles>out.triangles)out.at=JSON.stringify(P[i]);out.calls=Math.max(out.calls,r.calls);out.triangles=Math.max(out.triangles,r.triangles);}return {...out,...t.memory};});
   console.log(`::notice title=City touch load::${JSON.stringify(load)}`);assert(load.calls<=95&&load.triangles<=130000,'touch render load');
   const kept=await page.evaluate(()=>({main:localStorage.getItem('neon-racer-records'),laps:JSON.parse(localStorage.getItem('sanlu-district-records-v1'))}));
-  assert.equal(kept.main,'{"keep":1}');assert.equal(kept.laps.big,61000);assert(kept.laps['real-temple']>10000);
+  assert.equal(kept.main,'{"keep":1}');assert.equal(kept.laps.big,61000);if(!only)assert(kept.laps['real-temple']>10000);
   assert.deepEqual(errors,[]);await phone.close();
+  }
 
+  if(part!=='phone'){
   // Desktop: keys, map, navigation, a race start, the clock and the weather.
   const desk=await browser.newContext({viewport:{width:1280,height:720}}),tab=await desk.newPage(),faults=[];watch(tab,faults);
   await tab.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await tab.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});await tab.evaluate(PILOT);
@@ -108,5 +113,6 @@ try{
   // Off the map on purpose: the car is put back on a street.
   assert(await tab.evaluate(()=>{const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};t.place({x:t.layout.outline[0].x+200,z:t.layout.outline[0].z-60},0);for(let i=0;i<40;i++)t.step(idle);return t.router.snap(t.car.position).d<8;}));
   assert.deepEqual(faults,[]);await desk.close();
+  }
   console.log('Open city browser PASS');
 }finally{await browser.close();}

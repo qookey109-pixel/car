@@ -4,7 +4,8 @@
 // fittings are typical, not surveyed. Every storey above the shop starts at 3.4 m.
 import {SURF,blob,box,front} from '../sanchong/meshKit.js';
 import {frame} from '../sanchong/meshKit.js';
-import {bladeUV,boardUV,scooter,SCOOTERS} from '../sanchong/StreetScene.js';
+import {scooter,SCOOTERS} from '../sanchong/StreetScene.js';
+import {BOARDS,bladeUV,boardUV} from './signs.js';
 import {random} from '../sanchong/layout.js';
 
 export const GROUND=3.4;
@@ -19,17 +20,17 @@ function tank(solid,at,x,y,z){
 function unit(buffer,at,x,y,z){box(buffer,at,x,y,z,.78,.54,.3,0xdedfd9,{bottom:true,back:false});front(buffer,at,x-.28,x+.08,y-.18,y+.18,z+.16,0x3d4347);}
 // Iron cage around an opening: bars, two rails, a shelf and a sheet-metal hood.
 function cage(buffer,at,x0,x1,y0,y1,z,deep,iron,hood){
-  const f=z+deep,n=Math.max(4,Math.round((x1-x0)/.36));
+  const f=z+deep,n=Math.max(4,Math.round((x1-x0)/(buffer.lite?.6:.36)));
   for(let i=0;i<=n;i++){const x=x0+(x1-x0)*i/n;front(buffer,at,x-.018,x+.018,y0,y1,f,iron);}
   for(const y of [y0,(y0+y1)/2,y1-.05])front(buffer,at,x0,x1,y,y+.05,f+.004,iron);
-  for(const [x,s] of [[x0,-1],[x1,1]])for(const t of [.55]){const a=at(x,y0,z+deep*t-.018),b=at(x,y0,z+deep*t+.018),c=at(x,y1,z+deep*t+.018),d=at(x,y1,z+deep*t-.018);buffer.quad(s>0?[b,a,d,c]:[a,b,c,d],iron);}
+  if(!buffer.lite)for(const [x,s] of [[x0,-1],[x1,1]])for(const t of [.55]){const a=at(x,y0,z+deep*t-.018),b=at(x,y0,z+deep*t+.018),c=at(x,y1,z+deep*t+.018),d=at(x,y1,z+deep*t-.018);buffer.quad(s>0?[b,a,d,c]:[a,b,c,d],iron);}
   buffer.quad([at(x0,y0+.03,f),at(x1,y0+.03,f),at(x1,y0+.03,z),at(x0,y0+.03,z)],shade(iron,.8));buffer.quad([at(x0,y0,z),at(x1,y0,z),at(x1,y0,f),at(x0,y0,f)],shade(iron,.6));
   buffer.surf=SURF.sheet;buffer.quad([at(x0-.1,y1+.02,f+.16),at(x1+.1,y1+.02,f+.16),at(x1+.1,y1+.24,z),at(x0-.1,y1+.24,z)],hood);buffer.quad([at(x0-.1,y1+.23,z),at(x1+.1,y1+.23,z),at(x1+.1,y1+.01,f+.16),at(x0-.1,y1+.01,f+.16)],shade(hood,.6));buffer.surf=SURF.plain;
 }
 
 // One storey-high bay of the front, w wide around cx.
 function bay(main,detail,at,b,s){
-  const {solid,lit}=main,{cx,w,y,face,kind,rand,iron,frameHex,last,low}=s,d=detail.solid;
+  const {solid}=main,{cx,w,y,face,kind,rand,iron,frameHex,last,low}=s,d=detail.solid;
   const window_=(x0,x1,y0,y1,z,caged,n)=>{solid.surf=caged?SURF.caged:SURF.window;solid.columns=n;front(solid,at,x0,x1,y0,y1,z,caged?iron:frameHex);solid.columns=1;solid.surf=SURF.plain;};
   if(kind==='stair'){
     // Stairwell panes sit half a storey out of step with the flats.
@@ -54,7 +55,7 @@ function bay(main,detail,at,b,s){
       if(roll<.85){// Washing on a pole.
         box(d,at,cx,y+2.2,z-.3,x1-x0,.03,.03,0xc7cacb,{back:false});
         for(let i=0,x=x0+.35;x<x1-.3;i++,x+=.42+rand()*.2){const h=.45+rand()*.4;front(d,at,x-.15,x+.15,y+2.2-h,y+2.2,z-.29,pick(CLOTHES,rand));}
-      }else for(let x=x0+.4;x<x1-.2;x+=.6)blob(d,at,x,y+1.12,z-.12,.22,.4,0x4c8a4a,5,false);
+      }else if(!d.lite)for(let x=x0+.4;x<x1-.2;x+=.6)blob(d,at,x,y+1.12,z-.12,.22,.4,0x4c8a4a,5,false);
       if(rand()<.6)unit(d,at,x1-.55,y+1.9,face+.2);
     }
     return;
@@ -62,7 +63,6 @@ function bay(main,detail,at,b,s){
   const half=Math.min(w/2-.28,.82+rand()*.45),caged=kind==='cage'&&rand()<.85,x0=cx-half,x1=cx+half;
   window_(x0,x1,y+.9,y+2.3,face+.03,caged,half>1.05&&rand()<.5?2:1);
   front(solid,at,x0-.08,x1+.08,y+.8,y+.9,face+.06,0xa49e92);
-  if(!caged&&rand()<.5)front(lit,at,x0+.06,x1-.06,y+.98,y+2.22,face+.04,rand()<.6?0xffd08a:0xcfe4ff);
   if(caged)cage(d,at,x0-.14,x1+.14,y+.68,y+2.42,face,.46,iron,pick(HOODS,rand));
   else if(rand()<.5){d.surf=SURF.sheet;d.quad([at(x0-.12,y+2.4,face+.5),at(x1+.12,y+2.4,face+.5),at(x1+.12,y+2.62,face),at(x0-.12,y+2.62,face)],pick(HOODS,rand));d.surf=SURF.plain;}
   if(!low&&rand()<.5)unit(d,at,cx+(rand()<.5?-1:1)*Math.max(0,half-.3),y+.38,face+(caged?.62:.2));
@@ -76,6 +76,8 @@ function shopFront(main,detail,at,b,{x0,x1,z,rand,open}){
   }
   solid.surf=SURF.glass;front(solid,at,x0,x1,.12,2.6,z,0x2a3a40);solid.surf=SURF.plain;
   front(lit,at,x0+.12,x1-.12,.75,2.45,z+.012,rand()<.6?0xffdca6:0xdff0ff);
+  // Shelves against the light inside.
+  for(const y of [1.25,1.8])front(solid,at,x0+.2,x1-.2,y,y+.09,z+.018,0x6b5a48);
   const m=(x0+x1)/2;front(solid,at,m-.04,m+.04,.12,2.6,z+.024,0xb9c0c1);
   front(solid,at,x0,x1,2.6,3,z+.012,0xcac5b8);
   // Goods on the step.
@@ -99,6 +101,7 @@ function roof(main,detail,at,b,{w,d,top,rand}){
     const x=(b.id%2?1:-1)*(w/2-1.35);
     solid.surf=SURF.cement;box(solid,at,x,top+1.25,-d*.16,2.3,2.5,2.9,shade(b.wall,.9));solid.surf=SURF.plain;
     if(b.tank){tank(solid,at,x,top+2.62,-d*.16);if(w>7)tank(solid,at,-x,top,-d*.22);}else tank(solid,at,-x*.6,top,-d*.2);
+    if(detail.solid.lite)return;
     if(w>4.6)for(let i=0;i<3;i++)blob(detail.solid,at,-x*.9+i*.6*Math.sign(x),top+1.05,face-.35,.26,.5,0x4c8a4a,5,false);
     const m=-x*.8;box(detail.solid,at,m,top+1.9,-d*.05,.04,3.8,.04,0x9ea4a6);for(const y of [3.1,3.4,3.7])box(detail.solid,at,m,top+y,-d*.05,.9-(y-3)*.5,.03,.03,0x9ea4a6);
   }
@@ -107,16 +110,21 @@ function roof(main,detail,at,b,{w,d,top,rand}){
 export function signage(main,detail,at,b,{w,face,top}){
   const {solid,signs}=main;
   if(b.sign>=0){
-    if(w>8.4)for(const [x0,x1,id] of [[-w/2+.15,-.08,b.sign],[.08,w/2-.15,(b.sign+11)%32]])front(signs,at,x0,x1,2.95,3.95,face+.28,0xffffff,boardUV(id));
+    if(w>8.4)for(const [x0,x1,id] of [[-w/2+.15,-.08,b.sign],[.08,w/2-.15,(b.sign+11)%BOARDS]])front(signs,at,x0,x1,2.95,3.95,face+.28,0xffffff,boardUV(id));
     else front(signs,at,-w/2+.1,w/2-.1,2.95,3.9,face+.28,0xffffff,boardUV(b.sign));
   }
-  for(const [id,x,lift,style] of [[b.blade,-w/2+.35,0,b.blade%3],[b.blade2,w/2-.35,1.3,1]]){
+  // Signs hung out over the street: long ones over two storeys, short ones below,
+  // the odd gilded frame of an old goldsmith.
+  for(const [id,x,lift,tall] of [[b.blade,-w/2+.4,.15,b.blade%3!==1],[b.blade2,w/2-.4,1,b.blade2%4===0]]){
     if(id<0)continue;
-    const y0=GROUND+1.1+lift,y1=Math.min(top+1.1,y0+2.9),z0=face+.2,z1=face+.98,uv=bladeUV(id),t=.075;
-    if(y1-y0<1.7)continue;
-    box(solid,at,x,(y0+y1)/2,(z0+z1)/2,style?.09:.1,y1-y0+(style?.1:.3),z1-z0+(style?.08:.24),style?0xdad8d0:0xe3b23c,{back:false});
+    const h=tall?5.2:3.4,wide=tall?1.05:.72,y0=GROUND+.75+lift,y1=Math.min(top+1,y0+h),z0=face+.3,z1=z0+wide*Math.min(1,(y1-y0)/h+.15),uv=bladeUV(id),t=.09,gilt=id%9===0;
+    if(y1-y0<1.9)continue;
+    box(solid,at,x,(y0+y1)/2,(z0+z1)/2,t*2-.01,y1-y0+(gilt?.24:.08),z1-z0+(gilt?.2:.06),gilt?0xe3b23c:0xc9ccc8,{bottom:true});
+    for(const y of [y0+.4,y1-.4])box(detail.solid,at,x,y,face+.15,.06,.06,.34,0x55585a,{back:false});
     signs.quad([at(x+t,y0,z1),at(x+t,y0,z0),at(x+t,y1,z0),at(x+t,y1,z1)],0xffffff,uv);signs.quad([at(x-t,y0,z0),at(x-t,y0,z1),at(x-t,y1,z1),at(x-t,y1,z0)],0xffffff,uv);
   }
+  // A second board across the windows of an upstairs clinic or cram school.
+  if(b.look==='main'&&b.floors>3&&b.id%5<2){const y=GROUND+3+(b.id%2)*3;front(signs,at,-w/2+.9,w/2-.9,y+2.38,y+2.38+Math.min(.62,(w-1.8)/8),face+.24,0xffffff,boardUV((b.id*7)%BOARDS));}
 }
 
 // arcade: 騎樓 depth, 0 for a plain front straight onto the lane.
@@ -147,7 +155,7 @@ function house(main,detail,b,index,{deep}){
   }
   if(!deep){
     const hood=pick(HOODS,rand);solid.surf=SURF.sheet;solid.quad([at(-w/2+.08,2.62,face+.85),at(w/2-.08,2.62,face+.85),at(w/2-.08,2.95,face),at(-w/2+.08,2.95,face)],hood);solid.quad([at(-w/2+.08,2.93,face),at(w/2-.08,2.93,face),at(w/2-.08,2.6,face+.85),at(-w/2+.08,2.6,face+.85)],shade(hood,.55));solid.surf=SURF.plain;
-    for(let i=0;i<3;i++)if(rand()<.6){const x=-w/2+.5+rand()*(w-1);box(detail.solid,at,x,.16,face+.24,.3,.32,.3,pick([0xa85a3a,0x5f6a6c,0xb7b2a2],rand),{back:false});blob(detail.solid,at,x,.6,face+.24,.27,.55,0x4c8a4a,5,false);}
+    for(let i=0;i<(detail.solid.lite?1:3);i++)if(rand()<.6){const x=-w/2+.5+rand()*(w-1);box(detail.solid,at,x,.16,face+.24,.3,.32,.3,pick([0xa85a3a,0x5f6a6c,0xb7b2a2],rand),{back:false});blob(detail.solid,at,x,.6,face+.24,.27,.55,0x4c8a4a,5,false);}
   }
   // Upper floors: each column keeps its kind, each flat fits it out in its own way.
   const n=Math.max(1,Math.round(w/3.1)),span=w/n,tower=b.floors>6,kinds=[];

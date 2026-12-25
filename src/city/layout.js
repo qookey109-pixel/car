@@ -7,7 +7,7 @@ import {distance,distanceToSegment} from '../sanchong/courses.js';
 import {corners,inside,overlaps,random,solidFootprint} from '../sanchong/layout.js';
 import {STRIP} from '../luzhou/layout.js';
 
-const SIGNS=32,ARCADE_GAP=.9,GRID=21;
+const SIGNS=56,BLADES=64,ARCADE_GAP=.9,GRID=21;
 export const BLOCK=240;
 const WALLS={
   market:[0xd8d2c4,0xc9c3b6,0xe3dccb,0xb9b2a6,0xc98a86,0xd9c7a8,0xbfc7c2,0xa9785f],
@@ -217,7 +217,7 @@ export function buildCityLayout(network,{seed=1224}={}){
   const west=network.at([716,313]),rank={main:0,market:1,street:2,lane:3};
   const facade=look=>rand()<.13?{wall:pick([0x9c5a44,0xa8674e,0x8f5b4a]),surf:3}:{wall:pick(WALLS[look]),surf:[12,12,12,1,14][Math.floor(rand()*5)]};
   const recent=[];
-  const shop=()=>{let i=Math.floor(rand()*SIGNS);while(recent.includes(i))i=(i+7)%SIGNS;recent.push(i);if(recent.length>14)recent.shift();return i;};
+  const shop=(n=SIGNS)=>{let i=Math.floor(rand()*n);while(recent.includes(i))i=(i+11)%n;recent.push(i);if(recent.length>14)recent.shift();return i;};
   function* front(road,out){
     rand=random(seed+road.id*7919);recent.length=0;
     const len=distance(road.a,road.b),homely=(road.a.x+road.b.x)/2<west.x&&(road.a.z+road.b.z)/2<west.z;
@@ -227,7 +227,7 @@ export function buildCityLayout(network,{seed=1224}={}){
     const add=(rect,s)=>{
       const roll=rand(),floors=look==='market'?(roll<.16?1:roll<.5?3:roll<.85?4:6):look==='main'?(rect.w>8.5?6+Math.floor(rand()*rand()*8):4+Math.floor(rand()*2)):look==='arcade'?3+Math.floor(rand()*3):4+Math.floor(rand()*2);
       const b={...rect,id:road.id*64+out.length%64,look,floors,gable:look==='market'&&floors===1,...facade(tone),
-        sign:rand()<(look==='street'?.45:look==='arcade'?.7:.92)?shop():-1,blade:rand()<(look==='street'?.3:.75)?shop():-1,blade2:rand()<.3?shop():-1,
+        sign:rand()<(look==='street'?.45:look==='arcade'?.7:.92)?shop(look==='market'?32:SIGNS):-1,blade:rand()<(look==='street'?.3:look==='main'?.9:.75)?shop(look==='market'?32:BLADES):-1,blade2:rand()<(look==='main'?.6:.35)?shop(look==='market'?32:BLADES):-1,
         canopy:Math.floor(rand()*7),stall:Math.floor(rand()*5),shutter:rand()<.24,grille:rand()<.7,balcony:rand()<.3,shed:rand()<.4,tank:rand()<.5,
         strip:greenery&&rand()<.45?'tree':pick(['scooters','scooters','rail','tree','rail'])};
       if(look==='arcade'){

@@ -244,8 +244,8 @@ function render(dt){
 // Slower phones get a slightly coarser picture instead of a stutter; it only steps down.
 const pace={sum:0,n:0,ratio:renderer.getPixelRatio()};
 function adapt(elapsed){
-  if(view!==null||qa||elapsed>.2)return;pace.sum+=elapsed;if(++pace.n<120)return;
-  const mean=pace.sum/pace.n;pace.sum=pace.n=0;if(mean>1/42&&pace.ratio>.7){pace.ratio=Math.max(.7,pace.ratio*.85);renderer.setPixelRatio(pace.ratio);}
+  if(view!==null||qa)return;pace.sum+=elapsed;if(++pace.n<120&&pace.sum<3)return;
+  const mean=pace.sum/pace.n;pace.sum=pace.n=0;if(mean>1/42&&pace.ratio>.6){pace.ratio=Math.max(.6,pace.ratio*.85);renderer.setPixelRatio(pace.ratio);}
 }
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(view==='map'){maps.open(car.position);maps.draw();}}
 addEventListener('resize',resize);resize();

@@ -20,7 +20,7 @@ assert(roads.every(r=>distance(r.a,r.b)>4),'no sliver streets');
 const lanes=roads.filter(r=>r.look==='lane').reduce((s,r)=>s+distance(r.a,r.b),0),deadEnds=[...degree].filter(([,d])=>d===1).map(([n])=>n);assert(lanes>110000&&deadEnds.length>70,`back lanes ${lanes} dead ends ${deadEnds.length}`);
 // The two stations stand as far apart as they really do, about 4 km.
 {const at=n=>net.marks.find(m=>m.name===n),d=distance(at('蘆洲站'),at('三重站'));assert(d>4000&&d<4700,'scale '+d);}
-const names=new Set(roads.map(r=>r.name).filter(Boolean));for(const n of ['三民路','三和路','重新路','重陽路','集賢路','中正北路','中正路','長榮路','得勝街','環河北路','環堤大道','新北大道','自強路','正義南路','龍門路'])assert(names.has(n),n);
+const names=new Set(roads.map(r=>r.name).filter(Boolean));for(const n of ['三民路','三和路','重新路','重陽路','集賢路','中正北路','中正路','長榮路','得勝街','環河北路','環堤大道','新北大道','自強路','正義南路','龍門路','正義北路','後竹圍街','永安南路','和平路'])assert(names.has(n),n);
 // Q's circled block (先嗇宮) lies west of the flood channel: x<718, y>425 on the picture.
 const gone=p=>{const x=p.x/map.metresPerPixel+map.origin[0],y=p.z/map.metresPerPixel+map.origin[1];return ((x-637)/84)**2+((y-535)/112)**2<1;};
 
@@ -119,6 +119,9 @@ assert(life.graph.signals.length>90,'signals '+life.graph.signals.length);
   // A lane whose place is also known from the surveyed 三重 loop (sanchong-loop-osm.json).
   const near=(x,z)=>roads.filter(r=>r.minor).reduce((b,r)=>{const d=distanceToSegment(net.at([x,z]),r.a,r.b);return d<b.d?{d,name:r.name}:b;},{d:1e9}).name;
   assert.equal(near(774.2,357.1),'後竹圍街175巷');
+  // The first day starts on 忠孝路, and most bigger streets have a name.
+  const start=roads.reduce((b,r)=>{const d=distanceToSegment(net.at([806,356]),r.a,r.b);return d<b.d?{d,name:r.name}:b;},{d:1e9}).name;assert.equal(start,'忠孝路');
+  assert(map.roads.filter(r=>r[0]!=='d'&&!r[1]).length<20);
 }
 // Every plate has its English line, every sign points inside the sheet.
 for(const n of names)assert(english(n),'no English for '+n);

@@ -95,7 +95,7 @@ try{
     if(id==='moto'){await fits(tab,['#rideView','#closeRides'],1280,720);await tab.screenshot({path:shots+'rides.png'});}
     await tab.locator(`#rideList button[data-ride="${id}"]`).click();
     const ride=await tab.evaluate(id=>{
-      const t=__CITY__,q=t.places.find(p=>p.id==='real-lanes');t.startJob(q);t.guide.closed=true;let lean=0;const r=pilot(()=>t.guide,{seconds:500,top:id==='car'?24:20,every:60,until:()=>{lean=Math.max(lean,Math.abs(t.rides.lean));return t.view==='result';}});
+      const t=__CITY__,q=t.places.find(p=>p.id==='real-lanes');t.startJob(q);t.guide.closed=true;let lean=0;const r=pilot(()=>t.guide,{seconds:500,top:id==='car'?24:20,every:240,until:()=>{lean=Math.max(lean,Math.abs(t.rides.lean));return t.view==='result';}});
       const done=t.view==='result',up=t.car.chassisBody.quaternion,level=1-2*(up.x*up.x+up.z*up.z);document.getElementById('roam').click();t.render(1/60);
       return {id:t.rides.id,...r,done,lean:+lean.toFixed(2),level,gearShown:!document.getElementById('gearBox').hidden,kept:JSON.parse(localStorage.getItem('sanlu-district-records-v1'))};
     },id);

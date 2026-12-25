@@ -107,7 +107,7 @@ function scooter(){
 // The Hoohoo lettering and its apple, drawn stroke by stroke: round letters with a
 // little bounce, and a whole red apple with two leaves and a smile.
 export function paintLivery(g,w,h){
-  g.fillStyle='#f8edcf';g.fillRect(0,0,w,h);g.fillStyle='#1f5a41';g.fillRect(0,h*.86,w,h*.14);g.fillStyle='#ef4f93';g.fillRect(0,h*.825,w,h*.018);
+  g.fillStyle='#fae4a8';g.fillRect(0,0,w,h);g.fillStyle='#1f5a41';g.fillRect(0,h*.86,w,h*.14);g.fillStyle='#ef4f93';g.fillRect(0,h*.825,w,h*.018);
   const apple=(x,y,r)=>{
     g.save();g.translate(x,y);g.lineCap=g.lineJoin='round';
     g.fillStyle='#d92f2f';g.beginPath();g.moveTo(0,-r*.72);g.bezierCurveTo(r*.45,-r*1.12,r*1.12,-r*.8,r*1.02,r*.05);g.bezierCurveTo(r*.94,r*.72,r*.42,r*1.02,0,r*.9);g.bezierCurveTo(-r*.42,r*1.02,-r*.94,r*.72,-r*1.02,r*.05);g.bezierCurveTo(-r*1.12,-r*.8,-r*.45,-r*1.12,0,-r*.72);g.fill();
@@ -125,7 +125,7 @@ export function paintLivery(g,w,h){
   apple(w*.145,h*.46,h*.24);
 }
 function van(){
-  const GREEN=0x1f5a41,CREAM=0xf8edcf,DARK=0x23272b,GLASS=0x243039,k=new Kit();
+  const GREEN=0x1f5a41,CREAM=0xfae4a8,DARK=0x23272b,GLASS=0x243039,k=new Kit();
   // Cab over the front wheels, box behind it.
   k.slab([[-2.12,.42],[-2.14,.98],[-1.86,1.86],[-1.72,1.95],[-.92,1.95],[-.92,.42]],.83,GREEN,.07);k.slab([[-2.135,1.04],[-1.88,1.78],[-1.83,1.78],[-2.09,1.04]],.72,GLASS,.02,[0,.01,-.085]);
   for(const s of [-1,1]){k.slab([[-1.86,1.08],[-1.66,1.74],[-1.06,1.74],[-1.06,1.08]],.01,GLASS,.004,[.845*s,0,0]);k.box(.012,.62,.012,0x153f2d,[.85*s,.74,-1.04]);k.box(.02,.03,.16,0xc9cdcf,[.86*s,.98,-1.16]);

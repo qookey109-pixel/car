@@ -370,7 +370,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
   function stepAside(o,dt,player,width){
     const speed=Math.hypot(player.vx,player.vz),dx=o.x-player.x,dz=o.z-player.z;
     o.hx=o.hx??0;o.hz=o.hz??0;
-    const along=dx*player.fx+dz*player.fz,across=-dx*player.fz+dz*player.fx,clear=.93+width;
+    const along=dx*player.fx+dz*player.fz,across=-dx*player.fz+dz*player.fx,clear=(player.width??1.86)/2+width;
     if(along>-2.6&&along<2.6+speed*.42&&Math.abs(across+(-o.hx*player.fz+o.hz*player.fx))<clear){
       const need=(across<0?-1:1)*(clear+.12)-across,tx=-player.fz*need,tz=player.fx*need,k=along<3.4?1:Math.min(1,dt*13);
       o.hx+=(tx-o.hx)*k;o.hz+=(tz-o.hz)*k;
@@ -398,7 +398,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
         // Passing close at speed without touching.
         const dx=v.x-player.x,dz=v.z-player.z,sp=Math.hypot(player.vx,player.vz);
         if(sp>11&&!(v.missed>0)&&Math.abs(dx)+Math.abs(dz)<9){
-          const along=dx*player.fx+dz*player.fz,across=Math.abs(-dx*player.fz+dz*player.fx)-(v.width+1.86)/2,rel=Math.hypot(player.vx-v.v*v.fx,player.vz-v.v*v.fz);
+          const along=dx*player.fx+dz*player.fz,across=Math.abs(-dx*player.fz+dz*player.fx)-(v.width+(player.width??1.86))/2,rel=Math.hypot(player.vx-v.v*v.fx,player.vz-v.v*v.fz);
           if(Math.abs(along)<1.2&&across>-.05&&across<1&&rel>7){v.missed=6;events.push({type:'miss',x:v.x,z:v.z,gap:across});}
         }
       }

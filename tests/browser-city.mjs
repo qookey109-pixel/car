@@ -88,6 +88,23 @@ try{
   assert.deepEqual(sky.map(s=>s.replace(/晴|多雲|雨/,'')),['morning','evening','night','morning']);
   await tab.keyboard.press('Escape');assert.equal(await tab.evaluate(()=>__CITY__.view),'pause');await tab.locator('#timeOfDaySelect').selectOption('night');await tab.locator('#weatherSelect').selectOption('雨');await tab.locator('#resume').click();
   await tab.evaluate(()=>__CITY__.render(1/60));assert.deepEqual(await tab.evaluate(()=>[__CITY__.mode,__CITY__.sky,JSON.parse(localStorage.getItem('neon-racer-settings')).cityTime]),['night','雨','night']);await tab.screenshot({path:shots+'night-rain.png'});
+  // Every ride: picked from the panel, driven round the block, its time kept apart.
+  await tab.evaluate(()=>{__CITY__.choice.weather='晴';__CITY__.choice.time='morning';__CITY__.choice.traffic='off';__CITY__.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);});
+  for(const [id,name] of [['moto','檔車'],['scooter','一般摩托車'],['van','Hoohoo 小貨車'],['car','白色跑車']]){
+    await tab.keyboard.press('KeyV');assert.equal(await tab.evaluate(()=>__CITY__.view),'ride');assert.equal(await tab.locator('#rideList button canvas').count(),4);
+    if(id==='moto'){await fits(tab,['#rideView','#closeRides'],1280,720);await tab.screenshot({path:shots+'rides.png'});}
+    await tab.locator(`#rideList button[data-ride="${id}"]`).click();
+    const ride=await tab.evaluate(id=>{
+      const t=__CITY__,q=t.places.find(p=>p.id==='real-lanes');t.startJob(q);t.guide.closed=true;let lean=0;const r=pilot(()=>t.guide,{seconds:500,top:id==='car'?24:20,every:240,until:()=>{lean=Math.max(lean,Math.abs(t.rides.lean));return t.view==='result';}});
+      const done=t.view==='result',up=t.car.chassisBody.quaternion,level=1-2*(up.x*up.x+up.z*up.z);document.getElementById('roam').click();t.render(1/60);
+      return {id:t.rides.id,...r,done,lean:+lean.toFixed(2),level,gearShown:!document.getElementById('gearBox').hidden,kept:JSON.parse(localStorage.getItem('sanlu-district-records-v1'))};
+    },id);
+    console.log(`::notice title=City ride::${JSON.stringify(ride)}`);
+    assert(ride.id===id&&ride.done&&ride.resets===0&&ride.level>.95,`${name} did not finish cleanly`);assert.equal(ride.gearShown,id==='moto');
+    assert(ride.kept[id==='car'?'real-lanes':'real-lanes@'+id]>10000);assert(id==='car'||id==='van'?ride.lean<.1:ride.lean>.2&&ride.lean<.9,`${name} lean ${ride.lean}`);assert(ride.calls<=190&&ride.triangles<=260000);
+    await tab.evaluate(()=>{for(let i=0;i<90;i++)__CITY__.step({throttle:1,steer:0,handbrake:false,nitro:false,brakeOnly:false});__CITY__.render(1/60);});await tab.screenshot({path:shots+`ride-${id}.png`});
+  }
+  assert.equal(await tab.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).cityRide),'car');
   // Off the map on purpose: the car is put back on a street.
   assert(await tab.evaluate(()=>{const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};t.place({x:t.layout.outline[0].x+200,z:t.layout.outline[0].z-60},0);for(let i=0;i<40;i++)t.step(idle);return t.router.snap(t.car.position).d<8;}));
   assert.deepEqual(faults,[]);await desk.close();

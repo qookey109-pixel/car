@@ -26,6 +26,9 @@ import {buildMaps,ICONS} from './map.js';
 import {START_AT,buildActivities,clockText,makeAreas,makeStamps,partOfDay,weatherAt} from './activities.js';
 import {makeCountdowns,makeRain} from './effects.js';
 import {buildUI} from './ui.js';
+import {RIDES,makeRides,recordId,rideOf} from './rides.js';
+import {gearState,gearStep} from './gears.js';
+import {makePortraits} from './portraits.js';
 
 const params=new URLSearchParams(location.search),qa=params.has('qa'),touch=matchMedia('(pointer:coarse)').matches;
 const ui=buildUI(document.body),{$,toast}=ui,say=text=>{$('loading').textContent=text;},breathe=()=>new Promise(r=>setTimeout(r,0));
@@ -38,7 +41,7 @@ physics.defaultContactMaterial.friction=.28;physics.defaultContactMaterial.resti
 const car=new VehicleController(scene,physics),input=new Input(),audio=new AudioManager().attachVehicle(car),street=new StreetSounds(audio);
 try{await car.ready;}catch(error){say('車子沒有載入成功，請重新整理頁面');throw error;}
 fitStreetCar(car);
-const brakeLights=addBrakeLights(car),brakeDrift=makeBrakeDriftKey();
+const brakeLights=addBrakeLights(car),brakeDrift=makeBrakeDriftKey(),rides=makeRides(scene,car);let gears=gearState(),shift=0;
 
 // ---- Settings, shared with the other pages where the meaning is the same.
 const SETTINGS='neon-racer-settings',LEVELS={full:1,light:.45,off:0};
@@ -46,7 +49,7 @@ const preferences=()=>{try{const v=JSON.parse(localStorage.getItem(SETTINGS)||'{
 const remember=patch=>{try{localStorage.setItem(SETTINGS,JSON.stringify({...preferences(),...patch}));}catch{}};
 const saved=preferences(),pick=(value,list,fallback)=>list.includes(value)?value:fallback;
 const choice={time:pick(params.get('time')??saved.cityTime,['morning','evening','night'],''),weather:pick(params.get('weather')??saved.cityWeather,['晴','多雲','雨'],''),traffic:pick(saved.streetTraffic,Object.keys(LEVELS),'full'),
-  volume:Number.isFinite(saved.streetVolume)?Math.max(0,Math.min(1,saved.streetVolume)):.6};
+  ride:rideOf(params.get('ride')??saved.cityRide),gears:pick(saved.cityGears,['auto','manual'],'auto'),volume:Number.isFinite(saved.streetVolume)?Math.max(0,Math.min(1,saved.streetVolume)):.6};
 
 // ---- The city.
 await breathe();
@@ -88,7 +91,7 @@ const clock=()=>(tick-startTick)*FIXED_DT*1000,busy=()=>Boolean(job);
 const player={x:0,z:0,vx:0,vz:0,fx:0,fz:-1,yaw:0};
 function readPlayer(){
   const p=car.position,v=car.velocity,q=car.quaternion;player.x=p.x;player.z=p.z;player.vx=v.x;player.vz=v.z;
-  const fx=-2*(q.x*q.z+q.w*q.y),fz=-(1-2*(q.x*q.x+q.y*q.y)),l=Math.hypot(fx,fz)||1;player.fx=fx/l;player.fz=fz/l;player.yaw=Math.atan2(-player.fx,-player.fz);return player;
+  const fx=-2*(q.x*q.z+q.w*q.y),fz=-(1-2*(q.x*q.x+q.y*q.y)),l=Math.hypot(fx,fz)||1;player.fx=fx/l;player.fz=fz/l;player.yaw=Math.atan2(-player.fx,-player.fz);player.width=rides.spec.half[0]*2;return player;
 }
 function setSky(force){
   const m=choice.time||partOfDay(minute%1440),w=choice.weather||weatherAt(minute%1440,Math.floor(minute/1440)*2);
@@ -121,7 +124,7 @@ function recover(){
 // ---- Activities.
 function startJob(place_){
   input.clear();for(const k in stats)if(k!=='metres')stats[k]=0;nav=null;delta=null;view=null;ui.show(null);
-  ghost=readGhosts(localStorage)[place_.id]??null;recorder.restart();lapTick=0;
+  ghost=readGhosts(localStorage)[recordId(place_.id,rides.id)]??null;recorder.restart();lapTick=0;
   job={kind:'race',place:place_,fresh:false,game:makeRace(place_.circuit,1,ghost?.splits)};
   guide=makeGuide(place_.circuit.path,{closed:true});drawRibbon(place_.circuit.path);drawStartLine(place_.circuit);line.visible=true;
   place(place_.circuit.start,place_.circuit.yaw);traffic.clear();countdown=qa&&!params.has('count')?0:Math.round(3/FIXED_DT);startTick=tick;job.game.begin(0);
@@ -129,14 +132,14 @@ function startJob(place_){
 function endJob(){job=null;line.visible=false;countdown=0;guide=null;drawRibbon([]);$('info').dataset.pace='';}
 function finish(){
   input.clear();view='result';const r=job.game.result();
-  ui.result({title:job.fresh?'新紀錄！':job.place.name,rank:r.rank,main:formatTime(r.total),fresh:job.fresh,rows:[['歷來最佳',formatTime(readRecords(localStorage)[job.place.id])],['極速',`${Math.round(stats.top*3.6)} km/h`],['驚險閃過',`${stats.miss} 次`],['碰撞',`${stats.crash} 次`]]});audio.finishStinger(r.rank,job.fresh);
+  ui.result({title:job.fresh?'新紀錄！':job.place.name,rank:r.rank,main:formatTime(r.total),fresh:job.fresh,rows:[['歷來最佳',formatTime(readRecords(localStorage)[recordId(job.place.id,rides.id)])],['極速',`${Math.round(stats.top*3.6)} km/h`],['驚險閃過',`${stats.miss} 次`],['碰撞',`${stats.crash} 次`]]});audio.finishStinger(r.rank,job.fresh);
 }
 function advance(p,speed){
   if(job){
     const g=job.game,e=g.update(p,clock());recorder.add(p,player.yaw);lapTick++;
     if(e?.type==='gate'){audio.beep(720,.05,.04);delta=e.delta;}
     if(e?.type==='lap'){
-      if(saveBest(localStorage,job.place.id,e.time)){job.fresh=true;ghost={ms:Math.round(e.time),splits:e.splits.map(Math.round),path:recorder.data};saveGhost(localStorage,job.place.id,ghost);}
+      if(saveBest(localStorage,recordId(job.place.id,rides.id),e.time)){job.fresh=true;ghost={ms:Math.round(e.time),splits:e.splits.map(Math.round),path:recorder.data};saveGhost(localStorage,recordId(job.place.id,rides.id),ghost);}
       return finish();
     }
   }else{
@@ -154,7 +157,7 @@ function advance(p,speed){
   }
   if(guide&&!job&&tick%20===0){offRoute=guide.update(p)>16?offRoute+1:0;if(offRoute>2)follow(nav);}
 }
-let parked=null;
+let parked=null,stopping=false;const portraits=makePortraits(renderer,scene,rides,car);
 const nameOf=r=>r.name||(r.look==='main'?'無名道路':'巷弄'),[westEnd,southEnd]=[network.at([700,300]),network.at([708,277])],inLuzhou=a=>a.x<westEnd.x&&a.z<westEnd.z||a.x<southEnd.x&&a.z<southEnd.z;
 function nearMiss(){
   stats.miss++;const d=car.drive;d.gauge=Math.min(1,(d.gauge||0)+.25);if(d.gauge>=1&&d.charges<2){d.charges++;d.gauge=0;}
@@ -171,6 +174,11 @@ function step(intent){
     if(countdown===0){audio.beep(880,.25);toast('GO！',1);}
     intent={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:false};
   }
+  if(rides.id==='moto'){
+    gears=gearStep(gears,{speed:forwardSpeed(),manual:choice.gears==='manual',want:shift},FIXED_DT);shift=0;
+    if(gears.changed)audio.beep(150,.035,.03);
+    car.driveParams.acceleration=RIDES.moto.drive.acceleration*gears.pull;if(gears.cut&&intent.throttle>0&&!intent.brakeOnly)intent={...intent,throttle:0};
+  }
   intent=brakeDrift(intent,Math.hypot(car.velocity.x,car.velocity.z)*3.6);
   for(const e of life.step(FIXED_DT,readPlayer())){if(e.type==='miss')nearMiss();else if(e.type==='honk')street.horn();}
   traffic.sync(car.position,life.cars);car.setInput(intent);car.update(FIXED_DT,false);physics.step(FIXED_DT);
@@ -179,7 +187,7 @@ function step(intent){
     life.hit(hit.vehicle);if(tick-bumpAt>45){stats.crash++;audio.impact(Math.min(1,Math.hypot(car.velocity.x,car.velocity.z)/14));}bumpAt=tick;
   }
   readPlayer();
-  const braking=countdown===0&&(intent.throttle<0||intent.brakeOnly)&&forwardSpeed()>.5;if(braking!==brakeLights.visible){brakeLights.visible=braking;$('dash').classList.toggle('braking',braking);}
+  const braking=countdown===0&&(intent.throttle<0||intent.brakeOnly)&&forwardSpeed()>.5;if(braking!==stopping){stopping=braking;brakeLights.visible=braking&&rides.id==='car';$('dash').classList.toggle('braking',braking);}
   const p=car.position,q=car.quaternion,speed=Math.hypot(car.velocity.x,car.velocity.z);stats.top=Math.max(stats.top,speed);stats.metres+=speed*FIXED_DT;
   if(tick%8===0)streamWalls(p);
   flipped=1-2*(q.x*q.x+q.z*q.z)<.25?flipped+1:0;if(flipped>90||p.y<-4){recover();return;}
@@ -206,10 +214,11 @@ function findSignal(){
 function hud(){
   const p=car.position,ms=clock(),now=minute%1440;
   $('speed').textContent=Math.round(Math.hypot(car.velocity.x,car.velocity.z)*3.6);$('nitroBar').style.width=`${Math.round(Math.max(0,Math.min(1,car.nitro))*100)}%`;$('charges').textContent='●'.repeat(car.nitroCharges)+'○'.repeat(Math.max(0,2-car.nitroCharges));
+  if(rides.id==='moto')$('gearNow').textContent=String(gears.gear+1);
   if(slow++%6===0){
     $('clock').textContent=clockText(now);$('weather').textContent=sky;$('area').textContent=areaAt(p).area?.name??'';$('street').textContent=streetName;
     $('job').hidden=!job;findSignal();
-    ui.prompt(!job&&near?`計時賽：${near.name}${readRecords(localStorage)[near.id]?`（最佳 ${formatTime(readRecords(localStorage)[near.id])}）`:''}`:'');
+    ui.prompt(!job&&near?`計時賽：${near.name}${readRecords(localStorage)[recordId(near.id,rides.id)]?`（最佳 ${formatTime(readRecords(localStorage)[recordId(near.id,rides.id)])}）`:''}`:'');
   }
   if(job){
     const g=job.game;$('jobName').textContent=`計時賽 · ${job.place.name}`;$('jobMain').textContent=formatTime(g.lapTime(ms));
@@ -223,7 +232,7 @@ function hud(){
 }
 const beacons=places.map(()=>new THREE.Mesh(marker.geometry,marker.material));for(const b of beacons)scene.add(b);
 function render(dt){
-  car._syncVisuals();chase.update(dt,{view});setSky(false);layout.work(car.position,city.reach,touch?2:3);
+  car._syncVisuals();rides.sync(dt,{braking:stopping});chase.update(dt,{view});setSky(false);layout.work(car.position,city.reach,touch?2:3);
   city.update(car.position,readPlayer());city.train.update(dt,car.position,touch?270:430);agents.update(camera.position,range*1.1);counts.update(car.position);rain.update(dt,camera.position,sky==='雨');
   if(guide)guide.update(car.position);
   const t=goal();marker.visible=Boolean(t);if(t)marker.position.set(t.x,1.2,t.z);
@@ -257,6 +266,18 @@ for(const [title,kinds] of [['計時賽',['race']],['捷運站',['mrt']],['地�
   for(const i of [...places,...layout.landmarks].filter(i=>kinds.includes(i.kind))){const b=document.createElement('button');b.type='button';const dot=document.createElement('i');dot.textContent=ICONS[i.kind].glyph;dot.style.background=ICONS[i.kind].color;b.append(dot,i.name);b.addEventListener('click',()=>aimAt(targetOf(i)));box.append(b);}
   $('places').append(box);
 }
+// ---- What to drive. Changed on the spot; a race keeps the ride it started with.
+function choose(id){
+  choice.ride=rideOf(id);remember({cityRide:choice.ride});gears=gearState();readPlayer();const v={x:car.velocity.x,z:car.velocity.z},yaw=player.yaw,at={x:player.x,z:player.z};
+  rides.use(choice.ride);car.reset({x:at.x,y:1.2,z:at.z},yaw);for(let i=0;i<50;i++)physics.step(FIXED_DT);car.velocity.set(v.x*.3,0,v.z*.3);ui.gears(rides.id==='moto',choice.gears);
+  document.body.dataset.ride=rides.id;
+}
+const openRides=()=>{
+  if(view!==null&&view!=='pause')return;if(busy())return toast('計時賽跑完再換車',1.6);
+  view='ride';input.clear();ui.rides(Object.entries(RIDES).map(([id,r])=>({id,...r})),{current:rides.id,gears:choice.gears,picture:portraits.get});ui.show('ride');
+},closeRides=()=>{if(view==='ride'){view=null;acc=0;last=performance.now();ui.show(null);}};
+ui.on('openRides',openRides);ui.on('closeRides',closeRides);ui.on('ride',id=>{if(id!==rides.id)choose(id);closeRides();toast(RIDES[id].name,1.4);});
+ui.on('gears',v=>{choice.gears=v;remember({cityGears:v});ui.gears(rides.id==='moto',v);});ui.on('shiftUp',()=>shift=1);ui.on('shiftDown',()=>shift=-1);
 const pause=()=>{if(view===null){view='pause';park();input.clear();ui.setChoices({...choice,busy:busy()});ui.show('pause');}},resume=()=>{if(view==='pause'){view=null;acc=0;last=performance.now();ui.show(null);}};
 const roam=()=>{parked=job?.place??null;endJob();view=null;acc=0;last=performance.now();ui.show(null);};
 ui.on('openMap',()=>view==='map'?closeMap():openMap());ui.on('closeMap',closeMap);ui.on('clearNav',()=>{setNav(null);closeMap();});ui.on('recover',recover);ui.on('pause',pause);ui.on('resume',resume);
@@ -266,19 +287,27 @@ ui.on('traffic',v=>{choice.traffic=v;remember({streetTraffic:v});traffic.clear()
 addEventListener('keydown',e=>{
   if(e.repeat)return;
   if(e.code==='KeyR'&&view===null)recover();if(e.code==='KeyM'){if(view==='map')closeMap();else openMap();}
+  if(e.code==='KeyV'){if(view==='ride')closeRides();else if(view===null)openRides();}
+  if(view===null&&rides.id==='moto'&&choice.gears==='manual'){if(e.code==='KeyX')shift=1;if(e.code==='KeyZ')shift=-1;}
   if(e.code==='KeyH'&&view===null){street.horn();life.hoot(player);}
   if(e.code==='KeyE'&&view===null&&near&&!job)startJob(near);
-  if(e.code==='Escape'){if(view===null)pause();else if(view==='pause')resume();else if(view==='map')closeMap();}
+  if(e.code==='Escape'){if(view===null)pause();else if(view==='pause')resume();else if(view==='map')closeMap();else if(view==='ride')closeRides();}
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!qa)pause();audio.ctx?.suspend();}else audio.ctx?.resume();});
 const wake=()=>audio.init().then(()=>audio.setVolume(choice.volume*.7)).catch(()=>{});addEventListener('keydown',wake,{once:true});addEventListener('pointerdown',wake,{once:true});
 
+// The geared bike sings through its gears, the scooter hums at one note, the van growls low.
+function engineSound(intent){
+  const kmh=Math.hypot(car.velocity.x,car.velocity.z)*3.6,id=rides.id;
+  audio.update(id==='moto'?35+gears.rpm*150:id==='scooter'?Math.min(150,55*Math.min(1,kmh/14)*Math.abs(intent.throttle)+kmh*.9):id==='van'?kmh*.8:kmh,intent.throttle,car.nitroActive);
+  const c=audio.ctx,k={moto:1.35,scooter:1.5,van:.72}[id];if(c&&k&&audio.engineFundamental)for(const [o,m] of [[audio.engineFundamental,1],[audio.engineHarmonic,2.015],[audio.engineSub,.5]])o.frequency.setTargetAtTime(audio.state.engineHz*m*k,c.currentTime,.03);
+}
 function frame(now){
   const elapsed=Math.min(.25,Math.max(0,(now-last)/1000));last=now;
   if(!manual&&view!=='map'){
     if(view===null){
       acc=Math.min(.25,acc+elapsed);const intent=input.sample();while(view===null&&acc+1e-9>=FIXED_DT){step(intent);acc=Math.max(0,acc-FIXED_DT);}
-      audio.update(Math.hypot(car.velocity.x,car.velocity.z)*3.6,intent.throttle,car.nitroActive);
+      engineSound(intent);
     }else{audio.update(0,0,false,0);if(view==='result'){acc=Math.min(.1,acc+elapsed);while(acc>=FIXED_DT){life.step(FIXED_DT,readPlayer());acc-=FIXED_DT;}}}
     street.update(elapsed,readPlayer(),life.cars,mode,view==='pause');street.rain(sky==='雨'&&view!=='pause');adapt(elapsed);render(elapsed);
   }else if(view==='map')audio.update(0,0,false,0);
@@ -288,6 +317,7 @@ function frame(now){
 // starts elsewhere.
 {
   const left=qa?null:readProgress(localStorage).realLast,want=params.get('at')?.split(',').map(Number)??left,s=router.snap(want?.length>=2&&want.every(Number.isFinite)?{x:want[0],z:want[1]}:network.at([806,356])),{a,b}=s.road,base=Math.atan2(a.x-b.x,a.z-b.z),yaw=left&&Math.cos(base-(left[2]??base))<0?base+Math.PI:base,off=s.road.half*.42;
+  rides.use(choice.ride);document.body.dataset.ride=rides.id;ui.gears(rides.id==='moto',choice.gears);
   setSky(true);place({x:s.at.x+Math.cos(yaw)*off,z:s.at.z-Math.sin(yaw)*off},yaw);life.restart(readPlayer(),LEVELS[choice.traffic]);
 }
 ui.show(null);render(FIXED_DT);$('loading').hidden=true;last=performance.now();
@@ -296,6 +326,6 @@ toast(touch?'隨便開，地圖上有計時賽':'隨便開，按 M 看地圖',3.
 if(qa)window.__CITY__={car,renderer,scene,camera,network,layout,router,life,signals,agents,counts,city,activities,stamps,places,choice,traffic:traffic.slots,maps,audio,sounds:street,stats,
   step,render,recover,startJob,endJob,setNav,openMap,closeMap,setSky,
   get job(){return job;},get nav(){return nav;},get guide(){return guide;},get view(){return view;},get near(){return near;},get mode(){return mode;},get sky(){return sky;},get minute(){return minute;},set minute(v){minute=v;},
-  carSize:()=>drawnSize(car),get braking(){return brakeLights.visible;},freeze(){manual=true;input.clear();},place(p,yaw){place(p,yaw);readPlayer();render(FIXED_DT);},
+  carSize:()=>drawnSize(car),rides,choose,get gears(){return gears;},set shift(v){shift=v;},get braking(){return stopping;},freeze(){manual=true;input.clear();},place(p,yaw){place(p,yaw);readPlayer();render(FIXED_DT);},
   get memory(){return {...renderer.info.memory,bodies:physics.bodies.length,...city.stats()};},get state(){return {countdown,liveWalls:live.size};}};
 requestAnimationFrame(frame);

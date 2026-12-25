@@ -8,10 +8,10 @@ const HTML=`
   <div id="guide" hidden><span id="arrow" aria-hidden="true">⬆</span><span id="gateDistance"></span><em id="guideName"></em></div>
   <div id="toast" role="status"></div>
   <button id="prompt" type="button" hidden><kbd>E</kbd><span></span></button>
-  <div id="menu"><button id="openMap" type="button">地圖<kbd>M</kbd></button><button id="recover" type="button">回到路上<kbd>R</kbd></button><button id="pause" type="button">暫停<kbd>Esc</kbd></button></div>
+  <div id="menu"><button id="openMap" type="button">地圖<kbd>M</kbd></button><button id="openRides" type="button">換車<kbd>V</kbd></button><button id="recover" type="button">回到路上<kbd>R</kbd></button><button id="pause" type="button">暫停<kbd>Esc</kbd></button></div>
   <div id="mini"><canvas id="map" width="400" height="400" aria-label="小地圖"></canvas><span id="signal" hidden></span></div>
-  <div id="dash" class="panel"><span id="speed">0</span> <small>km/h</small><div id="nitroTrack"><i id="nitroBar"></i></div><span id="charges">○○</span></div>
-  <div id="keys"><span><kbd>W</kbd> 油門</span><span><kbd>S</kbd> 煞車倒車</span><span><kbd>A</kbd><kbd>D</kbd> 轉向</span><span><kbd>空白鍵</kbd> 煞車／甩尾</span><span><kbd>Shift</kbd> 氮氣</span><span><kbd>H</kbd> 喇叭</span></div>
+  <div id="dash" class="panel"><span id="speed">0</span> <small>km/h</small><div id="nitroTrack"><i id="nitroBar"></i></div><span id="charges">○○</span><div id="gearBox" hidden><button type="button" id="shiftDown" aria-label="降檔">－</button><b id="gearNow">1</b><small id="gearMode"></small><button type="button" id="shiftUp" aria-label="升檔">＋</button></div></div>
+  <div id="keys"><span><kbd>W</kbd> 油門</span><span><kbd>S</kbd> 煞車倒車</span><span><kbd>A</kbd><kbd>D</kbd> 轉向</span><span><kbd>空白鍵</kbd> 煞車／甩尾</span><span><kbd>Shift</kbd> 氮氣</span><span><kbd>H</kbd> 喇叭</span><span id="gearKeys" hidden><kbd>Z</kbd> 降檔 <kbd>X</kbd> 升檔</span></div>
   <div id="controls">
     <div><button type="button" data-control="left" aria-label="左轉">◀</button><button type="button" data-control="right" aria-label="右轉">▶</button></div>
     <div><button type="button" data-control="nitro">N₂O</button><button type="button" data-control="drift">煞車／甩尾<em>直行煞車 · 轉彎甩尾</em></button><button type="button" data-control="gas">油門</button></div>
@@ -34,6 +34,11 @@ const HTML=`
     </div>
     <a href="../">回首頁</a>
   </section>
+  <section id="rideView" class="board" aria-label="換車" hidden>
+    <h2>換車</h2><div id="rideList"></div>
+    <label id="gearChoice">檔車換檔<select id="gearSelect"><option value="auto">自動</option><option value="manual">手動</option></select></label>
+    <button id="closeRides" type="button">不換</button>
+  </section>
   <section id="resultView" class="board small" aria-label="結算" hidden>
     <h2 id="resultTitle"></h2><div id="rank" aria-label="評價"></div><b id="resultMain"></b><dl id="resultList"></dl>
     <button id="roam" type="button" class="go">繼續逛</button><button id="again" type="button">再來一次</button>
@@ -44,8 +49,8 @@ const HTML=`
 export function buildUI(root){
   root.insertAdjacentHTML('beforeend',HTML);
   const $=id=>document.getElementById(id),handlers={},on=(name,fn)=>{handlers[name]=fn;};
-  for(const id of ['openMap','recover','pause','prompt','clearNav','closeMap','resume','quit','roam','again'])$(id).addEventListener('click',e=>{e.currentTarget.blur();handlers[id]?.();});
-  for(const [id,name] of [['timeOfDaySelect','time'],['weatherSelect','weather'],['trafficSelect','traffic']])$(id).addEventListener('change',e=>{handlers[name]?.(e.target.value);e.target.blur();});
+  for(const id of ['openMap','recover','pause','prompt','clearNav','closeMap','resume','quit','roam','again','openRides','closeRides','shiftUp','shiftDown'])$(id).addEventListener('click',e=>{e.currentTarget.blur();handlers[id]?.();});
+  for(const [id,name] of [['timeOfDaySelect','time'],['weatherSelect','weather'],['trafficSelect','traffic'],['gearSelect','gears']])$(id).addEventListener('change',e=>{handlers[name]?.(e.target.value);e.target.blur();});
   $('volume').addEventListener('input',e=>handlers.volume?.(Number(e.target.value)/100));
   let toastUntil=0,arriveTimer=0;
   return {
@@ -55,9 +60,15 @@ export function buildUI(root){
     arrive(name,note=''){const a=$('arrive');a.children[0].textContent=name;a.children[1].textContent=note;a.classList.add('on');clearTimeout(arriveTimer);arriveTimer=setTimeout(()=>a.classList.remove('on'),2600);},
     prompt(text){const b=$('prompt');b.hidden=!text;if(text&&b.lastElementChild.textContent!==text)b.lastElementChild.textContent=text;},
     show(view){
-      $('board').hidden=view!=='pause'&&view!=='result';$('atlas').hidden=view!=='map';document.body.dataset.view=view??'play';
+      $('board').hidden=view!=='pause'&&view!=='result'&&view!=='ride';$('rideView').hidden=view!=='ride';$('atlas').hidden=view!=='map';document.body.dataset.view=view??'play';
       $('pauseView').hidden=view!=='pause';$('resultView').hidden=view!=='result';
-      const focus={pause:'resume',result:'roam',map:'closeMap'}[view];if(focus)requestAnimationFrame(()=>$(focus).focus({preventScroll:true}));
+      const focus={pause:'resume',result:'roam',map:'closeMap',ride:'closeRides'}[view];if(focus)requestAnimationFrame(()=>$(focus).focus({preventScroll:true}));
+    },
+    // Gear display: only on the geared bike, with buttons when shifting by hand.
+    gears(on,mode){$('gearBox').hidden=!on;$('gearBox').dataset.mode=mode;$('gearMode').textContent=mode==='manual'?'檔 手動':'檔 自動';$('gearKeys').hidden=!on||mode!=='manual';},
+    rides(list,{current,gears,picture}){
+      $('gearSelect').value=gears;
+      $('rideList').replaceChildren(...list.map(r=>{const b=document.createElement('button'),n=document.createElement('b'),t=document.createElement('small');b.type='button';b.dataset.ride=r.id;b.setAttribute('aria-pressed',String(r.id===current));n.textContent=r.name;t.textContent=r.note;const c=picture(r.id);if(c)b.append(c);b.append(n,t);b.addEventListener('click',()=>handlers.ride?.(r.id));return b;}));
     },
     setChoices({time,weather,traffic,volume,busy}){$('timeOfDaySelect').value=time;$('weatherSelect').value=weather;$('trafficSelect').value=traffic;$('volume').value=String(Math.round(volume*100));$('quit').hidden=!busy;},
     result({title,rank,main,rows,fresh}){

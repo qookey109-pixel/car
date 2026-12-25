@@ -7,26 +7,31 @@ import {TIME_OF_DAY} from '../world/CityDaylight.js';
 import {distance,distanceToSegment,lerp} from '../sanchong/courses.js';
 import {random} from '../sanchong/layout.js';
 import {Buffer,SURF,blob,box,flat,frame,front,streetMaterial} from '../sanchong/meshKit.js';
-import {barrier,boardUV,keepClear,markings,paintAtlas,roadSurface,shopHouse,signAtlas,temple} from '../sanchong/StreetScene.js';
+import {barrier,keepClear,markings,paintAtlas,roadSurface} from '../sanchong/StreetScene.js';
 import {LUZHOU_THEME} from '../luzhou/scenery.js';
 import {drawSignals} from '../street/agents.js';
 import {BLOCK,fillPolygon,insideOutline} from './layout.js';
 import {buildCityLight} from './light.js';
+import {GROUND,arcadeHouse,avenueHouse,flats,laneHouse} from './houses.js';
+import {boardUV,citySigns,english,shift} from './signs.js';
+import {shrine,station,yonglian} from './landmarks.js';
 import {makeHorizon,makeTrain} from './horizon.js';
 
 // A far tile is one layout block, so it can be drawn the moment the block is filled.
 export const CELL=80,TILE=BLOCK;
-const THEME={...LUZHOU_THEME,temples:['湧蓮寺','忠義廟','學　校','三和夜市'],plates:[]};
+const THEME={...LUZHOU_THEME,houses:{...LUZHOU_THEME.houses,arcade:arcadeHouse,main:avenueHouse,street:laneHouse},temples:['湧蓮寺','忠義廟','學　校','三和夜市'],plates:[]};
 const FONT='"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
 const NAME_COLS=8,NAME_ROWS=18;
 // Street plates in green, stations in blue, other places in brown.
 function nameAtlas(names){
   const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=NAME_ROWS*64;
   const g=canvas.getContext('2d');g.textAlign='center';g.textBaseline='middle';
-  names.forEach(({text,color},i)=>{
+  names.forEach(({text,color,sub},i)=>{
     const x=(i%NAME_COLS)*256,y=Math.floor(i/NAME_COLS)*64;
     g.fillStyle=color;g.fillRect(x,y,256,64);g.strokeStyle='#f3f7f2';g.lineWidth=4;g.strokeRect(x+5,y+5,246,54);
-    g.fillStyle='#fff';g.font=`bold 42px ${FONT}`;g.fillText(text,x+128,y+35,232);
+    g.fillStyle='#fff';
+    if(sub){g.font=`bold 34px ${FONT}`;g.fillText(text,x+128,y+25,226);g.font=`16px ${FONT}`;g.fillText(sub,x+128,y+49,226);}
+    else{g.font=`bold 42px ${FONT}`;g.fillText(text,x+128,y+35,232);}
   });
   const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
@@ -43,13 +48,13 @@ const board=(names,at,id,x0,x1,y0,y1,z)=>{
   names.quad([at(x1,y0,z-.06),at(x0,y0,z-.06),at(x0,y1,z-.06),at(x1,y1,z-.06)],0xffffff,nameUV(id));
 };
 const LOTS={
-  palace:(c,lot)=>THEME.landmarks.palace(c,{...lot,sign:32},c),
+  palace:(c,lot)=>yonglian(c,{...lot,sign:100}),
   school(c,lot,id){
-    THEME.landmarks.school(c,lot,c);
+    THEME.landmarks.school({...c,signs:{quad(){}}},lot,c);
     const at=frame(lot);for(const s of [-1,1])box(c.solid,at,s*3.4,1.6,lot.d/2-.3,.7,3.2,.6,0xa8674e);
-    board(c.names,at,id,-3,3,2.5,3.9,lot.d/2);
+    board(c.names,at,id,-3,3,2.5,3.9,lot.d/2);front(c.names,at,-5.5,5.5,10.6,12.9,-lot.d/2+7.42,0xffffff,nameUV(id));
   },
-  temple(c,lot,id){temple(c,{...lot,sign:33});},
+  temple:(c,lot)=>shrine(c,lot,101),
   night(c,lot,id){
     const {solid,lit,signs,names}=c,at=frame(lot),rand=random(77);
     flat(solid,lot.x,lot.z,lot.yaw,lot.w,lot.d,.03,0x8f8a82);
@@ -58,21 +63,12 @@ const LOTS={
     for(let i=0;i<7;i++)blob(lit,at,-lot.w/2+1.8+(lot.w-3.6)*i/6,4.4,lot.d/2-.5,.34,.6,0xff5a3c,6);
     for(const z of [lot.d/2-4,-lot.d/2+2])for(let x=-lot.w/2+2;x<lot.w/2-1;x+=2.9){
       box(solid,at,x,.55,z,2.3,1.1,1.1,[0xc23428,0xd8b02e,0x2f8a5b,0x3f6fb0][Math.floor(rand()*4)]);
-      front(lit,at,x-1,x+1,1.2,1.75,z+.4,0xffc672);front(signs,at,x-1.1,x+1.1,2.1,2.6,z+.66,0xffffff,boardUV(Math.floor(rand()*32)));
+      front(lit,at,x-1,x+1,1.2,1.75,z+.4,0xffc672);front(signs,at,x-1.1,x+1.1,2.1,2.6,z+.66,0xffffff,boardUV(Math.floor(rand()*56)));
       solid.surf=SURF.canvas;solid.quad([at(x-1.3,2.6,z+.7),at(x+1.3,2.6,z+.7),at(x+1.3,2.95,z-.7),at(x-1.3,2.95,z-.7)],[0xc9503f,0x2f9a76,0x3f74b4][Math.floor(rand()*3)]);solid.surf=SURF.plain;
       for(const s of [-1,1])box(solid,at,x+s*1.2,1.3,z+.6,.05,2.6,.05,0xb7bbbd);
     }
   },
-  mrt(c,lot,id){
-    // A station entrance: stone base, glass sides, a sloping roof and the name.
-    const {solid,lit,names}=c,at=frame(lot),w=lot.w,d=lot.d;
-    flat(solid,lot.x,lot.z,lot.yaw,w,d,.04,0xc9c6bd);
-    for(const s of [-1,1]){box(solid,at,s*(w/2-.5),.6,-.4,.4,1.2,d-1.6,0x8b9296);solid.surf=SURF.glass;box(solid,at,s*(w/2-.5),2.1,-.4,.12,1.9,d-1.6,0x7fa9b8);solid.surf=SURF.plain;}
-    box(solid,at,0,1.5,-d/2+.8,w-.8,3,.3,0x8b9296);front(lit,at,-w/2+1,w/2-1,.2,2.6,-d/2+.97,0xeaf6ff);
-    solid.quad([at(-w/2,3.1,d/2-.6),at(w/2,3.1,d/2-.6),at(w/2,3.7,-d/2+.3),at(-w/2,3.7,-d/2+.3)],0xdfe4e6);solid.quad([at(-w/2,3.6,-d/2+.3),at(w/2,3.6,-d/2+.3),at(w/2,3,d/2-.6),at(-w/2,3,d/2-.6)],0xb9c1c4);
-    board(names,at,id,-w/2+.6,w/2-.6,2.55,3.55,d/2-.45);
-    box(solid,at,w/2-.7,2.6,d/2-.2,.16,5.2,.16,0x6f767a);box(solid,at,w/2-.7,5.2,d/2-.2,1.3,1.3,.2,0x1d63b0,{bottom:true});front(lit,at,w/2-1.15,w/2-.25,4.75,5.65,d/2-.08,0xeaf6ff);
-  },
+  mrt(c,lot,id){const at=frame(lot);station(c,lot,(x0,x1,y0,y1,z)=>board(c.names,at,id,x0,x1,y0,y1,z));},
   hospital(c,lot,id){
     const {solid,lit,names}=c,at=frame(lot),w=lot.w,d=lot.d;
     flat(solid,lot.x,lot.z,lot.yaw,w,d,.03,0xb7b3a8);
@@ -94,22 +90,27 @@ const LOTS={
   }
 };
 
+// Market houses still carry coordinates of the first sign sheet.
+const older=c=>({...c,signs:{quad:(p,hex,uv)=>c.signs.quad(p,hex,uv&&shift(uv))}});
+// What the board at the gate says, in full.
+const FULL={蘆洲國小:'蘆洲國民小學',三重國小:'三重國民小學',光榮國中:'光榮國民中學',厚德國小:'厚德國民小學',徐匯中學:'徐匯高級中學',聯合醫院:'新北市立聯合醫院'};
+const STATIONS={蘆洲站:'Luzhou',三民高中站:'Sanmin Senior High School',徐匯中學站:'St. Ignatius High School',三和國中站:'Sanhe Junior High School',三重國小站:'Sanchong Elementary School',台北橋站:'Taipei Bridge',菜寮站:'Cailiao',三重站:'Sanchong'};
 const key=(i,j)=>i+':'+j;
 const cellOf=(p,size)=>key(Math.floor(p.x/size),Math.floor(p.z/size));
 
 export function buildCityScene(scene,network,layout,{touch=false}={}){
-  const nearRange=touch?118:150,farRange=touch?270:430,detailRange=touch?30:88;
+  const nearRange=touch?98:150,farRange=touch?270:430,detailRange=touch?30:88;
   const light=buildCityLight(layout,{size:touch?768:1024});
-  const names=[...new Set(network.roads.map(r=>r.name).filter(Boolean))].map(text=>({text,color:'#0d6b43'}));
+  const names=[...new Set(network.roads.map(r=>r.name).filter(Boolean))].map(text=>({text,color:'#0d6b43',sub:english(text)}));
   const streetNames=names.length;
-  for(const l of layout.landmarks){l.nameId=names.length;names.push({text:l.name,color:l.kind==='mrt'?'#1d63b0':'#7a4a26'});}
+  for(const l of layout.landmarks){l.nameId=names.length;names.push(l.kind==='mrt'?{text:'捷運'+l.name,color:'#2b4a63',sub:STATIONS[l.name]}:{text:FULL[l.name]??l.name,color:l.kind==='school'?'#6b1f1c':l.kind==='hospital'?'#0f6a5b':l.kind==='night'?'#b3140f':'#7a4a26'});}
   for(const b of layout.barriers){b.nameId=names.length;names.push({text:b.name+' 封閉',color:'#8a1c18'});}
   if(names.length>NAME_COLS*NAME_ROWS)throw new Error('Name plates do not fit');
   const plateOf=new Map(names.slice(0,streetNames).map((n,i)=>[n.text,i]));
   const words=['慢','scooter'];
   const materials={
-    solid:streetMaterial({light}),far:streetMaterial({light}),
-    signs:new THREE.MeshBasicMaterial({map:signAtlas(THEME),vertexColors:true}),names:new THREE.MeshBasicMaterial({map:nameAtlas(names),vertexColors:true}),
+    solid:streetMaterial({light,detail:'near'}),far:streetMaterial({light,detail:'far'}),
+    signs:new THREE.MeshBasicMaterial({map:citySigns(THEME),vertexColors:true}),names:new THREE.MeshBasicMaterial({map:nameAtlas(names),vertexColors:true}),
     lit:new THREE.MeshBasicMaterial({vertexColors:true}),
     letters:new THREE.MeshBasicMaterial({map:paintAtlas(words),transparent:true,depthWrite:false}),
     wires:new THREE.LineBasicMaterial({color:0x23272b}),road:streetMaterial({color:0x43484f,light})
@@ -149,11 +150,11 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   function* build(k){
     const s=stock.get(k),cell={group:new THREE.Group()},buffers=[];
     const fresh=()=>{const b={solid:new Buffer(),signs:new Buffer(true),lit:new Buffer(false,{linear:true}),names:new Buffer(true)};buffers.push(b);return b;};
-    const main=fresh(),detail=fresh();
+    const main=fresh(),detail=fresh();detail.solid.lite=touch;
     cell.x=(Number(k.split(':')[0])+.5)*CELL;cell.z=(Number(k.split(':')[1])+.5)*CELL;
     let n=0;
-    for(const b of s.buildings){(THEME.houses[b.look]??shopHouse)(main,detail,b,b.id);if(++n%5===0)yield;}
-    for(const p of s.props)THEME.props.flats(main,p,detail);
+    for(const b of s.buildings){THEME.houses[b.look](b.look==='market'?older(main):main,b.look==='market'?older(detail):detail,b,b.id);if(++n%(touch?2:4)===0)yield;}
+    for(const p of s.props)flats(main,p);
     for(const c of s.corners)corner(main,c);
     for(const t of s.trees)tree(main.solid,frame({...t,yaw:0}),0,0,t.size);
     for(const l of s.landmarks){LOTS[l.kind](main,l,l.nameId);yield;}
@@ -167,7 +168,15 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
     if(s.surfaces.size)THEME.paveStrips({surf:0,quad(p,hex){if(cellOf({x:p[0][0],z:p[0][2]},CELL)!==k)return;const {solid}=main;solid.surf=this.surf;solid.quad(p,hex);solid.surf=0;}},[...s.surfaces],(p,room)=>insideOutline(p,layout.outline)&&!layout.roadNear(p,room-.05));
     yield;
     const list=paint.get(k)??[];for(let i=0;i<list.length;i+=3){main.solid.surf=list[i+2];main.solid.quad(list[i],list[i+1]);}main.solid.surf=0;
-    for(const x of s.signals){keepClear(main.solid,x);drawSignals([x],()=>main);}
+    for(const x of s.signals){
+      keepClear(main.solid,x);drawSignals([x],()=>main);
+      // The name of the street being crossed hangs from the signal arm.
+      for(const h of x.heads){
+        const cross=x.cluster.arms.find(a=>plateOf.has(a.run.name)&&Math.abs(Math.sin(Math.atan2(a.q.x-a.p.x,a.q.z-a.p.z)-h.yaw))>.6)?.run;if(!cross||h.reach<2.6)continue;
+        const at=frame({x:h.pole.x,z:h.pole.z,yaw:h.yaw}),m=-h.reach/2+.5,w=Math.min(1.1,h.reach/2-.9);
+        board(main.names,at,plateOf.get(cross.name),m-w,m+w,5.05,5.05+w*.5,.09);
+      }
+    }
     plates(s.nodes,main);
     const wires=[];poles(s.poles,main,wires);
     yield;
@@ -183,7 +192,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   function plates(nodes,main){
     for(const {p,arms} of nodes){
       const own=[...new Set(arms.map(a=>a.name).filter(Boolean))];
-      if(arms.length<3||own.length<2)continue;
+      if(arms.length<3||!own.length)continue;
       const arm=arms[0],half=Math.max(...arms.map(a=>a.half));
       for(const angle of [.75,-.75]){
         const yaw=arm.yaw+angle,spot={x:p.x+Math.sin(yaw)*(half+2.2),z:p.z+Math.cos(yaw)*(half+2.2)};
@@ -241,9 +250,9 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   const BACK={main:2.3,market:1.6,arcade:2.7,street:.15};
   function drawTile(k){
     const f=far.get(k),solid=new Buffer(),group=new THREE.Group();
-    solid.surf=SURF.windows;
+    solid.surf=SURF.facade;
     for(const b of f.houses){
-      const back=BACK[b.look]??.1,inset=.12,h=b.kind==='flats'?b.floors*3+1.9:3.4+Math.max(0,b.floors-1)*3,at=frame(b);
+      const back=BACK[b.look]??.1,inset=.12,h=(b.look==='market'?3.6:GROUND)+(b.floors-1)*3-.05,at=frame(b);
       box(solid,at,0,h/2,-back/2,b.w-inset*2,h,b.d-back-inset,b.wall);
     }
     solid.surf=SURF.plain;
@@ -264,7 +273,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
         // Two platforms, glass sides and a curved roof over both tracks.
         const at=frame(d.station),y=rail.y,l=88;
         for(const s of [-1,1]){
-          box(solid,at,s*6.6,y+.45,0,3.6,1.1,l,0xc9c6bd,{bottom:true});solid.surf=SURF.glass;box(solid,at,s*8.3,y+2.6,0,.2,3.2,l,0x9fc0cc);solid.surf=SURF.plain;
+          box(solid,at,s*6.6,y+.45,0,3.6,1.1,l,0xc9c6bd,{bottom:true});box(solid,at,s*8.3,y+2.6,0,.2,3.2,l,0x9fc0cc);solid.surf=SURF.plain;
           for(let z=-l/2+4;z<l/2;z+=16){box(solid,at,s*8.4,(y+5)/2,z,.7,y+5,.7,0xaeb4b6,{top:false});}
           const roof=(x0,y0,x1,y1)=>{solid.quad([at(s*x0,y+y0,l/2+2),at(s*x1,y+y1,l/2+2),at(s*x1,y+y1,-l/2-2),at(s*x0,y+y0,-l/2-2)],0xe3e8ea);solid.quad([at(s*x1,y+y1,l/2+2),at(s*x0,y+y0,l/2+2),at(s*x0,y+y0,-l/2-2),at(s*x1,y+y1,-l/2-2)],0xc3cacd);};
           roof(0,7.4,4.6,6.9);roof(4.6,6.9,9.3,5);
@@ -315,7 +324,9 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   scene.background=new THREE.Color();scene.fog=new THREE.Fog(0xffffff,farRange*.3,farRange);
   const hemi=new THREE.HemisphereLight(0xffffff,0x777777,2),sun=new THREE.DirectionalLight(0xffffff,2);
   light.sky.scale.setScalar(farRange*1.25/190);
-  const horizon=makeHorizon(farRange*1.15),train=makeTrain(scene,layout.rail);scene.add(hemi,sun,light.sky,horizon.mesh);
+  // The sky goes last, so its clouds are only worked out where nothing stands in front.
+  light.sky.renderOrder=9;
+  const horizon=makeHorizon(farRange*1.15),train=makeTrain(scene,layout.rail);horizon.mesh.renderOrder=10;scene.add(hemi,sun,light.sky,horizon.mesh);
 
   let job=null,jobKey='',mode='morning',dark=0;
   const seenCell=(p,range,use)=>{const r=Math.ceil(range/CELL),ci=Math.floor(p.x/CELL),cj=Math.floor(p.z/CELL);for(let i=ci-r;i<=ci+r;i++)for(let j=cj-r;j<=cj+r;j++){const d=Math.hypot((i+.5)*CELL-p.x,(j+.5)*CELL-p.z);if(d<range)use(key(i,j),d);}};
@@ -332,8 +343,14 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
     }while(performance.now()<until);
     return false;
   }
+  // Whether the streets around p are filled in and the cell under it is dressed; if not,
+  // the picture may wait a little longer rather than show bare ground.
+  const ready=p=>{
+    const i=Math.floor(p.x/BLOCK),j=Math.floor(p.z/BLOCK);for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)if(!layout.filled(a,b))return false;
+    let done=true;seenCell(p,CELL*.75,k=>{if(stock.has(k)&&!cells.has(k))done=false;});return done;
+  };
   return {
-    group:scene,materials,light,train,horizon,addBlock,reach:farRange+TILE*.75,
+    ready,group:scene,materials,light,train,horizon,addBlock,reach:farRange+TILE*.75,
     stats:()=>({cells:cells.size,tiles:tiles.size,buildings:layout.buildings.length,stock:stock.size}),
     // Finish everything around a point, for arrivals behind a loading screen.
     settle(p){for(let n=0;n<4000&&!work(p,50);n++);this.update(p,null,0);},

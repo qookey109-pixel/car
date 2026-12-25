@@ -240,7 +240,7 @@ function flats(cell,b){
 // Tiers of sweeping orange-tiled roofs over red columns: our own low-poly take on
 // a southern-style temple, placed where 湧蓮寺 stands.
 const TILE=0xd9702c,TILE_EDGE=0x2f8f86,RED=0xb3261d,GOLD=0xe0ab35,STONE=0x7f8580;
-function sweepRoof(solid,at,cx,y,cz,w,d,rise,overhang=1.1){
+export function sweepRoof(solid,at,cx,y,cz,w,d,rise,overhang=1.1){
   const n=8,hw=w/2+overhang,hd=d/2+overhang,iw=w*.36,id=d*.12;
   // Eaves curl upward toward the corners.
   const lift=t=>Math.pow(Math.abs(t*2-1),3)*.95;
@@ -264,7 +264,7 @@ function sweepRoof(solid,at,cx,y,cz,w,d,rise,overhang=1.1){
   }
   return {iw,top:y+rise};
 }
-function ridge(solid,at,cx,y,cz,half){
+export function ridge(solid,at,cx,y,cz,half){
   box(solid,at,cx,y+.2,cz,half*2+.3,.45,.4,TILE_EDGE);
   // Coiled dragons along the ridge, facing the pearl.
   for(const s of [-1,1])for(let i=0;i<5;i++){

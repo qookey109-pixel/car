@@ -7,6 +7,7 @@ import {buildCityLayout,fillPolygon,insideOutline,makeIndex} from '../src/city/l
 import {buildActivities,clockText,makeAreas,makeStamps,partOfDay,weatherAt} from '../src/city/activities.js';
 import {makeGuide,makeRouter,smooth} from '../src/street/nav.js';
 import {buildTown} from '../src/street/town.js';
+import {BLADES,BOARDS,bladeUV,boardUV,english} from '../src/city/signs.js';
 import {distance,distanceToSegment} from '../src/sanchong/courses.js';
 import {corners,overlaps,solidFootprint} from '../src/sanchong/layout.js';
 
@@ -111,6 +112,11 @@ assert(life.graph.signals.length>90,'signals '+life.graph.signals.length);
   assert(seen>1200&&share(main)>.85&&share(moved)>.3);assert.equal(wedged,0);assert(share(touching)<.03);
 }
 
+// Every plate has its English line, every sign points inside the sheet.
+for(const n of names)assert(english(n),'no English for '+n);
+assert.equal(english('三民路128巷'),'Ln. 128, Sanmin Rd.');assert.equal(english('重新路五段'),'Sec. 5, Chongxin Rd.');assert.equal(english('環河南路'),'Huanhe S. Rd.');
+for(const uv of [...Array.from({length:BOARDS},(_,i)=>boardUV(i)),...Array.from({length:BLADES},(_,i)=>bladeUV(i))])assert(uv.flat().every(v=>v>=0&&v<=1));
+for(const b of layout.buildings)assert(b.sign<(b.look==='market'?32:BOARDS)&&b.blade<(b.look==='market'?32:BLADES)&&b.blade2<BLADES);
 const stamps=makeStamps(layout.landmarks,['湧蓮寺']);assert.equal(stamps.total,21);assert.equal(stamps.count,1);
 for(const l of layout.landmarks){stamps.update(l.stop);assert(router.snap(l.stop).d<1);}assert.equal(stamps.count,21,'every landmark can be visited from the street');
 const area=makeAreas(net.areas);assert(area(net.at([640,243])).fresh);assert(!area(net.at([641,243])).fresh);

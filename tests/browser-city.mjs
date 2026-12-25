@@ -6,6 +6,8 @@ import {mkdirSync} from 'node:fs';
 import {testBrowser} from './browser-engine.mjs';
 
 const root=process.env.BASE_URL||'http://127.0.0.1:4173/',shots='test-results/city/';mkdirSync(shots,{recursive:true});
+// PART=phone or desk runs one half, ROUTES=a,b only some routes; CI runs everything.
+const part=process.env.PART,only=process.env.ROUTES?.split(',');
 const browser=await testBrowser.launch({headless:true,args:['--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--no-sandbox']});
 const watch=(page,list)=>{page.on('pageerror',e=>list.push(e.message));page.on('console',m=>{if(m.type()==='error')list.push(m.text());});};
 const fits=async(page,ids,w,h)=>{for(const id of ids){const b=await page.locator(id).boundingBox();assert(b&&b.x>=0&&b.y>=0&&b.x+b.width<=w+1&&b.y+b.height<=h+1,`${id} outside ${w}x${h} `+JSON.stringify(b));}};
@@ -35,6 +37,7 @@ const PILOT=()=>{
   };
 };
 try{
+  if(part!=='desk'){
   // Phone in landscape: one tap from the front page and the car is on the street.
   const phone=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),page=await phone.newPage(),errors=[];watch(page,errors);
   await page.goto(root,{waitUntil:'networkidle'});await page.evaluate(()=>{localStorage.setItem('neon-racer-records','{"keep":1}');localStorage.setItem('sanlu-district-records-v1','{"big":61000}');});
@@ -46,7 +49,7 @@ try{
   await page.tap('#openMap');await fits(page,['#closeMap','#legend'],844,390);await page.screenshot({path:shots+'phone-map.png'});await page.tap('#closeMap');
 
   await page.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await page.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});await page.evaluate(PILOT);
-  const routes=await page.evaluate(()=>{__CITY__.freeze();return __CITY__.activities.routes.map(r=>r.id);});
+  const routes=await page.evaluate(()=>{__CITY__.freeze();return __CITY__.activities.routes.map(r=>r.id);}).then(list=>only?list.filter(id=>only.includes(id)):list);
   for(const id of routes){
     const run=await page.evaluate(id=>{
       const t=__CITY__,q=t.places.find(p=>p.id===id);t.choice.traffic='off';if(id===t.places[0].id)t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1},0);
@@ -62,21 +65,25 @@ try{
   const load=await page.evaluate(()=>{const t=__CITY__,out={calls:0,triangles:0,at:''},P=t.network.nodes;for(let i=0;i<P.length;i+=97){t.place(P[i],i);drained();const r=t.renderer.info.render;if(r.triangles>out.triangles)out.at=JSON.stringify(P[i]);out.calls=Math.max(out.calls,r.calls);out.triangles=Math.max(out.triangles,r.triangles);}return {...out,...t.memory};});
   console.log(`::notice title=City touch load::${JSON.stringify(load)}`);assert(load.calls<=95&&load.triangles<=130000,'touch render load');
   const kept=await page.evaluate(()=>({main:localStorage.getItem('neon-racer-records'),laps:JSON.parse(localStorage.getItem('sanlu-district-records-v1'))}));
-  assert.equal(kept.main,'{"keep":1}');assert.equal(kept.laps.big,61000);assert(kept.laps['real-temple']>10000);
+  assert.equal(kept.main,'{"keep":1}');assert.equal(kept.laps.big,61000);if(!only)assert(kept.laps['real-temple']>10000);
   assert.deepEqual(errors,[]);await phone.close();
+  }
 
+  if(part!=='phone'){
   // Desktop: keys, map, navigation, a race start, the clock and the weather.
-  const desk=await browser.newContext({viewport:{width:1280,height:720}}),tab=await desk.newPage(),faults=[];watch(tab,faults);
+  const desk=await browser.newContext({viewport:{width:1280,height:720}}),tab=await desk.newPage(),faults=[],shot=async o=>{await tab.evaluate(()=>drained());return tab.screenshot(o);};watch(tab,faults);
   await tab.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await tab.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});await tab.evaluate(PILOT);
   await fits(tab,['#info','#dash','#mini','#menu','#keys'],1280,720);
-  await tab.keyboard.press('KeyM');assert.equal(await tab.evaluate(()=>__CITY__.view),'map');await tab.screenshot({path:shots+'map.png'});
+  await tab.keyboard.press('KeyM');assert.equal(await tab.evaluate(()=>__CITY__.view),'map');await shot({path:shots+'map.png'});
   // A tap on the map sets a destination and goes back to the car.
   await tab.mouse.click(900,300);assert.equal(await tab.evaluate(()=>__CITY__.view),null);assert(await tab.evaluate(()=>__CITY__.nav&&__CITY__.guide.total>30));
   await tab.keyboard.press('KeyM');await tab.getByRole('button',{name:'湧蓮寺'}).click();assert.equal(await tab.evaluate(()=>__CITY__.nav.name),'湧蓮寺');
   const trip=await tab.evaluate(()=>{const t=__CITY__;t.freeze();t.choice.traffic='off';t.life.restart({x:t.car.position.x,z:t.car.position.z,vx:0,vz:0,fx:0,fz:-1},0);const far=t.guide.total,r=pilot(()=>t.guide,{seconds:400,every:90,until:()=>!t.nav});return {far,...r,arrived:!t.nav,stamps:t.stamps.list};});
   console.log(`::notice title=City navigation::${JSON.stringify(trip)}`);assert(trip.arrived&&trip.far>1000&&trip.stamps.includes('湧蓮寺')&&trip.resets===0);
   assert(trip.calls<=190&&trip.triangles<=260000,'desktop render load '+JSON.stringify(trip));
-  await tab.screenshot({path:shots+'temple.png'});
+  await tab.evaluate(()=>{for(let i=0;i<40&&!__CITY__.city.ready(__CITY__.car.position);i++)__CITY__.render(1/60);});
+  assert(await tab.evaluate(()=>__CITY__.city.ready(__CITY__.car.position)&&__CITY__.memory.cells>3),'the streets around the temple are there');
+  await shot({path:shots+'temple.png'});
   const work=await tab.evaluate(()=>{
     const t=__CITY__,q=t.places.find(p=>p.id==='real-temple'),idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};
     t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1},1);t.place(q,0);t.step(idle);t.render(1/60);for(let i=0;i<7;i++)t.render(1/60);const offer=document.getElementById('prompt').textContent;
@@ -87,12 +94,12 @@ try{
   const sky=await tab.evaluate(()=>{const t=__CITY__,seen=[];t.choice.time='';for(const m of [550,1020,1260,1440+760]){t.minute=m;t.render(1/60);seen.push(t.mode+t.sky);}return seen;});
   assert.deepEqual(sky.map(s=>s.replace(/晴|多雲|雨/,'')),['morning','evening','night','morning']);
   await tab.keyboard.press('Escape');assert.equal(await tab.evaluate(()=>__CITY__.view),'pause');await tab.locator('#timeOfDaySelect').selectOption('night');await tab.locator('#weatherSelect').selectOption('雨');await tab.locator('#resume').click();
-  await tab.evaluate(()=>__CITY__.render(1/60));assert.deepEqual(await tab.evaluate(()=>[__CITY__.mode,__CITY__.sky,JSON.parse(localStorage.getItem('neon-racer-settings')).cityTime]),['night','雨','night']);await tab.screenshot({path:shots+'night-rain.png'});
+  await tab.evaluate(()=>__CITY__.render(1/60));assert.deepEqual(await tab.evaluate(()=>[__CITY__.mode,__CITY__.sky,JSON.parse(localStorage.getItem('neon-racer-settings')).cityTime]),['night','雨','night']);await shot({path:shots+'night-rain.png'});
   // Every ride: picked from the panel, driven round the block, its time kept apart.
   await tab.evaluate(()=>{__CITY__.choice.weather='晴';__CITY__.choice.time='morning';__CITY__.choice.traffic='off';__CITY__.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);});
   for(const [id,name] of [['moto','檔車'],['scooter','一般摩托車'],['van','Hoohoo 小貨車'],['car','白色跑車']]){
     await tab.keyboard.press('KeyV');assert.equal(await tab.evaluate(()=>__CITY__.view),'ride');assert.equal(await tab.locator('#rideList button canvas').count(),4);
-    if(id==='moto'){await fits(tab,['#rideView','#closeRides'],1280,720);await tab.screenshot({path:shots+'rides.png'});}
+    if(id==='moto'){await fits(tab,['#rideView','#closeRides'],1280,720);await shot({path:shots+'rides.png'});}
     await tab.locator(`#rideList button[data-ride="${id}"]`).click();
     const ride=await tab.evaluate(id=>{
       const t=__CITY__,q=t.places.find(p=>p.id==='real-lanes');t.startJob(q);t.guide.closed=true;let lean=0;const r=pilot(()=>t.guide,{seconds:500,top:id==='car'?24:20,every:240,until:()=>{lean=Math.max(lean,Math.abs(t.rides.lean));return t.view==='result';}});
@@ -102,11 +109,12 @@ try{
     console.log(`::notice title=City ride::${JSON.stringify(ride)}`);
     assert(ride.id===id&&ride.done&&ride.resets===0&&ride.level>.95,`${name} did not finish cleanly`);assert.equal(ride.gearShown,id==='moto');
     assert(ride.kept[id==='car'?'real-lanes':'real-lanes@'+id]>10000);assert(id==='car'||id==='van'?ride.lean<.1:ride.lean>.2&&ride.lean<.9,`${name} lean ${ride.lean}`);assert(ride.calls<=190&&ride.triangles<=260000);
-    await tab.evaluate(()=>{for(let i=0;i<90;i++)__CITY__.step({throttle:1,steer:0,handbrake:false,nitro:false,brakeOnly:false});__CITY__.render(1/60);});await tab.screenshot({path:shots+`ride-${id}.png`});
+    await tab.evaluate(()=>{for(let i=0;i<90;i++)__CITY__.step({throttle:1,steer:0,handbrake:false,nitro:false,brakeOnly:false});__CITY__.render(1/60);});await shot({path:shots+`ride-${id}.png`});
   }
   assert.equal(await tab.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).cityRide),'car');
   // Off the map on purpose: the car is put back on a street.
   assert(await tab.evaluate(()=>{const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};t.place({x:t.layout.outline[0].x+200,z:t.layout.outline[0].z-60},0);for(let i=0;i<40;i++)t.step(idle);return t.router.snap(t.car.position).d<8;}));
   assert.deepEqual(faults,[]);await desk.close();
+  }
   console.log('Open city browser PASS');
 }finally{await browser.close();}

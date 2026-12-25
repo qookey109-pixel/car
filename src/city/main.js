@@ -232,8 +232,8 @@ function hud(){
 }
 const beacons=places.map(()=>new THREE.Mesh(marker.geometry,marker.material));for(const b of beacons)scene.add(b);
 function render(dt){
-  car._syncVisuals();rides.sync(dt,{braking:stopping});chase.update(dt,{view});setSky(false);layout.work(car.position,city.reach,touch?2:3);
-  city.update(car.position,readPlayer());city.train.update(dt,car.position,touch?270:430);agents.update(camera.position,range*1.1);counts.update(car.position);rain.update(dt,camera.position,sky==='雨');
+  car._syncVisuals();rides.sync(dt,{braking:stopping});chase.update(dt,{view});setSky(false);const rush=city.ready(car.position)?1:7;layout.work(car.position,city.reach,(touch?2:3)*rush);
+  city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera.position,range*1.1);counts.update(car.position);rain.update(dt,camera.position,sky==='雨');
   if(guide)guide.update(car.position);
   const t=goal();marker.visible=Boolean(t);if(t)marker.position.set(t.x,1.2,t.z);
   places.forEach((q,i)=>{const b=beacons[i];b.visible=!job&&q!==t&&distance(q,car.position)<range;if(b.visible)b.position.set(q.x,1.2,q.z);});
@@ -244,8 +244,8 @@ function render(dt){
 // Slower phones get a slightly coarser picture instead of a stutter; it only steps down.
 const pace={sum:0,n:0,ratio:renderer.getPixelRatio()};
 function adapt(elapsed){
-  if(view!==null||qa||elapsed>.2)return;pace.sum+=elapsed;if(++pace.n<120)return;
-  const mean=pace.sum/pace.n;pace.sum=pace.n=0;if(mean>1/42&&pace.ratio>.7){pace.ratio=Math.max(.7,pace.ratio*.85);renderer.setPixelRatio(pace.ratio);}
+  if(view!==null||qa)return;pace.sum+=elapsed;if(++pace.n<120&&pace.sum<3)return;
+  const mean=pace.sum/pace.n;pace.sum=pace.n=0;if(mean>1/42&&pace.ratio>.6){pace.ratio=Math.max(.6,pace.ratio*.85);renderer.setPixelRatio(pace.ratio);}
 }
 function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(view==='map'){maps.open(car.position);maps.draw();}}
 addEventListener('resize',resize);resize();

@@ -166,7 +166,11 @@ function house(main,detail,b,index,{deep}){
     const y=GROUND+f*3;if(f)front(solid,at,-w/2,w/2,y-.09,y+.06,face+.012,shade(b.wall,.78));
     for(let c=0;c<n;c++)bay(main,detail,at,b,{cx:-w/2+span*(c+.5),w:span,y,face,kind:!f&&b.sign>=0&&kinds[c]==='balcony'?'plain':kinds[c],low:!f&&b.sign>=0,rand,iron,frameHex,floor:f,last:f===floors-1});
   }
-  if(tower){solid.surf=SURF.facade;front(solid,at,-w/2,w/2,GROUND+9,top,face+.02,b.wall);solid.surf=SURF.plain;for(let f=3;f<floors;f++)if(f%2)for(let c=0;c<n;c++)box(solid,at,-w/2+span*(c+.5),GROUND+f*3+.5,face+.3,span-.5,.95,.6,shade(b.wall,1.05),{bottom:true,back:false});}
+  // Upper storeys of a tower: one strip of windows and one of balcony wall per floor.
+  if(tower)for(let f=3;f<floors;f++){
+    const y=GROUND+f*3;solid.surf=f%3===1?SURF.caged:SURF.window;solid.columns=n*2;front(solid,at,-w/2+.35,w/2-.35,y+.9,y+2.3,face+.02,f%3===1?iron:frameHex);solid.columns=1;solid.surf=SURF.plain;
+    if(f%2)for(let c=0;c<n;c++)box(solid,at,-w/2+span*(c+.5),y+.5,face+.3,span-.5,.95,.6,shade(b.wall,1.05),{bottom:true,back:false});
+  }
   // Drain pipe and the cables tied to it.
   if(floors){const x=(index%2?-1:1)*(w/2-.1);box(detail.solid,at,x,top/2,face+.06,.09,top,.09,0x9aa09c,{back:false,top:false});front(detail.solid,at,-w/2,w/2,GROUND-.02,GROUND+.05,face+.05,0x33383b);}
   roof(main,detail,at,b,{w,d,top,rand});signage(main,detail,at,b,{w,face,top});
@@ -196,7 +200,8 @@ export function laneHouse(main,detail,b,index){house(main,detail,{...b,blade2:-1
 // Taller flats in the middle of a block, seen over the roofs.
 export function flats(main,b){
   const {solid}=main,at=frame(b),h=GROUND+(b.floors-1)*3,x=b.w*.2;
-  solid.surf=SURF.facade;box(solid,at,0,h/2,0,b.w,h,b.d,b.wall,{top:false});solid.surf=SURF.cement;solid.quad([at(-b.w/2,h,b.d/2),at(b.w/2,h,b.d/2),at(b.w/2,h,-b.d/2),at(-b.w/2,h,-b.d/2)],0x9c978b);
+  // The walls themselves belong to the far view, which always stands behind.
+  solid.surf=SURF.cement;solid.quad([at(-b.w/2,h,b.d/2),at(b.w/2,h,b.d/2),at(b.w/2,h,-b.d/2),at(-b.w/2,h,-b.d/2)],0x9c978b);
   box(solid,at,x,h+1.4,0,3.6,2.8,3.4,shade(b.wall,.9));solid.surf=SURF.plain;tank(solid,at,x,h+2.8,0);tank(solid,at,-b.w*.25,h,-b.d*.2);
   for(const s of [-1,1]){box(solid,at,0,h+.45,s*(b.d/2-.1),b.w,.9,.2,shade(b.wall,.92));box(solid,at,s*(b.w/2-.1),h+.45,0,.2,.9,b.d,shade(b.wall,.92));}
 }

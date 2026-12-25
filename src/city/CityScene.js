@@ -109,7 +109,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   const plateOf=new Map(names.slice(0,streetNames).map((n,i)=>[n.text,i]));
   const words=['慢','scooter'];
   const materials={
-    solid:streetMaterial({light}),far:streetMaterial({light}),
+    solid:streetMaterial({light,detail:'near'}),far:streetMaterial({light,detail:'far'}),
     signs:new THREE.MeshBasicMaterial({map:citySigns(THEME),vertexColors:true}),names:new THREE.MeshBasicMaterial({map:nameAtlas(names),vertexColors:true}),
     lit:new THREE.MeshBasicMaterial({vertexColors:true}),
     letters:new THREE.MeshBasicMaterial({map:paintAtlas(words),transparent:true,depthWrite:false}),
@@ -153,7 +153,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
     const main=fresh(),detail=fresh();detail.solid.lite=touch;
     cell.x=(Number(k.split(':')[0])+.5)*CELL;cell.z=(Number(k.split(':')[1])+.5)*CELL;
     let n=0;
-    for(const b of s.buildings){THEME.houses[b.look](b.look==='market'?older(main):main,b.look==='market'?older(detail):detail,b,b.id);if(++n%5===0)yield;}
+    for(const b of s.buildings){THEME.houses[b.look](b.look==='market'?older(main):main,b.look==='market'?older(detail):detail,b,b.id);if(++n%(touch?2:4)===0)yield;}
     for(const p of s.props)flats(main,p);
     for(const c of s.corners)corner(main,c);
     for(const t of s.trees)tree(main.solid,frame({...t,yaw:0}),0,0,t.size);
@@ -273,7 +273,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
         // Two platforms, glass sides and a curved roof over both tracks.
         const at=frame(d.station),y=rail.y,l=88;
         for(const s of [-1,1]){
-          box(solid,at,s*6.6,y+.45,0,3.6,1.1,l,0xc9c6bd,{bottom:true});solid.surf=SURF.glass;box(solid,at,s*8.3,y+2.6,0,.2,3.2,l,0x9fc0cc);solid.surf=SURF.plain;
+          box(solid,at,s*6.6,y+.45,0,3.6,1.1,l,0xc9c6bd,{bottom:true});box(solid,at,s*8.3,y+2.6,0,.2,3.2,l,0x9fc0cc);solid.surf=SURF.plain;
           for(let z=-l/2+4;z<l/2;z+=16){box(solid,at,s*8.4,(y+5)/2,z,.7,y+5,.7,0xaeb4b6,{top:false});}
           const roof=(x0,y0,x1,y1)=>{solid.quad([at(s*x0,y+y0,l/2+2),at(s*x1,y+y1,l/2+2),at(s*x1,y+y1,-l/2-2),at(s*x0,y+y0,-l/2-2)],0xe3e8ea);solid.quad([at(s*x1,y+y1,l/2+2),at(s*x0,y+y0,l/2+2),at(s*x0,y+y0,-l/2-2),at(s*x1,y+y1,-l/2-2)],0xc3cacd);};
           roof(0,7.4,4.6,6.9);roof(4.6,6.9,9.3,5);
@@ -324,7 +324,9 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   scene.background=new THREE.Color();scene.fog=new THREE.Fog(0xffffff,farRange*.3,farRange);
   const hemi=new THREE.HemisphereLight(0xffffff,0x777777,2),sun=new THREE.DirectionalLight(0xffffff,2);
   light.sky.scale.setScalar(farRange*1.25/190);
-  const horizon=makeHorizon(farRange*1.15),train=makeTrain(scene,layout.rail);scene.add(hemi,sun,light.sky,horizon.mesh);
+  // The sky goes last, so its clouds are only worked out where nothing stands in front.
+  light.sky.renderOrder=9;
+  const horizon=makeHorizon(farRange*1.15),train=makeTrain(scene,layout.rail);horizon.mesh.renderOrder=10;scene.add(hemi,sun,light.sky,horizon.mesh);
 
   let job=null,jobKey='',mode='morning',dark=0;
   const seenCell=(p,range,use)=>{const r=Math.ceil(range/CELL),ci=Math.floor(p.x/CELL),cj=Math.floor(p.z/CELL);for(let i=ci-r;i<=ci+r;i++)for(let j=cj-r;j<=cj+r;j++){const d=Math.hypot((i+.5)*CELL-p.x,(j+.5)*CELL-p.z);if(d<range)use(key(i,j),d);}};

@@ -17,10 +17,11 @@ export function makeCountdowns(scene,town){
   #include <colorspace_fragment>
 }`});
   const mesh=new THREE.InstancedMesh(geometry,material,ROOM),dummy=new THREE.Object3D(),heads=[];mesh.frustumCulled=false;mesh.count=0;scene.add(mesh);
-  for(const s of town.signals)for(const h of s.heads)heads.push({cluster:s.cluster,group:h.group,yaw:h.yaw,x:h.center.x+h.rx*1.12+Math.sin(h.yaw)*.17,y:h.y,z:h.center.z+h.rz*1.12+Math.cos(h.yaw)*.17});
   let at=null,near=[];
+  const addSignals=list=>{at=null;for(const s of list)for(const h of s.heads)heads.push({cluster:s.cluster,group:h.group,yaw:h.yaw,x:h.center.x+h.rx*1.12+Math.sin(h.yaw)*.17,y:h.y,z:h.center.z+h.rz*1.12+Math.cos(h.yaw)*.17});};
+  addSignals(town.signals);
   return {
-    mesh,heads,
+    mesh,heads,addSignals,
     update(p){
       if(!at||Math.hypot(at.x-p.x,at.z-p.z)>12){
         at={x:p.x,z:p.z};near=heads.filter(h=>Math.hypot(h.x-p.x,h.z-p.z)<110).slice(0,ROOM);

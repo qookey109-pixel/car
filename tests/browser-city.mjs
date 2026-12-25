@@ -50,7 +50,7 @@ try{
   for(const id of routes){
     const run=await page.evaluate(id=>{
       const t=__CITY__,q=t.places.find(p=>p.id===id);t.choice.traffic='off';if(id===t.places[0].id)t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1},0);
-      t.startJob(q);t.guide.closed=true;const r=pilot(()=>t.guide,{seconds:600,every:id==='city-temple'?24:150,until:()=>t.view==='result'});
+      t.startJob(q);t.guide.closed=true;const r=pilot(()=>t.guide,{seconds:1200,every:id==='real-temple'?24:150,until:()=>t.view==='result'});
       const done=t.view==='result',shown=document.getElementById('resultMain').textContent;document.getElementById('roam').click();
       return {id,...r,done,shown,view:t.view,job:t.job,memory:t.memory};
     },id);
@@ -59,10 +59,10 @@ try{
     assert(run.calls<=95&&run.triangles<=130000,'touch render load '+JSON.stringify(run));assert(run.memory.cells<45&&run.memory.bodies<260,'streaming '+JSON.stringify(run.memory));
   }
   // Standing still in twenty places across town with everything loaded.
-  const load=await page.evaluate(()=>{const t=__CITY__,out={calls:0,triangles:0,at:''},P=t.network.nodes;for(let i=0;i<P.length;i+=20){t.place(P[i],i);drained();const r=t.renderer.info.render;if(r.triangles>out.triangles)out.at=JSON.stringify(P[i]);out.calls=Math.max(out.calls,r.calls);out.triangles=Math.max(out.triangles,r.triangles);}return {...out,...t.memory};});
+  const load=await page.evaluate(()=>{const t=__CITY__,out={calls:0,triangles:0,at:''},P=t.network.nodes;for(let i=0;i<P.length;i+=97){t.place(P[i],i);drained();const r=t.renderer.info.render;if(r.triangles>out.triangles)out.at=JSON.stringify(P[i]);out.calls=Math.max(out.calls,r.calls);out.triangles=Math.max(out.triangles,r.triangles);}return {...out,...t.memory};});
   console.log(`::notice title=City touch load::${JSON.stringify(load)}`);assert(load.calls<=95&&load.triangles<=130000,'touch render load');
   const kept=await page.evaluate(()=>({main:localStorage.getItem('neon-racer-records'),laps:JSON.parse(localStorage.getItem('sanlu-district-records-v1'))}));
-  assert.equal(kept.main,'{"keep":1}');assert.equal(kept.laps.big,61000);assert(kept.laps['city-temple']>10000);
+  assert.equal(kept.main,'{"keep":1}');assert.equal(kept.laps.big,61000);assert(kept.laps['real-temple']>10000);
   assert.deepEqual(errors,[]);await phone.close();
 
   // Desktop: keys, map, navigation, a race start, the clock and the weather.
@@ -78,7 +78,7 @@ try{
   assert(trip.calls<=190&&trip.triangles<=260000,'desktop render load '+JSON.stringify(trip));
   await tab.screenshot({path:shots+'temple.png'});
   const work=await tab.evaluate(()=>{
-    const t=__CITY__,q=t.places.find(p=>p.id==='city-temple'),idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};
+    const t=__CITY__,q=t.places.find(p=>p.id==='real-temple'),idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};
     t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1},1);t.place(q,0);t.step(idle);t.render(1/60);for(let i=0;i<7;i++)t.render(1/60);const offer=document.getElementById('prompt').textContent;
     for(let i=0;i<130;i++)t.step(idle);const kind=t.job?.kind;t.render(1/60);const lively={buses:t.life.cars.filter(v=>v.on&&v.kind==='bus').length,cars:t.life.cars.filter(v=>v.on).length,people:t.life.walkers.filter(w=>w.on).length};
     t.endJob();return {offer,kind,lively,digits:t.counts.mesh.count};

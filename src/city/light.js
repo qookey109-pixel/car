@@ -10,9 +10,13 @@ export function buildCityLight(layout,{size=1024}={}){
   const texture=c=>{const t=new THREE.CanvasTexture(c);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t;};
   const glow=surface(),shade=surface(),glowMap=texture(glow.c),shadeMap=texture(shade.c);
   const uniforms={uGlow:{value:glowMap},uShade:{value:shadeMap},uRect:{value:new THREE.Vector4(0,0,1/SPAN,1/SPAN)},uShadow:{value:0},uCar:{value:new THREE.Vector4(0,0,0,-1)}};
-  const lamps=makeIndex(48),houses=makeIndex(48),sky=makeSky();
-  for(const s of glowSpots({poles:layout.poles,buildings:layout.buildings.map(b=>b.look==='arcade'?{...b,look:'street'}:b),landmarks:layout.landmarks.filter(l=>l.kind!=='park')}))lamps.add(s,s.x,s.z,s.x,s.z);
-  for(const b of [...layout.buildings,...layout.props])houses.add(b,b.x,b.z,b.x,b.z);
+  const at={x:1e9,z:1e9,mode:''},lamps=makeIndex(48),houses=makeIndex(48),sky=makeSky();
+  // Lamps and houses arrive block by block.
+  const addBlock=({poles,buildings,props},landmarks=[])=>{
+    for(const p of poles)if(p.lamp){const x=p.x-p.nx*2,z=p.z-p.nz*2,lane=p.road.look==='lane';lamps.add({x,z,r:lane?9:12,hex:'255,206,140',a:lane?.7:.85,lamp:true},x,z,x,z);}
+    for(const s of glowSpots({poles:[],buildings:buildings.map(b=>b.look==='arcade'?{...b,look:'street'}:b),landmarks}))lamps.add(s,s.x,s.z,s.x,s.z);
+    for(const b of [...buildings,...props])houses.add(b,b.x,b.z,b.x,b.z);at.mode='';
+  };
   // One soft disc per colour, drawn once and stamped.
   const discs=new Map(),disc=hex=>{
     if(!discs.has(hex)){
@@ -21,7 +25,7 @@ export function buildCityLight(layout,{size=1024}={}){
     }
     return discs.get(hex);
   };
-  const at={x:1e9,z:1e9,mode:''};let sunAt=[1,1,1];
+  let sunAt=[1,1,1];
   function redraw(p,mode){
     at.x=p.x;at.z=p.z;at.mode=mode;
     const x0=p.x-SPAN/2,z0=p.z-SPAN/2,k=size/SPAN;uniforms.uRect.value.set(x0,z0,1/SPAN,1/SPAN);
@@ -40,8 +44,9 @@ export function buildCityLight(layout,{size=1024}={}){
       shadeMap.needsUpdate=true;
     }
   }
+  addBlock({poles:[],buildings:[],props:[]},layout.landmarks.filter(l=>l.kind!=='park'));
   return {
-    uniforms,sky,
+    uniforms,sky,addBlock,
     set(mode,sun,top,low,rain=0){
       const u=sky.material.uniforms;u.uTop.value.setHex(top);u.uLow.value.setHex(low);u.uStars.value=mode==='night'?1-rain:0;
       uniforms.uShadow.value=mode==='night'?0:1-rain;if(sun)sunAt=sun;at.mode='';

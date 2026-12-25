@@ -11,13 +11,13 @@ const FONT='"PingFang TC","Noto Sans TC",system-ui,sans-serif';
 export function buildMaps({mini,big,network,layout}){
   const {roads,areas}=network,line=layout.outline,minX=Math.min(...line.map(p=>p.x))-60,maxX=Math.max(...line.map(p=>p.x))+260,minZ=Math.min(...line.map(p=>p.z))-120,maxZ=Math.max(...line.map(p=>p.z))+60;
   const trace=(g,points,at,close=true)=>{g.beginPath();points.forEach((p,i)=>{const [x,y]=at(p);i?g.lineTo(x,y):g.moveTo(x,y);});if(close)g.closePath();};
-  function streets(g,at,k,{thin=1.4}={}){
-    g.fillStyle='#24485a';trace(g,network.river,at);g.fill();g.fillStyle='#24333b';trace(g,line,at);g.fill();
+  function streets(g,at,k,{thin=1.4,list=roads}={}){
+    for(const [color,shapes] of [['#24485a',[network.river]],['#24333b',[line]],['#2c5a3c',layout.greens],['#24485a',layout.pools]]){g.fillStyle=color;for(const s of shapes){trace(g,s,at);g.fill();}}
     for(const l of layout.landmarks)if(l.kind==='park'){g.fillStyle='#2c5a3c';const [x,y]=at(l);g.beginPath();g.arc(x,y,Math.max(3,26*k),0,7);g.fill();}
     g.lineCap=g.lineJoin='round';
-    for(const [test,color,scale] of [[r=>r.look==='street'||r.look==='lane','#5d707a',1],[r=>r.look==='market','#d98a4a',1],[r=>r.look==='main'&&!r.wide,'#9fb0b6',1],[r=>r.wide,'#ffe1a0',1]]){
-      g.strokeStyle=color;
-      for(const r of roads)if(test(r)){g.lineWidth=Math.max(thin*(r.wide?1.7:r.look==='main'?1.2:.8),r.half*2*k*scale);g.beginPath();g.moveTo(...at(r.a));g.lineTo(...at(r.b));g.stroke();}
+    for(const [test,color,scale] of [[r=>r.look==='lane','#526570',1],[r=>r.look==='street','#6d818b',1],[r=>r.look==='market','#d98a4a',1],[r=>r.look==='main'&&!r.wide,'#9fb0b6',1],[r=>r.wide,'#ffe1a0',1]]){
+      g.strokeStyle=color;const own=list.filter(test);if(!own.length)continue;const r=own[0];
+      g.lineWidth=Math.max(thin*(r.wide?1.7:r.look==='main'?1.2:.6),r.half*2*k*scale);g.beginPath();for(const r of own){g.moveTo(...at(r.a));g.lineTo(...at(r.b));}g.stroke();
     }
     g.strokeStyle='rgba(150,165,235,.55)';g.lineWidth=Math.max(2,20*k);trace(g,network.freeway,at,false);g.stroke();
     g.strokeStyle='rgba(120,190,215,.5)';g.lineWidth=Math.max(1.5,9*k);trace(g,network.rail,at,false);g.stroke();
@@ -28,14 +28,12 @@ export function buildMaps({mini,big,network,layout}){
   };
   const arrow=(g,x,y,angle,r,color='#ff3f4d')=>{g.save();g.translate(x,y);g.rotate(angle);g.fillStyle=color;g.strokeStyle='#fff';g.lineWidth=r*.22;g.beginPath();g.moveTo(0,-r*1.25);g.lineTo(r*.85,r);g.lineTo(0,r*.5);g.lineTo(-r*.85,r);g.closePath();g.fill();g.stroke();g.restore();};
 
-  // Minimap: the city once at half a pixel a metre, then turned under the car.
-  const K=.5,sheet=document.createElement('canvas');sheet.width=Math.ceil((maxX-minX)*K);sheet.height=Math.ceil((maxZ-minZ)*K);
-  streets(sheet.getContext('2d'),p=>[(p.x-minX)*K,(p.z-minZ)*K],K,{thin:2});
+  // Minimap: only the streets around the car, drawn afresh and turned under it.
   const m=mini.getContext('2d'),size=mini.width,half=size/2;
   function drawMini({p,yaw,icons,path,target,zoom=.9}){
     m.setTransform(1,0,0,1,0,0);m.clearRect(0,0,size,size);m.save();m.beginPath();m.arc(half,half,half-6,0,7);m.clip();m.fillStyle='#1b2b22';m.fillRect(0,0,size,size);
     const cos=Math.cos(yaw),sin=Math.sin(yaw),at=q=>{const dx=(q.x-p.x)*zoom,dz=(q.z-p.z)*zoom;return [half+dx*cos-dz*sin,half*1.16+dx*sin+dz*cos];};
-    m.save();m.translate(half,half*1.16);m.rotate(yaw);m.scale(zoom/K,zoom/K);m.drawImage(sheet,-(p.x-minX)*K,-(p.z-minZ)*K);m.restore();
+    streets(m,at,zoom,{thin:3,list:layout.streets.near(p.x,p.z,half*1.2/zoom)});
     if(path){m.strokeStyle='#52f0c8';m.lineWidth=6;m.lineCap=m.lineJoin='round';m.beginPath();path.forEach((q,i)=>{if(i%4&&i<path.length-1)return;const [x,y]=at(q);i?m.lineTo(x,y):m.moveTo(x,y);});m.stroke();}
     for(const i of icons){const [x,y]=at(i),d=Math.hypot(x-half,y-half);if(d<half-16)badge(m,x,y,i.kind,15,i.done);}
     if(target){let [x,y]=at(target);const d=Math.hypot(x-half,y-half),lim=half-24;if(d>lim){x=half+(x-half)/d*lim;y=half+(y-half)/d*lim;}m.fillStyle='#ffd34d';m.strokeStyle='#3a2500';m.lineWidth=4;m.beginPath();m.arc(x,y,11,0,7);m.fill();m.stroke();}

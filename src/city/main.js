@@ -13,14 +13,14 @@ import {StreetSounds} from '../audio/StreetSounds.js';
 import {distance,formatTime,readRecords,saveBest} from '../sanchong/courses.js';
 import {addBrakeLights,drawnSize,fitStreetCar} from '../sanchong/streetCar.js';
 import {makeBrakeDriftKey} from '../sanchong/controls.js';
-import {inside,solidFootprint} from '../sanchong/layout.js';
+import {solidFootprint} from '../sanchong/layout.js';
 import {buildTown} from '../street/town.js';
 import {buildAgents,placeSignals} from '../street/agents.js';
 import {makeGuide,makeRouter,smooth} from '../street/nav.js';
 import {makeChaseCamera,makeRouteMarks,makeTraffic} from '../street/parts.js';
 import {ghostAt,makeRace,makeRecorder,readGhosts,readProgress,saveGhost,saveProgress} from '../street/modes.js';
 import {buildNetwork} from './network.js';
-import {buildCityLayout,insideOutline,makeIndex} from './layout.js';
+import {BLOCK,buildCityLayout,insideOutline,makeIndex} from './layout.js';
 import {buildCityScene} from './CityScene.js';
 import {buildMaps,ICONS} from './map.js';
 import {START_AT,buildActivities,clockText,makeAreas,makeStamps,partOfDay,weatherAt} from './activities.js';
@@ -53,9 +53,7 @@ await breathe();
 const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪三重和蘆洲的街道…');await breathe();
 const layout=buildCityLayout(network),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
 const life=buildTown(layout,{vehicles:touch?24:44,people:touch?32:72,buses:touch?2:4,reach:range,stream:true});
-const lots=makeIndex();for(const b of [...layout.buildings,...layout.landmarks,...layout.corners])lots.addRect(b);
-const signals=placeSignals(life.graph,layout,p=>!layout.roadNear(p,.3)&&!lots.near(p.x,p.z,.3).some(b=>inside(b,p,.2)));
-const city=buildCityScene(scene,network,layout,signals,{touch}),agents=buildAgents(scene,{life,signals,buses:true}),counts=makeCountdowns(scene,{life,signals}),rain=makeRain(scene);
+const signals=[],city=buildCityScene(scene,network,layout,{touch}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),counts=makeCountdowns(scene,{life,signals}),rain=makeRain(scene);
 street.setPlaces(layout);
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});
 const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics),traffic=makeTraffic(physics);
@@ -65,8 +63,15 @@ const ground=new CANNON.Body({mass:0,material:new CANNON.Material('asphalt'),sha
 // Walls join the physics world only while the car is close to them.
 const walls=makeIndex(48),live=new Map();
 const wall=(b,h)=>walls.addRect({x:b.x,z:b.z,yaw:b.yaw,w:b.w,d:b.d,h});
-layout.buildings.map(solidFootprint).forEach(b=>wall(b,6));for(const b of layout.props)wall(b,6);for(const b of layout.landmarks)wall(b,6);for(const b of layout.corners)wall(b,1.2);
+for(const b of layout.landmarks)wall(b,6);
 for(const b of layout.walls)wall(b,5);for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
+// Houses, lamps and signals of a block join once the car comes near it.
+const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(c.p.x/BLOCK)+':'+Math.floor(c.p.z/BLOCK);if(!signalsIn.has(k))signalsIn.set(k,[]);signalsIn.get(k).push(c);}
+layout.onBlock(block=>{
+  for(const b of block.buildings)wall(solidFootprint(b),6);for(const b of block.props)wall(b,6);for(const b of block.corners)wall(b,1.2);
+  const fresh=placeSignals(life.graph,layout,p=>!layout.roadNear(p,.3)&&!layout.stands(p,.2),signalsIn.get(block.key)??[]);
+  signals.push(...fresh);agents.addSignals(fresh);counts.addSignals(fresh);city.addBlock(block,fresh);street.places.market.push(...block.buildings.filter(b=>b.look==='market'));
+});
 function streamWalls(p){
   const want=new Set(walls.near(p.x,p.z,34));
   for(const [w,body] of live)if(!want.has(w)){physics.removeBody(body);live.delete(w);}
@@ -91,7 +96,7 @@ function setSky(force){
   mode=m;sky=w;city.setTimeOfDay(m,w==='雨'?1:w==='多雲'?.45:0);agents.setNight(m==='night'?1:m==='evening'?.6:0);car.headlight.intensity=m==='night'?34:m==='evening'||w==='雨'?16:0;
 }
 function place(position,yaw){
-  car.reset({x:position.x,y:1.2,z:position.z},yaw);streamWalls(position);
+  layout.work(position,touch?330:460);car.reset({x:position.x,y:1.2,z:position.z},yaw);streamWalls(position);
   for(let i=0;i<50;i++)physics.step(FIXED_DT);
   car.velocity.setZero();chase.aim(yaw);flipped=0;city.settle(position);
 }
@@ -105,7 +110,7 @@ function recover(){
   if(job){
     const n=job.game.tracker.next,{gates,start,yaw}=job.place.circuit;
     if(!n)return place(start,yaw);
-    return place(gates[n-1],Math.atan2(gates[n-1].x-gates[n].x,gates[n-1].z-gates[n].z));
+    return place(gates[n-1],gates[n-1].yaw);
   }
   const s=router.snap(car.position),{a,b}=s.road;readPlayer();
   // Set down in the lane that keeps the way the car was facing.
@@ -143,19 +148,20 @@ function advance(p,speed){
   }
   if(tick%15===0){
     const stamp=stamps.update(p);if(stamp){saveProgress(localStorage,{sanluStamps:stamps.list});audio.checkpoint(1,2);toast(`到訪 ${stamp.name}　${stamps.count}/${stamps.total}`,2.2);}
-    const {area,fresh}=areaAt(p);if(fresh&&!busy())ui.arrive(area.name,area.x<-120&&area.z<-360?'蘆洲區':area.x<0&&area.z<-380?'蘆洲區':'三重區');
-    streetName=router.snap(p).road.name||'巷弄';
-    if(!insideOutline(p,layout.outline)&&router.snap(p).d>24)recover();
+    const {area,fresh}=areaAt(p);if(fresh&&!busy())ui.arrive(area.name,inLuzhou(area)?'蘆洲區':'三重區');
+    const on=router.snap(p);streetName=nameOf(on.road);
+    if(layout.inPool(p)||!insideOutline(p,layout.outline)&&on.d>24)recover();
   }
   if(guide&&!job&&tick%20===0){offRoute=guide.update(p)>16?offRoute+1:0;if(offRoute>2)follow(nav);}
 }
 let parked=null;
+const nameOf=r=>r.name||(r.look==='main'?'無名道路':'巷弄'),[westEnd,southEnd]=[network.at([700,300]),network.at([708,277])],inLuzhou=a=>a.x<westEnd.x&&a.z<westEnd.z||a.x<southEnd.x&&a.z<southEnd.z;
 function nearMiss(){
   stats.miss++;const d=car.drive;d.gauge=Math.min(1,(d.gauge||0)+.25);if(d.gauge>=1&&d.charges<2){d.charges++;d.gauge=0;}
   toast('驚險閃過！氮氣 +',1.1);audio.beep(860,.07,.045);
 }
 // Come back tomorrow and the car is where it was left.
-const park=()=>{if(!qa)saveProgress(localStorage,{sanluLast:[Math.round(player.x),Math.round(player.z),Math.round(player.yaw*100)/100]});};
+const park=()=>{if(!qa)saveProgress(localStorage,{realLast:[Math.round(player.x),Math.round(player.z),Math.round(player.yaw*100)/100]});};
 addEventListener('pagehide',park);
 function forwardSpeed(){const v=car.velocity;return v.x*player.fx+v.z*player.fz;}
 function step(intent){
@@ -217,7 +223,7 @@ function hud(){
 }
 const beacons=places.map(()=>new THREE.Mesh(marker.geometry,marker.material));for(const b of beacons)scene.add(b);
 function render(dt){
-  car._syncVisuals();chase.update(dt,{view});setSky(false);
+  car._syncVisuals();chase.update(dt,{view});setSky(false);layout.work(car.position,city.reach,touch?2:3);
   city.update(car.position,readPlayer());city.train.update(dt,car.position,touch?270:430);agents.update(camera.position,range*1.1);counts.update(car.position);rain.update(dt,camera.position,sky==='雨');
   if(guide)guide.update(car.position);
   const t=goal();marker.visible=Boolean(t);if(t)marker.position.set(t.x,1.2,t.z);
@@ -244,7 +250,7 @@ function openMap(){
 const closeMap=()=>{if(view==='map'){view=null;acc=0;last=performance.now();ui.show(null);}};
 function aimAt(target){if(busy())return;setNav(target);closeMap();}
 maps.onPick=(p,reach)=>{const hit=icons(true).map(i=>({i,d:distance(i,p)})).sort((a,b)=>a.d-b.d)[0];
-  if(hit&&hit.d<reach)return aimAt(targetOf(hit.i));const s=router.snap(p);if(s.d<220)aimAt({x:s.at.x,z:s.at.z,name:s.road.name||'巷弄'});};
+  if(hit&&hit.d<reach)return aimAt(targetOf(hit.i));const s=router.snap(p);if(s.d<220)aimAt({x:s.at.x,z:s.at.z,name:nameOf(s.road)});};
 const targetOf=i=>{const l=layout.landmarks.find(q=>q.name===i.name&&q.kind===i.kind);return l?{x:l.stop.x,z:l.stop.z,name:l.name}:{x:i.x,z:i.z,name:i.name,kind:i.kind,reach:6};};
 for(const [title,kinds] of [['計時賽',['race']],['捷運站',['mrt']],['地標',['palace','temple','night','park','school','hospital']]]){
   const box=document.createElement('div'),h=document.createElement('h3');h.textContent=title;box.append(h);
@@ -281,7 +287,7 @@ function frame(now){
 // The first day starts on 忠孝路 in 三重; later ones where the car was left. ?at=x,z
 // starts elsewhere.
 {
-  const left=qa?null:readProgress(localStorage).sanluLast,want=params.get('at')?.split(',').map(Number)??left,s=router.snap(want?.length>=2&&want.every(Number.isFinite)?{x:want[0],z:want[1]}:network.at([806,356])),{a,b}=s.road,base=Math.atan2(a.x-b.x,a.z-b.z),yaw=left&&Math.cos(base-(left[2]??base))<0?base+Math.PI:base,off=s.road.half*.42;
+  const left=qa?null:readProgress(localStorage).realLast,want=params.get('at')?.split(',').map(Number)??left,s=router.snap(want?.length>=2&&want.every(Number.isFinite)?{x:want[0],z:want[1]}:network.at([806,356])),{a,b}=s.road,base=Math.atan2(a.x-b.x,a.z-b.z),yaw=left&&Math.cos(base-(left[2]??base))<0?base+Math.PI:base,off=s.road.half*.42;
   setSky(true);place({x:s.at.x+Math.cos(yaw)*off,z:s.at.z-Math.sin(yaw)*off},yaw);life.restart(readPlayer(),LEVELS[choice.traffic]);
 }
 ui.show(null);render(FIXED_DT);$('loading').hidden=true;last=performance.now();

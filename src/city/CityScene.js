@@ -10,11 +10,12 @@ import {Buffer,SURF,blob,box,flat,frame,front,streetMaterial} from '../sanchong/
 import {barrier,boardUV,keepClear,markings,paintAtlas,roadSurface,shopHouse,signAtlas,temple} from '../sanchong/StreetScene.js';
 import {LUZHOU_THEME} from '../luzhou/scenery.js';
 import {drawSignals} from '../street/agents.js';
-import {fillPolygon,insideOutline} from './layout.js';
+import {BLOCK,fillPolygon,insideOutline} from './layout.js';
 import {buildCityLight} from './light.js';
 import {makeHorizon,makeTrain} from './horizon.js';
 
-export const CELL=80,TILE=240;
+// A far tile is one layout block, so it can be drawn the moment the block is filled.
+export const CELL=80,TILE=BLOCK;
 const THEME={...LUZHOU_THEME,temples:['湧蓮寺','忠義廟','學　校','三和夜市'],plates:[]};
 const FONT='"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
 const NAME_COLS=8,NAME_ROWS=18;
@@ -96,7 +97,7 @@ const LOTS={
 const key=(i,j)=>i+':'+j;
 const cellOf=(p,size)=>key(Math.floor(p.x/size),Math.floor(p.z/size));
 
-export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
+export function buildCityScene(scene,network,layout,{touch=false}={}){
   const nearRange=touch?118:150,farRange=touch?270:430,detailRange=touch?30:88;
   const light=buildCityLight(layout,{size:touch?768:1024});
   const names=[...new Set(network.roads.map(r=>r.name).filter(Boolean))].map(text=>({text,color:'#0d6b43'}));
@@ -115,14 +116,12 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
   };
 
   // What stands in each cell, sorted once; nothing is drawn yet.
-  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],poles:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
-  layout.buildings.forEach((b,i)=>take(b,'buildings',i));
-  for(const kind of ['props','corners','landmarks','poles','barriers'])for(const x of layout[kind])take(x,kind,x);
-  for(const s of signals)take(s.p,'signals',s);
+  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],poles:[],trees:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
+  for(const kind of ['landmarks','barriers'])for(const x of layout[kind])take(x,kind,x);
   const along=(r,set)=>{const n=Math.ceil(distance(r.a,r.b)/20);for(let i=0;i<=n;i++){const p=lerp(r.a,r.b,i/n);for(const dx of [-9,9])for(const dz of [-9,9])stock.get(cellOf({x:p.x+dx,z:p.z+dz},CELL))?.[set].add(r);}};
   // Every cell a street touches needs an entry, houses or not.
-  for(const r of network.roads){const n=Math.ceil(distance(r.a,r.b)/20);for(let i=0;i<=n;i++){const p=lerp(r.a,r.b,i/n),k=cellOf(p,CELL);if(!stock.has(k))take(p,'props',null);}}
-  for(const s of stock.values())s.props=s.props.filter(Boolean);
+  for(const r of network.roads){const n=Math.ceil(distance(r.a,r.b)/20);for(let i=0;i<=n;i++){const p=lerp(r.a,r.b,i/n);if(!stock.has(cellOf(p,CELL)))take(p,'nodes',null);}}
+  for(const s of stock.values())s.nodes.length=0;
   for(const r of network.roads)along(r,'roads');
   for(const s of layout.surfaces)along(s,'surfaces');
   const arms=new Map();
@@ -141,7 +140,7 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
     if(!r.wide)return;
     // Dashed line between the two lanes of an avenue.
     const ux=(r.b.x-r.a.x)/len,uz=(r.b.z-r.a.z)/len,yaw=Math.atan2(ux,uz);
-    for(let s=16;s<len-16;s+=9)for(const off of [-3.55,3.55])flat(bucket,r.a.x+ux*s-uz*off,r.a.z+uz*s+ux*off,yaw,.12,3.2,.018,0xe8eae2);
+    for(let s=16;s<len-16;s+=9)for(const off of [-3.75,3.75])flat(bucket,r.a.x+ux*s-uz*off,r.a.z+uz*s+ux*off,yaw,.12,3.2,.018,0xe8eae2);
   }
 
   const cells=new Map(),tiles=new Map(),queue=[];
@@ -153,9 +152,10 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
     const main=fresh(),detail=fresh();
     cell.x=(Number(k.split(':')[0])+.5)*CELL;cell.z=(Number(k.split(':')[1])+.5)*CELL;
     let n=0;
-    for(const i of s.buildings){const b=layout.buildings[i];(THEME.houses[b.look]??shopHouse)(main,detail,b,i);if(++n%5===0)yield;}
+    for(const b of s.buildings){(THEME.houses[b.look]??shopHouse)(main,detail,b,b.id);if(++n%5===0)yield;}
     for(const p of s.props)THEME.props.flats(main,p,detail);
     for(const c of s.corners)corner(main,c);
+    for(const t of s.trees)tree(main.solid,frame({...t,yaw:0}),0,0,t.size);
     for(const l of s.landmarks){LOTS[l.kind](main,l,l.nameId);yield;}
     for(const b of s.barriers){
       // A gantry over the closed bridge names it.
@@ -211,13 +211,18 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
       for(let k=0;k<2;k++){const s=(sag()-.5)*12,h=6.4+sag()*1.5,to=[p.x-p.nx*p.span+p.nz*s,5.6+sag()*1.6,p.z-p.nz*p.span-p.nx*s];wires.push(p.x,h,p.z,(p.x+to[0])/2,(h+to[1])/2-.3,(p.z+to[2])/2,(p.x+to[0])/2,(h+to[1])/2-.3,(p.z+to[2])/2,...to);}
     });
   }
-  let previous=null,lampNo=0;
-  for(const p of layout.poles){p.lamp=lampNo++%2===0;if(previous&&previous.road===p.road&&distance(p,previous)<32)previous.next=p;previous=p;}
 
   // ---- Far tiles.
-  const far=new Map(),put=(p,kind,item)=>{const k=cellOf(p,TILE);if(!far.has(k))far.set(k,{houses:[],roads:[],walls:[],deck:[]});far.get(k)[kind].push(item);};
-  for(const b of layout.buildings)put(b,'houses',b);
-  for(const b of layout.props)put(b,'houses',b);
+  const far=new Map(),put=(p,kind,item)=>{const k=cellOf(p,TILE);if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],deck:[]});far.get(k)[kind].push(item);};
+  const tileFor=k=>{if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],deck:[]});return far.get(k);};
+  function addBlock(block,lights=[]){
+    for(const kind of ['buildings','props','corners','poles','trees'])for(const x of block[kind])take(x,kind,x);
+    for(const s of lights)take(s.p,'signals',s);
+    const f=tileFor(block.key);f.houses.push(...block.buildings,...block.props);f.trees.push(...block.trees);
+    light.addBlock(block);
+  }
+  // A cell can be dressed once every block its houses may come from is filled.
+  const settled=k=>{const [i,j]=k.split(':').map(v=>Math.floor((Number(v)+.5)*CELL/BLOCK));for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)if(!layout.filled(a,b))return false;return true;};
   for(const w of layout.walls)put(w,'walls',w);
   // Streets are cut into pieces no longer than a third of a tile, for culling.
   for(const r of network.roads){const n=Math.ceil(distance(r.a,r.b)/90);for(let i=0;i<n;i++){const piece={half:r.half,a:i?lerp(r.a,r.b,i/n):r.a,b:i<n-1?lerp(r.a,r.b,(i+1)/n):r.b};put(lerp(piece.a,piece.b,.5),'roads',piece);}}
@@ -242,6 +247,7 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
       box(solid,at,0,h/2,-back/2,b.w-inset*2,h,b.d-back-inset,b.wall);
     }
     solid.surf=SURF.plain;
+    for(const t of f.trees){const at=frame({...t,yaw:0});box(solid,at,0,1.4*t.size,0,.24,2.8*t.size,.24,0x6b5540);blob(solid,at,0,3.9*t.size,0,1.7*t.size,3*t.size,0x3f7f43,5);}
     for(const w of f.walls){
       const at=frame(w);solid.surf=SURF.rib;box(solid,at,0,2.1,0,w.w,4.2,w.d,0xb9b7ae);solid.surf=SURF.plain;box(solid,at,0,4.3,0,w.w,.25,w.d+.3,0xd6d3c8);
       front(solid,at,-w.w/2,w.w/2,.35,.75,w.d/2+.02,0xd9b23a);
@@ -277,6 +283,14 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
       if(d.half&&y0>3)for(const s of [-1,1])box(solid,at,s*(half-1),y0/2-.5,0,1.4,y0-1,1.6,0xb4b2aa,{top:false});
       if(d.tower){for(const s of [-1,1])box(solid,at,s*(half+.8),20,0,1.2,40,1.6,0xc9402f);for(const y of [15,37])box(solid,at,0,y,0,half*2+2,1.6,1.4,0xc9402f,{bottom:true});}
     }
+    // Paving in small squares: one floor drawn as a few kilometre-long triangles
+    // shows seams of grass close to the car. The rim keeps the big floor underneath.
+    const [bi,bj]=k.split(':').map(Number),STEP=TILE/5;solid.surf=SURF.pave;
+    for(let u=0;u<5;u++)for(let v=0;v<5;v++){
+      const x0=bi*TILE+u*STEP,z0=bj*TILE+v*STEP,c=[[x0,z0+STEP],[x0+STEP,z0+STEP],[x0+STEP,z0],[x0,z0]];
+      if(c.every(([x,z])=>insideOutline({x,z},layout.outline))&&!layout.outline.some(q=>q.x>x0&&q.x<x0+STEP&&q.z>z0&&q.z<z0+STEP))solid.quad(c.map(([x,z])=>[x,-.05,z]),0xa39f94);
+    }
+    solid.surf=SURF.plain;
     const mesh=solid.mesh(materials.far);if(mesh)group.add(mesh);
     if(f.roads.length)group.add(roadSurface(f.roads).mesh(materials.road));
     scene.add(group);const [i,j]=k.split(':').map(Number);
@@ -292,9 +306,11 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
   const line=layout.outline,cx=line.reduce((s,p)=>s+p.x,0)/line.length,cz=line.reduce((s,p)=>s+p.z,0)/line.length;
   const grass=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.MeshLambertMaterial({color:0x6d8f57}));grass.rotation.x=-Math.PI/2;grass.position.set(cx,-.2,cz);scene.add(grass);
   // Paved ground between the houses, lit and shaded like the streets.
-  const floor=new Buffer();floor.surf=SURF.pave;for(const [a,b,c] of fillPolygon(line)){const p=[c,b,a].map(q=>[q.x,-.06,q.z]);floor.quad([...p,p[2]],0xa39f94);}
+  const floor=new Buffer();floor.surf=SURF.pave;for(const [a,b,c] of fillPolygon(line)){const p=[c,b,a].map(q=>[q.x,-.09,q.z]);floor.quad([...p,p[2]],0xa39f94);}
   const town=floor.mesh(materials.far);town.matrixAutoUpdate=false;scene.add(town);
-  const wet=network.river,water=shape(wet,0x5f8ea3,-.13);
+  // Grass and water of the old flood channel, inside the wall.
+  for(const g of layout.greens)shape(g,0x6d8f57,-.03);
+  const water=[shape(network.river,0x5f8ea3,-.13),...layout.pools.map(l=>shape(l,0x5f8ea3,-.01))];
 
   scene.background=new THREE.Color();scene.fog=new THREE.Fog(0xffffff,farRange*.3,farRange);
   const hemi=new THREE.HemisphereLight(0xffffff,0x777777,2),sun=new THREE.DirectionalLight(0xffffff,2);
@@ -308,7 +324,7 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
     const until=performance.now()+budget;
     do{
       if(!job){
-        let best=null;seenCell(p,nearRange+38,(k,d)=>{if(stock.has(k)&&!cells.has(k)&&(!best||d<best.d))best={k,d};});
+        let best=null;seenCell(p,nearRange+38,(k,d)=>{if(stock.has(k)&&!cells.has(k)&&(!best||d<best.d)&&settled(k))best={k,d};});
         if(!best)return true;
         jobKey=best.k;job=build(jobKey);
       }
@@ -317,7 +333,7 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
     return false;
   }
   return {
-    group:scene,materials,light,train,horizon,
+    group:scene,materials,light,train,horizon,addBlock,reach:farRange+TILE*.75,
     stats:()=>({cells:cells.size,tiles:tiles.size,buildings:layout.buildings.length,stock:stock.size}),
     // Finish everything around a point, for arrivals behind a loading screen.
     settle(p){for(let n=0;n<4000&&!work(p,50);n++);this.update(p,null,0);},
@@ -334,6 +350,7 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
       const r=Math.ceil(farRange/TILE),ci=Math.floor(p.x/TILE),cj=Math.floor(p.z/TILE);let made=0;
       for(let i=ci-r;i<=ci+r;i++)for(let j=cj-r;j<=cj+r;j++){
         const k=key(i,j);if(!far.has(k)||tiles.has(k)||Math.hypot((i+.5)*TILE-p.x,(j+.5)*TILE-p.z)>farRange+TILE*.7)continue;
+        if(!layout.filled(i,j))continue;
         if(made++&&budget)break;
         tiles.set(k,drawTile(k));
       }
@@ -350,7 +367,7 @@ export function buildCityScene(scene,network,layout,signals,{touch=false}={}){
       materials.road.color.setHex(night?0x2b323d:p.road).multiplyScalar(1-rain*.35);
       for(const m of [materials.solid,materials.far,materials.road]){m.userData.street.uSky.value.copy(scene.background);m.userData.street.uNight.value=dark;}
       materials.signs.color.setHex(night?0xffffff:0xeeeeee);materials.names.color.setHex(night?0xc8c8c8:0xffffff);materials.lit.color.setHex(night?0xffffff:0x9a9a9a);
-      water.material.color.setHex(night?0x1b2c40:mode==='evening'?0xa58b86:0x5f8ea3);
+      for(const w of water)w.material.color.setHex(night?0x1b2c40:mode==='evening'?0xa58b86:0x5f8ea3);
     },
     dispose(){light.dispose();for(const m of Object.values(materials)){m.map?.dispose();m.dispose();}}
   };

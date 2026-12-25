@@ -119,17 +119,16 @@ export function buildAgents(scene,town){
   const meshes={car:make(carGeometry(),LIMIT),truck:make(truckGeometry(),24),scooter:make(scooterGeometry(),LIMIT),...(town.buses?{bus:make(busGeometry(),6)}:{}),person:make(personGeometry(),96)};
 
   // Lamps: three per head, lit by colour alone.
-  const lamps=[];
-  for(const s of town.signals)for(const head of s.heads)head.lamps.forEach((p,i)=>lamps.push({...p,yaw:head.yaw,i,cluster:s.cluster,group:head.group,size:p.size}));
+  const lamps=[],addSignals=list=>{for(const s of list)for(const head of s.heads)head.lamps.forEach((p,i)=>lamps.push({...p,yaw:head.yaw,i,cluster:s.cluster,group:head.group,size:p.size}));lampAt.x=1e9;};
   // A big city has thousands of lamps; only those near the camera are drawn.
-  const ROOM=Math.min(360,Math.max(1,lamps.length)),near=[],lampAt={x:1e9,z:1e9};
+  const near=[],lampAt={x:1e9,z:1e9};addSignals(town.signals);const ROOM=town.growing?360:Math.min(360,Math.max(1,lamps.length));
   const lampMesh=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10),new THREE.MeshBasicMaterial({color:0xffffff}),ROOM);
   lampMesh.frustumCulled=false;lampMesh.count=0;
   const ON=[0xff3b30,0xffc02e,0x35e07a],OFF=[0x3a100d,0x3a2c0c,0x0d3319],shown=new Int8Array(ROOM).fill(-1);
   for(let i=0;i<ROOM;i++)lampMesh.setColorAt(i,tint.setHex(0x111111));
-  if(lamps.length)scene.add(lampMesh);
+  if(lamps.length||town.growing)scene.add(lampMesh);
   function pickLamps(p){
-    if(near.length&&(lamps.length<=ROOM||Math.hypot(p.x-lampAt.x,p.z-lampAt.z)<14))return;
+    if(near.length&&lamps.length<=ROOM&&lampAt.x<1e9||Math.hypot(p.x-lampAt.x,p.z-lampAt.z)<14)return;
     lampAt.x=p.x;lampAt.z=p.z;near.length=0;
     for(const l of lamps)if(lamps.length<=ROOM||near.length<ROOM&&Math.hypot(l.x-p.x,l.z-p.z)<170)near.push(l);
     near.forEach((l,i)=>{dummy.position.set(l.x,l.y,l.z);dummy.rotation.set(0,l.yaw,0);dummy.scale.setScalar(l.size);dummy.updateMatrix();lampMesh.setMatrixAt(i,dummy.matrix);});
@@ -143,7 +142,7 @@ export function buildAgents(scene,town){
     mesh.count=i+1;
   }
   return {
-    meshes,lampMesh,
+    meshes,lampMesh,addSignals,
     update(camera,range){
       const cx=camera.x,cz=camera.z;
       for(const m of Object.values(meshes))m.count=0;
@@ -173,8 +172,8 @@ export function buildAgents(scene,town){
 }
 
 // Where each signal stands: a mast across the junction facing the traffic it holds.
-export function placeSignals(graph,layout,clear){
-  return graph.signals.map(cluster=>{
+export function placeSignals(graph,layout,clear,only=graph.signals){
+  return only.map(cluster=>{
     const heads=[];
     for(const arm of cluster.arms){
       const d=Math.hypot(arm.q.x-arm.p.x,arm.q.z-arm.p.z),ox=(arm.q.x-arm.p.x)/d,oz=(arm.q.z-arm.p.z)/d,rx=oz,rz=-ox;

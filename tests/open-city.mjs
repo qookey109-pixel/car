@@ -112,6 +112,14 @@ assert(life.graph.signals.length>90,'signals '+life.graph.signals.length);
   assert(seen>1200&&share(main)>.85&&share(moved)>.3);assert.equal(wedged,0);assert(share(touching)<.03);
 }
 
+// Lanes carry real names where one is known; the rest stay nameless instead of getting an invented one.
+{
+  const lanes=map.roads.filter(r=>r[0]==='d'),named=lanes.filter(r=>r[1]);assert(named.length>850&&named.length<lanes.length,`${named.length} of ${lanes.length} lanes named`);
+  for(const r of named)assert(/(路|街|大道|段|巷|弄)$/.test(map.names[r[1]])&&!/號|高架|匝道/.test(map.names[r[1]]),'not a street name: '+map.names[r[1]]);
+  // A lane whose place is also known from the surveyed 三重 loop (sanchong-loop-osm.json).
+  const near=(x,z)=>roads.filter(r=>r.minor).reduce((b,r)=>{const d=distanceToSegment(net.at([x,z]),r.a,r.b);return d<b.d?{d,name:r.name}:b;},{d:1e9}).name;
+  assert.equal(near(774.2,357.1),'後竹圍街175巷');
+}
 // Every plate has its English line, every sign points inside the sheet.
 for(const n of names)assert(english(n),'no English for '+n);
 assert.equal(english('三民路128巷'),'Ln. 128, Sanmin Rd.');assert.equal(english('重新路五段'),'Sec. 5, Chongxin Rd.');assert.equal(english('環河南路'),'Huanhe S. Rd.');

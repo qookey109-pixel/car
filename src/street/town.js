@@ -65,7 +65,7 @@ export function buildGraph(roads,{quiet=false}={}){
       const next=n.links.find(l=>!used.has(l.road));if(!next)break;
       road=next.road;used.add(road);n=nodes.get(key(next.q));points.push(n.p);
     }
-    const run={points,half:link.road.half,look:lookOf(link.road),name:link.road.name,length:polyline(points).length,from:start,to:n};
+    const run={points,half:link.road.half,look:lookOf(link.road),name:link.road.minor?'':link.road.name,length:polyline(points).length,from:start,to:n};
     runs.push(run);
     start.arms.push({run,road:run,p:points[0],q:points[1]});n.arms.push({run,road:run,p:points.at(-1),q:points.at(-2)});
   };

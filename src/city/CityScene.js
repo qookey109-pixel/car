@@ -21,21 +21,29 @@ import {makeHorizon,makeTrain} from './horizon.js';
 export const CELL=80,TILE=BLOCK;
 const THEME={...LUZHOU_THEME,houses:{...LUZHOU_THEME.houses,arcade:arcadeHouse,main:avenueHouse,street:laneHouse},temples:['湧蓮寺','忠義廟','學　校','三和夜市'],plates:[]};
 const FONT='"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
-const NAME_COLS=8,NAME_ROWS=18;
+const SHEET=2048,PLATE=256;
+// Places every plate on the sheet: bigger streets and places at full size, the many lanes small.
+function nameSheet(names,small){
+  let x=0,y=0,row=0;const spots=names.map(({lane})=>{
+    const w=lane?small:PLATE,h=w/4;if(x+w>SHEET||row&&row!==h){x=0;y+=row;}row=h;const spot={x,y,w,h};x+=w;return spot;
+  });
+  return {spots,height:Math.ceil((y+row)/64)*64};
+}
 // Street plates in green, stations in blue, other places in brown.
-function nameAtlas(names){
-  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=NAME_ROWS*64;
+function nameAtlas(names,{spots,height}){
+  const canvas=document.createElement('canvas');canvas.width=SHEET;canvas.height=height;
   const g=canvas.getContext('2d');g.textAlign='center';g.textBaseline='middle';
   names.forEach(({text,color,sub},i)=>{
-    const x=(i%NAME_COLS)*256,y=Math.floor(i/NAME_COLS)*64;
-    g.fillStyle=color;g.fillRect(x,y,256,64);g.strokeStyle='#f3f7f2';g.lineWidth=4;g.strokeRect(x+5,y+5,246,54);
+    const {x,y,w}=spots[i],k=w/PLATE;g.setTransform(k,0,0,k,x,y);
+    g.fillStyle=color;g.fillRect(0,0,256,64);g.strokeStyle='#f3f7f2';g.lineWidth=4;g.strokeRect(5,5,246,54);
     g.fillStyle='#fff';
-    if(sub){g.font=`bold 34px ${FONT}`;g.fillText(text,x+128,y+25,226);g.font=`16px ${FONT}`;g.fillText(sub,x+128,y+49,226);}
-    else{g.font=`bold 42px ${FONT}`;g.fillText(text,x+128,y+35,232);}
+    if(sub){g.font=`bold 34px ${FONT}`;g.fillText(text,128,25,226);g.font=`16px ${FONT}`;g.fillText(sub,128,49,226);}
+    else{g.font=`bold 42px ${FONT}`;g.fillText(text,128,35,232);}
   });
   const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
-const nameUV=i=>{const x=(i%NAME_COLS)*256+2,y=Math.floor(i/NAME_COLS)*64+2,w=252,h=60,H=NAME_ROWS*64;return [[x/2048,1-(y+h)/H],[(x+w)/2048,1-(y+h)/H],[(x+w)/2048,1-y/H],[x/2048,1-y/H]];};
+let sheet=null;
+const nameUV=i=>{const s=sheet.spots[i],m=s.w/128,x=s.x+m,y=s.y+m,w=s.w-m*2,h=s.h-m*2,H=sheet.height;return [[x/SHEET,1-(y+h)/H],[(x+w)/SHEET,1-(y+h)/H],[(x+w)/SHEET,1-y/H],[x/SHEET,1-y/H]];};
 
 const tree=(solid,at,x,z,k=1)=>{box(solid,at,x,1.4*k,z,.24,2.8*k,.24,0x6b5540);blob(solid,at,x,3.7*k,z,1.8*k,2.6*k,0x3f7f43,7);blob(solid,at,x+.6*k,4.8*k,z-.3,1.2*k,1.8*k,0x57994f,6);};
 // A raised bed on a corner too tight for a house: hedge, one tree, now and then a bench.
@@ -101,16 +109,16 @@ const cellOf=(p,size)=>key(Math.floor(p.x/size),Math.floor(p.z/size));
 export function buildCityScene(scene,network,layout,{touch=false}={}){
   const nearRange=touch?98:150,farRange=touch?270:430,detailRange=touch?30:88;
   const light=buildCityLight(layout,{size:touch?768:1024});
-  const names=[...new Set(network.roads.map(r=>r.name).filter(Boolean))].map(text=>({text,color:'#0d6b43',sub:english(text)}));
+  const bigger=new Set(network.roads.filter(r=>!r.minor).map(r=>r.name)),names=[...new Set(network.roads.map(r=>r.name).filter(Boolean))].map(text=>({text,color:'#0d6b43',sub:english(text),lane:!bigger.has(text)}));
   const streetNames=names.length;
   for(const l of layout.landmarks){l.nameId=names.length;names.push(l.kind==='mrt'?{text:'捷運'+l.name,color:'#2b4a63',sub:STATIONS[l.name]}:{text:FULL[l.name]??l.name,color:l.kind==='school'?'#6b1f1c':l.kind==='hospital'?'#0f6a5b':l.kind==='night'?'#b3140f':'#7a4a26'});}
   for(const b of layout.barriers){b.nameId=names.length;names.push({text:b.name+' 封閉',color:'#8a1c18'});}
-  if(names.length>NAME_COLS*NAME_ROWS)throw new Error('Name plates do not fit');
+  sheet=nameSheet(names,touch?128:SHEET/12|0);if(sheet.height>4096)throw new Error('Name plates do not fit');
   const plateOf=new Map(names.slice(0,streetNames).map((n,i)=>[n.text,i]));
   const words=['慢','scooter'];
   const materials={
     solid:streetMaterial({light,detail:'near'}),far:streetMaterial({light,detail:'far'}),
-    signs:new THREE.MeshBasicMaterial({map:citySigns(THEME),vertexColors:true}),names:new THREE.MeshBasicMaterial({map:nameAtlas(names),vertexColors:true}),
+    signs:new THREE.MeshBasicMaterial({map:citySigns(THEME),vertexColors:true}),names:new THREE.MeshBasicMaterial({map:nameAtlas(names,sheet),vertexColors:true}),
     lit:new THREE.MeshBasicMaterial({vertexColors:true}),
     letters:new THREE.MeshBasicMaterial({map:paintAtlas(words),transparent:true,depthWrite:false}),
     wires:new THREE.LineBasicMaterial({color:0x23272b}),road:streetMaterial({color:0x43484f,light})
@@ -126,7 +134,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   for(const r of network.roads)along(r,'roads');
   for(const s of layout.surfaces)along(s,'surfaces');
   const arms=new Map();
-  for(const r of network.roads)for(const [p,q] of [[r.a,r.b],[r.b,r.a]]){if(!arms.has(p))arms.set(p,[]);arms.get(p).push({yaw:Math.atan2(q.x-p.x,q.z-p.z),half:r.half,name:r.name});}
+  for(const r of network.roads)for(const [p,q] of [[r.a,r.b],[r.b,r.a]]){if(!arms.has(p))arms.set(p,[]);arms.get(p).push({yaw:Math.atan2(q.x-p.x,q.z-p.z),half:r.half,name:r.name,minor:r.minor});}
   for(const [p,list] of arms)take(p,'nodes',{p,arms:list});
 
   // Paint is worked out per street the first time one of its cells is needed.
@@ -191,7 +199,8 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   }
   function plates(nodes,main){
     for(const {p,arms} of nodes){
-      const own=[...new Set(arms.map(a=>a.name).filter(Boolean))];
+      // Bigger streets on top; a corner of lanes only gets one post.
+      const own=[...new Set([...arms].sort((a,b)=>a.minor-b.minor).map(a=>a.name).filter(Boolean))],quiet=arms.every(a=>a.minor);
       if(arms.length<3||!own.length)continue;
       const arm=arms[0],half=Math.max(...arms.map(a=>a.half));
       for(const angle of [.75,-.75]){
@@ -199,6 +208,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
         if(layout.roadNear(spot,.2))continue;
         box(main.solid,frame({...spot,yaw:arm.yaw}),0,1.9,0,.12,3.8,.12,0x6f767a);
         own.slice(0,3).forEach((name,i)=>{const road=arms.find(a=>a.name===name);board(main.names,frame({...spot,yaw:road.yaw+Math.PI/2}),plateOf.get(name),.12,2.1,3.05-i*.62,3.55-i*.62,.03);});
+        if(quiet)break;
       }
     }
   }

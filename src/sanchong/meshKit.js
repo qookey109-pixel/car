@@ -4,7 +4,9 @@
 import * as THREE from 'three';
 import {LIGHT_BODY,LIGHT_HEAD} from '../street/ambientLight.js';
 
-export const SURF=Object.freeze({plain:0,tile:1,rib:2,brick:3,asphalt:4,pave:5,stain:6,sheet:7,glass:8,windows:9,canvas:10,barred:11});
+export const SURF=Object.freeze({plain:0,tile:1,rib:2,brick:3,asphalt:4,pave:5,stain:6,sheet:7,glass:8,windows:9,canvas:10,barred:11,slim:12,facade:13,cement:14,window:15,caged:16,shutter:17});
+// Kinds whose picture is laid out across the quad itself: columns from its left to its right edge.
+const FITTED=new Set([13,15,16]);
 
 const unlit=new THREE.Color();
 export class Buffer{
@@ -14,18 +16,19 @@ export class Buffer{
     const ax=p[1][0]-p[0][0],ay=p[1][1]-p[0][1],az=p[1][2]-p[0][2],bx=p[3][0]-p[0][0],by=p[3][1]-p[0][1],bz=p[3][2]-p[0][2];
     let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;const l=Math.hypot(nx,ny,nz)||1;nx=nx/l*127;ny=ny/l*127;nz=nz/l*127;
     if(this.linear)hex=unlit.setHex(hex).getHex(THREE.LinearSRGBColorSpace);
-    const r=hex>>16&255,g=hex>>8&255,b=hex&255;
+    const r=hex>>16&255,g=hex>>8&255,b=hex&255,columns=!this.uv&&FITTED.has(this.surf)?this.surf===13?Math.min(120,Math.max(1,Math.round(Math.hypot(ax,az)/2.9))):this.columns??1:0;
     for(const i of [0,1,2,0,2,3]){
-      this.position.push(p[i][0],p[i][1],p[i][2]);this.normal.push(nx,ny,nz,0);this.color.push(r,g,b,this.uv?255:this.surf);
+      this.position.push(p[i][0],p[i][1],p[i][2]);this.normal.push(nx,ny,nz,i===1||i===2?columns:0);this.color.push(r,g,b,this.uv?255:this.surf);
       if(this.uv)this.uv.push(...uv[i]);
     }
   }
-  // 20 bytes a vertex: colours stay sRGB, the surface kind rides in the alpha.
+  // 20 bytes a vertex: colours stay sRGB, the surface kind rides in the alpha and the
+  // place across a fitted quad in the spare byte of the normal.
   mesh(material){
     if(!this.position.length)return null;
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(this.position,3));
-    g.setAttribute('normal',new THREE.Int8BufferAttribute(this.normal,4,true));
+    const n=new THREE.InterleavedBuffer(new Int8Array(this.normal),4);g.setAttribute('normal',new THREE.InterleavedBufferAttribute(n,3,0,true));if(!this.uv)g.setAttribute('across',new THREE.InterleavedBufferAttribute(n,1,3,true));
     g.setAttribute('color',new THREE.Uint8BufferAttribute(this.color,4,true));
     if(this.uv)g.setAttribute('uv',new THREE.Float32BufferAttribute(this.uv,2));
     g.computeBoundingSphere();
@@ -83,7 +86,7 @@ export function blob(buffer,at,cx,cy,cz,r,h,hex,sides=6,base=true){
 }
 
 const HEAD=`
-varying vec3 vStreet;varying vec3 vStreetN;
+varying vec3 vStreet;varying vec3 vStreetN;varying float vAcross;
 uniform vec3 uSky;uniform float uNight;
 float streetHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float streetNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(streetHash(i),streetHash(i+vec2(1,0)),f.x),mix(streetHash(i+vec2(0,1)),streetHash(i+1.),f.x),f.y);}
@@ -92,6 +95,20 @@ float streetJoint(vec2 p,vec2 size,float width){
   vec2 q=p/size,w=fwidth(q)+1e-5,d=(.5-abs(fract(q)-.5))*size;
   vec2 line=1.-smoothstep(vec2(width),vec2(width)+fwidth(p)*1.2,d);
   return max(line.x*(1.-smoothstep(.25,.6,w.x)),line.y*(1.-smoothstep(.25,.6,w.y)));
+}
+// How much of a pixel a rectangle covers; p and its pixel size w are in metres.
+float streetRect(vec2 p,vec2 mid,vec2 half_,vec2 w){vec2 d=clamp((half_-abs(p-mid))/w+.5,0.,1.);return d.x*d.y;}
+// Upright bars that melt into an even shade before they shimmer.
+float streetBars(float x,float gap,float wide,float w){float d=abs(fract(x/gap)-.5)*gap;return mix(1.-smoothstep(wide,wide+w,d),wide*2./gap,smoothstep(gap*.3,gap*.9,w));}
+// Small wall tiles laid in brick bond, or square mosaic.
+vec3 streetTiles(vec3 tone,vec2 p,vec2 size){vec2 b=vec2(p.x+step(.5,fract(p.y/size.y*.5))*size.x*.5,p.y),w=fwidth(p)/size;float far_=smoothstep(.3,1.,max(w.x,w.y));tone*=mix(.88+.24*streetHash(floor(b/size)),1.,far_);return mix(tone,tone*.55+.1,.6*streetJoint(b,size,.004));}
+// A pane with a frame, a sliding middle rail, a curtain now and then and a lamp at night.
+vec3 streetPane(vec2 q,vec2 h,vec2 w,float pick,vec3 frame,vec3 seen){
+  vec3 glass=mix(vec3(.035,.05,.06),uSky,.34*(1.-.85*uNight)*(.55+.45*fract(pick*7.3)));
+  if(fract(pick*13.7)>.62)glass=mix(glass,vec3(.42,.38,.31)*(1.-.8*uNight),.55*step(q.x*sign(pick-.5),h.x*.1));
+  if(uNight>.5&&pick>.52)glass=mix(vec3(1.,.66,.32),vec3(.75,.88,1.),step(.86,pick))*(.35+fract(pick*31.)*.6);
+  float rail=max(1.-streetRect(q,vec2(0.),h-.07,w),streetRect(q,vec2(0.),vec2(.035,h.y),w));
+  return mix(glass,frame,rail);
 }`;
 const BODY=`
 {
@@ -125,8 +142,67 @@ const BODY=`
     }
   }
   else if(kind==10){float f=fract(p.x/.9);tone*=.88+.2*smoothstep(0.,1.,abs(f*2.-1.));}
+  else if(kind==12)tone=streetTiles(tone,p,vec2(.23,.065));
+  else if(kind==14){tone*=.9+.16*streetNoise(p*.8);tone*=1.-.12*streetJoint(vec2(p.x,p.y-.4),vec2(40.,3.),.02);}
+  else if(kind==17){float f=fract(p.y/.09),k=1.-smoothstep(.2,.7,fwidth(p.y/.09));tone*=mix(.92,.78+.3*f,k);tone*=.86+.22*streetNoise(p*vec2(5.,.6));}
+  else if(kind==15||kind==16){
+    // A window drawn on one quad: its storey starts at 3.4 m, sill at .9.
+    float y=fract((vStreet.y-3.4)/3.)*3.,u=fract(vAcross),side=dot(vViewPosition,(viewMatrix*vec4(n.z,0.,-n.x,0.)).xyz),wide=length(vec2(dFdx(side),dFdy(side)))/max(length(vec2(dFdx(vAcross),dFdy(vAcross))),1e-5);
+    vec2 q=vec2((u-.5)*wide,y-1.6),w=vec2(fwidth(side),fwidth(vStreet.y))+1e-4;float pick=streetHash(floor(vec2(vAcross,vStreet.y/3.))+floor(p.x*.11));
+    vec3 frame=tone;tone=streetPane(q,vec2(wide*.5,.7),w,pick,frame,tone);
+    if(kind==16){float bars=max(streetBars(q.x,.13,.011,w.x),streetBars(q.y+.1,.5,.016,w.y));tone=mix(tone,frame*.9,bars);}
+  }
+  else if(kind==13&&wall){
+    // A whole apartment front: every storey and column picks its own fittings.
+    float seed=streetHash(vec2(floor(dot(vStreet.xz,n.xz)*2.+.25),floor(n.x*9.+n.z*31.)));
+    float u=vAcross,c=floor(u),y=vStreet.y-3.4,storey=floor(y/3.),fy=y-storey*3.;
+    vec2 q=vec2((fract(u)-.5)*2.9,fy),w=vec2(fwidth(u)*2.9,fwidth(y))+1e-4;
+    float cell=streetHash(vec2(c+seed*91.,storey*3.+seed*17.)),column=streetHash(vec2(c*5.+3.,seed*57.)),third=fract(cell*17.3);
+    vec3 wallTone=seed>.5?streetTiles(tone,p,vec2(.23,.065)):streetTiles(tone,p,vec2(.1));
+    vec3 iron=seed<.4?vec3(.5,.53,.52):seed<.7?vec3(.16,.3,.24):vec3(.62,.62,.58);
+    if(y<0.){
+      // Ground floor: shutters and dark shop fronts between piers, with a board above.
+      float f=fract(vStreet.y/.12);vec3 shop=cell>.45?vec3(.34,.37,.38)*(.8+.3*f):mix(vec3(.05,.07,.08),vec3(1.,.72,.4),.55*uNight+.06);
+      tone=mix(wallTone*.8,shop,streetRect(vec2(q.x,vStreet.y),vec2(0.,1.25),vec2(1.22,1.25),w));
+      vec3 board=.5+.4*cos(6.283*(third+vec3(0.,.33,.67)));tone=mix(tone,mix(board*.6,vec3(.8,.74,.6),step(.5,column)),step(.35,cell)*streetRect(vec2(q.x,vStreet.y),vec2(0.,2.95),vec2(1.35,.32),w));
+    }else{
+      tone=wallTone;
+      float stair=step(.84,column),pick=streetHash(vec2(cell*63.,storey));
+      if(stair>.5){
+        // Stairwell: small panes half a storey out of step.
+        vec2 z=vec2(q.x,mod(y+1.5,3.));tone=mix(tone,streetPane(z-vec2(0.,1.5),vec2(.42,.5),w,pick,vec3(.5),tone),streetRect(z,vec2(0.,1.5),vec2(.42,.5),w));
+      }else{
+        float roomy=.86+.36*streetHash(vec2(column,seed)),open=step(.76,column+cell*.18)*step(cell,.8);
+        vec2 mid=vec2(0.,1.6),h=vec2(roomy,.7);
+        if(open>.5){
+          // Balcony: a parapet, a dark recess, glazing or washing behind it.
+          vec3 room=streetPane(q-vec2(0.,1.65),vec2(1.3,.8),w,pick,vec3(.55),tone)*(third>.5?1.:.55);
+          float cloth=streetHash(vec2(floor(q.x/.34),cell*40.));if(third<.35&&cloth>.4)room=mix(room,.25+.6*vec3(cloth,fract(cloth*7.),fract(cloth*13.)),(1.-.8*uNight)*streetRect(vec2(mod(q.x,.34),fy),vec2(.17,1.75),vec2(.12,.38),w));
+          tone=mix(tone,room,streetRect(q,vec2(0.,1.7),vec2(1.3,.78),w));
+          tone=mix(tone,tone*1.12+.02,streetRect(q,vec2(0.,.48),vec2(1.36,.46),w));tone*=1.-.45*streetRect(q,vec2(0.,2.42),vec2(1.3,.12),w);
+        }else{
+          tone=mix(tone,streetPane(q-mid,h,w,pick,vec3(.6,.62,.6),tone),streetRect(q,mid,h,w));
+          tone*=1.-.3*streetRect(q,vec2(0.,.8),vec2(roomy+.08,.08),w);
+        }
+        if(cell>.4&&(open<.5||third>.5)){
+          // Iron cage with its sheet-metal hood and the shadow it throws.
+          float cage=streetRect(q,vec2(0.,1.55),vec2(roomy+.2,.86),w),bars=max(streetBars(q.x,.14,.012,w.x),streetBars(q.y,.55,.018,w.y));
+          tone=mix(tone,iron*(1.-.75*uNight*.6),cage*bars);tone*=1.-.35*streetRect(q,vec2(.1,.56),vec2(roomy+.2,.12),w);
+          tone=mix(tone,third<.3?vec3(.12,.36,.27):third<.6?vec3(.2,.34,.5):vec3(.5,.53,.52),streetRect(q,vec2(0.,2.52),vec2(roomy+.26,.09),w));
+        }
+        if(fract(cell*29.)>.5){
+          // Outdoor unit of an air conditioner under one corner of the window.
+          vec2 ac=vec2((third>.5?1.:-1.)*(roomy-.2),.38);float body=streetRect(q,ac,vec2(.4,.27),w),fan=1.-smoothstep(.2,.2+w.y,length(q-ac-vec2(-.1,0.)));
+          tone=mix(tone,mix(vec3(.62,.63,.6),vec3(.12),fan),body);tone*=1.-.3*streetRect(q,ac-vec2(0.,.36),vec2(.4,.1),w);
+        }
+      }
+      tone=mix(tone,tone*.72,streetRect(vec2(0.,fy),vec2(0.,2.93),vec2(1.,.05),w));
+      // Rain runs down from every sill.
+      tone*=1.-.3*smoothstep(.45,.95,streetNoise(vec2(p.x*7.,floor(y/3.)*9.+fy*.35)))*smoothstep(3.,.4,fy);
+    }
+  }
   // Rain streaks and grime on walls, and soft shade where a wall meets the ground.
-  if(wall&&(kind==1||kind==3||kind==6||kind==9)){
+  if(wall&&(kind==1||kind==3||kind==6||kind==9||kind>=12&&kind<=14)){
     tone*=.84+.22*streetNoise(vec2(p.x*1.7,p.y*.22));
     tone*=mix(.72,1.,smoothstep(0.,2.6,vStreet.y));
   }
@@ -138,11 +214,11 @@ export function streetMaterial({light,...options}={}){
   const uniforms={uSky:{value:new THREE.Color(0xc5e1f4)},uNight:{value:0},...light?.uniforms};
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
-    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vStreet;varying vec3 vStreetN;')
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nvStreet=(modelMatrix*vec4(position,1.)).xyz;vStreetN=mat3(modelMatrix)*normal;');
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float across;varying vec3 vStreet;varying vec3 vStreetN;varying float vAcross;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvStreet=(modelMatrix*vec4(position,1.)).xyz;vStreetN=mat3(modelMatrix)*normal;vAcross=across*127.;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>'+HEAD+(light?LIGHT_HEAD:'')).replace('#include <color_fragment>',BODY+(light?LIGHT_BODY:''));
   };
-  material.customProgramCacheKey=()=>light?'street-surface-lit-1':'street-surface-1';
+  material.customProgramCacheKey=()=>light?'street-surface-lit-2':'street-surface-2';
   material.userData.street=uniforms;
   return material;
 }

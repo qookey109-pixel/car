@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {fillPolygon} from './layout.js';
 
 export const RIDES=Object.freeze({
   car:{name:'白色跑車',note:'什麼都會一點，甩尾最順',half:[.93,.34,1.9],track:null,back:8,up:4,drive:{}},
@@ -39,8 +40,20 @@ class Kit{
   }
   // A side outline pulled across the width, edges rounded.
   slab(points,half,hex,round=.03,at=null){
-    const s=new THREE.Shape(points.map(([z,y])=>new THREE.Vector2(z,y))),g=new THREE.ExtrudeGeometry(s,{depth:half*2-round*2,bevelEnabled:true,bevelThickness:round,bevelSize:round,bevelSegments:2,curveSegments:4});
-    g.translate(0,0,-half+round);g.rotateY(-Math.PI/2);g.deleteAttribute('uv');return this.add(g,hex,at);
+    let area=0;points.forEach(([z,y],i)=>{const q=points[(i+1)%points.length];area+=z*q[1]-q[0]*y;});
+    const line=(area>0?points:[...points].reverse()),n=line.length,v=[],push=(...p)=>p.forEach(q=>v.push(...q));
+    // Each corner moves out along the mitre of its two edges.
+    const out=line.map((p,i)=>{
+      const a=line[(i+n-1)%n],b=line[(i+1)%n],e=(p,q)=>{const l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return [(q[1]-p[1])/l,-(q[0]-p[0])/l];},u=e(a,p),w=e(p,b),k=Math.max(.35,1+u[0]*w[0]+u[1]*w[1]);
+      return [(u[0]+w[0])/k,(u[1]+w[1])/k];
+    });
+    const rings=[[0,-half],[.7,-half+round*.3],[1,-half+round],[1,half-round],[.7,half-round*.3],[0,half]].map(([k,x])=>line.map(([z,y],i)=>[x,y+out[i][1]*round*k,z+out[i][0]*round*k]));
+    for(let r=0;r<5;r++)for(let i=0;i<n;i++){const j=(i+1)%n,a=rings[r][i],b=rings[r][j],c=rings[r+1][j],d=rings[r+1][i];push(a,c,b,a,d,c);}
+    for(const t of fillPolygon(line.map(([z,y])=>({x:z,z:y})))){
+      const [a,b,c]=t,left=(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x)>0,[p,q,o]=left?t:[a,c,b];
+      push(...[p,o,q].map(k=>[half,k.z,k.x]),...[p,q,o].map(k=>[-half,k.z,k.x]));
+    }
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();return this.add(g,hex,at);
   }
   mesh(material){const m=new THREE.Mesh(mergeGeometries(this.list),material);m.castShadow=false;return m;}
 }

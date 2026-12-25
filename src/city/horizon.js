@@ -34,9 +34,9 @@ void main(){
   #include <colorspace_fragment>
 }`}));
   mesh.renderOrder=-9;mesh.frustumCulled=false;
-  return {mesh,set(low,mode,dark){
+  return {mesh,set(low,mode,dark,haze=0){
     uniforms.uLow.value.setHex(low);uniforms.uNight.value=dark;
-    uniforms.uHill.value.setHex(mode==='night'?0x0a1222:mode==='evening'?0x6d5877:0x5b7f8c);uniforms.uCity.value.setHex(mode==='night'?0x0d1526:mode==='evening'?0x7a6276:0x7892a3);
+    uniforms.uHill.value.setHex(mode==='night'?0x0a1222:mode==='evening'?0x6d5877:0x5b7f8c);uniforms.uCity.value.setHex(mode==='night'?0x0d1526:mode==='evening'?0x7a6276:0x7892a3);for(const u of ['uHill','uCity'])uniforms[u].value.lerp(uniforms.uLow.value,haze);
   }};
 }
 

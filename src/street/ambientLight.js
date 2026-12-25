@@ -28,17 +28,19 @@ export const buildingHeight=b=>3.6+Math.max(0,(b.floors??1)-1)*3;
 export function makeSky(){
   const sky=new THREE.Mesh(new THREE.SphereGeometry(190,24,12,0,Math.PI*2,0,Math.PI*.56),new THREE.ShaderMaterial({
     side:THREE.BackSide,depthWrite:false,fog:false,
-    uniforms:{uTop:{value:new THREE.Color()},uLow:{value:new THREE.Color()},uStars:{value:0}},
+    uniforms:{uTop:{value:new THREE.Color()},uLow:{value:new THREE.Color()},uStars:{value:0},uStorm:{value:0},uVeil:{value:0},uFlash:{value:0},uBolt:{value:new THREE.Vector3(0,.3,-1)}},
     vertexShader:'varying vec3 vDir;void main(){vDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`varying vec3 vDir;uniform vec3 uTop;uniform vec3 uLow;uniform float uStars;
+    fragmentShader:`varying vec3 vDir;uniform vec3 uTop;uniform vec3 uLow;uniform float uStars;uniform float uStorm;uniform float uVeil;uniform float uFlash;uniform vec3 uBolt;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 void main(){
   vec3 d=normalize(vDir);float up=max(d.y,0.);
   vec3 c=mix(uLow,uTop,smoothstep(.02,.62,up));
   vec2 p=d.xz/(up+.22)*2.;
-  float cloud=smoothstep(.5,.82,n(p)*.55+n(p*2.3)*.3+n(p*5.1)*.15)*smoothstep(.05,.3,up);
-  c=mix(c,mix(uLow,vec3(1.),.55),cloud*.75*(1.-uStars*.94));
+  // Storm cloud closes the gaps and turns from white to dark.
+  float cloud=smoothstep(.5-.32*uStorm,.82-.12*uStorm,n(p)*.55+n(p*2.3)*.3+n(p*5.1)*.15)*smoothstep(.05,.3,up);
+  c=mix(c,mix(mix(uLow,vec3(1.),.55),uTop*.5,smoothstep(.1,.7,uStorm)),cloud*.75*(1.-uStars*.94));c=mix(c,uLow,uVeil);
+  c+=uFlash*vec3(.42,.46,.62)*(.25+cloud)*(.18+.82*pow(max(dot(d,uBolt),0.),5.));
   vec2 g=vec2(atan(d.z,d.x)*60.,d.y*70.),s=floor(g);
   c+=uStars*step(.986,h(s))*smoothstep(.4,.0,length(fract(g)-.5))*.8*smoothstep(.1,.4,up);
   gl_FragColor=vec4(c,1.);
@@ -84,7 +86,7 @@ export function buildAmbientLight(layout,area,{size=1024}={}){
 }
 
 // Shared shader text: put after the surface colour is known.
-export const LIGHT_HEAD='uniform sampler2D uGlow;uniform sampler2D uShade;uniform vec4 uRect;uniform float uShadow;uniform vec4 uCar;';
+export const LIGHT_HEAD='uniform sampler2D uGlow;uniform sampler2D uShade;uniform vec4 uRect;uniform float uShadow;uniform vec4 uCar;uniform float uWet;';
 export const LIGHT_BODY=`
 {
   vec3 ln=normalize(vStreetN);
@@ -97,4 +99,11 @@ export const LIGHT_BODY=`
   vec2 to=vStreet.xz-uCar.xy;float along=dot(to,uCar.zw),off=abs(to.x*uCar.w-to.y*uCar.z);
   float spread=off/(1.1+max(along,0.)*.2),beam=smoothstep(1.2,6.,along)*(1.-smoothstep(5.,34.,along))*exp(-spread*spread*1.6)*(1.-smoothstep(.5,2.6,vStreet.y));
   totalEmissiveRadiance+=(diffuseColor.rgb+.045*step(.9,ln.y))*(pool*low*2.6+vec3(1.,.93,.78)*beam*2.1)*uNight;
+  // A wet road mirrors the sky and smears the lamps toward the eye, most of all in puddles.
+  if(uWet>0.&&ln.y>.9&&vStreet.y<.3){
+    vec3 view=cameraPosition-vStreet;float far_=length(view),puddle=smoothstep(.5,.72,streetNoise(vStreet.xz*.27));
+    float shine=uWet*(.3+.7*puddle)*(.06+.94*pow(1.-view.y/far_,4.));
+    diffuseColor.rgb*=1.-.4*uWet*puddle;
+    totalEmissiveRadiance+=uSky*shine*.42+texture2D(uGlow,lp-view.xz/far_*7.*uRect.zw).rgb*vec3(1.,.8,.55)*shine*uNight*1.1;
+  }
 }`;

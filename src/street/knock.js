@@ -115,7 +115,7 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
   function tip(v,k,nx,nz,s){
     if(k.down)return;
     const side=nx*Math.cos(k.yaw)-nz*Math.sin(k.yaw);k.down=side>0?-1:1;k.mass=120;
-    const w={rider:true,helmet:true,on:true,x:v.x,z:v.z,yaw:k.yaw,tint:v.paint,tall:1,phase:0,pace:1.5,mode:'fall',still:false};
+    const w={rider:true,helmet:true,on:true,x:v.x,z:v.z,yaw:k.yaw,tint:v.paint,coat:v.id,tall:1,phase:0,pace:1.5,mode:'fall',still:false};
     const l=Math.hypot(k.vx,k.vz)||1;knockDown(w,Math.max(FALL.thrown,Math.min(FALL.most,l*.95+s*.12)),k.vx/l,k.vz/l,rand);k.rider=w;riders.push(w);
   }
   // Carries a blow from one body over to a vehicle of the town.
@@ -273,7 +273,7 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
           me.x-=t.nx*(t.depth+.01);me.z-=t.nz*(t.depth+.01);stop=true;
         }
         for(const v of solid){
-          if(felled.has(v)&&v.kind!=='scooter')continue;const b=bodyOf(v),t=touch(box,b);if(!t)continue;
+          if(felled.has(v)&&v.kind!=='scooter')continue;if(v.knock?.down&&me.over>.45)continue;const b=bodyOf(v),t=touch(box,b);if(!t)continue;
           const light=v.kind==='scooter',vx=me.vx,vz=me.vz,a=Object.assign({},me,{x:at.x,z:at.z}),jam=v.knock?.wedged>0,s=blow(strike(a,b,t,{fixed:jam,bounce:light?.1:BOUNCE}),vx,vz);
           me.vx=a.vx;me.vz=a.vz;me.spin=a.spin;blow(0,vx,vz);if(!light)leaning=true;
           if(!jam&&s>0&&shove(v,b,t,s)||v.knock)v.knock.since=Math.min(v.knock.since,4);
@@ -284,7 +284,8 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
           felled.add(v);
         }
         for(const w of people){
-          const t=reach(box,w.x,w.z,w.fall?.42:.28);if(!t)continue;
+          // Someone lying there can be jumped over.
+          if(w.fall&&me.over>.45)continue;const t=reach(box,w.x,w.z,w.fall?.42:.28);if(!t)continue;
           if(w.fall||w.rider){
             // Someone on the ground is never driven over: they are slid along, and if they
             // cannot give way the vehicle stops.

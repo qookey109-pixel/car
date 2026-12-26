@@ -18,10 +18,10 @@ import {solidFootprint} from '../sanchong/layout.js';
 import {buildTown} from '../street/town.js';
 import {buildAgents,placeSignals} from '../street/agents.js';
 import {makeGuide,makeRouter,smooth} from '../street/nav.js';
-import {makeChaseCamera,makeRouteMarks,makeTraffic} from '../street/parts.js';
+import {makeChaseCamera,makeRouteMarks} from '../street/parts.js';
 import {ghostAt,makeRace,makeRecorder,readGhosts,readProgress,saveGhost,saveProgress} from '../street/modes.js';
 import {buildNetwork} from './network.js';
-import {BLOCK,buildCityLayout,insideOutline} from './layout.js';
+import {BLOCK,buildCityLayout,insideOutline,makeIndex} from './layout.js';
 import {makeWalls} from './walls.js';
 import {buildCityScene} from './CityScene.js';
 import {buildMaps,ICONS} from './map.js';
@@ -29,7 +29,7 @@ import {START_AT,buildActivities,clockText,makeAreas,makeStamps,partOfDay} from 
 import {TURNS,WEATHER,gustAt,leanOf,makeStorm,weatherAt,weatherOf,wetDrive} from './weather.js';
 import {makeCountdowns} from './effects.js';
 import {buildUI} from './ui.js';
-import {RIDES,makeRides,recordId,rideOf} from './rides.js';
+import {RIDES,SPILL,makeRides,recordId,rideOf,spillAt} from './rides.js';
 import {gearState,gearStep} from './gears.js';
 import {GLIDE,makeTricks,ranInto,rideTricks} from './tricks.js';
 import {placeRails} from './rails.js';
@@ -49,6 +49,7 @@ physics.defaultContactMaterial.friction=.28;physics.defaultContactMaterial.resti
 const car=new VehicleController(scene,physics),input=new Input(),audio=new AudioManager().attachVehicle(car),street=new StreetSounds(audio),wheels=new SkateSounds(audio);
 try{await car.ready;}catch(error){say('車子沒有載入成功，請重新整理頁面');throw error;}
 fitStreetCar(car);
+const swing=new CANNON.Quaternion(),UP=new CANNON.Vec3(0,1,0),me={};let kick=0,spill=0,spillSide=1;
 const brakeLights=addBrakeLights(car),brakeDrift=makeBrakeDriftKey(),rides=makeRides(scene,car);let gears=gearState(),shift=0;
 
 // ---- Settings, shared with the other pages where the meaning is the same.
@@ -65,22 +66,23 @@ await breathe();
 const real=await import('../../data/sanlu/real-places.json').then(m=>readPlaces(m.default)).catch(()=>null);
 const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪三重和蘆洲的街道…');await breathe();
 const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
-const life=buildTown(layout,{vehicles:touch?24:44,people:touch?32:72,buses:touch?2:4,reach:range,stream:true});
+// What is solid: walls join the physics world only while the car is close to them, utility
+// poles are left to the street's own collisions (street/knock.js).
+const {wall,live,stream:streamWalls,near:wallsNear}=makeWalls(physics),posts=makeIndex(48);
+const life=buildTown(layout,{world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?24:44,people:touch?32:72,buses:touch?2:4,reach:range,stream:true});
 const signals=[],city=buildCityScene(scene,network,layout,{touch}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
 street.setPlaces(layout);
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});
-const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics),traffic=makeTraffic(physics);
+const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics);
 line.visible=false;
 
 const ground=new CANNON.Body({mass:0,material:new CANNON.Material('asphalt'),shape:new CANNON.Box(new CANNON.Vec3(4000,.1,4000)),position:new CANNON.Vec3(0,-.1,0)});physics.addBody(ground);
-// Walls join the physics world only while the car is close to them.
-const {wall,live,stream:streamWalls}=makeWalls(physics);
 for(const b of layout.landmarks)wall(b,6);
 for(const b of layout.walls)wall(b,5);for(const b of layout.fences)wall(b,b.h);for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
 // Houses, lamps and signals of a block join once the car comes near it.
 const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(c.p.x/BLOCK)+':'+Math.floor(c.p.z/BLOCK);if(!signalsIn.has(k))signalsIn.set(k,[]);signalsIn.get(k).push(c);}
 layout.onBlock(block=>{
-  for(const b of block.buildings)wall(solidFootprint(b),6);for(const b of block.props)wall(b,6);for(const b of block.corners)wall(b,1.2);
+  for(const b of block.buildings)wall(solidFootprint(b),6);for(const b of block.props)wall(b,6);for(const b of block.corners)wall(b,1.2);for(const p of block.poles)posts.add(p,p.x,p.z,p.x,p.z);
   const fresh=placeSignals(life.graph,layout,p=>!layout.roadNear(p,.3)&&!layout.stands(p,.2),signalsIn.get(block.key)??[]);
   signals.push(...fresh);agents.addSignals(fresh);counts.addSignals(fresh);city.addBlock(block,fresh);street.places.market.push(...block.buildings.filter(b=>b.look==='market'));
 });
@@ -88,7 +90,7 @@ layout.onBlock(block=>{
 // ---- State. job: null while roaming, otherwise the race under way.
 const progress=readProgress(localStorage),rails=placeRails(layout),railScene=makeRailScene(scene,rails),tricks=makeTricks({rails,best:Math.max(0,Number(progress.skateBest)||0)}),stamps=makeStamps(layout.landmarks,progress.sanluStamps??[]),areaAt=makeAreas(network.areas);
 const places=activities.routes,recorder=makeRecorder(),stats={miss:0,crash:0,top:0,metres:0,trick:0};
-let view=null,job=null,nav=null,guide=null,offRoute=0,tick=0,startTick=0,countdown=0,flipped=0,manual=false,acc=0,last=performance.now(),bumpAt=-1e9,near=null,waited=0,ghost=null,lapTick=0,delta=null,minute=START_AT[choice.time||'morning'],mode='',sky='',streetName='';
+let view=null,job=null,nav=null,guide=null,offRoute=0,tick=0,startTick=0,countdown=0,flipped=0,manual=false,acc=0,last=performance.now(),bumpAt=-1e9,crashAt=-1e9,lastLoud=0,near=null,waited=0,ghost=null,lapTick=0,delta=null,minute=START_AT[choice.time||'morning'],mode='',sky='',streetName='';
 const clock=()=>(tick-startTick)*FIXED_DT*1000,busy=()=>Boolean(job);
 const player={x:0,z:0,vx:0,vz:0,fx:0,fz:-1,yaw:0};
 function readPlayer(){
@@ -112,11 +114,11 @@ const loadAir=()=>airLoading??=Promise.all([import('./storm.js'),import('../audi
 function grip(){dryGrip=dry;const w=WEATHER[sky],drive=wetDrive(rides.drive(),dry?{slick:w.slick*(1-dry)}:w);dryPull=drive.acceleration;Object.assign(car.driveParams,drive);if(skating()&&tricks.free)Object.assign(car.driveParams,GLIDE);}
 const skating=()=>rides.id==='skate';
 // Few people are out in a typhoon.
-const crowd=()=>LEVELS[choice.traffic]*WEATHER[sky].crowd,refill=()=>{traffic.clear();life.restart(readPlayer(),crowd());};
+const crowd=()=>LEVELS[choice.traffic]*WEATHER[sky].crowd,refill=()=>{life.restart(readPlayer(),crowd());};
 function place(position,yaw){
   layout.work(position,touch?330:460);car.reset({x:position.x,y:1.2,z:position.z},yaw);streamWalls(position);
   for(let i=0;i<50;i++)physics.step(FIXED_DT);
-  car.velocity.setZero();chase.aim(yaw);flipped=0;dropTricks();city.settle(position);
+  car.velocity.setZero();chase.aim(yaw);flipped=0;kick=0;spill=0;dropTricks();city.settle(position);
 }
 // ---- Skateboard tricks: tricks.js keeps the rules, this passes them on to the box, the screen
 // and the ear.
@@ -158,7 +160,7 @@ function startJob(place_){
   ghost=readGhosts(localStorage)[recordId(place_.id,rides.id)]??null;recorder.restart();lapTick=0;
   job={kind:'race',place:place_,fresh:false,game:makeRace(place_.circuit,1,ghost?.splits)};
   guide=makeGuide(place_.circuit.path,{closed:true});drawRibbon(place_.circuit.path);drawStartLine(place_.circuit);line.visible=true;
-  place(place_.circuit.start,place_.circuit.yaw);traffic.clear();countdown=qa&&!params.has('count')?0:Math.round(3/FIXED_DT);startTick=tick;job.game.begin(0);
+  place(place_.circuit.start,place_.circuit.yaw);countdown=qa&&!params.has('count')?0:Math.round(3/FIXED_DT);startTick=tick;job.game.begin(0);
 }
 function endJob(){job=null;line.visible=false;countdown=0;guide=null;drawRibbon([]);$('info').dataset.pace='';}
 function finish(){
@@ -194,6 +196,30 @@ function nearMiss(){
   stats.miss++;const d=car.drive;d.gauge=Math.min(1,(d.gauge||0)+.25);if(d.gauge>=1&&d.charges<2){d.charges++;d.gauge=0;}
   if(skating())tricks.bonus('驚險閃過');toast(skating()?'驚險閃過！衝刺 +':'驚險閃過！氮氣 +',1.1);audio.beep(860,.07,.045);
 }
+// ---- Running into things. street/knock.js works it out, this hands the result to the box.
+// A crash elsewhere on the street is heard by how close it is.
+function heard(e){const d=Math.hypot((e.x??e.pole?.x??1e9)-player.x,(e.z??e.pole?.z??1e9)-player.z);if(e.type==='pole')city.loose.bend(e.pole,e.force,e.nx,e.nz);if(e.type!=='fall'&&d<40&&e.force>1.2)audio.impact(Math.min(.7,e.force/16)*(1-d/40));}
+function tumble(nx,nz){
+  if(spill>0||rides.id!=='moto'&&rides.id!=='scooter')return;
+  // It goes down on the side away from the blow.
+  spill=SPILL;spillSide=nx*player.fz-nz*player.fx>0?1:-1;audio.impact(.8);
+}
+function collide(from){
+  const p=car.position,v=car.velocity,[hw,,hl]=rides.spec.half;readPlayer();
+  Object.assign(me,{x:p.x,z:p.z,px:from.x,pz:from.z,yaw:player.yaw,vx:v.x,vz:v.z,spin:0,hw,hl,mass:rides.spec.mass,over:skating()?tricks.height:0});
+  let loud=0,crash=false;
+  for(const e of life.impact(me)){
+    if(e.type==='pole'){city.loose.bend(e.pole,e.force,e.nx,e.nz);loud=Math.max(loud,e.force/12);crash=true;}
+    else if(e.type==='bump'){loud=Math.max(loud,e.force/13);crash||=e.force>1.5;}else if(e.type==='fall')loud=Math.max(loud,.16+Math.min(.2,e.force/50));
+  }
+  p.x=me.x;p.z=me.z;v.x=me.vx;v.z=me.vz;if(me.jolt>1)kick=Math.max(-2.4,Math.min(2.4,kick+me.spin));
+  // The nose is knocked round a little, on top of what the wheel does.
+  if(Math.abs(kick)>.02){swing.setFromAxisAngle(UP,kick*FIXED_DT);swing.mult(car.quaternion,car.quaternion);car.quaternion.normalize();kick*=Math.exp(-7*FIXED_DT);}else kick=0;
+  if(me.jolt>5.5||me.hard&&me.jolt>4)tumble(me.vx,me.vz);if(skating()&&me.jolt>2.2)told(tricks.knock());
+  // Parked scooters stand in front of the walls, so whatever scrapes along there tips them over.
+  if(tick%2===0){let n=city.loose.brush(me,v.x,v.z);for(const o of life.cars)if(o.on&&o.knock?.stage==='slide')n+=city.loose.brush({x:o.x,z:o.z,yaw:o.knock.yaw,hw:o.width/2,hl:o.length/2},o.knock.vx,o.knock.vz);if(n)loud=Math.max(loud,.34);}
+  if(loud>.05&&(tick-bumpAt>14||loud>lastLoud+.25)){audio.impact(Math.min(1,loud));lastLoud=loud;if(crash&&tick-crashAt>45)stats.crash++;bumpAt=tick;if(crash)crashAt=tick;}
+}
 // Come back tomorrow and the car is where it was left.
 const park=()=>{if(!qa)saveProgress(localStorage,{realLast:[Math.round(player.x),Math.round(player.z),Math.round(player.yaw*100)/100]});};
 addEventListener('pagehide',park);
@@ -211,7 +237,7 @@ function step(intent){
     car.driveParams.acceleration=dryPull*gears.pull;if(gears.cut&&intent.throttle>0&&!intent.brakeOnly)intent={...intent,throttle:0};
   }
   intent=brakeDrift(intent,Math.hypot(car.velocity.x,car.velocity.z)*3.6);
-  for(const e of life.step(FIXED_DT,readPlayer())){if(e.type==='miss')nearMiss();else if(e.type==='honk')street.horn();}
+  for(const e of life.step(FIXED_DT,readPlayer())){if(e.type==='miss')nearMiss();else if(e.type==='honk')street.horn();else heard(e);}
   const windy=WEATHER[sky].wind;
   if(windy&&countdown===0){
     // Gusts lean on a moving ride; the tall van and the two-wheelers feel them most.
@@ -219,13 +245,12 @@ function step(intent){
   }
   // Under a bridge the road is dry: the tyres find their grip within a few metres.
   {const w=WEATHER[sky],roof=w.drops[0]&&city.cover.over(car.position.x,car.position.z,leanOf(w,gustAt(tick*FIXED_DT),.5))?1:0;dry+=Math.max(-FIXED_DT*3,Math.min(FIXED_DT*3,roof-dry));if(Math.abs(dry-dryGrip)>.08||dry!==dryGrip&&(dry===0||dry===1))grip();}
+  // Lying on its side a bike takes no orders; it slides to a stop.
+  if(spill>0){spill-=FIXED_DT;intent={...intent,throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};}
   if(skating())intent=skate(intent);kicking=intent.throttle>0;
-  traffic.sync(car.position,life.cars);car.setInput(intent);car.update(FIXED_DT,false);physics.step(FIXED_DT);
-  if(skating()&&ranInto(car))told(tricks.knock());
-  for(const c of physics.contacts){
-    const other=c.bi===car.chassisBody?c.bj:c.bj===car.chassisBody?c.bi:null,hit=other&&traffic.slots.find(t=>t.body===other);if(!hit?.vehicle)continue;
-    life.hit(hit.vehicle);if(tick-bumpAt>45){stats.crash++;audio.impact(Math.min(1,Math.hypot(car.velocity.x,car.velocity.z)/14));if(skating())told(tricks.knock());}bumpAt=tick;
-  }
+  car.setInput(intent);car.update(FIXED_DT,false);const from={x:car.position.x,z:car.position.z};physics.step(FIXED_DT);
+  if(skating()&&ranInto(car))told(tricks.knock());else if(ranInto(car)&&car._wallHit.sp>10)tumble(car._wallHit.nx,car._wallHit.nz);
+  collide(from);
   readPlayer();
   const braking=countdown===0&&(intent.throttle<0||intent.brakeOnly)&&forwardSpeed()>.5;if(braking!==stopping){stopping=braking;brakeLights.visible=braking&&rides.id==='car';$('dash').classList.toggle('braking',braking);}
   const p=car.position,q=car.quaternion,speed=Math.hypot(car.velocity.x,car.velocity.z);stats.top=Math.max(stats.top,speed);stats.metres+=speed*FIXED_DT;
@@ -285,7 +310,7 @@ function weather(dt){
 // Mostly down the street ahead, where it can be seen.
 function strike({turn,shape}){const yaw=player.yaw+turn*Math.abs(turn)*.6;glare.set(-Math.sin(yaw),.35,-Math.cos(yaw)).normalize();air?.strike(camera.position,yaw,(touch?270:430)*1.12,shape);}
 function render(dt){
-  car._syncVisuals();rides.sync(view===null||manual?dt:0,{braking:stopping,trick:skating()?tricks.pose:null,push:kicking});railScene.update(car.position,skating(),touch?95:130);chase.update(dt);setSky(false);const rush=city.ready(car.position)?1:7;layout.work(car.position,city.reach,(touch?2:3)*rush);
+  car._syncVisuals();rides.sync(view===null||manual?dt:0,{braking:stopping,trick:skating()?tricks.pose:null,push:kicking,spill:spillAt(SPILL-spill)*spillSide});city.loose.update(view==='pause'?0:dt,player);railScene.update(car.position,skating(),touch?95:130);chase.update(dt);setSky(false);const rush=city.ready(car.position)?1:7;layout.work(car.position,city.reach,(touch?2:3)*rush);
   city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera.position,range*1.1);counts.update(car.position);weather(dt);
   if(guide)guide.update(car.position);
   const t=goal();marker.visible=Boolean(t);if(t)marker.position.set(t.x,1.2,t.z);
@@ -396,7 +421,7 @@ toast(touch?'隨便開，想比賽按「比賽」':'隨便開，按 B 挑路線�
 if(params.has('race')){const q=routeNamed(places,params.get('race'));if(q)startJob(q);else openRaces();}
 // Test-only hook, available with ?qa.
 if(qa)await loadAir();
-if(qa)window.__CITY__={car,renderer,scene,camera,network,layout,router,life,signals,agents,counts,city,activities,stamps,places,choice,traffic:traffic.slots,maps,audio,sounds:street,stats,
+if(qa)window.__CITY__={car,renderer,scene,camera,network,layout,router,life,signals,agents,counts,city,activities,stamps,places,choice,maps,audio,sounds:street,stats,
   get dry(){return dry;},weatherNow:()=>WEATHER[sky],storm,get air(){return air;},get skySounds(){return skySounds;},strike:()=>strike(storm.strike()),chooseWeather,openWeather,openRaces,closeRaces,
   step,render,recover,startJob,endJob,setNav,openMap,closeMap,setSky,
   get job(){return job;},get nav(){return nav;},get guide(){return guide;},get view(){return view;},get near(){return near;},get mode(){return mode;},get sky(){return sky;},get minute(){return minute;},set minute(v){minute=v;},

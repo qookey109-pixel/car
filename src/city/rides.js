@@ -10,16 +10,19 @@ import {fillPolygon} from './layout.js';
 import {buildSkater} from './skater.js';
 
 export const RIDES=Object.freeze({
-  car:{name:'白色跑車',note:'什麼都會一點，甩尾最順',half:[.93,.34,1.9],track:null,back:8,up:4,drive:{}},
-  moto:{name:'檔車',note:'起步最猛，過彎壓得低，可以自己打檔',half:[.36,.34,1.02],track:.34,back:5.4,up:2.75,lean:.82,
+  car:{name:'白色跑車',note:'什麼都會一點，甩尾最順',half:[.93,.34,1.9],mass:1200,track:null,back:8,up:4,drive:{}},
+  moto:{name:'檔車',note:'起步最猛，過彎壓得低，可以自己打檔',half:[.36,.34,1.02],mass:260,track:.34,back:5.4,up:2.75,lean:.82,
     drive:{acceleration:20,accelFade:.6,maxSpeed:46,brake:22,steerSpeed:2.55,steerRise:.2,steerReturn:.13,highSpeedSteer:.3,lateralFriction:.8,driftSteer:1.2,reverseMax:2.5}},
-  scooter:{name:'一般摩托車',note:'輕巧好鑽，巷子裡最靈活',half:[.36,.34,.92],track:.34,back:5,up:2.7,lean:.66,
+  scooter:{name:'一般摩托車',note:'輕巧好鑽，巷子裡最靈活',half:[.36,.34,.92],mass:190,track:.34,back:5,up:2.7,lean:.66,
     drive:{acceleration:11.5,accelFade:.6,maxSpeed:27,brake:17,steerSpeed:3,steerRise:.15,steerReturn:.1,highSpeedSteer:.52,lateralFriction:.78,driftSteer:1.15,reverseMax:2}},
-  van:{name:'Hoohoo 小貨車',note:'又高又重，轉彎慢慢來',half:[.86,.5,2.1],track:.72,back:9,up:4.9,lean:-.085,
+  van:{name:'Hoohoo 小貨車',note:'又高又重，轉彎慢慢來',half:[.86,.5,2.1],mass:2400,track:.72,back:9,up:4.9,lean:-.085,
     drive:{acceleration:9,accelFade:.5,maxSpeed:31,brake:14,steerSpeed:1.8,steerRise:.28,steerReturn:.15,highSpeedSteer:.42,driftFriction:.93,driftSteer:1.12,reverseMax:8}},
-  skate:{name:'滑板',note:'會跳、會轉板、會滑欄杆，連著做分數往上加',half:[.36,.34,.62],track:.34,back:4.5,up:2.35,lean:.4,
+  skate:{name:'滑板',note:'會跳、會轉板、會滑欄杆，連著做分數往上加',half:[.36,.34,.62],mass:75,track:.34,back:4.5,up:2.35,lean:.4,
     drive:{acceleration:8.5,accelFade:.55,maxSpeed:16,brake:12,drag:.998,steerSpeed:2.9,steerRise:.14,steerReturn:.1,highSpeedSteer:.55,lateralFriction:.82,driftFriction:.955,driftSteer:1.3,reverseMax:1.5,boostCap:1.4,boostAccel:2.6}}
 });
+// How long a two-wheeler lies on its side after a hard crash, and how far over it is.
+export const SPILL=1.6;
+export const spillAt=t=>{if(t<=0||t>=SPILL)return 0;const k=t<.24?t/.24:t>SPILL-.5?(SPILL-t)/.5:1;return k*k*(3-2*k);};
 export const rideOf=id=>RIDES[id]?id:'car';
 // Best times are kept per ride; the coupé keeps the plain route name.
 export const recordId=(route,ride)=>ride==='car'?route:`${route}@${ride}`;
@@ -179,7 +182,7 @@ function van(){
 
 export function makeRides(scene,car){
   const paint=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.08}),cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}),vinyl=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.34}),lamp=new THREE.MeshBasicMaterial({color:0x7a1016}),models=new Map();
-  let id='car',pour=false,lean=0,spin=0,restY=null;
+  let id='car',pour=false,lean=0,spin=0,over=0,restY=null;
   const body=car.chassisBody,inertia=body.inertia.clone(),carWheels=car.vehicle.wheelInfos.map(w=>w.chassisConnectionPointLocal.clone()),base={...car.driveParams};
   // Raincoats go on when it rains and stay on until the weather is dry again.
   const dress=person=>{person.children[0].visible=!pour;person.children[1].visible=pour;};
@@ -227,20 +230,21 @@ export function makeRides(scene,car){
     wear(on){pour=on;for(const m of models.values()){if(m.person)dress(m.person);m.wear?.(on);}},get pour(){return pour;},
     drive:()=>({...base,...RIDES[id].drive}),
     // Stand the drawn ride where the physics body is.
-    sync(dt,{braking=false,rest=.72,trick=null,push=false}={}){
+    sync(dt,{braking=false,rest=.72,trick=null,push=false,spill=0}={}){
+      over=spill;
       if(id==='car')return;
       const m=build(id),spec=RIDES[id],p=body.position,q=body.quaternion,d=car.drive,v=body.velocity,yaw=Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.y*q.y+q.z*q.z)),f=-v.x*Math.sin(yaw)-v.z*Math.cos(yaw);
       const pull=f*(d.yawRate??0)/9.8,want=trick&&trick.mode!=='roll'?0:spec.lean>0?Math.max(-spec.lean,Math.min(spec.lean,Math.atan(pull)*.92)):Math.max(-1,Math.min(1,pull/1.4))*spec.lean;
       lean+=(want-lean)*(1-Math.exp(-(spec.lean>0?9:6)*dt));spin-=f*dt;
-      m.group.position.set(p.x,Math.max(0,p.y-rest),p.z);m.group.rotation.set(0,yaw,0);m.tilt.rotation.z=lean;
+      m.group.position.set(p.x,Math.max(0,p.y-rest),p.z);m.group.rotation.set(0,yaw,0);m.tilt.rotation.z=lean+(1.32-Math.sign(over)*lean)*over;if(over){m.group.position.y+=Math.abs(over)*.16;}
       const turn=(d.steer??0)*.42*Math.max(.12,1-Math.abs(f)/22);
       if(m.fork)m.fork.rotation.y=turn;
       for(const w of m.wheels){w.rotation.x=(spin/w.userData.r)%(Math.PI*2);if(w.userData.front)w.rotation.y=turn;}
       if(m.pose)car.nitroGlow.visible=false;m.pose?.(dt,{...trick,speed:Math.abs(f),push,steer:d.steer??0});
       // The rider tucks in at speed and shifts into the bend.
-      if(m.person){m.person.rotation.z=lean*.14;m.person.rotation.x=-Math.min(.16,Math.max(0,f-12)*.006);}
+      if(m.person){m.person.rotation.z=lean*.14-over*.3;m.person.rotation.x=-Math.min(.16,Math.max(0,f-12)*.006);}
       lamp.color.setHex(braking?0xff2a35:0x7a1016);
     },
-    get lean(){return lean;}
+    get lean(){return lean;},get spill(){return over;}
   };
 }

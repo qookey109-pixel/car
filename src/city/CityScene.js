@@ -19,6 +19,7 @@ import {BOARDS,bladeUV,boardUV,citySigns,english} from './signs.js';
 import {classrooms,drawFence,drawGround,parkGate,schoolGate,schoolPaint,styleOf} from './campus.js';
 import {shrine,station,yonglian} from './landmarks.js';
 import {makeHorizon,makeTrain} from './horizon.js';
+import {makeLoose} from './loose.js';
 
 // A far tile is one layout block, so it can be drawn the moment the block is filled.
 export const CELL=80,TILE=BLOCK;
@@ -166,7 +167,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
     for(let s=16;s<len-16;s+=9)for(const off of [-3.75,3.75])flat(bucket,r.a.x+ux*s-uz*off,r.a.z+uz*s+ux*off,yaw,.12,3.2,.018,0xe8eae2);
   }
 
-  const cells=new Map(),tiles=new Map(),queue=[];
+  const cells=new Map(),tiles=new Map(),loose=makeLoose(CELL);
   const empty={solid:new Buffer(),signs:new Buffer(true),lit:new Buffer(),names:new Buffer(true)};
   // Builds one cell in small steps so no single frame carries the whole cost.
   function* build(k){
@@ -200,16 +201,17 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
       }
     }
     plates(s.nodes,main);
-    const wires=[];poles(s.poles,main,wires);
+    const wires=[],swaying=[],tipping=[];poles(s.poles,main,wires,swaying);
     yield;
     for(const [b,kind] of [[main,'main'],[detail,'detail']])for(const name of ['solid','signs','lit','names']){
       const mesh=b[name].mesh(materials[name]);if(!mesh)continue;
+      for(const q of b[name].scooters??[])tipping.push({mesh:{geometry:mesh.geometry,from:q.from,to:q.to},x:q.x,z:q.z,fx:q.fx,fz:q.fz});for(const e of swaying)if(e[1].buffer===b[name])e[1].geometry=mesh.geometry;
       mesh.name=kind==='detail'?'detail':name;mesh.matrixAutoUpdate=false;cell.group.add(mesh);b[name]=null;yield;
     }
     const letters=new Buffer(true);for(const b of stamps.get(k)??[])flat(letters,b.x,b.z,b.yaw,1,2,.026,0xffffff,[[.5,0],[1,0],[1,1],[.5,1]]);
     const paper=letters.mesh(materials.letters);if(paper){paper.geometry.deleteAttribute('color');cell.group.add(paper);}
-    if(wires.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(wires,3));cell.group.add(new THREE.LineSegments(g,materials.wires));}
-    scene.add(cell.group);cells.set(k,cell);
+    if(wires.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(wires,3));cell.group.add(new THREE.LineSegments(g,materials.wires));for(const e of swaying)if(e[1].buffer===wires)e[1].geometry=g;}
+    scene.add(cell.group);cells.set(k,cell);loose.add(k,{scooters:tipping,poles:swaying.filter(e=>e[1].geometry)});
   }
   function plates(nodes,main){
     for(const {p,arms} of nodes){
@@ -224,22 +226,27 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
       }
     }
   }
-  function poles(list,main,wires){
+  // swaying collects what moves along when a pole is struck: [pole, points and their share].
+  function poles(list,main,wires,swaying){
+    const moves=(p,buffer,from,share)=>swaying.push([p,{buffer,from,share}]),shares=(b,from)=>{const v=b.position,out=[];for(let i=from;i<v.length/3;i++)out.push(v[i*3+1]/loose.high);return out;};
     list.forEach((p,i)=>{
+      const s0=main.solid.position.length/3,l0=main.lit.position.length/3;
       const at=frame({x:p.x,z:p.z,yaw:0}),{solid,lit}=main,arm=frame({x:p.x,z:p.z,yaw:Math.atan2(-p.nx,-p.nz)});
       if(p.lamp){
         box(solid,arm,0,6.45,.95,.08,.08,1.9,0x7d8386,{bottom:true});box(solid,arm,0,6.5,1.95,.3,.12,.75,0x8b9296);
         lit.quad([arm(-.13,6.43,1.62),arm(.13,6.43,1.62),arm(.13,6.43,2.3),arm(-.13,6.43,2.3)].reverse(),0xffe9c0);
       }
       box(solid,at,0,4.2,0,.22,8.4,.22,0x9a9b96);box(solid,at,0,7.9,0,1.5,.1,.1,0x55585a,{bottom:true});box(solid,at,0,6.9,.28,.5,.7,.4,0x8b9296,{bottom:true});
+      moves(p,solid,s0,shares(solid,s0));if(p.lamp)moves(p,lit,l0,shares(lit,l0));
       const q=p.next;if(!q)return;
       const sag=random(Math.round(p.x*3+p.z*7)+5000);
       for(const [off,h] of [[-.6,7.95],[-.2,7.9],[.6,7.95],[.4,7.3],[0,6.6],[.1,6.1]]){
-        const a={x:p.x+off*p.nx,z:p.z+off*p.nz},b={x:q.x+off*q.nx,z:q.z+off*q.nz},drop=.25+sag()*.5;let last=[a.x,h,a.z];
+        const a={x:p.x+off*p.nx,z:p.z+off*p.nz},b={x:q.x+off*q.nx,z:q.z+off*q.nz},drop=.25+sag()*.5;let last=[a.x,h,a.z];const w0=wires.length/3,H=h/loose.high;
+        moves(p,wires,w0,[1,.75,.75,.5,.5,.25,.25,0].map(v=>v*H));moves(q,wires,w0,[0,.25,.25,.5,.5,.75,.75,1].map(v=>v*H));
         for(let k=1;k<=4;k++){const t=k/4,m=lerp(a,b,t),next=[m.x,h-Math.sin(Math.PI*t)*drop,m.z];wires.push(...last,...next);last=next;}
       }
       if(p.road.wide)return;
-      for(let k=0;k<2;k++){const s=(sag()-.5)*12,h=6.4+sag()*1.5,to=[p.x-p.nx*p.span+p.nz*s,5.6+sag()*1.6,p.z-p.nz*p.span-p.nx*s];wires.push(p.x,h,p.z,(p.x+to[0])/2,(h+to[1])/2-.3,(p.z+to[2])/2,(p.x+to[0])/2,(h+to[1])/2-.3,(p.z+to[2])/2,...to);}
+      for(let k=0;k<2;k++){const s=(sag()-.5)*12,h=6.4+sag()*1.5,to=[p.x-p.nx*p.span+p.nz*s,5.6+sag()*1.6,p.z-p.nz*p.span-p.nx*s];moves(p,wires,wires.length/3,[1,.5,.5,0].map(v=>v*h/loose.high));wires.push(p.x,h,p.z,(p.x+to[0])/2,(h+to[1])/2-.3,(p.z+to[2])/2,(p.x+to[0])/2,(h+to[1])/2-.3,(p.z+to[2])/2,...to);}
     });
   }
 
@@ -370,7 +377,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
     let done=true;seenCell(p,CELL*.75,k=>{if(stock.has(k)&&!cells.has(k))done=false;});return done;
   };
   return {
-    ready,group:scene,materials,light,cover,train,horizon,addBlock,reach:farRange+TILE*.75,
+    ready,group:scene,materials,light,cover,loose,train,horizon,addBlock,reach:farRange+TILE*.75,
     stats:()=>({cells:cells.size,tiles:tiles.size,buildings:layout.buildings.length,stock:stock.size}),
     // Finish everything around a point, for arrivals behind a loading screen.
     settle(p){for(let n=0;n<4000&&!work(p,50);n++);this.update(p,null,0);},
@@ -380,7 +387,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
       light.sky.position.set(p.x,0,p.z);horizon.mesh.position.set(p.x,0,p.z);if(facing)light.uniforms.uCar.value.set(p.x,p.z,facing.fx,facing.fz);
       for(const [k,c] of cells){
         const d=Math.hypot(c.x-p.x,c.z-p.z);
-        if(d>nearRange+130){drop(c);cells.delete(k);continue;}
+        if(d>nearRange+130){loose.drop(k);drop(c);cells.delete(k);continue;}
         c.group.visible=d<nearRange+30;
         for(const m of c.group.children)if(m.name==='detail')m.visible=d<detailRange+CELL*.6;else if(m.name==='lit')m.visible=dark>.1;
       }

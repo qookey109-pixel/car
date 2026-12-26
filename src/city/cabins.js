@@ -160,7 +160,7 @@ function moto(){
   const [c,g]=sheet(1024,520);g.clearRect(0,0,1024,520);dial(g,252,260,226,{max:12,step:1,unit:'x1000 rpm',ink:'#eef2f4',red:10,size:.15});dial(g,772,260,226,{max:180,step:20,unit:'km/h',ink:'#eef2f4',size:.15});
   return {
     eye:[0,1.42,.3],pitch:-.15,fov:64,body:k,low:-.75,high:-.34,
-    column:{at:[0,-.44,-.8],tilt:0,kit:w,turn:.42,bars:true},hands:bikeHands(.345,-.345,-.655,[.33,-.60,-.2]),sleeve:0x2b2f36,glove:0x22252a,
+    column:{at:[0,-.44,-.8],tilt:0,kit:w,turn:.42,bars:true},hands:bikeHands(.345,-.345,-.655,[.33,-.60,-.2]),sleeve:0x2b2f36,coat:0x1d6fb8,glove:0x22252a,
     panel:{at:[0,-.283,-.79],turn:-.42,size:[.232,.118],canvas:c,parent:'column',needles:[{x:252,y:260,r:226,read:'rpm',max:12},{x:772,y:260,r:226,read:'kmh',max:180}],gear:{at:[0,-.045,.004],size:.026}},
     mirrors:bikeMirrors,rear:[0,1.15,1.1],visor:true
   };
@@ -176,7 +176,7 @@ function scooter(){
   g.fillStyle='#a8c4ae';g.fillRect(330,338,108,44);g.fillStyle='#1c2a20';g.font=`700 34px ${FONT}`;g.textAlign='center';g.fillText('12580',384,372,96);dial(g,92,96,70,{max:4,step:1,every:9,unit:'油',ink:'#f5f7f4',sub:1,from:PI*1.02,to:-PI*.02});lampRow(g,[[676,60,'#2b5f35'],[676,110,'#5a2420'],[676,160,'#274a70']]);
   return {
     eye:[0,1.47,.3],pitch:-.15,fov:64,body:k,low:-.85,high:-.34,
-    column:{at:[0,-.44,-.8],tilt:0,kit:w,turn:.42,bars:true},hands:bikeHands(.345,-.345,-.655,[.36,-.60,-.18]),sleeve:0x4d8a72,glove:SKIN,
+    column:{at:[0,-.44,-.8],tilt:0,kit:w,turn:.42,bars:true},hands:bikeHands(.345,-.345,-.655,[.36,-.60,-.18]),sleeve:0x4d8a72,coat:0xf2c12b,glove:SKIN,
     panel:{at:[0,-.264,-.751],turn:-1.08,size:[.17,.0885],canvas:c,parent:'column',needles:[{x:384,y:262,r:236,read:'kmh',max:120,from:PI*1.02,to:-PI*.02},{x:92,y:96,r:70,fixed:.65,from:PI*1.02,to:-PI*.02}]},
     mirrors:bikeMirrors,rear:[0,1.2,1.05],visor:true
   };

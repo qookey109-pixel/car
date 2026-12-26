@@ -180,7 +180,7 @@ export function makeCockpit({renderer,scene,camera,rides,car,touch=false,calm=fa
       if(id==='skate'){
         head??=rides.build(id).group.getObjectByName('Head');head.updateWorldMatrix(true,false);from.setFromMatrixPosition(head.matrixWorld);side+=((trick?.h??0)*.05-side)*ease(6,dt);
         // Eyes ride with the head, a hand's breadth ahead of it.
-        camera.position.set(from.x+p.fx*.16,from.y+.06,from.z+p.fz*.16);tip=-.2-side;roll+=(-rides.lean*0-roll)*0;
+        camera.position.set(from.x+p.fx*.16,from.y+.06,from.z+p.fz*.16);tip=-.2-side;
       }else{
         const [ex,ey,ez]=c.spec.eye,shift=two?-Math.sin(rides.lean)*.24*k:0,s=Math.sin(p.yaw),n=Math.cos(p.yaw),x=ex+shift;
         camera.position.set(pos.x+x*n+ez*s,height+ey-(two?(1-Math.cos(rides.lean))*.45*k:0),pos.z-x*s+ez*n);tip=c.spec.pitch;
@@ -189,9 +189,9 @@ export function makeCockpit({renderer,scene,camera,rides,car,touch=false,calm=fa
       camera.rotation.set(tip+nod*(id==='skate'?0:1),p.yaw+look,roll);
       const fov=fieldFor((c?.spec.fov??70)+(calm?0:6*Math.min(1,fast/50)+(car.nitroActive?4:0)),camera.aspect);
       camera.fov+=(fov-camera.fov)*(first?1:ease(5,dt));camera.near=.14;camera.updateProjectionMatrix();if(!c)return;
-      eye.fov=camera.fov;eye.aspect=camera.aspect;eye.updateProjectionMatrix();eye.rotation.order='YXZ';eye.rotation.set(tip,look,two?-(rides.lean*k-roll)*0:0);
+      eye.fov=camera.fov;eye.aspect=camera.aspect;eye.updateProjectionMatrix();eye.rotation.order='YXZ';eye.rotation.set(tip,look,0);
       // The body gives a little under braking and in bends.
-      eye.position.set(k*clamp(car.drive.yawRate?-car.drive.yawRate*fast*.0011:0,-.02,.02),k*.0,k*clamp(surge*.0016,-.03,.02));
+      eye.position.set(k*clamp(car.drive.yawRate?-car.drive.yawRate*fast*.0011:0,-.02,.02),0,k*clamp(surge*.0016,-.03,.02));
       // Bars, hands and needles.
       const {spec}=c;
       if(spec.column.bars){c.turn.rotation.y=steer*spec.column.turn*Math.max(.14,1-Math.abs(along)/22);c.column.rotation.z=(rides.lean*k-roll)*.32;}else c.turn.rotation.z=steer*spec.column.turn;
@@ -201,9 +201,10 @@ export function makeCockpit({renderer,scene,camera,rides,car,touch=false,calm=fa
       }
       // The coupé and the scooter have no gearbox to read, so theirs is made up.
       const tops=[11,19,28,39,62],g=tops.findIndex(t=>Math.abs(along)<t*.96),want=revs??(id==='scooter'?.2+.7*Math.min(1,Math.abs(along)/24):.14+.72*Math.abs(along)/tops[g<0?4:g]);rpm+=(want-rpm)*(first?1:ease(9,dt));
-      const read={kmh:fast*3.6,rpm};
-      for(const n of c.needles)n.mesh.rotation.z=mix(n.from,n.to,n.read?clamp(n.read==='rpm'?rpm:read.kmh/n.max,0,1.04):n.fixed);
+      for(const n of c.needles)n.mesh.rotation.z=mix(n.from,n.to,n.read?clamp(n.read==='rpm'?rpm:fast*3.6/n.max,0,1.04):n.fixed);
       if(gear!==null)c.gear?.show(gear);
+      // A raincoat on two wheels when it pours, as seen from outside.
+      for(const a of c.arms)a.sleeve.color.setHex(rides.pour&&spec.coat||spec.sleeve);
     },
     // The three pictures of a frame. sky: the weather in force, dark: 0 day .. 1 night.
     draw(dt,p,{sky,dark=0,covered=0,lite=false,wind=0}){

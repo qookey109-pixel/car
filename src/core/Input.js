@@ -39,6 +39,6 @@ export class Input{
       handbrake=handbrake||Boolean(p.buttons[2]?.pressed||p.buttons[4]?.pressed);nitro=nitro||Boolean(p.buttons[5]?.pressed||p.buttons[3]?.pressed)
     }
     this.camera.x=cameraX;this.camera.y=cameraY;
-    return{throttle:clamp(throttle,-1,1),steer:clamp(steer,-1,1),brakeOnly,handbrake,nitro,cameraX,cameraY,jump:this.taps.jump,flip:this.taps.flip,held:this.keys.has('KeyJ')||Boolean(this.touch.jump)}
+    return{throttle:clamp(throttle,-1,1),steer:clamp(steer,-1,1),brakeOnly,handbrake,nitro,cameraX,cameraY,jump:Boolean(this.taps?.jump),flip:Boolean(this.taps?.flip),held:this.keys.has('KeyJ')||Boolean(this.touch.jump)}
   }
 }

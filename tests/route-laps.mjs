@@ -11,15 +11,17 @@ import {makeRouter} from '../src/street/nav.js';
 import {buildActivities} from '../src/city/activities.js';
 import {buildCityLayout} from '../src/city/layout.js';
 import {buildNetwork} from '../src/city/network.js';
+import {readPlaces} from '../src/city/places.js';
 
+const real=JSON.parse(fs.readFileSync(new URL('../data/sanlu/real-places.json',import.meta.url)));
 const net=buildNetwork(JSON.parse(fs.readFileSync(new URL('../data/sanlu/open-map.json',import.meta.url)))),routes=buildActivities(net,makeRouter(net.roads)).routes.filter(r=>r.circuit.length<1800);
 assert.equal(routes.length,5);
 
 for(const {id,circuit} of routes){
-  const layout=buildCityLayout(net),env=makeWorld();for(const p of circuit.path.filter((_,i)=>i%80===0))layout.work(p,120);
+  const layout=buildCityLayout(net,{places:readPlaces(real)}),env=makeWorld();for(const p of circuit.path.filter((_,i)=>i%80===0))layout.work(p,120);
   // The harness floor ends 360 m from the centre; the car needs it all the way round.
   env.physics.removeBody(env.ground);env.physics.addBody(new CANNON.Body({mass:0,material:env.ground.material,shape:new CANNON.Box(new CANNON.Vec3(4000,.1,4000)),position:new CANNON.Vec3(0,-.1,0)}));
-  const walls=[...layout.buildings.map(solidFootprint).map(b=>[b,6]),...layout.landmarks.map(b=>[b,6]),...layout.props.map(b=>[b,6]),...layout.corners.map(b=>[b,1.2]),...layout.walls.map(b=>[b,5]),...layout.barriers.map(b=>[b,2.2]),...layout.freeway.columns.map(b=>[b,8])];
+  const walls=[...layout.buildings.map(solidFootprint).map(b=>[b,6]),...layout.landmarks.map(b=>[b,6]),...layout.props.map(b=>[b,6]),...layout.corners.map(b=>[b,1.2]),...layout.walls.map(b=>[b,5]),...layout.fences.map(b=>[b,b.h]),...layout.barriers.map(b=>[b,2.2]),...layout.freeway.columns.map(b=>[b,8])];
   for(const [w,h] of walls){
     if(!circuit.path.some((p,i)=>i%6===0&&distance(p,w)<24+Math.max(w.w,w.d)/2))continue;
     const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(w.w/2,h/2,w.d/2)),position:new CANNON.Vec3(w.x,h/2,w.z)});

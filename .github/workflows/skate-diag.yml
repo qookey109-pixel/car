@@ -1,0 +1,21 @@
+name: Skate look (scratch)
+on:
+  push:
+    branches: ['scratch/skate-diag']
+permissions:
+  contents: read
+concurrency:
+  group: skate-diag
+  cancel-in-progress: true
+jobs:
+  logic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: node tests/skate-diag.mjs
+        if: always()

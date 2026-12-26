@@ -36,9 +36,15 @@ const layout=buildCityLayout(net),again=buildCityLayout(buildNetwork(map));
 assert.deepEqual(layout.lost,[]);assert(layout.buildings.length>40000);assert(layout.poles.length>6000,'street lamps '+layout.poles.length);
 // Most dead-end lanes stop at a house; none is a way out of the street plan.
 {const index=makeIndex();for(const b of layout.buildings)index.addRect(b);const shut=deadEnds.filter(n=>index.near(n.x,n.z,14).some(b=>distance(b,n)<14)).length;assert(shut>deadEnds.length*.8,`${shut} of ${deadEnds.length} dead ends closed`);}
-// Nothing but trees and streets on the flood channel.
-for(const b of [...layout.buildings,...layout.props])assert(!net.greens.some(g=>insideOutline(b,g)),'house on the flood channel');
-assert(layout.trees.length>150&&layout.trees.every(t=>!layout.inPool(t)&&!layout.roadNear(t,2)));
+// The map ends at the flood wall: the land west of 中原路, past the freeway and along the
+// flood channel is outside, and nothing is built or driven beyond the edge.
+for(const p of [[540,310],[575,350],[600,370],[620,350]])assert(!insideOutline(net.at(p),net.outline),'the flood channel is open at '+p);
+{
+  const line=net.outline,edge=p=>Math.min(...line.map((a,i)=>distanceToSegment(p,a,line[(i+1)%line.length])));
+  for(const n of net.nodes)assert(insideOutline(n,line)||edge(n)<1,'street outside the flood wall '+JSON.stringify(n));
+  for(const b of [...layout.buildings,...layout.props,...layout.landmarks])assert(insideOutline(b,line),'building outside the flood wall '+JSON.stringify(b).slice(0,120));
+}
+assert(layout.trees.every(t=>!layout.inPool(t)&&!layout.roadNear(t,2)));
 const solids=[...layout.buildings.map(solidFootprint),...layout.landmarks,...layout.props,...layout.corners,...layout.freeway.columns];
 for(const b of solids)for(const p of [...corners(b,-.03),b])assert(!layout.streets.near(p.x,p.z,1).some(r=>distanceToSegment(p,r.a,r.b)<r.half),'something stands in '+JSON.stringify(b).slice(0,120));
 for(const w of layout.walls)for(const p of corners(w,-.03))assert(!layout.roadNear(p,-.1),'flood wall on a street');

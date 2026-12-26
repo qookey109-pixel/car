@@ -239,6 +239,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   const deck=layout.freeway.path;
   for(let i=1;i<deck.length;i++){const len=distance(deck[i-1],deck[i]),n=Math.ceil(len/30);for(let k=0;k<n;k++){const a=lerp(deck[i-1],deck[i],k/n),b=lerp(deck[i-1],deck[i],(k+1)/n);put(lerp(a,b,.5),'deck',{a,b});}}
   for(const b of layout.barriers){
+    if(b.gate)continue;
     const u={x:Math.sin(b.yaw),z:Math.cos(b.yaw)},p=s=>({x:b.x+u.x*s,z:b.z+u.z*s});
     for(let s=6;s<246;s+=20)put(p(s+10),'deck',{a:p(s),b:p(s+20),y0:Math.min(8,(s-6)*.13),y1:Math.min(8,(s+14)*.13),half:b.half,tower:s===146});
   }

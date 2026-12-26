@@ -101,7 +101,7 @@ export function buildCityLayout(network,{seed=1224}={}){
     if(!outline.some((p,i)=>distanceToSegment(mid,p,outline[(i+1)%outline.length])<2))continue;
     for(const side of [1,-1])if(outer(r,side))rim.set(r,side);
   }
-  const ways=network.bridges.map(b=>{const d=distance(b.at,b.out)||1;return {a:b.at,b:{x:b.at.x+(b.out.x-b.at.x)/d*60,z:b.at.z+(b.out.z-b.at.z)/d*60}};});
+  const ways=network.bridges.map(b=>{const d=distance(b.at,b.out)||1;return {gate:b.gate,a:b.at,b:{x:b.at.x+(b.out.x-b.at.x)/d*60,z:b.at.z+(b.out.z-b.at.z)/d*60}};});
   for(const [r,side] of rim){
     const len=distance(r.a,r.b),ux=(r.b.x-r.a.x)/len,uz=(r.b.z-r.a.z)/len,off=side*(r.half+1.7),yaw=Math.atan2(uz*side,-ux*side);
     const at=s=>({x:r.a.x+ux*s-uz*off,z:r.a.z+uz*s+ux*off});
@@ -117,7 +117,7 @@ export function buildCityLayout(network,{seed=1224}={}){
     take({x:w.a.x+ux*24,z:w.a.z+uz*24,yaw:Math.atan2(ux,uz),w:17,d:36});
     for(const side of [1,-1]){
       const off=side*7.9,at=s=>({x:w.a.x+ux*s-uz*off,z:w.a.z+uz*s+ux*off});let from=null;
-      for(let s=0;s<=w.end+1;s+=.5){const open=roadNear(at(s),.6);if(!open&&from===null)from=s;if(from!==null&&(open||s===w.end+1)){const wall={...at((from+s)/2),yaw:Math.atan2(uz*side,-ux*side),w:s-from,d:1.1,bank:false};if(wall.w>.5)walls.push(wall);from=null;}}
+      for(let s=w.gate?-3:0;s<=w.end+1;s+=.5){const open=roadNear(at(s),.3);if(!open&&from===null)from=s;if(from!==null&&(open||s===w.end+1)){const wall={...at((from+s)/2),yaw:Math.atan2(uz*side,-ux*side),w:s-from,d:1.1,bank:false};if(wall.w>.5)walls.push(wall);from=null;}}
     }
   }
   const facing=(a,b,n)=>{const l=distance(a,b)||1,x=-(b.z-a.z)/l,z=(b.x-a.x)/l,k=(n.x-a.x)*x+(n.z-a.z)*z<0?-1:1;return Math.atan2(x*k,z*k);};
@@ -127,6 +127,15 @@ export function buildCityLayout(network,{seed=1224}={}){
     const len=distance(r.a,r.b),off=side*(r.half+1.7),nx=-(r.b.z-r.a.z)/len*off,nz=(r.b.x-r.a.x)/len*off;
     for(const n of [r.a,r.b]){if(!ends.has(n))ends.set(n,[]);ends.get(n).push({x:n.x+nx,z:n.z+nz});}
   }
+  // Where the edge of the map leaves the streets the wall runs along the edge itself.
+  outline.forEach((a,i)=>{
+    const b=outline[(i+1)%outline.length],len=distance(a,b),mid={x:(a.x+b.x)/2,z:(a.z+b.z)/2};if(roadNear(mid,0))return;
+    const ux=(b.x-a.x)/len,uz=(b.z-a.z)/len,at=s=>({x:a.x+ux*s,z:a.z+uz*s}),side=insideOutline({x:mid.x-uz,z:mid.z+ux},outline)?1:-1,yaw=Math.atan2(-uz*side,ux*side);
+    let from=0;const put=to=>{for(let s=from;to-s>.5;s+=30){const e=Math.min(to,s+30),wall={...at((s+e)/2),yaw,w:e-s+.05,d:1.1};walls.push(wall);take({...wall,d:3});}};
+    for(let s=0;s<=len;s+=.5)if(roadNear(at(s),.75)||ways.some(w=>distanceToSegment(at(s),w.a,w.b)<7.6)){put(s-.5);from=s+.5;}
+    put(len);
+    for(const [p,k] of [[a,1],[b,-1]])for(const [n,list] of ends)if(distance(n,p)<1){const off=distance(n,list[0]);list.push({x:n.x+ux*k*off,z:n.z+uz*k*off});}
+  });
   for(const [n,list] of ends){
     if(list.length!==2)continue;const [p,q]=list,d=distance(p,q),mid={x:(p.x+q.x)/2,z:(p.z+q.z)/2};
     if(d<1.6||distance(mid,n)<4)continue;
@@ -348,10 +357,10 @@ export function buildCityLayout(network,{seed=1224}={}){
   }
   const all=()=>{work({x:0,z:0},1e5);};
 
-  // Bridges, closed at the flood wall.
+  // Bridges, and streets that go on beyond the wall, are closed at the flood wall.
   const barriers=network.bridges.map((b,i)=>{
     const d=distance(b.at,b.out)||1,ux=(b.out.x-b.at.x)/d,uz=(b.out.z-b.at.z)/d,half=6.4,s=ways[i].end;
-    return {name:b.name,x:b.at.x+ux*s,z:b.at.z+uz*s,yaw:Math.atan2(ux,uz),w:half*2+1.9,d:.8,half,at:b.at};
+    return {name:b.name,gate:b.gate,x:b.at.x+ux*s,z:b.at.z+uz*s,yaw:Math.atan2(ux,uz),w:half*2+1.9,d:.8,half,at:b.at};
   });
   const surfaces=roads.filter(r=>STRIP[r.look].apron).map(r=>({a:r.a,b:r.b,inner:r.half,outer:r.half+STRIP[r.look].gap,look:r.look,skip:rim.get(r)}));
   return {roads,buildings,landmarks,props,corners:beds,poles,trees,barriers,walls,freeway,rail,surfaces,blocks:[],parked:[],landmark:null,outline,greens:network.greens,pools:network.pools,inPool,lost,streets,roadNear,

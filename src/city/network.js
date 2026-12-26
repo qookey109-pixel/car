@@ -27,9 +27,9 @@ export function buildNetwork(map){
   }
   const all=[...nodes.values(),...extra];
   return {roads,nodes:all,at,
-    bridges:map.bridges.map(([name,a,b])=>{
+    bridges:map.bridges.map(([name,a,b,kind])=>{
       const p=at(a),q=at(b);let near=null;for(const n of all)if(!near||distance(n,p)<distance(near,p))near=n;
-      const d=distance(p,q)||1;return {name,at:near,out:{x:near.x+(q.x-p.x)/d*90,z:near.z+(q.z-p.z)/d*90}};
+      const d=distance(p,q)||1;return {name,gate:kind==='gate',at:near,out:{x:near.x+(q.x-p.x)/d*90,z:near.z+(q.z-p.z)/d*90}};
     }),
     outline:map.outline.map(at),river:map.river.map(at),freeway:map.freeway.map(at),rail:map.rail.map(at),greens:map.greens.map(l=>l.map(at)),pools:map.pools.map(l=>l.map(at)),
     marks:map.marks.map(([kind,name,x,z])=>({kind,name,...at([x,z])})),areas:map.areas.map(([name,x,z])=>({name,...at([x,z])}))};

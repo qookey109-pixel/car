@@ -26,7 +26,7 @@ export const recordId=(route,ride)=>ride==='car'?route:`${route}@${ride}`;
 
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),UP=V(0,1,0);
 // Collects coloured shapes and turns them into one mesh.
-class Kit{
+export class Kit{
   constructor(){this.list=[];}
   add(g,hex,at=null,turn=null,scale=null){
     g=g.index?g.toNonIndexed():g;g.deleteAttribute('uv');

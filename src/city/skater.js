@@ -51,7 +51,7 @@ function joint(a,b,l1,l2,pole,out){
 
 export function buildSkater(){
   const paint=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6}),cloth=new THREE.MeshStandardMaterial({roughness:.85});
-  const group=new THREE.Group(),tilt=new THREE.Group(),board=new THREE.Group(),rider=new THREE.Group(),head=headMesh(paint);
+  const group=new THREE.Group(),tilt=new THREE.Group(),board=new THREE.Group(),rider=new THREE.Group(),head=headMesh(paint);head.name='Head';
   board.add(boardMesh(paint),underside());board.rotation.order=rider.rotation.order='YXZ';
   const colours=[JEANS,JEANS,JEANS,JEANS,HOODIE,HOODIE,HOODIE,HOODIE,HOODIE,JEANS,SHOE,SHOE,SKIN,SKIN,SKIN,HOODIE],limbs=new THREE.InstancedMesh(new THREE.CapsuleGeometry(1,2,4,10),cloth,colours.length);
   colours.forEach((c,i)=>limbs.setColorAt(i,new THREE.Color(c)));

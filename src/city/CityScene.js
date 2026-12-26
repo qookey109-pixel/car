@@ -374,6 +374,13 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
         c.group.visible=d<nearRange+30;
         for(const m of c.group.children)if(m.name==='detail')m.visible=d<detailRange+CELL*.6;else if(m.name==='lit')m.visible=dark>.1;
       }
+      // On a phone the small things on the fronts share one allowance: where the streets are
+      // densest, the cells farthest ahead go without.
+      if(touch){
+        let left=26000;const ahead=[];
+        for(const c of cells.values()){const x=c.x-p.x,z=c.z-p.z,d=Math.hypot(x,z);if(d<detailRange+CELL*.6&&(!facing||x*facing.fx+z*facing.fz>-CELL*.6))ahead.push([d,c]);}
+        for(const [d,c] of ahead.sort((a,b)=>a[0]-b[0]))for(const m of c.group.children)if(m.name==='detail'){left-=m.geometry.index?m.geometry.index.count/3:m.geometry.attributes.position.count/3;if(left<0&&d>CELL*.45)m.visible=false;}
+      }
       const r=Math.ceil(farRange/TILE),ci=Math.floor(p.x/TILE),cj=Math.floor(p.z/TILE);let made=0;
       for(let i=ci-r;i<=ci+r;i++)for(let j=cj-r;j<=cj+r;j++){
         const k=key(i,j);if(!far.has(k)||tiles.has(k)||Math.hypot((i+.5)*TILE-p.x,(j+.5)*TILE-p.z)>farRange+TILE*.7)continue;

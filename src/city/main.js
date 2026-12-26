@@ -165,7 +165,7 @@ function advance(p,speed){
   }
   if(tick%15===0){
     const stamp=stamps.update(p);if(stamp){saveProgress(localStorage,{sanluStamps:stamps.list});audio.checkpoint(1,2);toast(`到訪 ${stamp.name}　${stamps.count}/${stamps.total}`,2.2);}
-    const {area,fresh}=areaAt(p);if(fresh&&!busy())ui.arrive(area.name,inLuzhou(area)?'蘆洲區':'三重區');
+    const {area,fresh}=areaAt(p);if(fresh&&!busy())ui.arrive(area.name,area.town??(inLuzhou(area)?'蘆洲區':'三重區'));
     const on=router.snap(p);streetName=nameOf(on.road);
     if(layout.inPool(p)||!insideOutline(p,layout.outline)&&on.d>24)recover();
   }

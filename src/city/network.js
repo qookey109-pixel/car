@@ -32,7 +32,7 @@ export function buildNetwork(map){
       const d=distance(p,q)||1;return {name,gate:kind==='gate',at:near,out:{x:near.x+(q.x-p.x)/d*90,z:near.z+(q.z-p.z)/d*90}};
     }),
     outline:map.outline.map(at),river:map.river.map(at),freeway:map.freeway.map(at),rail:map.rail.map(at),greens:map.greens.map(l=>l.map(at)),pools:map.pools.map(l=>l.map(at)),
-    marks:map.marks.map(([kind,name,x,z])=>({kind,name,...at([x,z])})),areas:map.areas.map(([name,x,z])=>({name,...at([x,z])}))};
+    marks:map.marks.map(([kind,name,x,z])=>({kind,name,...at([x,z])})),areas:map.areas.map(([name,x,z,town])=>({name,town,...at([x,z])}))};
 }
 // Where the name posts of a junction stand: on the corner between two neighbouring arms, just
 // off both streets, each post with the names of those two. The corner that names most comes first.

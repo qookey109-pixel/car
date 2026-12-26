@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {buildNetwork,pieces} from '../src/city/network.js';
 import {buildCityLayout,fillPolygon,insideOutline,makeIndex} from '../src/city/layout.js';
-import {buildActivities,clockText,makeAreas,makeStamps,partOfDay,weatherAt} from '../src/city/activities.js';
+import {buildActivities,clockText,makeAreas,makeStamps,partOfDay} from '../src/city/activities.js';
 import {makeGuide,makeRouter,smooth} from '../src/street/nav.js';
 import {buildTown} from '../src/street/town.js';
 import {BLADES,BOARDS,bladeUV,boardUV,english} from '../src/city/signs.js';
@@ -121,5 +121,5 @@ const stamps=makeStamps(layout.landmarks,['湧蓮寺']);assert.equal(stamps.tota
 for(const l of layout.landmarks){stamps.update(l.stop);assert(router.snap(l.stop).d<1);}assert.equal(stamps.count,21,'every landmark can be visited from the street');
 const area=makeAreas(net.areas);assert(area(net.at([640,243])).fresh);assert(!area(net.at([641,243])).fresh);
 assert.equal(new Set(act.routes.map(r=>r.id)).size,7);assert(act.routes.every(r=>r.id.startsWith('real-')),'records of the smaller map are never compared');
-assert.deepEqual([partOfDay(550),partOfDay(1020),partOfDay(1300),partOfDay(60)],['morning','evening','night','night']);assert.equal(clockText(1445),'00:05');assert.equal(weatherAt(550),'晴');
+assert.deepEqual([partOfDay(550),partOfDay(1020),partOfDay(1300),partOfDay(60)],['morning','evening','night','night']);assert.equal(clockText(1445),'00:05');
 console.log(`Open city PASS · ${(metres/1000).toFixed(1)} km · ${names.size} street names · ${layout.buildings.length} houses · ${life.graph.signals.length} signals · town step ${each.toFixed(2)} ms · routes ${act.routes.map(r=>r.name+' '+Math.round(r.circuit.length)).join(', ')}`);

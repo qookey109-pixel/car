@@ -1,4 +1,4 @@
-// Two small extras: seconds left on the signals ahead, and rain.
+// Seconds left on the signals ahead.
 import * as THREE from 'three';
 
 // A lit two-digit box beside each lamp row, for the signals near the car.
@@ -31,15 +31,4 @@ export function makeCountdowns(scene,town){
       info.needsUpdate=true;
     }
   };
-}
-
-export function makeRain(scene){
-  const N=700,v=new Float32Array(N*6),r=i=>{const s=Math.sin(i*91.7)*43758.5453;return s-Math.floor(s);};
-  for(let i=0;i<N;i++){const x=(r(i)-.5)*44,y=r(i+.3)*18,z=(r(i+.6)-.5)*44;v.set([x,y,z,x+.05,y+.7,z],i*6);}
-  const material=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uFall:{value:0},uEye:{value:new THREE.Vector3()},uTone:{value:.35}},
-    vertexShader:`uniform float uFall;uniform vec3 uEye;void main(){vec3 p=position;p.x=mod(p.x-uEye.x+22.,44.)-22.+uEye.x;p.z=mod(p.z-uEye.z+22.,44.)-22.+uEye.z;float top=mod(float(gl_VertexID),2.);p.y=mod(position.y-top*.7-uFall,18.)+top*.7;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-    fragmentShader:'uniform float uTone;void main(){gl_FragColor=vec4(vec3(.82,.88,.94),uTone);}'});
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(v,3));
-  const mesh=new THREE.LineSegments(g,material);mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);
-  return {mesh,update(dt,eye,on){mesh.visible=on;if(on){material.uniforms.uFall.value=(material.uniforms.uFall.value+dt*17)%18;material.uniforms.uEye.value.copy(eye);}}};
 }

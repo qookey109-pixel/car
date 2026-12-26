@@ -61,6 +61,9 @@ try{
     assert(run.done&&run.resets===0,`${id} not finished cleanly`);assert(run.view===null&&run.job===null);
     assert(run.calls<=95&&run.triangles<=130000,'touch render load '+JSON.stringify(run));assert(run.memory.cells<45&&run.memory.bodies<260,'streaming '+JSON.stringify(run.memory));
   }
+  // The picker on a phone, and the heaviest weather inside the touch budget.
+  await page.evaluate(()=>{__CITY__.endJob();__CITY__.openWeather();});await fits(page,['#weatherView'],844,390);await page.screenshot({path:shots+'phone-weather.png'});
+  await page.locator('#weatherList button[data-weather="颱風"]').click();await page.evaluate(()=>{for(let i=0;i<4;i++)__CITY__.render(1/60);drained();});await page.screenshot({path:shots+'phone-typhoon.png'});
   // Standing still in twenty places across town with everything loaded.
   const load=await page.evaluate(()=>{const t=__CITY__,out={calls:0,triangles:0,at:''},P=t.network.nodes;for(let i=0;i<P.length;i+=97){t.place(P[i],i);drained();const r=t.renderer.info.render;if(r.triangles>out.triangles)out.at=JSON.stringify(P[i]);out.calls=Math.max(out.calls,r.calls);out.triangles=Math.max(out.triangles,r.triangles);}return {...out,...t.memory};});
   console.log(`::notice title=City touch load::${JSON.stringify(load)}`);assert(load.calls<=95&&load.triangles<=130000,'touch render load');
@@ -92,11 +95,31 @@ try{
   });
   console.log(`::notice title=City life::${JSON.stringify(work)}`);assert(work.offer.includes('計時賽：廟口一圈')&&work.kind==='race'&&work.lively.cars>30&&work.lively.buses>0&&work.lively.people>40&&work.digits>0);
   const sky=await tab.evaluate(()=>{const t=__CITY__,seen=[];t.choice.time='';for(const m of [550,1020,1260,1440+760]){t.minute=m;t.render(1/60);seen.push(t.mode+t.sky);}return seen;});
-  assert.deepEqual(sky.map(s=>s.replace(/晴|多雲|雨/,'')),['morning','evening','night','morning']);
-  await tab.keyboard.press('Escape');assert.equal(await tab.evaluate(()=>__CITY__.view),'pause');await tab.locator('#timeOfDaySelect').selectOption('night');await tab.locator('#weatherSelect').selectOption('雨');await tab.locator('#resume').click();
+  assert.deepEqual(sky.map(s=>s.replace(/[^a-z]/g,'')),['morning','evening','night','morning']);
+  await tab.keyboard.press('Escape');assert.equal(await tab.evaluate(()=>__CITY__.view),'pause');await tab.locator('#timeOfDaySelect').selectOption('night');await tab.locator('#pickWeather').click();assert.equal(await tab.locator('#weatherList button').count(),8);await fits(tab,['#weatherView','#closeWeather','#flashSelect'],1280,720);await shot({path:shots+'weather.png'});await tab.locator('#weatherList button[data-weather="雨"]').click();assert.equal(await tab.evaluate(()=>__CITY__.view),null);
   await tab.evaluate(()=>__CITY__.render(1/60));assert.deepEqual(await tab.evaluate(()=>[__CITY__.mode,__CITY__.sky,JSON.parse(localStorage.getItem('neon-racer-settings')).cityTime]),['night','雨','night']);await shot({path:shots+'night-rain.png'});
+  // Every weather, on a real avenue: the numbers reach the picture and the car, nothing costs more than a fair day should.
+  const skies=await tab.evaluate(()=>{
+    const t=__CITY__,out={},px=new Uint8Array(4);t.choice.time='morning';t.setSky(true);t.place(t.places.find(p=>p.id==='real-zhongxiao'),0);
+    for(const w of ['晴','多雲','起霧','雨','豪雨','雷雨','颱風']){
+      t.chooseWeather(w);for(let i=0;i<3;i++)t.render(1/60);drained();const r=t.renderer.info.render,a=t.air,p=t.car.driveParams;
+      out[w]={calls:r.calls,triangles:r.triangles,rain:a.rain.visible,leaves:a.leaves.visible,sight:Math.round(t.scene.fog.far),grip:+p.lateralFriction.toFixed(3),brake:+p.brake.toFixed(1),people:t.life.walkers.filter(q=>q.on).length,shown:document.getElementById('weather').textContent};
+    }
+    // One stroke: lights the clouds, dies away, and leaves the sky as it was.
+    t.chooseWeather('雷雨');t.render(1/60);const calm=t.city.view.hemi;t.strike();t.render(.05);t.render(.01);const lit=t.city.view.hemi,bolt=t.air.bolt.visible;for(let i=0;i<30;i++)t.render(.1);out.stroke={calm,lit,bolt,after:t.city.view.hemi,gone:!t.air.bolt.visible};
+    t.choice.flash='off';t.strike();t.render(.05);out.stroke.off=t.city.view.hemi===calm&&!t.air.bolt.visible;t.choice.flash='full';for(let i=0;i<30;i++)t.render(.1);return out;
+  });
+  console.log(`::notice title=City weather::${JSON.stringify(skies)}`);
+  for(const [w,s] of Object.entries(skies))if(w!=='stroke'){assert(s.calls<=190&&s.triangles<=260000,w+' render load');assert.equal(s.rain,['雨','豪雨','雷雨','颱風'].includes(w));assert.equal(s.leaves,w==='颱風');}
+  assert(skies.豪雨.sight<skies.雨.sight&&skies.起霧.sight<skies.豪雨.sight&&skies.豪雨.grip>skies.雨.grip&&skies.雨.grip>skies.晴.grip&&skies.豪雨.brake<skies.晴.brake&&skies.颱風.people<skies.雷雨.people);
+  assert(skies.stroke.bolt&&skies.stroke.lit>skies.stroke.calm*1.1&&skies.stroke.lit<skies.stroke.calm*2&&skies.stroke.after===skies.stroke.calm&&skies.stroke.gone&&skies.stroke.off,JSON.stringify(skies.stroke));
+  // The wettest and the windiest day can still be driven through the narrowest route.
+  for(const w of ['豪雨','颱風']){
+    const wet=await tab.evaluate(w=>{const t=__CITY__;t.chooseWeather(w);t.choice.traffic='off';t.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);t.startJob(t.places.find(p=>p.id==='real-lanes'));t.guide.closed=true;const r=pilot(()=>t.guide,{seconds:500,top:18,every:240,until:()=>t.view==='result'}),done=t.view==='result';document.getElementById('roam').click();return {w,...r,done,sky:t.sky};},w);
+    console.log(`::notice title=City wet lap::${JSON.stringify(wet)}`);assert(wet.done&&wet.resets===0&&wet.sky===w,w+' lap');
+  }
   // Every ride: picked from the panel, driven round the block, its time kept apart.
-  await tab.evaluate(()=>{__CITY__.choice.weather='晴';__CITY__.choice.time='morning';__CITY__.choice.traffic='off';__CITY__.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);});
+  await tab.evaluate(()=>{__CITY__.chooseWeather('晴');__CITY__.choice.time='morning';__CITY__.choice.traffic='off';__CITY__.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);});
   for(const [id,name] of [['moto','檔車'],['scooter','一般摩托車'],['van','Hoohoo 小貨車'],['car','白色跑車']]){
     await tab.keyboard.press('KeyV');assert.equal(await tab.evaluate(()=>__CITY__.view),'ride');assert.equal(await tab.locator('#rideList button canvas').count(),4);
     if(id==='moto'){await fits(tab,['#rideView','#closeRides'],1280,720);await shot({path:shots+'rides.png'});}

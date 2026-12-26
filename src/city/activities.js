@@ -52,10 +52,7 @@ export function makeAreas(areas){
   };
 }
 
-// Game clock: one real second is one minute. Weather changes every three hours.
+// Game clock: one real second is one minute.
 export const START_AT=Object.freeze({morning:9*60+10,evening:17*60,night:20*60+20});
 export const partOfDay=m=>m>=330&&m<990?'morning':m>=990&&m<1110?'evening':'night';
-// Read by three-hour period times five: fair morning, a shower after noon, clear evening.
-const SKIES=['多雲','晴','晴','多雲','晴','雨','雨'];
-export const weatherAt=(minute,seed=0)=>SKIES[(Math.floor(minute/180)*5+seed)%SKIES.length];
 export const clockText=m=>`${String(Math.floor(m/60)%24).padStart(2,'0')}:${String(Math.floor(m%60)).padStart(2,'0')}`;

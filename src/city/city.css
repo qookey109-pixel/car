@@ -56,3 +56,12 @@ kbd{font:700 11px system-ui,sans-serif;border:1px solid rgba(255,255,255,.55);bo
 @media (max-width:760px),(max-height:430px){#rideList{grid-template-columns:repeat(2,1fr);gap:6px}#rideList canvas{max-height:16vh;width:auto;max-width:100%}#rideList b{font-size:15px}#rideList small{font-size:12px}}
 @media (max-height:430px) and (min-width:561px){#rideView{width:94vw;gap:8px;padding:12px 16px}#rideList{grid-template-columns:repeat(4,1fr)}#rideList canvas{max-height:30vh}#gearChoice{font-size:14px}}
 @media (max-width:560px) and (orientation:portrait){#dash:has(#gearBox:not([hidden])){top:98px}}
+#weatherView{width:min(860px,94vw);display:grid;gap:12px}#closeWeather{justify-self:center;min-width:120px}
+#weatherList{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%}
+#weatherList button{display:grid;gap:2px;justify-items:center;align-content:start;padding:8px 8px 12px;border:3px solid transparent;border-radius:10px;background:rgba(255,246,224,.12);color:#fff6e0;font:inherit;cursor:pointer;min-width:0;min-height:44px}
+#weatherList button[aria-pressed="true"]{border-color:#ffd34d}#weatherList button:hover,#weatherList button:focus-visible{background:rgba(255,246,224,.24);outline:none;border-color:#fff6e0}
+#weatherList i{font-style:normal;font-size:38px;line-height:1.15}#weatherList b{font-size:18px}#weatherList small{font-size:13px;line-height:1.35;opacity:.92}
+#flashChoice{display:flex;align-items:center;gap:10px;justify-content:center;font-size:15px}
+@media (max-width:760px),(max-height:430px){#weatherList{gap:6px}#weatherList button{padding:4px 5px 6px}#weatherList i{font-size:24px}#weatherList b{font-size:15px}#weatherList small{font-size:12px;line-height:1.25}}
+@media (max-width:560px) and (orientation:portrait){#weatherList{grid-template-columns:repeat(2,1fr)}}
+@media (max-height:430px) and (min-width:561px){#weatherView{width:94vw;gap:6px;padding:10px 16px}#flashChoice{font-size:14px}}

@@ -52,12 +52,12 @@ try{
   await page.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await page.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});await page.evaluate(PILOT);
   const routes=await page.evaluate(()=>{__CITY__.freeze();return __CITY__.activities.routes.map(r=>r.id);}).then(list=>only?list.filter(id=>only.includes(id)):list);
   for(const id of routes){
-    const run=await page.evaluate(id=>{
-      const t=__CITY__,q=t.places.find(p=>p.id===id);t.choice.traffic='off';if(id===t.places[0].id)t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1},0);
+    const run=await page.evaluate(({id,first})=>{
+      const t=__CITY__,q=t.places.find(p=>p.id===id);t.choice.traffic='off';if(first)t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1},0);
       t.startJob(q);t.guide.closed=true;const r=pilot(()=>t.guide,{seconds:1200,every:id==='real-temple'?24:150,until:()=>t.view==='result'});
       const done=t.view==='result',shown=document.getElementById('resultMain').textContent;document.getElementById('roam').click();
       return {id,...r,done,shown,view:t.view,job:t.job,memory:t.memory};
-    },id);
+    },{id,first:id===routes[0]});
     console.log(`::notice title=City route ${process.env.BROWSER||'chromium'}::${JSON.stringify(run)}`);
     assert(run.done&&run.resets===0,`${id} not finished cleanly`);assert(run.view===null&&run.job===null);
     assert(run.calls<=95&&run.triangles<=130000,'touch render load '+JSON.stringify(run));assert(run.memory.cells<45&&run.memory.bodies<260,'streaming '+JSON.stringify(run.memory));

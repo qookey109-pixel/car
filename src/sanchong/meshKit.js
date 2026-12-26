@@ -4,9 +4,9 @@
 import * as THREE from 'three';
 import {LIGHT_BODY,LIGHT_HEAD} from '../street/ambientLight.js';
 
-export const SURF=Object.freeze({plain:0,tile:1,rib:2,brick:3,asphalt:4,pave:5,stain:6,sheet:7,glass:8,windows:9,canvas:10,barred:11,slim:12,facade:13,cement:14,window:15,caged:16,shutter:17});
+export const SURF=Object.freeze({plain:0,tile:1,rib:2,brick:3,asphalt:4,pave:5,stain:6,sheet:7,glass:8,windows:9,canvas:10,barred:11,slim:12,facade:13,cement:14,window:15,caged:16,shutter:17,modern:18});
 // Kinds whose picture is laid out across the quad itself: columns from its left to its right edge.
-const FITTED=new Set([13,15,16]);
+const FITTED=new Set([13,15,16,18]);
 
 const unlit=new THREE.Color();
 export class Buffer{
@@ -16,7 +16,7 @@ export class Buffer{
     const ax=p[1][0]-p[0][0],ay=p[1][1]-p[0][1],az=p[1][2]-p[0][2],bx=p[3][0]-p[0][0],by=p[3][1]-p[0][1],bz=p[3][2]-p[0][2];
     let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;const l=Math.hypot(nx,ny,nz)||1;nx=nx/l*127;ny=ny/l*127;nz=nz/l*127;
     if(this.linear)hex=unlit.setHex(hex).getHex(THREE.LinearSRGBColorSpace);
-    const r=hex>>16&255,g=hex>>8&255,b=hex&255,columns=!this.uv&&FITTED.has(this.surf)?this.surf===13?Math.min(120,Math.max(1,Math.round(Math.hypot(ax,az)/2.9))):this.columns??1:0;
+    const r=hex>>16&255,g=hex>>8&255,b=hex&255,columns=!this.uv&&FITTED.has(this.surf)?this.surf===13||this.surf===18?Math.min(120,Math.max(1,Math.round(Math.hypot(ax,az)/2.9))):this.columns??1:0;
     for(const i of [0,1,2,0,2,3]){
       this.position.push(p[i][0],p[i][1],p[i][2]);this.normal.push(nx,ny,nz,i===1||i===2?columns:0);this.color.push(r,g,b,this.uv?255:this.surf);
       if(this.uv)this.uv.push(...uv[i]);
@@ -167,12 +167,13 @@ const BODY=`
   }
 #endif
 #ifdef STREET_FAR
-  else if(kind==13&&wall){
+  else if((kind==13||kind==18)&&wall){
+    bool calm=kind==18;
     // A whole apartment front: every storey and column picks its own fittings.
     float seed=streetHash(vec2(floor(dot(vStreet.xz,n.xz)*2.+.25),floor(n.x*9.+n.z*31.)));
     float u=vAcross,c=floor(u),y=vStreet.y-3.4,storey=floor(y/3.),fy=y-storey*3.;
     vec2 q=vec2((fract(u)-.5)*2.9,fy),w=vec2(fwidth(u)*2.9,fwidth(y))+1e-4;
-    float cell=streetHash(vec2(c+seed*91.,storey*3.+seed*17.)),column=streetHash(vec2(c*5.+3.,seed*57.)),third=fract(cell*17.3);
+    float cell=streetHash(vec2(c+seed*91.,calm?0.:storey*3.+seed*17.)),column=streetHash(vec2(c*5.+3.,seed*57.)),third=fract(cell*17.3);
     vec3 wallTone=seed>.5?streetTiles(tone,p,vec2(.23,.065)):streetTiles(tone,p,vec2(.1));
     bool fine=max(w.x,w.y)<.16;vec3 iron=seed<.4?vec3(.5,.53,.52):seed<.7?vec3(.16,.3,.24):vec3(.62,.62,.58);
     if(y<0.){
@@ -199,13 +200,13 @@ const BODY=`
           float inside=streetRect(q,mid,h,w);tone=mix(tone,streetPane(q-mid,h,w,pick,vec3(.6,.62,.6),tone),inside);glow=streetLit*inside;
           tone*=1.-.3*streetRect(q,vec2(0.,.8),vec2(roomy+.08,.08),w);
         }
-        if(cell>.4&&(open<.5||third>.5)){
+        if(!calm&&cell>.4&&(open<.5||third>.5)){
           // Iron cage with its sheet-metal hood and the shadow it throws.
           float cage=streetRect(q,vec2(0.,1.55),vec2(roomy+.2,.86),w),bars=fine?max(streetBars(q.x,.14,.012,w.x),streetBars(q.y,.55,.018,w.y)):.2;
           tone=mix(tone,iron*(1.-.75*uNight*.6),cage*bars);tone*=1.-.35*streetRect(q,vec2(.1,.56),vec2(roomy+.2,.12),w);
           tone=mix(tone,third<.3?vec3(.12,.36,.27):third<.6?vec3(.2,.34,.5):vec3(.5,.53,.52),streetRect(q,vec2(0.,2.52),vec2(roomy+.26,.09),w));
         }
-        if(fine&&fract(cell*29.)>.5){
+        if(!calm&&fine&&fract(cell*29.)>.5){
           // Outdoor unit of an air conditioner under one corner of the window.
           vec2 ac=vec2((third>.5?1.:-1.)*(roomy-.2),.38);float body=streetRect(q,ac,vec2(.4,.27),w),fan=1.-smoothstep(.2,.2+w.y,length(q-ac-vec2(-.1,0.)));
           tone=mix(tone,mix(vec3(.62,.63,.6),vec3(.12),fan),body);tone*=1.-.3*streetRect(q,ac-vec2(0.,.36),vec2(.4,.1),w);
@@ -220,7 +221,7 @@ const BODY=`
 #endif
 #endif
   // Rain streaks and grime on walls, and soft shade where a wall meets the ground.
-  if(wall&&(kind==1||kind==3||kind==6||kind==9||kind>=12&&kind<=14)){
+  if(wall&&(kind==1||kind==3||kind==6||kind==9||kind>=12&&kind<=14||kind==18)){
     tone*=.84+.22*streetNoise(vec2(p.x*1.7,p.y*.22));
     tone*=mix(.72,1.,smoothstep(0.,2.6,vStreet.y));
   }
@@ -239,7 +240,7 @@ export function streetMaterial({light,detail,...options}={}){
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvStreet=(modelMatrix*vec4(position,1.)).xyz;vStreetN=mat3(modelMatrix)*normal;vAcross=across*127.;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>'+HEAD+(light?LIGHT_HEAD:'')).replace('#include <color_fragment>',BODY+(light?LIGHT_BODY:''));
   };
-  material.customProgramCacheKey=()=>light?'street-surface-lit-5':'street-surface-5';
+  material.customProgramCacheKey=()=>light?'street-surface-lit-6':'street-surface-6';
   material.userData.street=uniforms;
   return material;
 }

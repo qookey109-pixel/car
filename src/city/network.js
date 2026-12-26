@@ -3,7 +3,7 @@
 // here they become short straight pieces in metres.
 import {distance,lerp} from '../sanchong/courses.js';
 
-// Half width in metres and how the street is dressed. d is an unnamed back lane (巷弄).
+// Half width in metres and how the street is dressed. d is a back lane; the game says 巷弄 where its name is not known.
 export const CLASSES=Object.freeze({a:{half:7.4,look:'main'},b:{half:5.6,look:'main'},m:{half:4.1,look:'market'},c:{half:4.2,look:'street'},d:{half:3.2,look:'lane'}});
 const LONGEST=110;
 
@@ -20,19 +20,31 @@ export function buildNetwork(map){
       // Long straights are cut so that no piece reaches far beyond its own block.
       for(let k=1;k<=n;k++){
         let to=b;if(k<n){const q=lerp(a,b,k/n);to={x:Math.round(q.x*10)/10,z:Math.round(q.z*10)/10};extra.push(to);}
-        roads.push({way:'c'+roads.length,name:map.names[name],cls:look==='main'?'main':'lane',look,half,wide:cls==='a',a:from,b:to});from=to;
+        roads.push({way:'c'+roads.length,name:map.names[name],cls:look==='main'?'main':'lane',look,half,wide:cls==='a',minor:cls==='d',a:from,b:to});from=to;
       }
       a=b;
     }
   }
   const all=[...nodes.values(),...extra];
   return {roads,nodes:all,at,
-    bridges:map.bridges.map(([name,a,b])=>{
+    bridges:map.bridges.map(([name,a,b,kind])=>{
       const p=at(a),q=at(b);let near=null;for(const n of all)if(!near||distance(n,p)<distance(near,p))near=n;
-      const d=distance(p,q)||1;return {name,at:near,out:{x:near.x+(q.x-p.x)/d*90,z:near.z+(q.z-p.z)/d*90}};
+      const d=distance(p,q)||1;return {name,gate:kind==='gate',at:near,out:{x:near.x+(q.x-p.x)/d*90,z:near.z+(q.z-p.z)/d*90}};
     }),
     outline:map.outline.map(at),river:map.river.map(at),freeway:map.freeway.map(at),rail:map.rail.map(at),greens:map.greens.map(l=>l.map(at)),pools:map.pools.map(l=>l.map(at)),
     marks:map.marks.map(([kind,name,x,z])=>({kind,name,...at([x,z])})),areas:map.areas.map(([name,x,z])=>({name,...at([x,z])}))};
+}
+// Where the name posts of a junction stand: on the corner between two neighbouring arms, just
+// off both streets, each post with the names of those two. The corner that names most comes first.
+export function namePosts(p,arms){
+  const round=[...arms].sort((a,b)=>a.yaw-b.yaw),posts=[];
+  round.forEach((a,i)=>{
+    const b=round[(i+1)%round.length],gap=(b.yaw-a.yaw+Math.PI*2)%(Math.PI*2);if(gap<.6||gap>2.6)return;
+    const ax=Math.cos(a.yaw),az=-Math.sin(a.yaw),bx=-Math.cos(b.yaw),bz=Math.sin(b.yaw),det=ax*bz-az*bx,ha=a.half+.7,hb=b.half+.7;
+    const names=[a,b].sort((s,t)=>s.minor-t.minor).filter((s,k,l)=>s.name&&(!k||s.name!==l[0].name));if(!names.length)return;
+    posts.push({x:p.x+(ha*bz-hb*az)/det,z:p.z+(hb*ax-ha*bx)/det,yaw:a.yaw,plates:names.map(s=>({name:s.name,yaw:s.yaw}))});
+  });
+  return posts.sort((s,t)=>t.plates.length-s.plates.length);
 }
 // How many separate pieces the network has; one means everywhere can be reached.
 export function pieces(roads){

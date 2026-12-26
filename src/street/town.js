@@ -65,7 +65,7 @@ export function buildGraph(roads,{quiet=false}={}){
       const next=n.links.find(l=>!used.has(l.road));if(!next)break;
       road=next.road;used.add(road);n=nodes.get(key(next.q));points.push(n.p);
     }
-    const run={points,half:link.road.half,look:lookOf(link.road),name:link.road.name,length:polyline(points).length,from:start,to:n};
+    const run={points,half:link.road.half,look:lookOf(link.road),name:link.road.minor?'':link.road.name,length:polyline(points).length,from:start,to:n};
     runs.push(run);
     start.arms.push({run,road:run,p:points[0],q:points[1]});n.arms.push({run,road:run,p:points.at(-1),q:points.at(-2)});
   };
@@ -203,7 +203,8 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
     return pool[0];
   };
   const chooseLink=(lane,kind)=>{
-    let total=0;const w=lane.next.map(l=>{const k=APPEAL[kind][l.to.look]*(Math.abs(l.turn)<.5?kind==='bus'?9:2.2:1)*(l.to.dead?.12:1);total+=k;return k;});
+    const big=kind==='bus'&&lane.next.some(l=>l.to.look==='main');
+    let total=0;const w=lane.next.map(l=>{const k=(big&&l.to.look!=='main'?0:APPEAL[kind][l.to.look])*(Math.abs(l.turn)<.5?kind==='bus'?9:2.2:1)*(l.to.dead?.12:1);total+=k;return k;});
     let pick=rand()*total;
     for(let i=0;i<w.length;i++){pick-=w[i];if(pick<=0)return lane.next[i];}
     return lane.next[0];

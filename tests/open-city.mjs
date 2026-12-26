@@ -2,8 +2,10 @@
 // the removed block really gone, and every activity on a street the car can reach.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {buildNetwork,pieces} from '../src/city/network.js';
+import {buildNetwork,namePosts,pieces} from '../src/city/network.js';
 import {buildCityLayout,fillPolygon,insideOutline,makeIndex} from '../src/city/layout.js';
+import {readPlaces} from '../src/city/places.js';
+import {CHAINS,SHOPS,TRADES,trades} from '../src/city/shops.js';
 import {buildActivities,clockText,makeAreas,makeStamps,partOfDay} from '../src/city/activities.js';
 import {makeGuide,makeRouter,smooth} from '../src/street/nav.js';
 import {buildTown} from '../src/street/town.js';
@@ -21,27 +23,34 @@ assert(roads.every(r=>distance(r.a,r.b)>4),'no sliver streets');
 const lanes=roads.filter(r=>r.look==='lane').reduce((s,r)=>s+distance(r.a,r.b),0),deadEnds=[...degree].filter(([,d])=>d===1).map(([n])=>n);assert(lanes>110000&&deadEnds.length>70,`back lanes ${lanes} dead ends ${deadEnds.length}`);
 // The two stations stand as far apart as they really do, about 4 km.
 {const at=n=>net.marks.find(m=>m.name===n),d=distance(at('蘆洲站'),at('三重站'));assert(d>4000&&d<4700,'scale '+d);}
-const names=new Set(roads.map(r=>r.name).filter(Boolean));for(const n of ['三民路','三和路','重新路','重陽路','集賢路','中正北路','中正路','長榮路','得勝街','環河北路','環堤大道','新北大道','自強路','正義南路','龍門路'])assert(names.has(n),n);
+const names=new Set(roads.map(r=>r.name).filter(Boolean));for(const n of ['三民路','三和路','重新路','重陽路','集賢路','中正北路','中正路','長榮路','得勝街','環河北路','環堤大道','新北大道','自強路','正義南路','龍門路','正義北路','後竹圍街','永安南路','和平路'])assert(names.has(n),n);
 // Q's circled block (先嗇宮) lies west of the flood channel: x<718, y>425 on the picture.
 const gone=p=>{const x=p.x/map.metresPerPixel+map.origin[0],y=p.z/map.metresPerPixel+map.origin[1];return ((x-637)/84)**2+((y-535)/112)**2<1;};
 
-const layout=buildCityLayout(net),again=buildCityLayout(buildNetwork(map));
+const raw=JSON.parse(fs.readFileSync(new URL('../data/sanlu/real-places.json',import.meta.url))),fresh=()=>readPlaces(raw);
+const layout=buildCityLayout(net,{places:fresh()}),again=buildCityLayout(buildNetwork(map),{places:fresh()});
 {
   // The town is filled in block by block; arriving from two different sides gives the
   // very same houses, and only what is near is worked out.
-  let blocks=0;layout.onBlock(()=>blocks++);const first=performance.now();layout.work(net.at([806,356]),500);const near=layout.buildings.length;assert(near>3000&&near<20000&&blocks<45,`${near} houses in ${blocks} blocks`);
+  let blocks=0;layout.onBlock(()=>blocks++);const first=performance.now();layout.work(net.at([806,356]),500);const near=layout.buildings.length;assert(near>1200&&near<12000&&blocks<45,`${near} houses in ${blocks} blocks`);
   const slice=[];again.work(net.at([600,200]),500);for(let n=0;n<4000;n++){const t=performance.now(),done=again.work(net.at([700,300]),2000,2);slice.push(performance.now()-t);if(done)break;}
   slice.sort((a,b)=>a-b);assert(slice[Math.floor(slice.length*.95)]<12,'filling stutters '+slice.at(-1));
   layout.all();again.all();const flat=l=>l.buildings.map(b=>[b.id,b.x,b.z,b.w,b.d,b.floors,b.sign,b.wall].join()).sort();assert.deepEqual(flat(layout),flat(again),'same town every time');
 }
-assert.deepEqual(layout.lost,[]);assert(layout.buildings.length>40000);assert(layout.poles.length>6000,'street lamps '+layout.poles.length);
+assert.deepEqual(layout.lost,[]);assert(layout.buildings.length>18000&&layout.buildings.filter(b=>b.real).length>12000&&layout.props.length>6000);assert(layout.poles.length>6000,'street lamps '+layout.poles.length);
 // Most dead-end lanes stop at a house; none is a way out of the street plan.
 {const index=makeIndex();for(const b of layout.buildings)index.addRect(b);const shut=deadEnds.filter(n=>index.near(n.x,n.z,14).some(b=>distance(b,n)<14)).length;assert(shut>deadEnds.length*.8,`${shut} of ${deadEnds.length} dead ends closed`);}
-// Nothing but trees and streets on the flood channel.
-for(const b of [...layout.buildings,...layout.props])assert(!net.greens.some(g=>insideOutline(b,g)),'house on the flood channel');
-assert(layout.trees.length>150&&layout.trees.every(t=>!layout.inPool(t)&&!layout.roadNear(t,2)));
-const solids=[...layout.buildings.map(solidFootprint),...layout.landmarks,...layout.props,...layout.corners,...layout.freeway.columns];
-for(const b of solids)for(const p of [...corners(b,-.03),b])assert(!layout.streets.near(p.x,p.z,1).some(r=>distanceToSegment(p,r.a,r.b)<r.half),'something stands in '+JSON.stringify(b).slice(0,120));
+// The map ends at the flood wall: the land west of 中原路, past the freeway and along the
+// flood channel is outside, and nothing is built or driven beyond the edge.
+for(const p of [[540,310],[575,350],[600,370],[620,350]])assert(!insideOutline(net.at(p),net.outline),'the flood channel is open at '+p);
+{
+  const line=net.outline,edge=p=>Math.min(...line.map((a,i)=>distanceToSegment(p,a,line[(i+1)%line.length])));
+  for(const n of net.nodes)assert(insideOutline(n,line)||edge(n)<1,'street outside the flood wall '+JSON.stringify(n));
+  for(const b of [...layout.buildings,...layout.props,...layout.landmarks])assert(insideOutline(b,line),'building outside the flood wall '+[b.look??b.kind??'fence',b.id,b.x,b.z,b.w,b.d].join());
+}
+assert(layout.trees.every(t=>!layout.inPool(t)&&!layout.roadNear(t,2)));
+const solids=[...layout.fences,...layout.buildings.map(solidFootprint),...layout.landmarks,...layout.props,...layout.corners,...layout.freeway.columns];
+for(const b of solids)for(const p of [...corners(b,-.03),b])assert(!layout.streets.near(p.x,p.z,1).some(r=>distanceToSegment(p,r.a,r.b)<r.half),`something stands in a street: ${b.look??b.kind??'fence'} ${b.id} ${b.x},${b.z} ${b.w}x${b.d}`);
 for(const w of layout.walls)for(const p of corners(w,-.03))assert(!layout.roadNear(p,-.1),'flood wall on a street');
 const index=makeIndex();let clash=0;for(const b of solids){if(index.near(b.x,b.z,(b.w+b.d)/2).some(o=>overlaps(o,b)))clash++;index.addRect(b);}
 assert.equal(clash,0,'overlapping buildings');
@@ -71,6 +80,28 @@ for(const n of new Set([...layout.rim.keys()].flatMap(r=>[r.a,r.b]))){
     if(!shut){open++;console.log('bend',n,a.toFixed(2));}}
 }
 assert.equal(open,0,`${open} of ${checked} gaps in the flood wall`);
+// Even the narrow motorbike finds no way round: flood outward from every street in half
+// metre steps; nothing gets past the flood wall or the closed bridgeheads.
+{
+  const S=.5,half=.36,line=net.outline,x0=Math.min(...line.map(p=>p.x))-60,z0=Math.min(...line.map(p=>p.z))-60,wide=Math.ceil((Math.max(...line.map(p=>p.x))+60-x0)/S),deep=Math.ceil((Math.max(...line.map(p=>p.z))+60-z0)/S);
+  const grid=new Uint8Array(wide*deep),cell=(x,z)=>Math.floor((z-z0)/S)*wide+Math.floor((x-x0)/S),middle=k=>({x:x0+(k%wide+.5)*S,z:z0+(Math.floor(k/wide)+.5)*S}),edges=line.map((a,i)=>[a,line[(i+1)%line.length]]);
+  for(const [a,b] of edges){const n=Math.ceil(distance(a,b)/8);for(let k=0;k<=n;k++)for(let u=-34;u<=34;u+=S)for(let v=-34;v<=34;v+=S)if(u*u+v*v<1156)grid[cell(a.x+(b.x-a.x)*k/n+u,a.z+(b.z-a.z)*k/n+v)]=1;}
+  for(const b of [...layout.walls,...layout.barriers]){
+    const s=Math.sin(b.yaw),c=Math.cos(b.yaw),reach=(b.w+b.d)/2+1;
+    for(let u=-reach;u<=reach;u+=S)for(let v=-reach;v<=reach;v+=S){const k=cell(b.x+u,b.z+v),q=middle(k),dx=q.x-b.x,dz=q.z-b.z;if(Math.abs(dx*c-dz*s)<b.w/2+half&&Math.abs(dx*s+dz*c)<b.d/2+half)grid[k]=2;}
+  }
+  const todo=[];for(const n of net.nodes){const k=cell(n.x,n.z);if(grid[k]===1){grid[k]=3;todo.push(k);}}
+  const onDeck=p=>layout.barriers.some(b=>{const s=Math.sin(b.yaw),c=Math.cos(b.yaw),dx=p.x-b.at.x,dz=p.z-b.at.z;return Math.abs(dx*c-dz*s)<7.6&&dx*s+dz*c<distance(b,b.at);});
+  let reached=0;
+  while(todo.length){
+    const k=todo.pop(),p=middle(k);reached++;
+    if(!insideOutline(p,line)&&edges.every(([a,b])=>distanceToSegment(p,a,b)>11)&&!onDeck(p))assert.fail('a way past the flood wall at '+JSON.stringify(p));
+    for(const q of [k+1,k-1,k+wide,k-wide])if(grid[q]===1){grid[q]=3;todo.push(q);}
+  }
+  assert(reached>1e6,'the flood never left the streets');
+}
+// Closed bridgeheads stand beside the street at their foot, never on it.
+for(const b of layout.barriers)for(const p of corners(b))assert(!layout.roadNear(p,.3),b.name+' is closed in the middle of a street');
 
 const shoelace=l=>Math.abs(l.reduce((s,p,i)=>{const q=l[(i+1)%l.length];return s+p.x*q.z-q.x*p.z;},0))/2;
 for(const l of [net.outline,net.river,...net.greens,...net.pools])assert(Math.abs(fillPolygon(l).reduce((s,t)=>s+shoelace(t),0)-shoelace(l))<1,'ground does not fill its outline');
@@ -113,13 +144,45 @@ assert(life.graph.signals.length>90,'signals '+life.graph.signals.length);
   assert(seen>1200&&share(main)>.85&&share(moved)>.3);assert.equal(wedged,0);assert(share(touching)<.03);
 }
 
+// Lanes carry real names where one is known; the rest stay nameless instead of getting an invented one.
+{
+  const lanes=map.roads.filter(r=>r[0]==='d'),named=lanes.filter(r=>r[1]);assert(named.length>850&&named.length<lanes.length,`${named.length} of ${lanes.length} lanes named`);
+  for(const r of named)assert(/(路|街|大道|段|巷|弄)$/.test(map.names[r[1]])&&!/號|高架|匝道/.test(map.names[r[1]]),'not a street name: '+map.names[r[1]]);
+  // A lane whose place is also known from the surveyed 三重 loop (sanchong-loop-osm.json).
+  const near=(x,z)=>roads.filter(r=>r.minor).reduce((b,r)=>{const d=distanceToSegment(net.at([x,z]),r.a,r.b);return d<b.d?{d,name:r.name}:b;},{d:1e9}).name;
+  assert.equal(near(774.2,357.1),'後竹圍街175巷');
+  // The first day starts on 忠孝路, and most bigger streets have a name.
+  const start=roads.reduce((b,r)=>{const d=distanceToSegment(net.at([806,356]),r.a,r.b);return d<b.d?{d,name:r.name}:b;},{d:1e9}).name;assert.equal(start,'忠孝路');
+  assert(map.roads.filter(r=>r[0]!=='d'&&!r[1]).length<20);
+  // Name posts stand beside the street, bigger streets included, and show the two names of their corner.
+  const arms=new Map();for(const r of roads)for(const [p,q] of [[r.a,r.b],[r.b,r.a]]){if(!arms.has(p))arms.set(p,[]);arms.get(p).push({yaw:Math.atan2(q.x-p.x,q.z-p.z),half:r.half,name:r.name,minor:r.minor});}
+  let bigger=0,lane=0,none=0;for(const [p,l] of arms){if(l.length<3||!l.some(a=>a.name))continue;const free=namePosts(p,l).filter(s=>!layout.roadNear(s,.2));if(!free.length)none++;else if(l.every(a=>a.minor))lane++;else bigger++;}
+  console.log(`name posts: ${bigger} corners on bigger streets, ${lane} between lanes, ${none} without room`);assert(bigger>500&&lane>300&&none<(bigger+lane)*.1);
+}
 // Every plate has its English line, every sign points inside the sheet.
 for(const n of names)assert(english(n),'no English for '+n);
 assert.equal(english('三民路128巷'),'Ln. 128, Sanmin Rd.');assert.equal(english('重新路五段'),'Sec. 5, Chongxin Rd.');assert.equal(english('環河南路'),'Huanhe S. Rd.');
 for(const uv of [...Array.from({length:BOARDS},(_,i)=>boardUV(i)),...Array.from({length:BLADES},(_,i)=>bladeUV(i))])assert(uv.flat().every(v=>v>=0&&v<=1));
-for(const b of layout.buildings)assert(b.sign<(b.look==='market'?32:BOARDS)&&b.blade<(b.look==='market'?32:BLADES)&&b.blade2<BLADES);
-const stamps=makeStamps(layout.landmarks,['湧蓮寺']);assert.equal(stamps.total,21);assert.equal(stamps.count,1);
-for(const l of layout.landmarks){stamps.update(l.stop);assert(router.snap(l.stop).d<1);}assert.equal(stamps.count,21,'every landmark can be visited from the street');
+for(const b of layout.buildings)assert([b.sign,b.sign2??-1,b.up??-1].every(i=>i<BOARDS)&&b.blade<BLADES&&b.blade2<BLADES);
+{
+  // The real town: every school and larger park at its place, reached from the right street.
+  const at=n=>layout.landmarks.find(l=>l.name===n),streetOf=p=>router.snap(p).road.name,schools=layout.landmarks.filter(l=>l.kind==='school');
+  assert(schools.length>=30,schools.length+' schools');assert(layout.landmarks.filter(l=>l.kind==='park').length>40);
+  // Surveyed spots of both schools, moved to the game's streets by hand from the source.
+  for(const [n,x,z] of [['五華國小',1291,-1483],['碧華國小',985,-1189]]){const l=at(n);assert(l,n+' is missing');assert(distance(l.ground,{x,z})<40,n+' stands elsewhere '+JSON.stringify([l.ground.x,l.ground.z]));assert(l.ground.boxes.length>4,n+' has no buildings');}
+  assert.equal(streetOf(at('碧華國小').stop),'五華街');assert(router.snap(at('五華國小').stop).d<1&&net.roads.some(r=>r.name==='仁義街'&&distanceToSegment(at('五華國小'),r.a,r.b)<70));
+  for(const l of schools)assert(l.ground&&distance(l,l.stop)<34,l.name+' has its gate away from the street '+distance(l,l.stop));
+  // Nobody builds a house in a school yard or a park.
+  for(const b of layout.buildings)assert(b.real||!layout.groundOf(b),'made-up house on real grounds');
+  // Shops: known trades only, chains under made-up names, no company's name in the game or its data.
+  assert.equal(raw.kinds.join(),TRADES.join());assert.equal(raw.chains,CHAINS);assert(fresh().shops.length>9000&&fresh().shops.every(q=>q.trade<trades));
+  for(const n of ['小五郎','他家','9-12'])assert(SHOPS.some(q=>q[0]===n),n);
+  const brands=/全家|7-?11|統一超商|萊爾富|五十嵐|50嵐|清心福全|麥當勞|肯德基|摩斯|必勝客|達美樂|八方雲集|星巴克|路易莎|全聯|家樂福|屈臣氏|康是美|國泰世華|中國信託|永慶|信義房屋|遠傳|中華電信|燦坤/;
+  assert(!brands.test(JSON.stringify(SHOPS))&&!brands.test(JSON.stringify([raw.source,...raw.grounds.map(g=>g[1]),...raw.marks.map(m=>m[1])])),'a real company name is in the game');
+  const known=layout.buildings.filter(b=>b.shops?.some(q=>!q.guess)).length;assert(known>6500,known+' fronts with a known shop');
+}
+const stamps=makeStamps(layout.landmarks,['湧蓮寺']);assert.equal(stamps.total,layout.landmarks.length);assert.equal(stamps.count,1);
+for(const l of layout.landmarks){stamps.update(l.stop);assert(router.snap(l.stop).d<1);}assert.equal(stamps.count,new Set(layout.landmarks.map(l=>l.name)).size,'every landmark can be visited from the street');
 const area=makeAreas(net.areas);assert(area(net.at([640,243])).fresh);assert(!area(net.at([641,243])).fresh);
 assert.equal(new Set(act.routes.map(r=>r.id)).size,10);assert(act.routes.every(r=>TOWNS.includes(r.town)));assert.equal(routeNamed(act.routes,'lz-south').name,'中正路大街圈');assert.equal(routeNamed(act.routes,'loop324'),null);assert.deepEqual([kilometres(517),kilometres(1737)],['520 公尺','1.7 公里']);assert(act.routes.every(r=>r.id.startsWith('real-')),'records of the smaller map are never compared');
 assert.deepEqual([partOfDay(550),partOfDay(1020),partOfDay(1300),partOfDay(60)],['morning','evening','night','night']);assert.equal(clockText(1445),'00:05');

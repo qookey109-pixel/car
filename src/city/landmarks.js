@@ -3,7 +3,6 @@
 // forecourt, halls on one axis, drum and bell towers, several storeys under
 // double-eaved roofs); proportions, heights and ornament are our own estimate.
 import {SURF,blob,box,flat,frame,front} from '../sanchong/meshKit.js';
-import {boardUV} from './signs.js';
 import {sweepRoof} from '../luzhou/scenery.js';
 
 const RED=0xb3261d,DEEP=0x7a1f18,GOLD=0xe0ab35,STONE=0x9ba19b,JADE=0x2f8f86,INK=0x24546b,TILE=0xd9702c;
@@ -24,7 +23,7 @@ const lanterns=(cell,at,x0,x1,y,z,n)=>{for(let i=0;i<n;i++)blob(cell.solid,at,x0
 function lion(solid,at,x,z){box(solid,at,x,.45,z,.95,.9,1.1,0x8a908a);blob(solid,at,x,1.35,z-.1,.45,1,0xa9afa9,6);blob(solid,at,x,1.95,z+.2,.34,.6,0xb4bab4,6);}
 
 export function yonglian(cell,lot){
-  const {solid,signs,lit}=cell,at=frame(lot),w=lot.w,d=lot.d,detail=cell;
+  const {solid,plate,lit}=cell,at=frame(lot),w=lot.w,d=lot.d,detail=cell;
   solid.surf=SURF.pave;solid.quad([at(-w/2,.06,d/2),at(w/2,.06,d/2),at(w/2,.06,-d/2),at(-w/2,.06,-d/2)],0xb1a89b);solid.surf=SURF.plain;
   // 山門: five bays, the middle one highest, over the street edge of the forecourt.
   const gz=d/2-2.1;
@@ -32,7 +31,7 @@ export function yonglian(cell,lot){
   beam(solid,at,-2.9,2.9,5.6,gz+.42);for(const s of [-1,1])beam(solid,at,s<0?-10.7:2.9,s<0?-2.9:10.7,4.4,gz+.42);
   for(const s of [-1,1])sweepRoof(solid,at,s*6.9,5.2,gz,7.2,2.6,1.5,.9);
   sweepRoof(solid,at,0,6.5,gz,5.4,2.8,1,1);const crown=sweepRoof(solid,at,0,7.7,gz,4.4,2.4,1.5,.9);ridge(solid,at,0,crown.top,gz,crown.iw,.6);
-  front(signs,at,-2.1,2.1,4.35,5.4,gz+.5,0xffffff,boardUV(lot.sign));lanterns(cell,at,-9.5,9.5,3.9,gz+.6,8);
+  plate(at,lot,-2.1,2.1,4.35,5.4,gz+.5);lanterns(cell,at,-9.5,9.5,3.9,gz+.6,8);
   for(const s of [-1,1]){lion(solid,at,s*4.2,gz+1.1);solid.surf=SURF.brick;box(solid,at,s*(w/2-2.6),1.1,gz,4.4,2.2,.4,STONE);solid.surf=SURF.plain;box(solid,at,s*(w/2-2.6),2.3,gz,4.6,.25,.8,TILE);}
   // Forecourt: the big burner and its canopy.
   for(const [x,z] of [[-.75,8.2],[.75,8.2],[-.75,9.4],[.75,9.4]])box(solid,at,x,1.9,z,.12,3.8,.12,GOLD,{top:false});
@@ -56,7 +55,7 @@ export function yonglian(cell,lot){
     // A skirt of glazed tile runs round every storey.
     if(i<2){solid.surf=SURF.sheet;const e=1.5;solid.quad([at(-tw/2-e,y+h-.25,f+e),at(tw/2+e,y+h-.25,f+e),at(tw/2-.6,y+h+.75,f-.5),at(-tw/2+.6,y+h+.75,f-.5)],TILE);for(const s of [-1,1]){const q=[at(s*(tw/2+e),y+h-.25,f+e),at(s*(tw/2+e),y+h-.25,cz-td/2-e),at(s*(tw/2-.6),y+h+.75,cz-td/2+.5),at(s*(tw/2-.6),y+h+.75,f-.5)];solid.quad(s>0?q:[q[1],q[0],q[3],q[2]],TILE);}solid.surf=SURF.plain;front(solid,at,-tw/2-e,tw/2+e,y+h-.5,y+h-.25,f+e,JADE);solid.quad([at(-tw/2-e,y+h-.5,f-.4),at(tw/2+e,y+h-.5,f-.4),at(tw/2+e,y+h-.5,f+e),at(-tw/2-e,y+h-.5,f+e)],DEEP);}
   }
-  front(signs,at,-3,3,4,5.1,cz+6.95,0xffffff,boardUV(lot.sign));
+  plate(at,lot,-3,3,4,5.1,cz+6.95);
   // Double-eaved roof over the top hall, the rear hall's roof behind it.
   sweepRoof(solid,at,0,14.2,cz,18.4,11.4,1.7,1.7);box(solid,at,0,16.1,cz,11.5,1.7,6.4,0x8f2a20);beam(solid,at,-5.6,5.6,15.9,cz+3.24);
   const top=sweepRoof(solid,at,0,16.9,cz,11.6,6.8,2.6,1.5);ridge(solid,at,0,top.top,cz,top.iw,1.3);
@@ -72,13 +71,13 @@ export function yonglian(cell,lot){
 }
 
 // A neighbourhood temple: three bays, raised middle roof, dragon columns, burner.
-export function shrine(cell,lot,sign){
-  const {solid,signs,lit}=cell,at=frame(lot),w=lot.w,d=lot.d,zf=d/2-1.5,b=w*.19,k=w/12;
+export function shrine(cell,lot){
+  const {solid,plate,lit}=cell,at=frame(lot),w=lot.w,d=lot.d,zf=d/2-1.5,b=w*.19,k=w/12;
   solid.surf=SURF.pave;flat(solid,lot.x,lot.z,lot.yaw,w,d,.05,0xb1a89b);solid.surf=SURF.plain;box(solid,at,0,.2,-.6,w-.6,.4,d-1.6,0xa3a49b);
   box(solid,at,0,2.2,-d*.18,w-1.6,3.6,d*.5,0xb0a58f);const f=-d*.18+d*.25+.02;
   for(const x of [-w*.3,0,w*.3]){front(solid,at,x-.95*k,x+.95*k,.4,2.9,f,x?0x8f2a20:DEEP);front(lit,at,x-.6*k,x+.6*k,.7,2.4,f+.02,0xffb45e);for(const g of [-.3,.3])front(solid,at,x+g-.04,x+g+.04,.5,2.8,f+.035,GOLD);}
   for(const x of [-b,b])dragonColumn(solid,cell,at,x,zf,3.5,.35);for(const s of [-1,1])box(solid,at,s*(w/2-.8),2.1,zf,.5,3.6,.5,STONE,{top:false});
-  beam(solid,at,-w/2+.6,w/2-.6,3.15,zf+.3);front(signs,at,-1.6*k,1.6*k,3.2,3.95,zf+.38,0xffffff,boardUV(sign));lanterns(cell,at,-w/2+1.4,w/2-1.4,2.75,zf+.4,6);
+  beam(solid,at,-w/2+.6,w/2-.6,3.15,zf+.3);if(lot.nameId!==undefined)plate(at,lot,-1.6*k,1.6*k,3.2,3.95,zf+.38);lanterns(cell,at,-w/2+1.4,w/2-1.4,2.75,zf+.4,6);
   for(const s of [-1,1])sweepRoof(solid,at,s*w*.31,3.9,-.2,w*.34,d*.62,1.5,.7);const mid=sweepRoof(solid,at,0,4.7,-.2,w*.42,d*.62,2.1,.9);ridge(solid,at,0,mid.top,-.2,mid.iw+.5,.7);
   if(d>8){blob(solid,at,0,.9,d/2-.5,.45,1,0x8b6a2e,8);box(solid,at,0,.25,d/2-.5,.6,.5,.6,0x6f746e);}
 }

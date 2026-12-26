@@ -1,13 +1,14 @@
 // Street fronts for the whole city as plain numbers. Walls, landmarks, the freeway
 // and the railway are placed at once; the houses of each 240 m block only when the car
 // comes near. A block always turns out the same, whichever way the car arrives.
-// Shops, houses and landmark shapes are invented; the street plan and the names follow
-// the real place.
+// The street plan, the outlines of the buildings, the school grounds, the parks and the spots
+// of the shops follow the real place; fronts and shop names are invented, heights partly guessed.
 import {distance,distanceToSegment} from '../sanchong/courses.js';
 import {corners,inside,overlaps,random,solidFootprint} from '../sanchong/layout.js';
 import {STRIP} from '../luzhou/layout.js';
+import {signOf} from './shops.js';
 
-const SIGNS=56,BLADES=64,ARCADE_GAP=.9,GRID=21;
+const ARCADE_GAP=.9,GRID=21;
 export const BLOCK=240;
 const WALLS={
   market:[0xd8d2c4,0xc9c3b6,0xe3dccb,0xb9b2a6,0xc98a86,0xd9c7a8,0xbfc7c2,0xa9785f],
@@ -62,7 +63,7 @@ export function fillPolygon(points){
   return out;
 }
 
-export function buildCityLayout(network,{seed=1224}={}){
+export function buildCityLayout(network,{seed=1224,places=null}={}){
   const {roads}=network;let rand=random(seed);const pick=list=>list[Math.floor(rand()*list.length)];
   const streets=makeIndex(),taken=makeIndex(),standing=makeIndex();
   const inGreen=p=>network.greens.some(g=>insideOutline(p,g)),inPool=p=>network.pools.some(g=>insideOutline(p,g));
@@ -101,13 +102,24 @@ export function buildCityLayout(network,{seed=1224}={}){
     if(!outline.some((p,i)=>distanceToSegment(mid,p,outline[(i+1)%outline.length])<2))continue;
     for(const side of [1,-1])if(outer(r,side))rim.set(r,side);
   }
-  const ways=network.bridges.map(b=>{const d=distance(b.at,b.out)||1;return {a:b.at,b:{x:b.at.x+(b.out.x-b.at.x)/d*60,z:b.at.z+(b.out.z-b.at.z)/d*60}};});
+  const ways=network.bridges.map(b=>{const d=distance(b.at,b.out)||1;return {gate:b.gate,a:b.at,b:{x:b.at.x+(b.out.x-b.at.x)/d*60,z:b.at.z+(b.out.z-b.at.z)/d*60}};});
   for(const [r,side] of rim){
     const len=distance(r.a,r.b),ux=(r.b.x-r.a.x)/len,uz=(r.b.z-r.a.z)/len,off=side*(r.half+1.7),yaw=Math.atan2(uz*side,-ux*side);
     const at=s=>({x:r.a.x+ux*s-uz*off,z:r.a.z+uz*s+ux*off});
     let from=-1.2;const end=len+1.2,put=to=>{for(let s=from;to-s>.5;s+=30){const e=Math.min(to,s+30),wall={...at((s+e)/2),yaw,w:e-s+.05,d:1.1};walls.push(wall);take({...wall,d:3});}};
     for(let s=-1.2;s<=end;s+=.5)if(roadNear(at(s),.75)||ways.some(w=>distanceToSegment(at(s),w.a,w.b)<7.6)){if(from<s-.6)put(s-.5);from=s+.5;}
     put(end);
+  }
+  // Side walls lead from the flood wall to the closed end of each bridge, which stands
+  // clear of the streets at its foot.
+  for(const w of ways){
+    const len=distance(w.a,w.b),ux=(w.b.x-w.a.x)/len,uz=(w.b.z-w.a.z)/len;
+    w.end=13;while(w.end<24&&[-7.4,-4,4,7.4].some(o=>roadNear({x:w.a.x+ux*w.end-uz*o,z:w.a.z+uz*w.end+ux*o},.8)))w.end+=.5;
+    take({x:w.a.x+ux*24,z:w.a.z+uz*24,yaw:Math.atan2(ux,uz),w:17,d:36});
+    for(const side of [1,-1]){
+      const off=side*7.9,at=s=>({x:w.a.x+ux*s-uz*off,z:w.a.z+uz*s+ux*off});let from=null;
+      for(let s=w.gate?-3:0;s<=w.end+1;s+=.5){const open=roadNear(at(s),.3);if(!open&&from===null)from=s;if(from!==null&&(open||s===w.end+1)){const wall={...at((from+s)/2),yaw:Math.atan2(uz*side,-ux*side),w:s-from,d:1.1,bank:false};if(wall.w>.5)walls.push(wall);from=null;}}
+    }
   }
   const facing=(a,b,n)=>{const l=distance(a,b)||1,x=-(b.z-a.z)/l,z=(b.x-a.x)/l,k=(n.x-a.x)*x+(n.z-a.z)*z<0?-1:1;return Math.atan2(x*k,z*k);};
   // Where the rim bends outward the two walls leave a wedge open; close it.
@@ -116,6 +128,15 @@ export function buildCityLayout(network,{seed=1224}={}){
     const len=distance(r.a,r.b),off=side*(r.half+1.7),nx=-(r.b.z-r.a.z)/len*off,nz=(r.b.x-r.a.x)/len*off;
     for(const n of [r.a,r.b]){if(!ends.has(n))ends.set(n,[]);ends.get(n).push({x:n.x+nx,z:n.z+nz});}
   }
+  // Where the edge of the map leaves the streets the wall runs along the edge itself.
+  outline.forEach((a,i)=>{
+    const b=outline[(i+1)%outline.length],len=distance(a,b),mid={x:(a.x+b.x)/2,z:(a.z+b.z)/2};if(roadNear(mid,0))return;
+    const ux=(b.x-a.x)/len,uz=(b.z-a.z)/len,at=s=>({x:a.x+ux*s,z:a.z+uz*s}),side=insideOutline({x:mid.x-uz,z:mid.z+ux},outline)?1:-1,yaw=Math.atan2(-uz*side,ux*side);
+    let from=0;const put=to=>{for(let s=from;to-s>.5;s+=30){const e=Math.min(to,s+30),wall={...at((s+e)/2),yaw,w:e-s+.05,d:1.1};walls.push(wall);take({...wall,d:3});}};
+    for(let s=0;s<=len;s+=.5)if(roadNear(at(s),.75)||ways.some(w=>distanceToSegment(at(s),w.a,w.b)<7.6)){put(s-.5);from=s+.5;}
+    put(len);
+    for(const [p,k] of [[a,1],[b,-1]])for(const [n,list] of ends)if(distance(n,p)<1){const off=distance(n,list[0]);list.push({x:n.x+ux*k*off,z:n.z+uz*k*off});}
+  });
   for(const [n,list] of ends){
     if(list.length!==2)continue;const [p,q]=list,d=distance(p,q),mid={x:(p.x+q.x)/2,z:(p.z+q.z)/2};
     if(d<1.6||distance(mid,n)<4)continue;
@@ -133,7 +154,7 @@ export function buildCityLayout(network,{seed=1224}={}){
   // gets a short piece of its own.
   {
     const built=makeIndex();for(const w of walls)built.addRect(w);
-    const shut=p=>built.near(p.x,p.z,1).some(w=>overlaps(w,{...p,yaw:w.yaw,w:.4,d:.4})),bridged=p=>network.bridges.some(b=>distanceToSegment(p,b.at,b.out)<9.5);
+    const shut=p=>built.near(p.x,p.z,1).some(w=>overlaps(w,{...p,yaw:w.yaw,w:.4,d:.4})),bridged=p=>ways.some(w=>distanceToSegment(p,w.a,w.b)<7.3);
     const plug=(p,n)=>{
       const yaw=Math.atan2(n.x-p.x,n.z-p.z);
       for(const [w,d,out] of [[3.4,1.1,0],[2.2,1.1,0],[1.4,1.1,0],[1.2,1.1,.4],[.9,.6,0],[.9,.6,.3]]){const wall={x:p.x-Math.sin(yaw)*out,z:p.z-Math.cos(yaw)*out,yaw,w,d};if(corners(wall).some(q=>roadNear(q,.05)))continue;walls.push(wall);built.addRect(wall);take({...wall,d:3});return true;}
@@ -144,13 +165,18 @@ export function buildCityLayout(network,{seed=1224}={}){
       for(let s=.5;s<len;s+=.5){const m={x:r.a.x+ux*s,z:r.a.z+uz*s},p={x:m.x-uz*off,z:m.z+ux*off};if(!roadNear(p,.75)&&!bridged(p)&&!shut(p))plug(p,m);}
     }
     for(const n of ends.keys()){
-      const half=Math.max(...[...rim.keys()].filter(r=>r.a===n||r.b===n).map(r=>r.half));
+      const half=Math.max(...streets.near(n.x,n.z).filter(r=>r.a===n||r.b===n).map(r=>r.half));
       for(let a=0;a<Math.PI*2;a+=.045){
         const at=d=>({x:n.x+Math.sin(a)*d,z:n.z+Math.cos(a)*d});if(insideOutline(at(half+7),outline)||bridged(at(half+3)))continue;
         let open=true;for(let d=0;d<half+7&&open;d+=.4)open=!shut(at(d))&&!(d>half+1&&roadNear(at(d),0));
         if(open)for(let d=half+1.2;d<half+6.5;d+=.5)if(plug(at(d),n))break;
       }
     }
+  }
+  // A grass bank that would reach across a bridge approach is left out.
+  for(const w of walls){
+    const s=Math.sin(w.yaw),c=Math.cos(w.yaw);
+    for(let u=-w.w/2;u<=w.w/2&&w.bank!==false;u+=1)for(let v=1;v<10;v+=2){const p={x:w.x+u*c-v*s,z:w.z-u*s-v*c};if(ways.some(q=>distanceToSegment(p,q.a,q.b)<7.4)){w.bank=false;break;}}
   }
   // Freeway columns stand clear of the streets under the deck.
   const freeway={path:network.freeway,half:13,columns:[]};
@@ -181,11 +207,20 @@ export function buildCityLayout(network,{seed=1224}={}){
     const len=distance(road.a,road.b),ux=(road.b.x-road.a.x)/len,uz=(road.b.z-road.a.z)/len,ox=-uz*side,oz=ux*side,offset=road.half+gap+depth/2,m=s+w/2;
     return {x:road.a.x+ux*m+ox*offset,z:road.a.z+uz*m+oz*offset,yaw:Math.atan2(-ox,-oz),w,d:depth};
   };
-  // Landmarks take the free frontage nearest their real corner.
-  const landmarks=[],lost=[];
+  // Real grounds: school yards and parks keep their outline; nothing else is built there.
+  const grounds=(places?.grounds??[]).map((g,i)=>({...g,id:i})),groundAt=makeIndex(48),own=['school','park','yard'];
+  for(const g of grounds)groundAt.add(g,...g.box);
+  const groundOf=(p,kinds=own)=>groundAt.near(p.x,p.z).find(g=>kinds.includes(g.kind)&&insideOutline(p,g.line));
+  const boxes=places?.boxes??[],shops=makeIndex(24);for(const q of places?.shops??[])shops.add(q,q.x,q.z,q.x,q.z);
+  const landmarks=[],lost=[],marks=(places?.marks??[]).map(m=>({...m}));
+  const stopFor=p=>{
+    let best=null;for(const r of streets.near(p.x,p.z,60)){const d=distanceToSegment(p,r.a,r.b)-r.half;if(!best||d<best.d)best={d,r};}
+    if(!best)return null;const {a,b}=best.r,l=distance(a,b),t=Math.max(0,Math.min(1,((p.x-a.x)*(b.x-a.x)+(p.z-a.z)*(b.z-a.z))/l/l));
+    return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,d:best.d,road:best.r};
+  };
+  // Landmarks without an outline of their own take the free frontage nearest their real corner.
   const order=['palace','school','hospital','park','temple','night','mrt'];
-  for(const mark of [...network.marks].sort((p,q)=>order.indexOf(p.kind)-order.indexOf(q.kind))){
-    let done=false;
+  function settleMark(mark){
     for(const [w,d] of LOTS[mark.kind]){
       let best=null;
       for(const road of roads){
@@ -194,15 +229,51 @@ export function buildCityLayout(network,{seed=1224}={}){
         for(let s=1;s<len-w-1;s+=4)for(const side of [1,-1]){
           const rect=lot(road,side,s,w,d,1.6),score=distance(rect,mark);
           if(best&&score>=best.score||score>170||rim.get(road)===side)continue;
-          if(!clear(rect,1.2)||!free(rect)||underDeck(rect))continue;
+          if(!clear(rect,1.2)||!free(rect)||underDeck(rect)||[...corners(rect),rect].some(p=>groundOf(p)))continue;
           best={...rect,score,road};
         }
       }
       if(!best)continue;
       const {score,road,...rect}=best,len=distance(road.a,road.b),along=((rect.x-road.a.x)*(road.b.x-road.a.x)+(rect.z-road.a.z)*(road.b.z-road.a.z))/len/len;
-      landmarks.push({...rect,kind:mark.kind,name:mark.name,sign:32,stop:{x:road.a.x+(road.b.x-road.a.x)*along,z:road.a.z+(road.b.z-road.a.z)*along}});take(rect);done=true;break;
+      landmarks.push({...rect,kind:mark.kind,name:mark.name,sign:32,stop:{x:road.a.x+(road.b.x-road.a.x)*along,z:road.a.z+(road.b.z-road.a.z)*along}});take(rect);return;
     }
-    if(!done)lost.push(mark.name);
+    lost.push(mark.name);
+  }
+  const waiting=[...network.marks].filter(m=>!grounds.some(g=>g.kind===m.kind&&(g.name===m.name||distance(g,m)<90))).sort((p,q)=>order.indexOf(p.kind)-order.indexOf(q.kind));
+  for(const m of waiting)if(['palace','hospital'].includes(m.kind)||!boxes.length)settleMark(m);
+  // The gate of a school, the name stone of a park: the one solid thing at the way in.
+  const fences=[],gated=new Map();
+  for(const g of grounds){
+    const school=g.kind==='school';if(!school&&!(g.kind==='park'&&g.name&&g.area>1500))continue;
+    let at=g.gate;
+    if(!at){// Beside the nearest street, on a straight piece of the edge.
+      let best=null;g.line.forEach((p,i)=>{const q=g.line[(i+1)%g.line.length],l=distance(p,q);if(l<7)return;for(const t of l>24?[.25,.5,.75]:[.5]){const m={x:p.x+(q.x-p.x)*t,z:p.z+(q.z-p.z)*t},s=stopFor(m);if(s&&s.d<16&&(!best||s.d-s.road.half*.6<best.k))best={k:s.d-s.road.half*.6,m,p,q};}});
+      if(!best)continue;const l=distance(best.p,best.q),nx=-(best.q.z-best.p.z)/l,nz=(best.q.x-best.p.x)/l,k=insideOutline({x:best.m.x+nx,z:best.m.z+nz},g.line)?-1:1;at={...best.m,yaw:Math.atan2(nx*k,nz*k)};
+    }
+    for(const w of school?[15,12,9,7]:[5.6,4]){
+      const d=school?1.2:.7,rect={x:at.x-Math.sin(at.yaw)*(d/2+.1),z:at.z-Math.cos(at.yaw)*(d/2+.1),yaw:at.yaw,w,d},stop=stopFor(at);
+      if(!stop||!clear(rect,.1)||!free(rect))continue;
+      const l={...rect,kind:g.kind,name:g.name,ground:g,at:{x:g.x,z:g.z},stop:{x:stop.x,z:stop.z},minor:!school&&g.area<9000};landmarks.push(l);take(rect);gated.set(g,l);break;
+    }
+  }
+  // Real buildings, each kept if the wall, the freeway and the landmarks leave it room.
+  const boxesIn=new Map(),standsReal=makeIndex();
+  for(const b of boxes){
+    const mid=i=>Math.floor(i/BLOCK);if(!insideOutline(b,outline)||underDeck(b)||!free(b)||!clear(b,.3))continue;
+    b.ground=groundOf(b,['school'])??null;if(b.ground)(b.ground.boxes??=[]).push(b);take(b);standsReal.addRect(b);const k=mid(b.x)+':'+mid(b.z);if(!boxesIn.has(k))boxesIn.set(k,[]);boxesIn.get(k).push(b);
+  }
+  if(boxes.length)for(const m of waiting)if(!['palace','hospital'].includes(m.kind))settleMark(m);
+  // Walls round the schools, low hedges round the parks, in short pieces that leave the gate free.
+  for(const g of grounds){
+    if(g.kind!=='school'&&!(g.kind==='park'&&g.area>400))continue;const school=g.kind==='school',d=school?.34:.6;
+    g.line.forEach((p,i)=>{
+      const q=g.line[(i+1)%g.line.length],l=distance(p,q),n=Math.max(1,Math.round(l/(school?7:9)));if(l<1.2)return;
+      const ux=(q.x-p.x)/l,uz=(q.z-p.z)/l,k=insideOutline({x:(p.x+q.x)/2-uz*.6,z:(p.z+q.z)/2+ux*.6},g.line)?1:-1,yaw=Math.atan2(uz*k,-ux*k);
+      for(let j=0;j<n;j++){
+        const t=(j+.5)/n*l,rect={x:p.x+ux*t-uz*k*.35,z:p.z+uz*t+ux*k*.35,yaw,w:l/n-(school?.02:1.4),d};
+        if(!clear(rect,.1)||!free(rect)||underDeck(rect))continue;take(rect);fences.push({...rect,h:school?1.9:.85,ground:g,low:!school});
+      }
+    });
   }
 
   // ---- Blocks, filled in on demand.
@@ -214,31 +285,106 @@ export function buildCityLayout(network,{seed=1224}={}){
   for(const p of arms.keys())into(nodesIn,p,p);
   const xs=outline.map(p=>p.x),zs=outline.map(p=>p.z),[i0,j0]=blockAt({x:Math.min(...xs)-20,z:Math.min(...zs)-20}),[i1,j1]=blockAt({x:Math.max(...xs)+20,z:Math.max(...zs)+20});
   const onMap=(i,j)=>i>=i0&&i<=i1&&j>=j0&&j<=j1;
+  const TOWERS=[0xb08d74,0xc9bda8,0x9c8574,0xd6d0c4,0xa9a9a4,0xbfa58e,0x8d9296,0xe0dbd0];
   const west=network.at([716,313]),rank={main:0,market:1,street:2,lane:3};
   const facade=look=>rand()<.13?{wall:pick([0x9c5a44,0xa8674e,0x8f5b4a]),surf:3}:{wall:pick(WALLS[look]),surf:[12,12,12,1,14][Math.floor(rand()*5)]};
-  const recent=[];
-  const shop=(n=SIGNS)=>{let i=Math.floor(rand()*n);while(recent.includes(i))i=(i+11)%n;recent.push(i);if(recent.length>14)recent.shift();return i;};
+  // Which shops have their real spot in front of a house, nearest its middle first.
+  const shopsAt=(rect,look)=>{
+    const s=Math.sin(rect.yaw),c=Math.cos(rect.yaw),fx=rect.x+s*rect.d/2,fz=rect.z+c*rect.d/2,out=[];
+    for(const q of shops.near(fx,fz,rect.w/2+13)){const x=q.x-fx,z=q.z-fz,u=x*c-z*s,v=x*s+z*c;if(Math.abs(u)<=rect.w/2&&v>-5&&v<(look==='main'||look==='market'?12:5))out.push({u,trade:q.trade});}
+    return out.sort((a,b)=>Math.abs(a.u)-Math.abs(b.u));
+  };
+  const nameOf=(rect,reach=0)=>{
+    const s=Math.sin(rect.yaw),c=Math.cos(rect.yaw);let best=null;
+    for(const m of marks){const x=m.x-rect.x,z=m.z-rect.z;if(Math.abs(x)+Math.abs(z)>90)continue;const u=Math.abs(x*c-z*s)-rect.w/2,v=Math.abs(x*s+z*c)-rect.d/2;if(u<reach&&v<reach&&(!best||Math.max(u,v)<best.k))best={k:Math.max(u,v),m};}
+    return best?.m??null;
+  };
+  const EVERYDAY=[1,2,3,3,3,4,6,7,9,12,13,14,15,17,19,21,22,25,30,30,31,34];
+  // What every house needs besides its place: colours, fittings and the signs it hangs out.
+  const dress=(rect,look,tone,floors,greenery,id)=>{
+    const list=shopsAt(rect,look);
+    // No record of a shop here: on busy streets some fronts still get an everyday one.
+    if(!list.length&&rand()<({main:.42,market:.6,arcade:.14}[look]??.05))list.push({u:0,trade:pick(EVERYDAY),guess:true});
+    const hang=i=>list[i]?signOf(list[i].trade,rand()):-1,first=hang(0),second=hang(1),third=hang(2);
+    return {...rect,id,look,floors,gable:look==='market'&&floors===1,...facade(tone),shops:list,
+      sign:first,sign2:rect.w>8.4?second:-1,blade:second>=0&&rect.w<=8.4?second:first>=0&&rand()<(look==='street'?.35:.85)?first:-1,blade2:third,up:list.length>1&&look==='main'&&floors>3?hang(list.length-1):-1,
+      canopy:Math.floor(rand()*7),stall:Math.floor(rand()*5),shutter:first<0&&rand()<.6,grille:rand()<.7,balcony:rand()<.3,shed:rand()<.4,tank:rand()<.5,
+      strip:greenery&&rand()<.45?'tree':pick(['scooters','scooters','rail','tree','rail'])};
+  };
+  // The strip of kerb where scooters stand, without the house behind it.
+  const kerb=(step,b)=>({x:step.x+Math.sin(b.yaw)*(b.d/2+.05),z:step.z+Math.cos(b.yaw)*(b.d/2+.05),yaw:b.yaw,w:b.w,d:step.d-b.d-.05});
+  const arcaded=(b,rect)=>{
+    delete b.apron;Object.assign(b,{awning:rand()<.5?Math.floor(rand()*4):-1,banner:-1,curb:0,scooters:rand()<.3?1+Math.floor(rand()*3):0});
+    const wanted=1+Math.floor(rand()*Math.max(1,Math.floor((rect.w-.4)/1.9))),step=solidFootprint({...b,curb:1});if(rand()<.6&&clear(step,.12)&&free(kerb(step,b)))b.curb=wanted;
+    return b.curb?kerb(step,b):null;
+  };
+  // Sides of a real building that look onto a street, best street first.
+  const WORTH={main:7,market:6,street:2.5,lane:0};
+  function sides(b){
+    const out=[];
+    for(let k=0;k<4;k++){
+      const yaw=b.yaw+k*Math.PI/2,s=Math.sin(yaw),c=Math.cos(yaw),w=k%2?b.d:b.w,d=k%2?b.w:b.d;let best=null;
+      for(const t of w>14?[-.3,0,.3]:[0]){
+        const m={x:b.x+s*d/2+c*w*t,z:b.z+c*d/2-s*w*t};
+        for(const r of streets.near(m.x,m.z,20)){
+          const l=distance(r.a,r.b),ux=(r.b.x-r.a.x)/l,uz=(r.b.z-r.a.z)/l;if(Math.abs(ux*s+uz*c)>.5)continue;
+          const q=Math.max(0,Math.min(1,((m.x-r.a.x)*ux+(m.z-r.a.z)*uz)/l)),dx=r.a.x+(r.b.x-r.a.x)*q-m.x,dz=r.a.z+(r.b.z-r.a.z)*q-m.z,e=Math.hypot(dx,dz)-r.half;
+          if(dx*s+dz*c<=0||e>(r.look==='main'?13:6.5)||r===undefined)continue;
+          const score=e-WORTH[r.look]-Math.min(6,w*.12);if(!best||score<best.score)best={score,road:r,e};
+        }
+      }
+      if(best){// Nothing may stand between the wall and the street.
+        const e=Math.max(.3,best.e-.5),screen={x:b.x+s*(d/2+e/2+.1),z:b.z+c*(d/2+e/2+.1),yaw,w:w*.5,d:e*.8};
+        if(!standsReal.near(screen.x,screen.z,(screen.w+screen.d)/2).some(o=>o!==b&&overlaps(o,screen)))out.push({...best,yaw,w,d});
+      }
+    }
+    return out.sort((p,q)=>p.score-q.score);
+  }
+  // A real outline becomes a row of houses, one tall block or something behind the row.
+  function dwell(b,out,back){
+    if(b.ground||b.use==='school'){if(b.ground)b.ground.blocks=(b.ground.blocks??0)+1;back.push({...b,kind:'school',wall:0xd9d4c6});return;}
+    const mark=b.use==='temple'||b.use==='public'||b.w*b.d>90?nameOf(b,b.use==='temple'?6:1):null,list=sides(b),base=rand(),tone=list[0]?.road.look==='main'?'main':'street';
+    if(b.use==='temple'&&list[0]&&b.w*b.d>28){const f=list[0];back.push({x:b.x,z:b.z,yaw:f.yaw,w:f.w,d:f.d,kind:'shrine',floors:1,wall:0xb0a58f,mark});return;}
+    const s0=list[0],big=b.floors>=7&&b.w*b.d>110||mark&&mark.kind!=='temple'||b.w>19&&b.d>19||b.use==='works'&&b.w*b.d>260;
+    if(!s0||big){
+      const f=s0??{yaw:b.yaw,w:b.w,d:b.d},rect={x:b.x,z:b.z,yaw:f.yaw,w:f.w,d:f.d};
+      if(!s0&&!big||!s0){back.push({...rect,kind:'flats',use:b.use,floors:b.floors,wall:b.use==='works'?pick([0xb7bfc4,0xa9b4a8,0xc9c6bd]):pick(b.floors>6?TOWERS:WALLS.street),modern:b.floors>6});return;}
+      const list=shopsAt(rect,s0.road.look).sort((p,q)=>p.u-q.u);
+      out.push({...rect,id:b.id,real:true,look:'tower',use:b.use,floors:b.floors,wall:b.use==='works'?pick([0xb7bfc4,0xa9b4a8,0xc9c6bd]):pick(TOWERS),surf:0,modern:b.floors>6,mark,road:s0.road.look,side:list,shops:list,sign:list.length?signOf(list[0].trade,base):-1,signs:list.map(q=>signOf(q.trade,rand())),blade:-1,blade2:-1,shutter:!list.length,ends:[...sides(b)].slice(1).map(q=>q.yaw)});return;
+    }
+    // Two rows back to back where both long sides have a street of their own.
+    const twin=list.find(q=>q!==s0&&Math.abs(Math.sin(q.yaw-s0.yaw))<.1),halves=twin&&s0.d>=12.5?[[s0,s0.d/2],[twin,s0.d/2]]:[[s0,s0.d]];
+    for(const [f,d] of halves){
+      const look0=f.road.look,look=look0==='street'||look0==='lane'?(b.x<west.x&&b.z<west.z?'street':'arcade'):look0,tone=look==='arcade'?'street':look,greenery=rand()<.4;
+      const n=Math.max(1,Math.round(f.w/(look==='main'?5.8:4.9))),w=f.w/n,s=Math.sin(f.yaw),c=Math.cos(f.yaw),off=(f.d-d)/2;
+      for(let i=0;i<n;i++){
+        const u=-f.w/2+w*(i+.5),rect={x:b.x+c*u+s*off,z:b.z-s*u+c*off,yaw:f.yaw,w:w-.02,d:d-.02},floors=b.floors>2&&b.floors<7&&rand()<.16?Math.max(2,b.floors+(rand()<.5?-1:1)):b.floors;
+        const h=dress(rect,look,tone,floors,greenery,b.id*8+i);h.real=true;if(!i)h.mark=null;
+        let bay=look==='arcade'?arcaded(h,rect):null;
+        if(look!=='street'&&look!=='arcade'){// The pavement strip needs its own room before the front.
+          const {apron}=STRIP[look0],strip={x:rect.x+s*(rect.d/2+apron/2+.04),z:rect.z+c*(rect.d/2+apron/2+.04),yaw:rect.yaw,w:rect.w-.1,d:apron};
+          if(clear(strip,.12)&&free(strip)&&!groundOf(strip)){h.apron=apron;take({...strip,w:rect.w+.1,d:apron+.1});}else{h.strip='none';if(look==='market'){h.look='arcade';bay=arcaded(h,rect);}}
+        }
+        if(bay)take(bay);
+        const m=nameOf({...rect,d:rect.d+6},.5);if(m&&!m.used){m.used=true;h.mark=m;}
+        out.push(h);standing.addRect(h);
+      }
+    }
+  }
   function* front(road,out){
-    rand=random(seed+road.id*7919);recent.length=0;
+    rand=random(seed+road.id*7919);
     const len=distance(road.a,road.b),homely=(road.a.x+road.b.x)/2<west.x&&(road.a.z+road.b.z)/2<west.z;
     // 三重 back streets are arcaded shop houses; 蘆洲 ones are plain fronts with plants.
     const look=road.look==='street'||road.look==='lane'?(homely?'street':'arcade'):road.look,tone=look==='arcade'?'street':look;
     const {gap,apron}=look==='arcade'?{gap:ARCADE_GAP,apron:0}:STRIP[road.look],greenery=rand()<.4;
     const add=(rect,s)=>{
       const roll=rand(),floors=look==='market'?(roll<.16?1:roll<.5?3:roll<.85?4:6):look==='main'?(rect.w>8.5?6+Math.floor(rand()*rand()*8):4+Math.floor(rand()*2)):look==='arcade'?3+Math.floor(rand()*3):4+Math.floor(rand()*2);
-      const b={...rect,id:road.id*64+out.length%64,look,floors,gable:look==='market'&&floors===1,...facade(tone),
-        sign:rand()<(look==='street'?.45:look==='arcade'?.7:.92)?shop(look==='market'?32:SIGNS):-1,blade:rand()<(look==='street'?.3:look==='main'?.9:.75)?shop(look==='market'?32:BLADES):-1,blade2:rand()<(look==='main'?.6:.35)?shop(look==='market'?32:BLADES):-1,
-        canopy:Math.floor(rand()*7),stall:Math.floor(rand()*5),shutter:rand()<.24,grille:rand()<.7,balcony:rand()<.3,shed:rand()<.4,tank:rand()<.5,
-        strip:greenery&&rand()<.45?'tree':pick(['scooters','scooters','rail','tree','rail'])};
-      if(look==='arcade'){
-        delete b.apron;
-        Object.assign(b,{awning:rand()<.5?Math.floor(rand()*4):-1,banner:-1,curb:0,scooters:rand()<.3?1+Math.floor(rand()*3):0});
-        const wanted=1+Math.floor(rand()*Math.max(1,Math.floor((rect.w-.4)/1.9)));
-        const step=solidFootprint({...b,curb:1});if(rand()<.6&&clear(step,.12)&&free(step))b.curb=wanted;
-      }
+      const b=dress(rect,look,tone,floors,greenery,road.id*64+out.length%64);if(look==='arcade')arcaded(b,rect);
       out.push(b);take(solidFootprint(b));standing.addRect(b);
     };
-    const fits=r=>!inGreen(r)&&clear(r,.8)&&free(r)&&!underDeck(r)&&(!apron||clear(solidFootprint(r),.12)&&free(solidFootprint(r)));
+    // Beside real houses only the gaps between them are filled, and spots where a shop is known.
+    const wanted=r=>!boxes.length||shopsAt(r,look).length>0||[1,-1].every(e=>{for(let k=r.w/2+2;k<24;k+=3)if(standsReal.near(r.x+Math.cos(r.yaw)*k*e,r.z-Math.sin(r.yaw)*k*e,1).some(o=>inside(o,{x:r.x+Math.cos(r.yaw)*k*e,z:r.z-Math.sin(r.yaw)*k*e},.5)))return true;return false;});
+    const fits=r=>![r,...corners(r)].some(p=>groundOf(p))&&!inGreen(r)&&clear(r,.8)&&free(r)&&!underDeck(r)&&(!apron||clear(solidFootprint(r),.12)&&free(solidFootprint(r)));
     // A dead-end lane (無尾巷) stops at somebody's front door.
     for(const [p,q] of [[road.a,road.b],[road.b,road.a]])if(arms.get(p).length===1){
       const ux=(p.x-q.x)/len,uz=(p.z-q.z)/len;
@@ -250,7 +396,7 @@ export function buildCityLayout(network,{seed=1224}={}){
       while(s<len-2){
         const wide=look==='main'&&rand()<(road.wide?.55:.3),w=wide?9.5+rand()*5:look==='market'?4.2+rand()*2.2:look==='main'?6+rand()*2.4:5+rand()*2.4,depth=look==='main'?9+rand()*3:look==='arcade'?8+rand()*2:7+rand()*2;
         let rect=null;
-        for(const [a,b] of [[w,depth],[Math.min(w,4.8),5.4]]){const r={...lot(road,side,s,a,b,gap),apron};if(fits(r)){rect=r;break;}}
+        for(const [a,b] of [[w,depth],[Math.min(w,4.8),5.4]]){const r={...lot(road,side,s,a,b,gap),apron};if(fits(r)&&wanted(r)){rect=r;break;}}
         if(!rect){s+=2.4;continue;}
         add(rect);s+=rect.w+(rand()<.07?1.7+rand()*1.2:.04);
       }
@@ -260,19 +406,22 @@ export function buildCityLayout(network,{seed=1224}={}){
   const near8=(i,j,use)=>{for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)if((a!==i||b!==j)&&onMap(a,b))use(a,b);};
   // Blocks are dealt four colours like a chessboard; one waits only for neighbours of
   // a lower colour, so the outcome never depends on the order they are asked for.
-  const colour=(i,j)=>(i&1)+(j&1)*2,fronts=new Map(),filled=new Map();
+  const colour=(i,j)=>(i&1)+(j&1)*2,behind=new Map(),fronts=new Map(),filled=new Map();
   function* houses(i,j){
     const k=keyOf(i,j);if(fronts.has(k))return;
     const first=[];near8(i,j,(a,b)=>{if(colour(a,b)<colour(i,j))first.push([a,b]);});
     for(const [a,b] of first)yield* houses(a,b);
-    const out=[];for(const r of (inBlock.get(k)??[]).slice().sort((p,q)=>rank[p.look]-rank[q.look]||q.half-p.half||p.id-q.id))yield* front(r,out);
+    const out=[],back=[];rand=random(seed+(i+512)*8191+j*127);
+    let n=0;for(const b of boxesIn.get(k)??[]){dwell(b,out,back);if(++n%12===0)yield;}behind.set(k,back);
+    for(const r of (inBlock.get(k)??[]).slice().sort((p,q)=>rank[p.look]-rank[q.look]||q.half-p.half||p.id-q.id))yield* front(r,out);
     fronts.set(k,out);
   }
+  const groundsIn=(i,j)=>grounds.filter(g=>(g.kind==='park'||g.kind==='school')&&g.box[0]<(i+1)*BLOCK&&g.box[2]>i*BLOCK&&g.box[1]<(j+1)*BLOCK&&g.box[3]>j*BLOCK);
   function* fill(i,j){
     const k=keyOf(i,j);if(filled.has(k))return;
     yield* houses(i,j);const all=[];near8(i,j,(a,b)=>all.push([a,b]));for(const [a,b] of all)yield* houses(a,b);
     for(const [a,b] of all)if(colour(a,b)<colour(i,j))yield* fill(a,b);
-    const block={key:k,i,j,buildings:fronts.get(k),props:[],corners:[],poles:[],trees:[]};
+    const block={key:k,i,j,buildings:fronts.get(k),props:behind.get(k).slice(),corners:[],poles:[],trees:[]};
     rand=random(seed+(i+512)*4099+j*31);
     // Flats fill the middle of the blocks; along the flood channel there are only trees.
     for(let u=Math.ceil(i*BLOCK/GRID);u*GRID<(i+1)*BLOCK;u++){
@@ -280,11 +429,24 @@ export function buildCityLayout(network,{seed=1224}={}){
         const x=u*GRID,z=v*GRID,jx=(rand()-.5)*6,jz=(rand()-.5)*6,w=13+rand()*7,d=11+rand()*5,floors=5+Math.floor(rand()*rand()*13),wall=pick([0xcfc6b8,0xb9bcb8,0xd8cdb9,0xb58f80,0xc4ccd0,0xa9a094]);
         if(!insideOutline({x,z},outline))continue;
         if(inGreen({x,z})){const t={x:x+jx*1.5,z:z+jz*1.5,size:.8+floors*.03};if(floors%3===0&&!inPool(t)&&!inPool({x:t.x+5,z:t.z})&&!inPool({x:t.x-5,z:t.z})&&!roadNear(t,4)&&!underDeck(t))block.trees.push(t);continue;}
+        if(boxes.length){// Open ground between the houses: a tree here and there.
+          const t={x:x+jx*1.6,z:z+jz*1.6,size:.7+floors*.03};if(floors%2&&!groundOf(t)&&!roadNear(t,3)&&!underDeck(t)&&!taken.near(t.x,t.z,3.4).some(o=>inside(o,t,2.2)))block.trees.push(t);continue;
+        }
         const near=streets.near(x,z,56);if(!near.length)continue;
         let best=null;for(const r of near){const e=distanceToSegment({x,z},r.a,r.b);if(!best||e<best.d)best={d:e,r};}
         const rect={x:x+jx,z:z+jz,yaw:Math.atan2(best.r.b.x-best.r.a.x,best.r.b.z-best.r.a.z),w,d};
         if(best.d>70||!insideOutline(rect,outline)||inGreen(rect)||!clear(rect,9)||!free(rect)||underDeck(rect))continue;
         block.props.push({...rect,kind:'flats',floors,wall});take(rect);
+      }
+      yield;
+    }
+    // Trees of the parks and along the inside of the school walls.
+    for(const g of groundsIn(i,j)){
+      const [x0,z0,x1,z1]=g.box,step=g.kind==='park'?8.5:6.5,edge=p=>g.line.reduce((m,q,n)=>Math.min(m,distanceToSegment(p,q,g.line[(n+1)%g.line.length])),1e9);
+      for(let u=Math.max(Math.ceil(x0/step),Math.ceil(i*BLOCK/step));u*step<Math.min(x1,(i+1)*BLOCK);u++)for(let v=Math.max(Math.ceil(z0/step),Math.ceil(j*BLOCK/step));v*step<Math.min(z1,(j+1)*BLOCK);v++){
+        const t={x:u*step+(rand()-.5)*5,z:v*step+(rand()-.5)*5,size:.75+rand()*.55},roll=rand();if(!insideOutline(t,g.line)||g.kind==='park'&&roll<.22)continue;
+        const e=edge(t);if(e<1.7||g.kind==='school'&&e>7||groundOf(t,['pitch','track'])||roadNear(t,2)||taken.near(t.x,t.z,3).some(o=>inside(o,t,1.9)))continue;
+        if(g.kind==='school'){t.size*=1.05;t.fir=(g.id*7+u)%3===0||g.name==='五華國小';}block.trees.push(t);
       }
       yield;
     }
@@ -332,13 +494,13 @@ export function buildCityLayout(network,{seed=1224}={}){
   }
   const all=()=>{work({x:0,z:0},1e5);};
 
-  // Bridges, closed at the flood wall.
-  const barriers=network.bridges.map(b=>{
-    const d=distance(b.at,b.out)||1,ux=(b.out.x-b.at.x)/d,uz=(b.out.z-b.at.z)/d,half=6.4,s=13;
-    return {name:b.name,x:b.at.x+ux*s,z:b.at.z+uz*s,yaw:Math.atan2(ux,uz),w:half*2+1,d:.8,half,at:b.at};
+  // Bridges, and streets that go on beyond the wall, are closed at the flood wall.
+  const barriers=network.bridges.map((b,i)=>{
+    const d=distance(b.at,b.out)||1,ux=(b.out.x-b.at.x)/d,uz=(b.out.z-b.at.z)/d,half=6.4,s=ways[i].end;
+    return {name:b.name,gate:b.gate,x:b.at.x+ux*s,z:b.at.z+uz*s,yaw:Math.atan2(ux,uz),w:half*2+1.9,d:.8,half,at:b.at};
   });
   const surfaces=roads.filter(r=>STRIP[r.look].apron).map(r=>({a:r.a,b:r.b,inner:r.half,outer:r.half+STRIP[r.look].gap,look:r.look,skip:rim.get(r)}));
-  return {roads,buildings,landmarks,props,corners:beds,poles,trees,barriers,walls,freeway,rail,surfaces,blocks:[],parked:[],landmark:null,outline,greens:network.greens,pools:network.pools,inPool,lost,streets,roadNear,
+  return {roads,buildings,landmarks,props,corners:beds,poles,trees,barriers,walls,freeway,rail,surfaces,blocks:[],parked:[],landmark:null,outline,greens:network.greens,pools:network.pools,inPool,lost,grounds,fences,marks,groundOf,streets,roadNear,
     // Blocks: work() fills them near a point, all() everywhere, onBlock() hears of each.
     work,all,onBlock(f){listeners.push(f);},filled:(i,j)=>!onMap(i,j)||filled.has(keyOf(i,j)),
     stands:(p,grow=0)=>standing.near(p.x,p.z,grow+.1).some(b=>inside(b,p,grow)),

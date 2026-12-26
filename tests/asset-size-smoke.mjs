@@ -26,5 +26,5 @@ const result={totalBytes,initialGzipBytes,homeGzipBytes,initialBytes:initial.red
 fs.mkdirSync('test-results',{recursive:true});
 fs.writeFileSync('test-results/asset-size.json',JSON.stringify(result,null,2));
 if(initial.length<5||!rows.some(r=>r.path.endsWith('player_car.glb')))throw new Error('Build inventory incomplete');
-if(totalBytes>2000000||initialGzipBytes>400000||homeGzipBytes>8000)throw new Error('Asset budget exceeded: '+JSON.stringify(result));
+if(totalBytes>2000000||initialGzipBytes>320000||homeGzipBytes>8000)throw new Error('Asset budget exceeded: '+JSON.stringify(result));
 console.log('Asset size PASS · total '+totalBytes+' bytes · front page and game HTML/CSS/JS gzip estimate '+initialGzipBytes+' bytes, front page alone '+homeGzipBytes);

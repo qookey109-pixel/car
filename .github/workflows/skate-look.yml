@@ -23,7 +23,7 @@ jobs:
         if: always()
       - run: node tests/skate-edge.mjs
         if: always()
-      - run: node tests/smoke.mjs && node tests/route-laps.mjs
+      - run: node tests/skate-diag.mjs
         if: always()
   look:
     runs-on: ubuntu-latest

@@ -34,6 +34,18 @@ export function buildNetwork(map){
     outline:map.outline.map(at),river:map.river.map(at),freeway:map.freeway.map(at),rail:map.rail.map(at),greens:map.greens.map(l=>l.map(at)),pools:map.pools.map(l=>l.map(at)),
     marks:map.marks.map(([kind,name,x,z])=>({kind,name,...at([x,z])})),areas:map.areas.map(([name,x,z])=>({name,...at([x,z])}))};
 }
+// Where the name posts of a junction stand: on the corner between two neighbouring arms, just
+// off both streets, each post with the names of those two. The corner that names most comes first.
+export function namePosts(p,arms){
+  const round=[...arms].sort((a,b)=>a.yaw-b.yaw),posts=[];
+  round.forEach((a,i)=>{
+    const b=round[(i+1)%round.length],gap=(b.yaw-a.yaw+Math.PI*2)%(Math.PI*2);if(gap<.6||gap>2.6)return;
+    const ax=Math.cos(a.yaw),az=-Math.sin(a.yaw),bx=-Math.cos(b.yaw),bz=Math.sin(b.yaw),det=ax*bz-az*bx,ha=a.half+.7,hb=b.half+.7;
+    const names=[a,b].sort((s,t)=>s.minor-t.minor).filter((s,k,l)=>s.name&&(!k||s.name!==l[0].name));if(!names.length)return;
+    posts.push({x:p.x+(ha*bz-hb*az)/det,z:p.z+(hb*ax-ha*bx)/det,yaw:a.yaw,plates:names.map(s=>({name:s.name,yaw:s.yaw}))});
+  });
+  return posts.sort((s,t)=>t.plates.length-s.plates.length);
+}
 // How many separate pieces the network has; one means everywhere can be reached.
 export function pieces(roads){
   const root=new Map(),find=n=>{while(root.get(n)!==n)n=root.get(n);return n;};

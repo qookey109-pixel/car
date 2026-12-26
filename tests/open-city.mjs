@@ -2,7 +2,7 @@
 // the removed block really gone, and every activity on a street the car can reach.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {buildNetwork,pieces} from '../src/city/network.js';
+import {buildNetwork,namePosts,pieces} from '../src/city/network.js';
 import {buildCityLayout,fillPolygon,insideOutline,makeIndex} from '../src/city/layout.js';
 import {buildActivities,clockText,makeAreas,makeStamps,partOfDay,weatherAt} from '../src/city/activities.js';
 import {makeGuide,makeRouter,smooth} from '../src/street/nav.js';
@@ -119,6 +119,10 @@ assert(life.graph.signals.length>90,'signals '+life.graph.signals.length);
   // A lane whose place is also known from the surveyed 三重 loop (sanchong-loop-osm.json).
   const near=(x,z)=>roads.filter(r=>r.minor).reduce((b,r)=>{const d=distanceToSegment(net.at([x,z]),r.a,r.b);return d<b.d?{d,name:r.name}:b;},{d:1e9}).name;
   assert.equal(near(774.2,357.1),'後竹圍街175巷');
+  // Name posts stand beside the street, bigger streets included, and show the two names of their corner.
+  const arms=new Map();for(const r of roads)for(const [p,q] of [[r.a,r.b],[r.b,r.a]]){if(!arms.has(p))arms.set(p,[]);arms.get(p).push({yaw:Math.atan2(q.x-p.x,q.z-p.z),half:r.half,name:r.name,minor:r.minor});}
+  let bigger=0,lane=0,none=0;for(const [p,l] of arms){if(l.length<3||!l.some(a=>a.name))continue;const free=namePosts(p,l).filter(s=>!layout.roadNear(s,.2));if(!free.length)none++;else if(l.every(a=>a.minor))lane++;else bigger++;}
+  console.log(`name posts: ${bigger} corners on bigger streets, ${lane} between lanes, ${none} without room`);assert(bigger>500&&lane>300&&none<(bigger+lane)*.1);
 }
 // Every plate has its English line, every sign points inside the sheet.
 for(const n of names)assert(english(n),'no English for '+n);

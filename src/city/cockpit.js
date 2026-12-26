@@ -3,7 +3,7 @@
 // it is and never cuts into a wall. One picture looking back serves all mirrors.
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {CABINS,SKIN,SWEEP,forearm,hand} from './cabins.js';
+import {CABINS,SKIN,SWEEP,equip,forearm,hand} from './cabins.js';
 
 const PI=Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,k)=>a+(b-a)*k,smooth=(a,b,x)=>{const k=clamp((x-a)/(b-a),0,1);return k*k*(3-2*k);};
 const V=(...p)=>new THREE.Vector3(...p),ease=(rate,dt)=>1-Math.exp(-rate*dt);
@@ -84,7 +84,8 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function makeCockpit({renderer,scene,camera,rides,car,touch=false,calm=false}){
+export function makeCockpit({renderer,scene,camera,rides,car,Kit,fit,touch=false,calm=false}){
+  equip(Kit,fit);
   const stage=new THREE.Scene(),eye=new THREE.PerspectiveCamera(60,1,.03,8),hemi=new THREE.HemisphereLight(0xffffff,0x777777,2),sun=new THREE.DirectionalLight(0xffffff,1);stage.add(hemi,sun,sun.target);
   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.04}),paintwork=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.05}),rubber=new THREE.MeshBasicMaterial({color:0x0c0e10}),needle=new THREE.MeshBasicMaterial({color:0xff5a2a});
   // What is behind, small and only as far as it matters.

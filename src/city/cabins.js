@@ -2,13 +2,13 @@
 // plain shapes of our own. Everything is measured from the eye: x to the right, y up, -z
 // ahead, metres. cockpit.js draws and moves them.
 import * as THREE from 'three';
-import {Kit} from './rides.js';
 import {bodyShape,partArrays} from '../vehicle/carShape.js';
-import {CAR_FIT} from '../sanchong/streetCar.js';
 
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),FONT='"Helvetica Neue",Arial,sans-serif',PI=Math.PI;
 const mix=(a,b,k)=>a+(b-a)*k;
 export const SKIN=0xd9a47f;
+// The shape kit and the size the coupé is drawn at come from the page, which has them already.
+let Kit=null,CAR_FIT=null;export const equip=(kit,fit)=>{Kit=kit;CAR_FIT=fit;};
 
 // A hand closed round a bar that runs along x, wrist toward +z. side: 1 right, -1 left.
 export function hand(side,hex){

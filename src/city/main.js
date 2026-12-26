@@ -12,7 +12,7 @@ import {FIXED_DT} from '../vehicle/VectorDrive.js';
 import {AudioManager} from '../audio/AudioManager.js';
 import {StreetSounds} from '../audio/StreetSounds.js';
 import {distance,formatTime,readRecords,saveBest} from '../sanchong/courses.js';
-import {addBrakeLights,drawnSize,fitStreetCar} from '../sanchong/streetCar.js';
+import {CAR_FIT,addBrakeLights,drawnSize,fitStreetCar} from '../sanchong/streetCar.js';
 import {makeBrakeDriftKey} from '../sanchong/controls.js';
 import {solidFootprint} from '../sanchong/layout.js';
 import {buildTown} from '../street/town.js';
@@ -29,13 +29,12 @@ import {START_AT,buildActivities,clockText,makeAreas,makeStamps,partOfDay} from 
 import {TURNS,WEATHER,gustAt,leanOf,makeStorm,weatherAt,weatherOf,wetDrive} from './weather.js';
 import {makeCountdowns} from './effects.js';
 import {buildUI} from './ui.js';
-import {RIDES,makeRides,recordId,rideOf} from './rides.js';
+import {Kit,RIDES,makeRides,recordId,rideOf} from './rides.js';
 import {gearState,gearStep} from './gears.js';
 import {GLIDE,makeTricks,ranInto,rideTricks} from './tricks.js';
 import {placeRails} from './rails.js';
 import {makeRailScene} from './skater.js';
 import {SkateSounds} from '../audio/SkateSounds.js';
-import {makePortraits} from './portraits.js';
 import {TOWNS,drawRoute,kilometres,routeNamed} from './races.js';
 
 const params=new URLSearchParams(location.search),qa=params.has('qa'),touch=matchMedia('(pointer:coarse)').matches;
@@ -188,7 +187,9 @@ function advance(p,speed){
   }
   if(guide&&!job&&tick%20===0){offRoute=guide.update(p)>16?offRoute+1:0;if(offRoute>2)follow(nav);}
 }
-let parked=null,stopping=false,kicking=false;const portraits=makePortraits(renderer,scene,rides,car);
+let parked=null,stopping=false,kicking=false;
+// The pictures for the chooser follow once the street is up.
+let portraits=null;const loadPortraits=()=>import('./portraits.js').then(m=>{portraits=m.makePortraits(renderer,scene,rides,car);}).catch(()=>{});
 const nameOf=r=>r.name||(r.look==='main'?'無名道路':'巷弄'),[westEnd,southEnd]=[network.at([700,300]),network.at([708,277])],inLuzhou=a=>a.x<westEnd.x&&a.z<westEnd.z||a.x<southEnd.x&&a.z<southEnd.z;
 function nearMiss(){
   stats.miss++;const d=car.drive;d.gauge=Math.min(1,(d.gauge||0)+.25);if(d.gauge>=1&&d.charges<2){d.charges++;d.gauge=0;}
@@ -286,7 +287,7 @@ function weather(dt){
 function strike({turn,shape}){const yaw=player.yaw+turn*Math.abs(turn)*.6;glare.set(-Math.sin(yaw),.35,-Math.cos(yaw)).normalize();air?.strike(camera.position,yaw,(touch?270:430)*1.12,shape);}
 // ---- From behind or from the seat. The cabins are fetched the first time someone gets in.
 let cockpit=null,cockpitLoading=null,settle=true;
-const loadCockpit=()=>cockpitLoading??=import('./cockpit.js').then(m=>{cockpit=m.makeCockpit({renderer,scene,camera,rides,car,touch,calm});}).catch(()=>{cockpitLoading=null;if(choice.view==='in'){setSeat('out');toast('車內沒有載入成功，再按一次試試',2.4);}});
+const loadCockpit=()=>cockpitLoading??=import('./cockpit.js').then(m=>{cockpit=m.makeCockpit({renderer,scene,camera,rides,car,Kit,fit:CAR_FIT,touch,calm});}).catch(()=>{cockpitLoading=null;if(choice.view==='in'){setSeat('out');toast('車內沒有載入成功，再按一次試試',2.4);}});
 const seated=()=>choice.view==='in'&&cockpit;
 function setSeat(v){choice.view=v;remember({cityView:v});ui.seat(v==='in',rides.id);if(v==='in')loadCockpit();else{cockpit?.leave();chase.aim(readPlayer().yaw);}}
 function look(dt){
@@ -336,7 +337,7 @@ function choose(id){
 }
 const openRides=()=>{
   if(view!==null&&view!=='pause')return;if(busy())return toast('計時賽跑完再換車',1.6);
-  view='ride';input.clear();ui.rides(Object.entries(RIDES).map(([id,r])=>({id,...r})),{current:rides.id,gears:choice.gears,picture:portraits.get});ui.show('ride');
+  view='ride';input.clear();ui.rides(Object.entries(RIDES).map(([id,r])=>({id,...r})),{current:rides.id,gears:choice.gears,picture:id=>portraits?.get(id)});ui.show('ride');
 },closeRides=()=>{if(view==='ride'){view=null;acc=0;last=performance.now();ui.show(null);}};
 ui.on('openRides',openRides);ui.on('closeRides',closeRides);ui.on('ride',id=>{if(id!==rides.id)choose(id);closeRides();if(id==='skate')toast(touch?'按「跳」，落在粉紅欄杆上就會滑':'J 跳、K 轉板，跳到粉紅欄杆上就會滑',3.4);else toast(RIDES[id].name,1.4);});
 ui.on('seat',()=>{if(view===null)setSeat(choice.view==='in'?'out':'in');});ui.on('gears',v=>{choice.gears=v;remember({cityGears:v});ui.gears(rides.id==='moto',v);});ui.on('shiftUp',()=>shift=1);ui.on('shiftDown',()=>shift=-1);
@@ -405,7 +406,7 @@ toast(touch?'隨便開，想比賽按「比賽」':'隨便開，按 B 挑路線�
 // ?race opens the picker, ?race=name goes straight to that route's start.
 if(params.has('race')){const q=routeNamed(places,params.get('race'));if(q)startJob(q);else openRaces();}
 // Test-only hook, available with ?qa.
-if(qa)await loadAir();
+const extras=loadPortraits();if(qa)await Promise.all([loadAir(),extras]);
 if(qa)window.__CITY__={car,renderer,scene,camera,network,layout,router,life,signals,agents,counts,city,activities,stamps,places,choice,traffic:traffic.slots,maps,audio,sounds:street,stats,
   get dry(){return dry;},weatherNow:()=>WEATHER[sky],storm,get air(){return air;},get skySounds(){return skySounds;},strike:()=>strike(storm.strike()),chooseWeather,openWeather,openRaces,closeRaces,
   step,render,recover,startJob,endJob,setNav,openMap,closeMap,setSky,

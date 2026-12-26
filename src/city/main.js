@@ -21,7 +21,8 @@ import {makeGuide,makeRouter,smooth} from '../street/nav.js';
 import {makeChaseCamera,makeRouteMarks,makeTraffic} from '../street/parts.js';
 import {ghostAt,makeRace,makeRecorder,readGhosts,readProgress,saveGhost,saveProgress} from '../street/modes.js';
 import {buildNetwork} from './network.js';
-import {BLOCK,buildCityLayout,insideOutline,makeIndex} from './layout.js';
+import {BLOCK,buildCityLayout,insideOutline} from './layout.js';
+import {makeWalls} from './walls.js';
 import {buildCityScene} from './CityScene.js';
 import {buildMaps,ICONS} from './map.js';
 import {START_AT,buildActivities,clockText,makeAreas,makeStamps,partOfDay} from './activities.js';
@@ -75,8 +76,7 @@ line.visible=false;
 
 const ground=new CANNON.Body({mass:0,material:new CANNON.Material('asphalt'),shape:new CANNON.Box(new CANNON.Vec3(4000,.1,4000)),position:new CANNON.Vec3(0,-.1,0)});physics.addBody(ground);
 // Walls join the physics world only while the car is close to them.
-const walls=makeIndex(48),live=new Map();
-const wall=(b,h)=>walls.addRect({x:b.x,z:b.z,yaw:b.yaw,w:b.w,d:b.d,h});
+const {wall,live,stream:streamWalls}=makeWalls(physics);
 for(const b of layout.landmarks)wall(b,6);
 for(const b of layout.walls)wall(b,5);for(const b of layout.fences)wall(b,b.h);for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
 // Houses, lamps and signals of a block join once the car comes near it.
@@ -86,13 +86,6 @@ layout.onBlock(block=>{
   const fresh=placeSignals(life.graph,layout,p=>!layout.roadNear(p,.3)&&!layout.stands(p,.2),signalsIn.get(block.key)??[]);
   signals.push(...fresh);agents.addSignals(fresh);counts.addSignals(fresh);city.addBlock(block,fresh);street.places.market.push(...block.buildings.filter(b=>b.look==='market'));
 });
-function streamWalls(p){
-  const want=new Set(walls.near(p.x,p.z,34));
-  for(const [w,body] of live)if(!want.has(w)){physics.removeBody(body);live.delete(w);}
-  for(const w of want)if(!live.has(w)){
-    const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(w.w/2,w.h/2,w.d/2)),position:new CANNON.Vec3(w.x,w.h/2,w.z)});body.quaternion.setFromEuler(0,w.yaw,0);physics.addBody(body);live.set(w,body);
-  }
-}
 
 // ---- State. job: null while roaming, otherwise the race under way.
 const progress=readProgress(localStorage),rails=placeRails(layout),railScene=makeRailScene(scene,rails),tricks=makeTricks({rails,best:Math.max(0,Number(progress.skateBest)||0)}),stamps=makeStamps(layout.landmarks,progress.sanluStamps??[]),areaAt=makeAreas(network.areas);

@@ -15,6 +15,7 @@ on:
       - 'tests/open-city.mjs'
       - 'tests/browser-city.mjs'
       - 'tests/weather.mjs'
+      - 'tests/cover.mjs'
       - 'tests/tricks.mjs'
       - 'tests/skate-edge.mjs'
       - 'src/audio/WeatherSounds.js'
@@ -52,6 +53,7 @@ jobs:
           node tests/street-modes.mjs
           node tests/open-city.mjs
           node tests/weather.mjs
+          node tests/cover.mjs
           node tests/rides.mjs
           node tests/tricks.mjs
           node tests/skate-edge.mjs

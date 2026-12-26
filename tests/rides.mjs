@@ -17,7 +17,7 @@ function sprint(id,{seconds=30,gear=null}={}){
   return {top:s.forward*3.6,to50,to120,gear:g.gear,shifts};
 }
 const run=Object.fromEntries(Object.keys(RIDES).map(id=>[id,sprint(id)]));
-assert(run.moto.top>150&&run.moto.top<172&&run.scooter.top>85&&run.scooter.top<102&&run.van.top>95&&run.van.top<118,JSON.stringify(run));
+assert(run.moto.top>150&&run.moto.top<172&&run.scooter.top>85&&run.scooter.top<102&&run.van.top>95&&run.van.top<118&&run.skate.top>50&&run.skate.top<62,JSON.stringify(run));
 assert(run.moto.to50<run.car.to50+.2&&run.car.to50<run.scooter.to50&&run.scooter.to50<run.van.to50,'pull away in order '+JSON.stringify(run));
 // Automatic goes up through all six and comes back down without hunting.
 assert.equal(run.moto.gear,5);assert.equal(run.moto.shifts,5);
@@ -29,9 +29,9 @@ assert(good.to120<auto.to120&&first.top<GEAR_TOPS[0]*3.6*1.15,JSON.stringify({go
 {let g={gear:4,wait:0,rpm:.9};g=gearStep(g,{speed:38,manual:true,want:-1},dt);assert.equal(g.gear,4);g=gearStep(g,{speed:28,manual:true,want:-1},dt);assert.equal(g.gear,3);g=gearStep({gear:0,wait:0,rpm:0},{speed:0,manual:true,want:-1},dt);assert.equal(g.gear,0);}
 // Turning circle at 25 km/h: scooter tightest, van widest.
 const radius=id=>{const p=params(id);let s={...driveState(),vz:-7};for(let i=0;i<90;i++)s=driveStep(s,{throttle:s.forward<7?.5:0,steer:1},p,dt);return Math.hypot(s.vx,s.vz)/Math.abs(s.yawRate);};
-const r=Object.fromEntries(Object.keys(RIDES).map(id=>[id,radius(id)]));assert(r.scooter<r.moto&&r.moto<r.car&&r.car<r.van,JSON.stringify(r));
+const r=Object.fromEntries(Object.keys(RIDES).map(id=>[id,radius(id)]));assert(r.skate<r.moto,'the board turns inside a motorbike '+r.skate);assert(r.scooter<r.moto&&r.moto<r.car&&r.car<r.van,JSON.stringify(r));
 // Everything fits a back lane with room to pass oncoming traffic, bikes with far more.
 for(const [id,s] of Object.entries(RIDES)){assert(s.half[0]<CLASSES.d.half/2+.05,id+' is too wide for a lane');assert(s.name&&s.note);}
-assert(RIDES.moto.half[0]<.4&&RIDES.scooter.half[0]<.4);
-assert.equal(recordId('real-temple','car'),'real-temple');assert.equal(new Set(Object.keys(RIDES).map(i=>recordId('real-temple',i))).size,4);assert.equal(rideOf('tank'),'car');
+assert(RIDES.moto.half[0]<.4&&RIDES.scooter.half[0]<.4&&RIDES.skate.half[0]===RIDES.scooter.half[0]);
+assert.equal(recordId('real-temple','car'),'real-temple');assert.equal(new Set(Object.keys(RIDES).map(i=>recordId('real-temple',i))).size,5);assert.equal(rideOf('tank'),'car');
 console.log('Rides PASS · '+Object.entries(run).map(([id,v])=>`${id} ${Math.round(v.top)} km/h, 50 in ${v.to50.toFixed(1)} s, circle ${r[id].toFixed(1)} m`).join(' · '));

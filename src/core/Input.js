@@ -1,19 +1,19 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 export class Input{
-  constructor(){this.keys=new Set();this.touch={left:false,right:false,gas:false,brake:false,drift:false,nitro:false};this.camera={x:0,y:0};this.touchSteer=0;this.lastSampleAt=performance.now();this._bind()}
+  constructor(){this.keys=new Set();this.touch={left:false,right:false,gas:false,brake:false,drift:false,nitro:false};this.taps={jump:false,flip:false};this.camera={x:0,y:0};this.touchSteer=0;this.lastSampleAt=performance.now();this._bind()}
   _bind(){
-    addEventListener('keydown',e=>{if(e.target?.matches?.('input,textarea,select,[contenteditable=true]'))return;this.keys.add(e.code);if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()},{passive:false});
+    addEventListener('keydown',e=>{if(e.target?.matches?.('input,textarea,select,[contenteditable=true]'))return;if(!e.repeat){if(e.code==='KeyJ')this.taps.jump=true;if(e.code==='KeyK')this.taps.flip=true;}this.keys.add(e.code);if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()},{passive:false});
     addEventListener('keyup',e=>this.keys.delete(e.code));
     const clear=()=>this.clear();addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
     document.querySelectorAll('[data-control]').forEach(btn=>{
       const key=btn.dataset.control;
       const set=v=>{this.touch[key]=v;btn.classList.toggle('active',v)};
-      btn.addEventListener('pointerdown',e=>{e.preventDefault();set(true);try{btn.setPointerCapture?.(e.pointerId)}catch{}});
+      btn.addEventListener('pointerdown',e=>{e.preventDefault();set(true);if(key in this.taps)this.taps[key]=true;try{btn.setPointerCapture?.(e.pointerId)}catch{}});
       ['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>btn.addEventListener(type,e=>{e.preventDefault();set(false)}));
     });
   }
-  clear(){this.keys.clear();for(const k in this.touch)this.touch[k]=false;this.touchSteer=0;document.querySelectorAll('[data-control].active').forEach(el=>el.classList.remove('active'))}
+  clear(){this.keys.clear();this.taps.jump=this.taps.flip=false;for(const k in this.touch)this.touch[k]=false;this.touchSteer=0;document.querySelectorAll('[data-control].active').forEach(el=>el.classList.remove('active'))}
   sample(){
     const gasPressed=this.keys.has('KeyW')||this.keys.has('ArrowUp')||this.touch.gas;
     const brakePressed=this.keys.has('KeyS')||this.keys.has('ArrowDown')||this.touch.brake;
@@ -39,6 +39,6 @@ export class Input{
       handbrake=handbrake||Boolean(p.buttons[2]?.pressed||p.buttons[4]?.pressed);nitro=nitro||Boolean(p.buttons[5]?.pressed||p.buttons[3]?.pressed)
     }
     this.camera.x=cameraX;this.camera.y=cameraY;
-    return{throttle:clamp(throttle,-1,1),steer:clamp(steer,-1,1),brakeOnly,handbrake,nitro,cameraX,cameraY}
+    return{throttle:clamp(throttle,-1,1),steer:clamp(steer,-1,1),brakeOnly,handbrake,nitro,cameraX,cameraY,jump:this.taps.jump,flip:this.taps.flip,held:this.keys.has('KeyJ')||Boolean(this.touch.jump)}
   }
 }

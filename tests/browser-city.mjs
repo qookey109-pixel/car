@@ -62,6 +62,14 @@ try{
     assert(run.done&&run.resets===0,`${id} not finished cleanly`);assert(run.view===null&&run.job===null);
     assert(run.calls<=95&&run.triangles<=130000,'touch render load '+JSON.stringify(run));assert(run.memory.cells<45&&run.memory.bodies<260,'streaming '+JSON.stringify(run.memory));
   }
+  // On the skateboard the trick buttons are on screen, clear of the others, and answer a thumb.
+  await page.evaluate(()=>{const t=__CITY__;t.endJob();t.choose('skate');t.place(t.places[0],0);});await fits(page,['#tricks button[data-control="jump"]','#tricks button[data-control="flip"]'],844,390);
+  {const boxes=await page.evaluate(()=>['#tricks','#dash','#controls button[data-control="gas"]','#menu'].map(q=>{const b=document.querySelector(q).getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];}));for(const b of boxes.slice(1))assert(b[0]>=boxes[0][2]||b[2]<=boxes[0][0]||b[1]>=boxes[0][3]||b[3]<=boxes[0][1],'trick buttons cover something '+JSON.stringify(boxes));}
+  for(const [b,mode] of [['jump','跳'],['flip','轉板']]){
+    await page.tap(`#tricks button[data-control="${b}"]`);const did=await page.evaluate(()=>{const t=__CITY__,go={throttle:1,steer:0,handbrake:false,nitro:false,brakeOnly:false},taps={...t.input.taps};t.step({...go,...taps});t.input.taps.jump=t.input.taps.flip=false;const mode=t.tricks.mode;for(let i=0;i<55;i++)t.step(go);return {taps,mode,names:t.tricks.chain.map(c=>c.name)};});
+    assert(did.taps[b]&&did.mode==='air'&&did.names.at(-1)===mode,b+' button '+JSON.stringify(did));
+  }
+  await page.evaluate(()=>{for(let i=0;i<3;i++)__CITY__.render(1/60);drained();});await page.screenshot({path:shots+'phone-skate.png'});await page.evaluate(()=>__CITY__.choose('car'));
   // The picker on a phone, and the heaviest weather inside the touch budget.
   await page.evaluate(()=>{__CITY__.endJob();__CITY__.openWeather();});await fits(page,['#weatherView'],844,390);await page.screenshot({path:shots+'phone-weather.png'});
   await page.locator('#weatherList button[data-weather="颱風"]').click();await page.evaluate(()=>{for(let i=0;i<4;i++)__CITY__.render(1/60);drained();});await page.screenshot({path:shots+'phone-typhoon.png'});
@@ -123,8 +131,8 @@ try{
   }
   // Every ride: picked from the panel, driven round the block, its time kept apart.
   await tab.evaluate(()=>{__CITY__.chooseWeather('晴');__CITY__.choice.time='morning';__CITY__.choice.traffic='off';__CITY__.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);});
-  for(const [id,name] of [['moto','檔車'],['scooter','一般摩托車'],['van','Hoohoo 小貨車'],['car','白色跑車']]){
-    await tab.keyboard.press('KeyV');assert.equal(await tab.evaluate(()=>__CITY__.view),'ride');assert.equal(await tab.locator('#rideList button canvas').count(),4);
+  for(const [id,name] of [['moto','檔車'],['scooter','一般摩托車'],['van','Hoohoo 小貨車'],['skate','滑板'],['car','白色跑車']]){
+    await tab.keyboard.press('KeyV');assert.equal(await tab.evaluate(()=>__CITY__.view),'ride');assert.equal(await tab.locator('#rideList button canvas').count(),5);
     if(id==='moto'){await fits(tab,['#rideView','#closeRides'],1280,720);await shot({path:shots+'rides.png'});}
     await tab.locator(`#rideList button[data-ride="${id}"]`).click();
     const ride=await tab.evaluate(id=>{
@@ -134,10 +142,25 @@ try{
     },id);
     console.log(`::notice title=City ride::${JSON.stringify(ride)}`);
     assert(ride.id===id&&ride.done&&ride.resets===0&&ride.level>.95,`${name} did not finish cleanly`);assert.equal(ride.gearShown,id==='moto');
-    assert(ride.kept[id==='car'?'real-lanes':'real-lanes@'+id]>10000);assert(id==='car'||id==='van'?ride.lean<.1:ride.lean>.2&&ride.lean<.9,`${name} lean ${ride.lean}`);assert(ride.calls<=190&&ride.triangles<=260000);
+    assert(ride.kept[id==='car'?'real-lanes':'real-lanes@'+id]>10000);assert(id==='car'||id==='van'?ride.lean<.1:ride.lean>(id==='skate'?.1:.2)&&ride.lean<.9,`${name} lean ${ride.lean}`);assert(ride.calls<=190&&ride.triangles<=260000);
     await tab.evaluate(()=>{for(let i=0;i<90;i++)__CITY__.step({throttle:1,steer:0,handbrake:false,nitro:false,brakeOnly:false});__CITY__.render(1/60);});await shot({path:shots+`ride-${id}.png`});
   }
   assert.equal(await tab.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).cityRide),'car');
+  // The skateboard's own part: real keys jump, flip and turn; a rail on a real street carries the
+  // board to its end; the chain is scored, shown and kept, and other rides hide all of it.
+  await tab.keyboard.press('KeyV');await tab.locator('#rideList button[data-ride="skate"]').click();
+  const board=await tab.evaluate(()=>{
+    const t=__CITY__,go={throttle:1,steer:0,handbrake:false,nitro:false,brakeOnly:false},out={rails:t.rails.list.length},s=t.router.snap(t.network.at([806,356])).at;
+    const r=t.rails.list.filter(r=>r.length>12).sort((a,b)=>Math.hypot(a.a.x-s.x,a.a.z-s.z)-Math.hypot(b.a.x-s.x,b.a.z-s.z))[0],ux=(r.b.x-r.a.x)/r.length,uz=(r.b.z-r.a.z)/r.length,yaw=Math.atan2(-ux,-uz);
+    t.place({x:r.a.x-ux*5,z:r.a.z-uz*5},yaw);t.car.velocity.x=ux*8;t.car.velocity.z=uz*8;let top=0,slid=0,off=0;
+    for(let i=0;i<60*7;i++){t.step({...go,jump:i===0,flip:i===2,held:i<20});top=Math.max(top,t.tricks.height);if(t.tricks.mode==='grind'){if(++slid===30)out.box=t.car.position.y;const p=t.car.position;off=Math.max(off,Math.abs((p.x-r.a.x)*uz-(p.z-r.a.z)*ux));if(slid===40){t.render(1/60);out.shown=document.getElementById('comboNames').textContent+' '+document.getElementById('comboScore').textContent;out.railsDrawn=t.railScene.mesh.count;}}}
+    t.render(1/60);return {...out,top,slid,off,ground:t.car.position.y,total:t.tricks.total,best:JSON.parse(localStorage.getItem('sanlu-street-progress-v1')).skateBest,score:document.getElementById('score').textContent,charges:t.car.drive.gauge+t.car.drive.charges};
+  });
+  console.log(`::notice title=City skateboard::${JSON.stringify(board)}`);
+  assert(board.slid>50&&board.top>1&&board.off<1.1&&Math.abs(board.box-board.ground)<.05&&board.shown.includes('轉板 ＋ 滑欄杆')&&board.railsDrawn>5,'rail slide '+JSON.stringify(board));
+  assert(board.total>600&&board.best===board.total&&board.score===board.total.toLocaleString('en-US')&&board.charges>.3,'score '+JSON.stringify(board));await shot({path:shots+'skate.png'});
+  assert(await tab.locator('#scoreBox').isVisible()&&await tab.locator('#keys').isVisible());await fits(tab,['#keys','#dash'],1280,720);
+  await tab.keyboard.press('KeyV');await tab.locator('#rideList button[data-ride="car"]').click();assert.equal(await tab.locator('#scoreBox').isVisible(),false);assert.equal(await tab.evaluate(()=>{__CITY__.render(1/60);return __CITY__.railScene.mesh.visible;}),false);
   // Off the map on purpose: the car is put back on a street.
   assert(await tab.evaluate(()=>{const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};t.place({x:t.layout.outline[0].x+200,z:t.layout.outline[0].z-60},0);for(let i=0;i<40;i++)t.step(idle);return t.router.snap(t.car.position).d<8;}));
   assert.deepEqual(faults,[]);await desk.close();

@@ -31,11 +31,12 @@ export function buildMaps({mini,big,network,layout}){
 
   // Minimap: only the streets around the car, drawn afresh and turned under it.
   const m=mini.getContext('2d'),size=mini.width,half=size/2;
-  function drawMini({p,yaw,icons,path,target,zoom=.9}){
+  function drawMini({p,yaw,icons,path,target,rails=null,zoom=.9}){
     m.setTransform(1,0,0,1,0,0);m.clearRect(0,0,size,size);m.save();m.beginPath();m.arc(half,half,half-6,0,7);m.clip();m.fillStyle='#1b2b22';m.fillRect(0,0,size,size);
     const cos=Math.cos(yaw),sin=Math.sin(yaw),at=q=>{const dx=(q.x-p.x)*zoom,dz=(q.z-p.z)*zoom;return [half+dx*cos-dz*sin,half*1.16+dx*sin+dz*cos];};
     streets(m,at,zoom,{thin:3,list:layout.streets.near(p.x,p.z,half*1.2/zoom)});
     if(path){m.strokeStyle='#52f0c8';m.lineWidth=6;m.lineCap=m.lineJoin='round';m.beginPath();path.forEach((q,i)=>{if(i%4&&i<path.length-1)return;const [x,y]=at(q);i?m.lineTo(x,y):m.moveTo(x,y);});m.stroke();}
+    if(rails){m.strokeStyle='#ff9a2e';m.lineWidth=7;m.lineCap='round';m.beginPath();for(const r of rails.near(p.x,p.z,half*1.2/zoom)){m.moveTo(...at(r.a));m.lineTo(...at(r.b));}m.stroke();}
     for(const i of icons){const [x,y]=at(i),d=Math.hypot(x-half,y-half);if(d<half-16)badge(m,x,y,i.kind,15,i.done);}
     if(target){let [x,y]=at(target);const d=Math.hypot(x-half,y-half),lim=half-24;if(d>lim){x=half+(x-half)/d*lim;y=half+(y-half)/d*lim;}m.fillStyle='#ffd34d';m.strokeStyle='#3a2500';m.lineWidth=4;m.beginPath();m.arc(x,y,11,0,7);m.fill();m.stroke();}
     arrow(m,half,half*1.16,0,16);m.restore();

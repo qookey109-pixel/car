@@ -1,11 +1,13 @@
 // What can be driven in the open city besides the white coupé: a geared street bike
-// (檔車), an ordinary scooter (一般摩托車) and the Hoohoo delivery van. All three are our own
+// (檔車), an ordinary scooter (一般摩托車), the Hoohoo delivery van and a skateboard that
+// does tricks (tricks.js, drawn by skater.js). All of them are our own
 // designs, with no maker's shape, badge or livery. The planar drive model and the
 // suspension stay the shared ones; a ride brings its own numbers, box and looks.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {fillPolygon} from './layout.js';
+import {buildSkater} from './skater.js';
 
 export const RIDES=Object.freeze({
   car:{name:'白色跑車',note:'什麼都會一點，甩尾最順',half:[.93,.34,1.9],track:null,back:8,up:4,drive:{}},
@@ -14,7 +16,9 @@ export const RIDES=Object.freeze({
   scooter:{name:'一般摩托車',note:'輕巧好鑽，巷子裡最靈活',half:[.36,.34,.92],track:.34,back:5,up:2.7,lean:.66,
     drive:{acceleration:11.5,accelFade:.6,maxSpeed:27,brake:17,steerSpeed:3,steerRise:.15,steerReturn:.1,highSpeedSteer:.52,lateralFriction:.78,driftSteer:1.15,reverseMax:2}},
   van:{name:'Hoohoo 小貨車',note:'又高又重，轉彎慢慢來',half:[.86,.5,2.1],track:.72,back:9,up:4.9,lean:-.085,
-    drive:{acceleration:9,accelFade:.5,maxSpeed:31,brake:14,steerSpeed:1.8,steerRise:.28,steerReturn:.15,highSpeedSteer:.42,driftFriction:.93,driftSteer:1.12,reverseMax:8}}
+    drive:{acceleration:9,accelFade:.5,maxSpeed:31,brake:14,steerSpeed:1.8,steerRise:.28,steerReturn:.15,highSpeedSteer:.42,driftFriction:.93,driftSteer:1.12,reverseMax:8}},
+  skate:{name:'滑板',note:'會跳、會轉板、會滑欄杆，連著做分數往上加',half:[.36,.34,.62],track:.34,back:4.5,up:2.35,lean:.4,
+    drive:{acceleration:8.5,accelFade:.55,maxSpeed:16,brake:12,drag:.998,steerSpeed:2.9,steerRise:.14,steerReturn:.1,highSpeedSteer:.55,lateralFriction:.82,driftFriction:.955,driftSteer:1.3,reverseMax:1.5,boostCap:1.4,boostAccel:2.6}}
 });
 export const rideOf=id=>RIDES[id]?id:'car';
 // Best times are kept per ride; the coupé keeps the plain route name.
@@ -156,6 +160,7 @@ export function makeRides(scene,car){
   const body=car.chassisBody,inertia=body.inertia.clone(),carWheels=car.vehicle.wheelInfos.map(w=>w.chassisConnectionPointLocal.clone()),base={...car.driveParams};
   function build(name){
     if(models.has(name))return models.get(name);
+    if(name==='skate'){const model=buildSkater();model.group.name='Ride-skate';model.group.visible=false;model.group.traverse(o=>{o.frustumCulled=false;});scene.add(model.group);models.set(name,model);return model;}
     const spec={moto,scooter,van}[name](),group=new THREE.Group(),tilt=new THREE.Group(),wheels=[];group.name='Ride-'+name;group.add(tilt);
     tilt.add(spec.body.mesh(paint));
     let fork=null,person=null;
@@ -196,15 +201,16 @@ export function makeRides(scene,car){
     },
     drive:()=>({...base,...RIDES[id].drive}),
     // Stand the drawn ride where the physics body is.
-    sync(dt,{braking=false,rest=.72}={}){
+    sync(dt,{braking=false,rest=.72,trick=null,push=false}={}){
       if(id==='car')return;
       const m=build(id),spec=RIDES[id],p=body.position,q=body.quaternion,d=car.drive,v=body.velocity,yaw=Math.atan2(2*(q.w*q.y+q.x*q.z),1-2*(q.y*q.y+q.z*q.z)),f=-v.x*Math.sin(yaw)-v.z*Math.cos(yaw);
-      const pull=f*(d.yawRate??0)/9.8,want=spec.lean>0?Math.max(-spec.lean,Math.min(spec.lean,Math.atan(pull)*.92)):Math.max(-1,Math.min(1,pull/1.4))*spec.lean;
+      const pull=f*(d.yawRate??0)/9.8,want=trick&&trick.mode!=='roll'?0:spec.lean>0?Math.max(-spec.lean,Math.min(spec.lean,Math.atan(pull)*.92)):Math.max(-1,Math.min(1,pull/1.4))*spec.lean;
       lean+=(want-lean)*(1-Math.exp(-(spec.lean>0?9:6)*dt));spin-=f*dt;
       m.group.position.set(p.x,Math.max(0,p.y-rest),p.z);m.group.rotation.set(0,yaw,0);m.tilt.rotation.z=lean;
       const turn=(d.steer??0)*.42*Math.max(.12,1-Math.abs(f)/22);
       if(m.fork)m.fork.rotation.y=turn;
       for(const w of m.wheels){w.rotation.x=(spin/w.userData.r)%(Math.PI*2);if(w.userData.front)w.rotation.y=turn;}
+      if(m.pose)car.nitroGlow.visible=false;m.pose?.(dt,{...trick,speed:Math.abs(f),push,steer:d.steer??0});
       // The rider tucks in at speed and shifts into the bend.
       if(m.person){m.person.rotation.z=lean*.14;m.person.rotation.x=-Math.min(.16,Math.max(0,f-12)*.006);}
       lamp.color.setHex(braking?0xff2a35:0x7a1016);

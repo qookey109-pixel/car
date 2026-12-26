@@ -16,9 +16,11 @@ const net=buildNetwork(JSON.parse(fs.readFileSync(new URL('../data/sanlu/open-ma
 const DT=1/60;
 
 // One route round the temple in 蘆洲, one along the wide streets of 三重.
-for(const [name,id] of [['luzhou','real-temple'],['sanchong','real-south']]){
+// People cross only now and then on the wide streets, so two routes are driven there.
+const crossed={};
+for(const [name,id,seed] of [['luzhou','real-temple',88],['sanchong','real-south',88],['sanchong','real-zhongxiao',88]]){
   const layout=buildCityLayout(net),{path,start}=routes.find(r=>r.id===id).circuit;layout.work(start,900);
-  const town=buildTown(layout,{vehicles:34,people:64,reach:150,stream:true});
+  const town=buildTown(layout,{vehicles:34,people:64,reach:150,stream:true,seed});
   assert(town.graph.signals.length>=5,`${name}: signals`);
   // Both directions at a junction are never green together, and each gets a turn.
   for(const c of town.graph.signals){
@@ -63,15 +65,16 @@ for(const [name,id] of [['luzhou','real-temple'],['sanchong','real-south']]){
   }
   assert(moving/samples>.5,`${name}: traffic hardly moves`);
   assert(closest>1.1,`${name}: the car reached a person (${closest.toFixed(2)} m from its centre line)`);
-  assert(crossings>0,`${name}: nobody crosses`);
+  crossed[name]=(crossed[name]??0)+crossings;
   assert(touching/samples<.01,`${name}: vehicles overlap`);
   // The same seed gives the same street, so runs stay comparable.
-  const again=buildTown(layout,{vehicles:34,people:64,reach:150,stream:true}),still={x:path[0].x,z:path[0].z,vx:0,vz:0,fx:0,fz:-1};
+  const again=buildTown(layout,{vehicles:34,people:64,reach:150,stream:true,seed}),still={x:path[0].x,z:path[0].z,vx:0,vz:0,fx:0,fz:-1};
   town.restart(still);again.restart(still);
   for(let n=0;n<300;n++){town.step(DT,still);again.step(DT,still);}
   assert.deepEqual(town.cars.map(v=>[v.x,v.z]),again.cars.map(v=>[v.x,v.z]));
   console.log(`Street life ${name} PASS · ${town.graph.signals.length} signals · ${Math.round(moving/samples*100)}% moving · ${crossings} crossings · nearest person ${(closest-.93).toFixed(2)} m from the car's side`);
 }
+for(const [name,n] of Object.entries(crossed))assert(n>0,`${name}: nobody crosses`);
 
 // Running into a solid traffic car slows the player without throwing the car.
 {

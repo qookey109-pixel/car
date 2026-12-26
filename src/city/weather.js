@@ -40,6 +40,10 @@ export function gustAt(t){
   return {k:Math.max(0,Math.min(1,k)),x:Math.cos(a),z:Math.sin(a)};
 }
 
+// How far a drop drifts for each metre it falls. The dry ground under a roof goes by k = .5,
+// the usual wind of the day, so its edge does not wander with every gust.
+export const leanOf=(w,wind,k=wind.k)=>{const l=w.slant*(w.wind?.45+.75*k:1);return {x:wind.x*l,z:wind.z*l};};
+
 // Lightning: one soft swell of light at a time, never closer than GAP seconds, so nothing on
 // screen flickers. Thunder follows after the time sound would take, shortened.
 export const GAP=6;

@@ -1,15 +1,16 @@
-// Street light and building shadows for a city too big for one map: two small
+// Street light, building shadows and roofs for a city too big for one map: three small
 // pictures from above cover the area around the car and are redrawn as it moves on.
 import * as THREE from 'three';
 import {buildingHeight,glowSpots,hull,makeSky} from '../street/ambientLight.js';
 import {makeIndex} from './layout.js';
+import {TALL} from './cover.js';
 
 const SPAN=440;
-export function buildCityLight(layout,{size=1024}={}){
+export function buildCityLight(layout,{size=1024,cover}={}){
   const surface=()=>{const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,size,size);return {c,g};};
   const texture=c=>{const t=new THREE.CanvasTexture(c);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t;};
-  const glow=surface(),shade=surface(),glowMap=texture(glow.c),shadeMap=texture(shade.c);
-  const uniforms={uGlow:{value:glowMap},uShade:{value:shadeMap},uRect:{value:new THREE.Vector4(0,0,1/SPAN,1/SPAN)},uShadow:{value:0},uCar:{value:new THREE.Vector4(0,0,0,-1)},uWet:{value:0}};
+  const glow=surface(),shade=surface(),roof=surface(),glowMap=texture(glow.c),shadeMap=texture(shade.c),roofMap=texture(roof.c);
+  const uniforms={uGlow:{value:glowMap},uShade:{value:shadeMap},uRect:{value:new THREE.Vector4(0,0,1/SPAN,1/SPAN)},uShadow:{value:0},uCar:{value:new THREE.Vector4(0,0,0,-1)},uWet:{value:0},uCover:{value:roofMap},uLean:{value:new THREE.Vector2()}};
   const at={x:1e9,z:1e9,mode:''},lamps=makeIndex(48),houses=makeIndex(48),sky=makeSky();
   // Lamps and houses arrive block by block.
   const addBlock=({poles,buildings,props},landmarks=[])=>{
@@ -43,6 +44,12 @@ export function buildCityLight(layout,{size=1024}={}){
       }
       shadeMap.needsUpdate=true;
     }
+    if(uniforms.uWet.value>0){
+      // Roofs from above; where two lie over each other the higher one counts.
+      const g=roof.g;g.globalCompositeOperation='source-over';g.fillStyle='#000';g.fillRect(0,0,size,size);g.globalCompositeOperation='lighten';
+      for(const r of cover.near(p.x,p.z,SPAN/2)){const s=Math.sin(r.yaw),c=Math.cos(r.yaw);g.setTransform(c*k,-s*k,s*k,c*k,(r.x-x0)*k,(r.z-z0)*k);g.fillStyle=`rgb(${Math.round(r.h/TALL*255)},255,0)`;g.fillRect(-r.w/2,-r.d/2,r.w,r.d);}
+      g.setTransform(1,0,0,1,0,0);roofMap.needsUpdate=true;
+    }
   }
   addBlock({poles:[],buildings:[],props:[]},layout.landmarks.filter(l=>l.kind!=='park'));
   return {
@@ -53,6 +60,6 @@ export function buildCityLight(layout,{size=1024}={}){
       uniforms.uShadow.value=mode==='night'?0:Math.max(0,1-w.grey*1.33);if(sun)sunAt=sun;at.mode='';
     },
     move(p,mode){if(at.mode!==mode||Math.hypot(p.x-at.x,p.z-at.z)>56)redraw(p,mode);},
-    dispose(){glowMap.dispose();shadeMap.dispose();}
+    dispose(){glowMap.dispose();shadeMap.dispose();roofMap.dispose();}
   };
 }

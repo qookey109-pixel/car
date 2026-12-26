@@ -124,6 +124,16 @@ try{
   for(const [w,s] of Object.entries(skies))if(w!=='stroke'){assert(s.calls<=190&&s.triangles<=260000,w+' render load');assert.equal(s.rain,['雨','豪雨','雷雨','颱風'].includes(w));assert.equal(s.leaves,w==='颱風');}
   assert(skies.豪雨.sight<skies.雨.sight&&skies.起霧.sight<skies.豪雨.sight&&skies.豪雨.grip>skies.雨.grip&&skies.雨.grip>skies.晴.grip&&skies.豪雨.brake<skies.晴.brake&&skies.颱風.people<skies.雷雨.people);
   assert(skies.stroke.bolt&&skies.stroke.lit>skies.stroke.calm*1.1&&skies.stroke.lit<skies.stroke.calm*2&&skies.stroke.after===skies.stroke.calm&&skies.stroke.gone&&skies.stroke.off,JSON.stringify(skies.stroke));
+  // Under the freeway in a downpour: dry tyres and full grip there, wet again past it, and
+  // raincoats on from the first drop to the last, bridge or not.
+  const shelter=await tab.evaluate(()=>{
+    const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true},road=t.network.roads.find(r=>r.name==='三和路'&&t.city.cover.over((r.a.x+r.b.x)/2,(r.a.z+r.b.z)/2)),m={x:(road.a.x+road.b.x)/2,z:(road.a.z+road.b.z)/2},yaw=Math.atan2(road.a.x-road.b.x,road.a.z-road.b.z);
+    const at=(w,off)=>{t.chooseWeather(w);t.place({x:m.x+Math.sin(yaw)*off,z:m.z+Math.cos(yaw)*off},yaw);for(let i=0;i<60;i++)t.step(idle);t.render(1/60);drained();return {dry:t.dry,grip:+t.car.driveParams.lateralFriction.toFixed(3),calls:t.renderer.info.render.calls};};
+    const fair=at('晴',0),under=at('豪雨',0),coats=['moto','scooter'].map(id=>t.rides.build(id).person.children.map(c=>c.visible).join()),past=at('豪雨',60),storm=at('颱風',0),after=at('晴',0),bare=t.rides.build('moto').person.children.map(c=>c.visible).join();return {fair,under,past,storm,after,coats,bare};
+  });
+  console.log(`::notice title=City shelter::${JSON.stringify(shelter)}`);
+  assert(shelter.under.dry===1&&shelter.under.grip===shelter.fair.grip&&shelter.past.dry===0&&shelter.past.grip>shelter.fair.grip&&shelter.storm.dry===1&&shelter.after.grip===shelter.fair.grip,JSON.stringify(shelter));
+  assert.deepEqual(shelter.coats,['false,true','false,true']);assert.equal(shelter.bare,'true,false');
   // The wettest and the windiest day can still be driven through the narrowest route.
   for(const w of ['豪雨','颱風']){
     const wet=await tab.evaluate(w=>{const t=__CITY__;t.chooseWeather(w);t.choice.traffic='off';t.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);t.startJob(t.places.find(p=>p.id==='real-lanes'));t.guide.closed=true;const r=pilot(()=>t.guide,{seconds:500,top:18,every:240,until:()=>t.view==='result'}),done=t.view==='result';document.getElementById('roam').click();return {w,...r,done,sky:t.sky};},w);

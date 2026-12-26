@@ -4,14 +4,6 @@ on:
   pull_request:
     paths:
       - 'src/vehicle/**'
-      - 'src/core/Game.js'
-      - 'src/world/CityWorld.js'
-      - 'src/world/DrivableBridge.js'
-      - 'src/ui/HUD.js'
-      - 'src/ui/FirstRunDirector.js'
-      - 'src/styles.css'
-      - 'index.html'
-      - 'tests/vector-runtime-smoke.mjs'
       - 'tests/lib/drive-harness.mjs'
       - 'tests/driving-feel-measure.mjs'
       - 'tests/collision-smoke.mjs'
@@ -48,50 +40,5 @@ jobs:
         with:
           name: phase1-driving-physics
           path: test-results/
-          if-no-files-found: ignore
-          retention-days: 14
-  browser:
-    needs: validate
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [chromium, webkit]
-    env:
-      BROWSER: ${{ matrix.browser }}
-      BASE_URL: http://127.0.0.1:4173/
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - name: Playable game in a real browser (same suite as main validation)
-        run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/car-preview.log 2>&1 &
-          for n in {1..40}; do
-            curl -fsS "$BASE_URL" -o /dev/null && break
-            sleep 1
-          done
-          curl -fsS "$BASE_URL" -o /dev/null
-          npm run test:browser
-          node tests/browser-bridge-driven-lap.mjs
-          node tests/vector-runtime-smoke.mjs
-          node tests/daylight-smoke.mjs
-          node tests/performance-monitor-smoke.mjs
-          node tests/debug-overlay-smoke.mjs
-          node tests/route-signature-smoke.mjs
-          node tests/city-atmosphere-smoke.mjs
-          if [ "$BROWSER" = chromium ]; then node tests/studio-hud-smoke.mjs; fi
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: phase1-browser-${{ matrix.browser }}
-          path: |
-            test-results/
-            artifacts/bridge/
           if-no-files-found: ignore
           retention-days: 14

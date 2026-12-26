@@ -1,45 +1,28 @@
-// Rules of the district page without a browser: directions, laps.
+// Rules of driving and racing without a browser: directions, laps, records, the brake key.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {distance,distanceToSegment,loadMap} from '../src/sanchong/courses.js';
-import {buildLayout} from '../src/sanchong/layout.js';
-import {loadLuzhou} from '../src/luzhou/courses.js';
-import {buildLuzhouLayout} from '../src/luzhou/layout.js';
+import {RECORD_KEY,buildCircuit,distance,distanceToSegment,formatTime,lerp,makeLapTracker,saveBest} from '../src/sanchong/courses.js';
+import {makeBrakeDriftKey} from '../src/sanchong/controls.js';
+import {buildActivities} from '../src/city/activities.js';
+import {buildNetwork} from '../src/city/network.js';
 import {makeGuide,makeRouter,smooth} from '../src/street/nav.js';
-import {GHOST_KEY,ghostAt,makeRecorder,readGhosts,saveGhost,MODES,PROGRESS_KEY,makeRace,rankFor,readProgress,saveProgress} from '../src/street/modes.js';
+import {GHOST_KEY,ghostAt,makeRecorder,readGhosts,saveGhost,PROGRESS_KEY,makeRace,rankFor,readProgress,saveProgress} from '../src/street/modes.js';
 
-assert.deepEqual(MODES.map(m=>m.id),['race','free']);
-const data=name=>JSON.parse(readFileSync(new URL(`../data/sanlu/${name}.json`,import.meta.url)));
-// The same towns the page builds for the open modes.
-const towns={
-  sanchong(){const m=loadMap('big',{blocks:data('sanchong-blocks-osm'),loop:data('sanchong-loop-osm')});return {...m,layout:buildLayout(m.roads,m.circuit,{reach:Infinity})};},
-  luzhou(){const m=loadLuzhou('lz-big',{luzhou:data('luzhou-osm')});return {...m,layout:buildLuzhouLayout(m.roads,m.circuit)};}
-};
-for(const [id,build] of Object.entries(towns)){
-  const {circuit,layout}=build(),router=makeRouter(layout.roads);
-  const onRoad=p=>layout.roads.some(r=>distanceToSegment(p,r.a,r.b)<=r.half);
-  const stops=layout.roads.filter(r=>distance(r.a,r.b)>6).map(r=>({x:(r.a.x+r.b.x)/2,z:(r.a.z+r.b.z)/2}));assert(stops.length>=20,`${id} stops ${stops.length}`);
-  // Every street can be reached from the start, staying on the streets.
-  let longest=0;
-  for(const p of stops){
-    const raw=router.route(circuit.start,p),path=smooth(raw);
-    assert(distance(path.at(-1),p)<1,`${id} route stops short`);
-    for(const q of path)assert(onRoad(q),`${id} route leaves the road at ${q.x.toFixed()},${q.z.toFixed()}`);
-    for(let i=1;i<path.length;i++)assert(distance(path[i-1],path[i])<2.5);
-    longest=Math.max(longest,makeGuide(path).total);
-  }
-  // All streets are open to roam, in both districts.
-  const metres=layout.roads.reduce((n,r)=>n+distance(r.a,r.b),0);
-  assert(metres>1500,`${id} open streets ${metres}`);
-
-  // A lap over the gates counts once per lap and ends after the chosen number.
-  const race=makeRace(circuit,2);race.begin(0);
-  let ms=0,laps=0,done=false;
-  for(let lap=0;lap<2;lap++)for(const g of [...circuit.gates.slice(lap?0:0)]){ms+=1000;const e=race.update(g,ms);if(e?.type==='lap'){laps++;done=e.done;}}
-  for(let i=0;i<2&&!done;i++){ms+=1000;const e=race.update(circuit.gates[i],ms);if(e?.type==='lap'){laps++;done=e.done;}}
-  assert.equal(laps,2);assert(done);assert.equal(race.result().total,race.times.reduce((a,b)=>a+b,0));
-
-  console.log(`${id} modes PASS: ${metres.toFixed()} m open, ${stops.length} stops, longest route ${longest.toFixed()} m`);
+const net=buildNetwork(JSON.parse(readFileSync(new URL('../data/sanlu/open-map.json',import.meta.url))));
+for(const {name,circuit} of buildActivities(net,makeRouter(net.roads)).routes){
+  // Following the line completes exactly one lap; the tracker then starts over.
+  const tracker=makeLapTracker(circuit.gates);let laps=0;
+  for(let i=1;i<circuit.path.length;i++)for(let k=1;k<=4;k++)if(tracker.update(lerp(circuit.path[i-1],circuit.path[i],k/4)))laps++;
+  assert.equal(laps,1,`${name}: ${tracker.next}/${tracker.total}`);
+  // Sitting on the finish line without the checkpoints does not count.
+  const idle=makeLapTracker(circuit.gates);for(let i=0;i<100;i++)assert(!idle.update(circuit.start));assert(idle.next<2);
+  const race=makeRace(circuit,1);race.begin(0);let ms=0,done=null;for(const g of circuit.gates){ms+=1000;const e=race.update(g,ms);if(e?.type==='lap')done=e;}
+  assert(done?.done&&race.result().total===done.time,name);
+}
+{
+  // Gates sit inside the street they stand on.
+  const roads=[[0,0,0,-60],[0,-60,60,-60],[60,-60,60,0],[60,0,0,0]].map(([x,z,u,v])=>({a:{x,z},b:{x:u,z:v},half:4})),c=buildCircuit(roads,[[0,0],[0,-60],[60,-60],[60,0]]);
+  assert(c.gates.every(g=>roads.some(r=>distanceToSegment(g,r.a,r.b)<.1))&&distance(c.gates.at(-1),c.start)<.1);
 }
 
 // Turn hints: forward is -Z, so heading north and then toward -X is a left turn.
@@ -70,5 +53,18 @@ assert.deepEqual(readProgress(storage),{sanluStamps:['湧蓮寺'],sanluLast:[0,3
 assert.equal(box.get('sanlu-district-records-v1'),'{"big":1}');
 box.set(PROGRESS_KEY,'[broken');assert.deepEqual(readProgress(storage),{});
 assert.notEqual(PROGRESS_KEY,'sanlu-district-records-v1');
-for(const page of ['sanchong','luzhou'])assert(readFileSync(new URL(`../${page}/index.html`,import.meta.url),'utf8').includes('/src/street/main.js'));
+assert(saveBest(storage,'real-south',61000));assert(!saveBest(storage,'real-south',62000));assert(saveBest(storage,'real-south',60000));
+assert.deepEqual(JSON.parse(box.get(RECORD_KEY)),{big:1,'real-south':60000},'times of the former districts stay in storage');
+assert.equal(formatTime(61234),'1:01.23');assert.equal(formatTime(NaN),'--:--.--');
+
+{
+  const key=makeBrakeDriftKey(),space=(steer,throttle=0)=>({steer,throttle,handbrake:true,brakeOnly:false});
+  let r=key(space(0),60);assert(!r.handbrake&&r.throttle===-1&&!r.brakeOnly,'straight: brake');
+  r=key(space(0,1),60);assert(r.throttle===-1&&r.brakeOnly,'gas and brake: stop without reversing');
+  r=key(space(1,1),60);assert(r.handbrake&&r.throttle===1,'turning at speed: drift');
+  r=key(space(0,1),50);assert(r.handbrake,'a drift holds while the wheel passes centre');
+  r=key({steer:0,throttle:1,handbrake:false},50);assert.equal(r.throttle,1);
+  r=key(space(1),10);assert(!r.handbrake&&r.throttle===-1,'slow turn: brake');
+  r=key(space(0),50);assert(!r.handbrake,'released drift starts over');
+}
 console.log('street modes PASS');

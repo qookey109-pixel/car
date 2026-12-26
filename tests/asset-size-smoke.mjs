@@ -7,20 +7,24 @@ const rows=walk(root).map(file=>{
   const bytes=fs.readFileSync(file);
   return {path:path.relative(root,file),bytes:bytes.length,gzipBytes:gzipSync(bytes,{level:9}).length};
 });
-const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
-const entryPaths=new Set(['index.html']);
-for(const match of html.matchAll(/<(?:script|link)\b[^>]*>/gi)){
-  const tag=match[0];
-  if(!/^<script\b/i.test(tag)&&!/(?:stylesheet|modulepreload)/i.test(tag))continue;
-  const src=tag.match(/(?:src|href)\s*=\s*["']([^"']+)["']/i)?.[1];
-  if(src&&!/^(?:https?:|data:|\/\/)/.test(src))entryPaths.add(src.replace(/^\.\//,'').replace(/^\//,''));
+// What a visitor loads before driving: the front page, and the game page behind it.
+const entryPaths=new Set();
+for(const page of ['index.html','sanlu/index.html']){
+  entryPaths.add(page);const html=fs.readFileSync(path.join(root,page),'utf8');
+  for(const match of html.matchAll(/<(?:script|link)\b[^>]*>/gi)){
+    const tag=match[0];
+    if(!/^<script\b/i.test(tag)&&!/(?:stylesheet|modulepreload)/i.test(tag))continue;
+    const src=tag.match(/(?:src|href)\s*=\s*["']([^"']+)["']/i)?.[1];
+    if(src&&!/^(?:https?:|data:|\/\/)/.test(src))entryPaths.add(path.posix.join(path.posix.dirname(page),src));
+  }
 }
 const initial=rows.filter(r=>entryPaths.has(r.path));
 const totalBytes=rows.reduce((n,r)=>n+r.bytes,0);
 const initialGzipBytes=initial.reduce((n,r)=>n+r.gzipBytes,0);
-const result={totalBytes,initialGzipBytes,initialBytes:initial.reduce((n,r)=>n+r.bytes,0),initialFiles:initial,optionalFiles:rows.filter(r=>!entryPaths.has(r.path)),notes:'Gzip estimates are local compression estimates, not measured network transfer. Initial files are HTML entry references; runtime fetches are checked separately.'};
+const homeGzipBytes=rows.filter(r=>r.path==='index.html'||/^assets\/main-.*\.css$/.test(r.path)).reduce((n,r)=>n+r.gzipBytes,0);
+const result={totalBytes,initialGzipBytes,homeGzipBytes,initialBytes:initial.reduce((n,r)=>n+r.bytes,0),initialFiles:initial,optionalFiles:rows.filter(r=>!entryPaths.has(r.path)),notes:'Gzip estimates are local compression estimates, not measured network transfer. Initial files are HTML entry references; runtime fetches are checked separately.'};
 fs.mkdirSync('test-results',{recursive:true});
 fs.writeFileSync('test-results/asset-size.json',JSON.stringify(result,null,2));
-if(initial.length<3||!rows.some(r=>r.path.endsWith('player_car.glb')))throw new Error('Build inventory incomplete');
-if(totalBytes>2000000||initialGzipBytes>220000)throw new Error('Asset budget exceeded: '+JSON.stringify(result));
-console.log('Asset size PASS · total '+totalBytes+' bytes · initial HTML/CSS/JS gzip estimate '+initialGzipBytes+' bytes');
+if(initial.length<5||!rows.some(r=>r.path.endsWith('player_car.glb')))throw new Error('Build inventory incomplete');
+if(totalBytes>2000000||initialGzipBytes>400000||homeGzipBytes>8000)throw new Error('Asset budget exceeded: '+JSON.stringify(result));
+console.log('Asset size PASS · total '+totalBytes+' bytes · front page and game HTML/CSS/JS gzip estimate '+initialGzipBytes+' bytes, front page alone '+homeGzipBytes);

@@ -1,22 +1,28 @@
-// Every 三重 and 蘆洲 circuit is driven with the real kart car and the real walls at
-// the fixed 60 Hz step: the lap must finish without a reset or a stuck car.
+// The short routes are driven with the real kart car and the real walls at the fixed
+// 60 Hz step: the lap must finish without a reset or a stuck car. The long ones are
+// driven in tests/browser-city.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as CANNON from 'cannon-es';
 import {heading,makeCar,makeWorld,planarSpeed,step,upY} from './lib/drive-harness.mjs';
-import {COURSES,distance,loadMap,makeLapTracker} from '../src/sanchong/courses.js';
-import {bounds,buildLayout,colliders} from '../src/sanchong/layout.js';
-import {LUZHOU_COURSES,loadLuzhou} from '../src/luzhou/courses.js';
-import {buildLuzhouLayout} from '../src/luzhou/layout.js';
+import {distance,makeLapTracker} from '../src/sanchong/courses.js';
+import {solidFootprint} from '../src/sanchong/layout.js';
+import {makeRouter} from '../src/street/nav.js';
+import {buildActivities} from '../src/city/activities.js';
+import {buildCityLayout} from '../src/city/layout.js';
+import {buildNetwork} from '../src/city/network.js';
 
-const read=name=>JSON.parse(fs.readFileSync(new URL('../data/sanlu/'+name,import.meta.url)));
-const data={blocks:read('sanchong-blocks-osm.json'),loop:read('sanchong-loop-osm.json'),luzhou:read('luzhou-osm.json')};
-const routes=[...COURSES.map(c=>({id:c.id,load:loadMap,build:buildLayout})),...LUZHOU_COURSES.map(c=>({id:c.id,load:loadLuzhou,build:buildLuzhouLayout}))];
+const net=buildNetwork(JSON.parse(fs.readFileSync(new URL('../data/sanlu/open-map.json',import.meta.url)))),routes=buildActivities(net,makeRouter(net.roads)).routes.filter(r=>r.circuit.length<1800);
+assert.equal(routes.length,5);
 
-for(const {id,load,build} of routes){
-  const {roads,circuit}=load(id,data),layout=build(roads,circuit),env=makeWorld();
-  for(const w of colliders(layout,bounds(layout))){
-    const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(w.w/2,w.h/2,w.d/2)),position:new CANNON.Vec3(w.x,w.h/2,w.z)});
+for(const {id,circuit} of routes){
+  const layout=buildCityLayout(net),env=makeWorld();for(const p of circuit.path.filter((_,i)=>i%80===0))layout.work(p,120);
+  // The harness floor ends 360 m from the centre; the car needs it all the way round.
+  env.physics.removeBody(env.ground);env.physics.addBody(new CANNON.Body({mass:0,material:env.ground.material,shape:new CANNON.Box(new CANNON.Vec3(4000,.1,4000)),position:new CANNON.Vec3(0,-.1,0)}));
+  const walls=[...layout.buildings.map(solidFootprint).map(b=>[b,6]),...layout.landmarks.map(b=>[b,6]),...layout.props.map(b=>[b,6]),...layout.corners.map(b=>[b,1.2]),...layout.walls.map(b=>[b,5]),...layout.barriers.map(b=>[b,2.2]),...layout.freeway.columns.map(b=>[b,8])];
+  for(const [w,h] of walls){
+    if(!circuit.path.some((p,i)=>i%6===0&&distance(p,w)<24+Math.max(w.w,w.d)/2))continue;
+    const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(w.w/2,h/2,w.d/2)),position:new CANNON.Vec3(w.x,h/2,w.z)});
     body.quaternion.setFromEuler(0,w.yaw,0);env.physics.addBody(body);
   }
   const car=await makeCar(env,{x:circuit.start.x,z:circuit.start.z,yaw:circuit.yaw});
@@ -47,7 +53,7 @@ for(const {id,load,build} of routes){
   }
   assert(lapped,`${id}: lap not finished, gate ${tracker.next}/${tracker.total}`);
   assert(wallTicks<120,`${id}: ${wallTicks} steps against walls`);
-  console.log(`District lap ${id} PASS · ${(ticks/60).toFixed(1)} s · top ${(top*3.6).toFixed(0)} km/h · ${wallTicks} wall steps · ${worst.toFixed(1)} m max off line`);
+  console.log(`Route lap ${id} PASS · ${(ticks/60).toFixed(1)} s · top ${(top*3.6).toFixed(0)} km/h · ${wallTicks} wall steps · ${worst.toFixed(1)} m max off line`);
 }
 
 // Braking from speed: what the S key and the on-screen button send.
@@ -64,5 +70,5 @@ for(const {id,load,build} of routes){
   assert(ticks/60<1.5&&metres<14,`braking too weak: ${metres.toFixed(1)} m in ${(ticks/60).toFixed(2)} s`);
   for(let i=0;i<60;i++)step(env,[car]);
   assert(car.velocity.z>2,'holding the brake after stopping should reverse');
-  console.log(`Sanchong brake PASS · 60 km/h to stop in ${metres.toFixed(1)} m, ${(ticks/60).toFixed(2)} s, then reverses`);
+  console.log(`Brake PASS · 60 km/h to stop in ${metres.toFixed(1)} m, ${(ticks/60).toFixed(2)} s, then reverses`);
 }

@@ -2,7 +2,7 @@
 
 ## Authority
 
-- `main`: canonical accepted source for the official cross-bridge game. The source snapshot was fast-forwarded from the initial commit without rewriting history. Documentation may be newer than the deployed executable.
+- `main`: canonical accepted source. Since 2026-12-26 the game is the open 三蘆 map; the cross-bridge game and city circuits are only in the history. The source snapshot was fast-forwarded from the initial commit without rewriting history. Documentation may be newer than the deployed executable.
 - `release/car-cross-bridge-root-20261206`: preserve the accepted production source and release evidence; do not push to this historic release branch.
 - `feature/sanlu-sanchong-road-source-20261215`: active street development, based on existing tile-ownership work. Contains Aleph, OSM data, lab and tests. Keep separate until complete acceptance.
 - `preview/sanlu-aleph-09e48d0`: immutable publication history, not a feature branch.

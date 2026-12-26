@@ -46,6 +46,7 @@ try{
   assert.equal(await page.locator('#board').isVisible(),false,'no menu before driving');
   await page.keyboard.down('KeyW');await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>20,null,{timeout:60000});await page.keyboard.up('KeyW');
   await page.screenshot({path:shots+'phone.png'});
+  await page.tap('#openRaces');await fits(page,['#raceView','#closeRaces'],844,390);assert.equal(await page.locator('#raceList button').count(),10);await page.screenshot({path:shots+'phone-races.png'});await page.tap('#closeRaces');
   await page.tap('#openMap');await fits(page,['#closeMap','#legend'],844,390);await page.screenshot({path:shots+'phone-map.png'});await page.tap('#closeMap');
 
   await page.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await page.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});await page.evaluate(PILOT);
@@ -78,6 +79,8 @@ try{
   await tab.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await tab.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});await tab.evaluate(PILOT);
   await fits(tab,['#info','#dash','#mini','#menu','#keys'],1280,720);
   await tab.keyboard.press('KeyM');assert.equal(await tab.evaluate(()=>__CITY__.view),'map');await shot({path:shots+'map.png'});
+  // The picker opens over the map too; closing it goes back to the car.
+  await tab.locator('#mapRaces').click();assert.equal(await tab.evaluate(()=>__CITY__.view),'race');await fits(tab,['#raceView','#closeRaces'],1280,720);await tab.screenshot({path:shots+'races.png'});await tab.keyboard.press('Escape');assert.equal(await tab.evaluate(()=>__CITY__.view),null);await tab.keyboard.press('KeyM');
   // A tap on the map sets a destination and goes back to the car.
   await tab.mouse.click(900,300);assert.equal(await tab.evaluate(()=>__CITY__.view),null);assert(await tab.evaluate(()=>__CITY__.nav&&__CITY__.guide.total>30));
   await tab.keyboard.press('KeyM');await tab.getByRole('button',{name:'湧蓮寺'}).click();assert.equal(await tab.evaluate(()=>__CITY__.nav.name),'湧蓮寺');

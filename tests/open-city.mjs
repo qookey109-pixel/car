@@ -8,6 +8,7 @@ import {buildActivities,clockText,makeAreas,makeStamps,partOfDay} from '../src/c
 import {makeGuide,makeRouter,smooth} from '../src/street/nav.js';
 import {buildTown} from '../src/street/town.js';
 import {BLADES,BOARDS,bladeUV,boardUV,english} from '../src/city/signs.js';
+import {TOWNS,kilometres,routeNamed} from '../src/city/races.js';
 import {distance,distanceToSegment} from '../src/sanchong/courses.js';
 import {corners,overlaps,solidFootprint} from '../src/sanchong/layout.js';
 
@@ -104,7 +105,7 @@ for(const l of [net.outline,net.river,...net.greens,...net.pools])assert(Math.ab
 
 const router=makeRouter(roads),act=buildActivities(net,router);
 for(const r of act.routes){
-  const {path,length,gates}=r.circuit;assert(gates.every(g=>Number.isFinite(g.yaw)));assert(length>700,r.name+' '+length);
+  const {path,length,gates}=r.circuit;assert(gates.every(g=>Number.isFinite(g.yaw)));assert(length>480,r.name+' '+length);
   for(let i=0;i<path.length;i+=2)assert(roads.some(o=>distanceToSegment(path[i],o.a,o.b)<o.half-1),r.name+' leaves the street');
   // No doubling back along a street: headings a few metres apart never reverse.
   for(let i=8;i<path.length-8;i++){const a=path[i-8],b=path[i],c=path[i+8],k=((b.x-a.x)*(c.x-b.x)+(b.z-a.z)*(c.z-b.z))/((distance(a,b)*distance(b,c))||1);assert(k>-.9,r.name+' turns straight back at '+JSON.stringify(b));}
@@ -163,6 +164,6 @@ for(const b of layout.buildings)assert(b.sign<(b.look==='market'?32:BOARDS)&&b.b
 const stamps=makeStamps(layout.landmarks,['湧蓮寺']);assert.equal(stamps.total,21);assert.equal(stamps.count,1);
 for(const l of layout.landmarks){stamps.update(l.stop);assert(router.snap(l.stop).d<1);}assert.equal(stamps.count,21,'every landmark can be visited from the street');
 const area=makeAreas(net.areas);assert(area(net.at([640,243])).fresh);assert(!area(net.at([641,243])).fresh);
-assert.equal(new Set(act.routes.map(r=>r.id)).size,7);assert(act.routes.every(r=>r.id.startsWith('real-')),'records of the smaller map are never compared');
+assert.equal(new Set(act.routes.map(r=>r.id)).size,10);assert(act.routes.every(r=>TOWNS.includes(r.town)));assert.equal(routeNamed(act.routes,'lz-south').name,'中正路大街圈');assert.equal(routeNamed(act.routes,'loop324'),null);assert.deepEqual([kilometres(517),kilometres(1737)],['520 公尺','1.7 公里']);assert(act.routes.every(r=>r.id.startsWith('real-')),'records of the smaller map are never compared');
 assert.deepEqual([partOfDay(550),partOfDay(1020),partOfDay(1300),partOfDay(60)],['morning','evening','night','night']);assert.equal(clockText(1445),'00:05');
 console.log(`Open city PASS · ${(metres/1000).toFixed(1)} km · ${names.size} street names · ${layout.buildings.length} houses · ${life.graph.signals.length} signals · town step ${each.toFixed(2)} ms · routes ${act.routes.map(r=>r.name+' '+Math.round(r.circuit.length)).join(', ')}`);

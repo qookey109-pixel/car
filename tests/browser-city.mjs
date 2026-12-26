@@ -138,8 +138,12 @@ try{
     await tab.evaluate(()=>{for(let i=0;i<90;i++)__CITY__.step({throttle:1,steer:0,handbrake:false,nitro:false,brakeOnly:false});__CITY__.render(1/60);});await shot({path:shots+`ride-${id}.png`});
   }
   assert.equal(await tab.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).cityRide),'car');
-  // Off the map on purpose: the car is put back on a street.
-  assert(await tab.evaluate(()=>{const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};t.place({x:t.layout.outline[0].x+200,z:t.layout.outline[0].z-60},0);for(let i=0;i<40;i++)t.step(idle);return t.router.snap(t.car.position).d<8;}));
+  // Off the map on purpose, 60 m west of its westernmost corner, and in the canal: the car is
+  // put back on a street.
+  assert.deepEqual(await tab.evaluate(()=>{
+    const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true},west=t.layout.outline.reduce((a,b)=>b.x<a.x?b:a),q=t.layout.fences.filter(f=>f.canal).map(f=>({x:f.x-Math.sin(f.yaw)*5,z:f.z-Math.cos(f.yaw)*5})).find(p=>t.layout.inPool(p));
+    return [{x:west.x-60,z:west.z},q].map(p=>{const before=t.router.snap(p).d;t.place(p,0);for(let i=0;i<40;i++)t.step(idle);return [before>8,t.router.snap(t.car.position).d<8,t.layout.inPool(t.car.position)];});
+  }),[[true,true,false],[true,true,false]]);
   assert.deepEqual(faults,[]);await desk.close();
   }
   console.log('Open city browser PASS');

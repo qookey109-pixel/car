@@ -1,0 +1,105 @@
+name: Car city-gengliao-20261226 production publication
+on:
+  push:
+    branches: [release/car-city-gengliao-20261226]
+    paths: [.github/workflows/car-city-gengliao-20261226-release.yml]
+concurrency:
+  group: car-fixed-preview-publication
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+  pages: write
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: v080-preview
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact accepted source run and prior deployment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:ds}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of ds){
+                if(d.sha===context.sha)continue;
+                const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                let s=ss.find(s=>s.state==='success');if(!s&&d.sha==='e708e7f978f8f02a4bbdd68afbfde4acac3bd935'){const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id:51891456006}),ok=n=>j.jobs.some(x=>x.steps?.some(t=>t.name===n&&t.conclusion==='success'));if(ok('Run actions/deploy-pages@v4')&&ok('Verify public bytes and root marker'))s=ss[0];}if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='e708e7f978f8f02a4bbdd68afbfde4acac3bd935'))throw Error('Published deployment changed; stop');
+            const {data:r}=await github.rest.actions.getWorkflowRun({...repo,run_id:51925692622});
+            if(r.head_sha!=='33c21252dc77fc8a909fdf7378014ddbda29c582'||r.status!=='completed'||r.conclusion!=='success')throw Error('Main validation gate failed');
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-cross-bridge-tested-build
+          run-id: 51925692622
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-city-real-places-20261226-release-rollback
+          run-id: 51891456006
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Preserve prior published files and assemble release
+        run: python3 scripts/publish-city-gengliao-20261226-release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: car-city-gengliao-20261226-release-rollback
+          path: |
+            rollback-site/
+            car-release-receipt.json
+          include-hidden-files: true
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Recheck prior deployment immediately before publish
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:ds}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of ds){
+                if(d.sha===context.sha)continue;
+                const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                let s=ss.find(s=>s.state==='success');if(!s&&d.sha==='e708e7f978f8f02a4bbdd68afbfde4acac3bd935'){const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id:51891456006}),ok=n=>j.jobs.some(x=>x.steps?.some(t=>t.name===n&&t.conclusion==='success'));if(ok('Run actions/deploy-pages@v4')&&ok('Verify public bytes and root marker'))s=ss[0];}if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='e708e7f978f8f02a4bbdd68afbfde4acac3bd935'))throw Error('Published deployment changed; stop');
+            const {data:r}=await github.rest.actions.getWorkflowRun({...repo,run_id:51925692622});
+            if(r.head_sha!=='33c21252dc77fc8a909fdf7378014ddbda29c582'||r.status!=='completed'||r.conclusion!=='success')throw Error('Main validation gate failed');
+      - uses: actions/deploy-pages@v4
+        id: deploy
+      - name: Verify public bytes and root marker
+        run: python3 scripts/publish-city-gengliao-20261226-release.py --verify
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Public front page, route picker, races and old addresses
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium webkit || (sleep 20; npx playwright install --with-deps chromium webkit)
+          for browser in chromium webkit; do
+            BROWSER="$browser" BASE_URL=https://qookey109-pixel.github.io/car/ npm run test:browser
+            mv test-results/home "test-results/live-home-$browser"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: car-city-gengliao-20261226-live-acceptance
+          path: test-results/
+          retention-days: 14

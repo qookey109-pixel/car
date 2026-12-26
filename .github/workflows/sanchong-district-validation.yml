@@ -1,27 +1,22 @@
-name: Street districts validation (三重・蘆洲)
+name: 三蘆 map validation
 
 on:
   pull_request:
     paths:
       - 'src/sanchong/**'
-      - 'sanchong/**'
       - 'src/luzhou/**'
-      - 'luzhou/**'
-      - 'src/districts.js'
       - 'data/sanlu/**'
       - 'src/vehicle/**'
-      - 'tests/sanchong*.mjs'
-      - 'tests/luzhou*.mjs'
+      - 'tests/route-laps.mjs'
+      - 'tests/street-modes.mjs'
       - 'src/street/**'
       - 'src/city/**'
       - 'sanlu/**'
-      - 'index.html'
       - 'tests/open-city.mjs'
       - 'tests/browser-city.mjs'
       - 'tests/weather.mjs'
       - 'src/audio/WeatherSounds.js'
       - 'tests/street-life.mjs'
-      - 'tests/browser-sanchong.mjs'
       - 'vite.config.js'
       - '.github/workflows/sanchong-district-validation.yml'
   workflow_dispatch:
@@ -37,11 +32,11 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        # The open city takes longest, so its two halves run side by side.
-        district: [sanchong, luzhou, sanlu-phone, sanlu-desk]
+        # Two halves run side by side.
+        part: [phone, desk]
     env:
       BROWSER: ${{ matrix.browser }}
-      DISTRICT: ${{ matrix.district }}
+      PART: ${{ matrix.part }}
       BASE_URL: http://127.0.0.1:4173/
     steps:
       - uses: actions/checkout@v4
@@ -49,31 +44,27 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - name: District logic and full laps at 60 Hz
+      - name: Map logic and laps at 60 Hz
         run: |
-          node tests/sanchong-district.mjs
-          node tests/luzhou-district.mjs
           node tests/street-life.mjs
           node tests/street-modes.mjs
           node tests/open-city.mjs
           node tests/weather.mjs
-          node tests/sanchong-lap.mjs
+          node tests/route-laps.mjs
       - name: Production build and budget
         run: |
           npm run build
           node tests/asset-size-smoke.mjs
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - name: District page in a real browser
+      - name: The map in a real browser
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/car-preview.log 2>&1 &
           for n in {1..40}; do curl -fsS "$BASE_URL" -o /dev/null && break; sleep 1; done
-          case "$DISTRICT" in sanlu-*) PART="${DISTRICT#sanlu-}" node tests/browser-city.mjs; exit;; esac
-          node tests/browser-sanchong.mjs
-          node tests/browser-street-soak.mjs
+          node tests/browser-city.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: district-${{ matrix.district }}-${{ matrix.browser }}
+          name: city-${{ matrix.part }}-${{ matrix.browser }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 14

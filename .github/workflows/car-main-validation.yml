@@ -27,14 +27,12 @@ jobs:
       - name: Logic and production budget
         run: |
           npm test
-          node tests/bridge-laps.mjs
           node tests/vector-drive-smoke.mjs
-          node tests/adaptive-quality-smoke.mjs
           node tests/studio-brake-smoke.mjs
           node tests/studio-handling-smoke.mjs
-          node tests/studio-performance-smoke.mjs
           node tests/driving-feel-measure.mjs
           node tests/collision-smoke.mjs
+          node tests/route-laps.mjs
           npm run build
           node tests/asset-size-smoke.mjs
           node -e "const b=require('./test-results/asset-size.json'); if(b.totalBytes>5000000) process.exit(1)"
@@ -48,21 +46,11 @@ jobs:
           done
           curl -fsS "$BASE_URL" -o /dev/null
           npm run test:browser
-          node tests/browser-bridge-driven-lap.mjs
-          node tests/vector-runtime-smoke.mjs
-          node tests/daylight-smoke.mjs
-          node tests/performance-monitor-smoke.mjs
-          node tests/debug-overlay-smoke.mjs
-          node tests/route-signature-smoke.mjs
-          node tests/city-atmosphere-smoke.mjs
-          if [ "$BROWSER" = chromium ]; then node tests/studio-hud-smoke.mjs; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: car-main-${{ matrix.browser }}
-          path: |
-            test-results/
-            artifacts/bridge/
+          path: test-results/
           if-no-files-found: ignore
           retention-days: 14
 

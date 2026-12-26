@@ -1,4 +1,4 @@
-// Pieces every street page shares: route ribbon, target ring, start line,
+// Pieces of the street page: route ribbon, target ring, start line,
 // ghost car, traffic the car can hit, and the chase camera.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
@@ -61,25 +61,14 @@ export function makeTraffic(physics){
 }
 
 
-// Behind the car, pulled in when a wall is in the way; circles slowly for the menu.
+// Behind the car, pulled in when a wall is in the way.
 export function makeChaseCamera(camera,car,physics){
   const forwardVector=new THREE.Vector3(),ray=new CANNON.RaycastResult(),from=new CANNON.Vec3(),to=new CANNON.Vec3();
-  let orbit=0;const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
   let cameraYaw=0,snap=true;
-  function update(dt,{view=null}={}){
+  function update(dt){
     const p=car.position,v=car.velocity,speed=Math.hypot(v.x,v.z);
     forwardVector.set(0,0,-1).applyQuaternion(car.visualRoot.quaternion);
     let yaw=Math.atan2(-forwardVector.x,-forwardVector.z);
-    if(view==='start'){
-      // Behind the menu the camera drifts slowly to and fro beside the car.
-      if(!still)orbit+=dt*.16;const a=yaw+Math.PI+.62+Math.sin(orbit)*.3,r=5.6;
-      camera.position.set(p.x-Math.sin(a)*r,p.y+1.7,p.z-Math.cos(a)*r);camera.lookAt(p.x,p.y+.9,p.z);
-      camera.fov=54;
-      // Keep the car clear of the panel, which sits on the left of a wide screen.
-      if(innerWidth>640)camera.setViewOffset(innerWidth,innerHeight,-innerWidth*.24,0,innerWidth,innerHeight);else camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*.3,innerWidth,innerHeight);
-      return;
-    }
-    if(camera.view?.enabled)camera.clearViewOffset();
     // Lean toward the direction of travel so a drift shows the car's side.
     if(speed>8&&v.x*forwardVector.x+v.z*forwardVector.z>0){
       const travel=Math.atan2(-v.x,-v.z),d=Math.atan2(Math.sin(travel-yaw),Math.cos(travel-yaw));

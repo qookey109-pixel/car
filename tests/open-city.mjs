@@ -18,7 +18,7 @@ const map=JSON.parse(fs.readFileSync(new URL('../data/sanlu/open-map.json',impor
 const net=buildNetwork(map),{roads}=net,degree=new Map();
 assert.equal(pieces(roads),1,'the city must be one connected network');
 for(const r of roads)for(const n of [r.a,r.b])degree.set(n,(degree.get(n)??0)+1);
-const metres=roads.reduce((s,r)=>s+distance(r.a,r.b),0);assert(metres>220000&&metres<250000,'street length '+metres);
+const metres=roads.reduce((s,r)=>s+distance(r.a,r.b),0);assert(metres>235000&&metres<260000,'street length '+metres);
 assert(roads.every(r=>distance(r.a,r.b)>4),'no sliver streets');
 const lanes=roads.filter(r=>r.look==='lane').reduce((s,r)=>s+distance(r.a,r.b),0),deadEnds=[...degree].filter(([,d])=>d===1).map(([n])=>n);assert(lanes>110000&&deadEnds.length>70,`back lanes ${lanes} dead ends ${deadEnds.length}`);
 // The two stations stand as far apart as they really do, about 4 km.
@@ -40,9 +40,23 @@ const layout=buildCityLayout(net,{places:fresh()}),again=buildCityLayout(buildNe
 assert.deepEqual(layout.lost,[]);assert(layout.buildings.length>18000&&layout.buildings.filter(b=>b.real).length>12000&&layout.props.length>6000);assert(layout.poles.length>6000,'street lamps '+layout.poles.length);
 // Most dead-end lanes stop at a house; none is a way out of the street plan.
 {const index=makeIndex();for(const b of layout.buildings)index.addRect(b);const shut=deadEnds.filter(n=>index.near(n.x,n.z,14).some(b=>distance(b,n)<14)).length;assert(shut>deadEnds.length*.8,`${shut} of ${deadEnds.length} dead ends closed`);}
-// The map ends at the flood wall: the land west of 中原路, past the freeway and along the
-// flood channel is outside, and nothing is built or driven beyond the edge.
-for(const p of [[540,310],[575,350],[600,370],[620,350]])assert(!insideOutline(net.at(p),net.outline),'the flood channel is open at '+p);
+// The map ends at the flood wall. 更寮, west of 永安南路, belongs to it since 2026-12-26; the
+// flood channel beyond 水漾路 does not, and nothing is built or driven beyond the edge.
+for(const p of [[540,310],[575,350],[600,370],[620,350]])assert(insideOutline(net.at(p),net.outline),'更寮 is closed at '+p);
+for(const p of [[500,300],[525,335],[560,365],[590,385]])assert(!insideOutline(net.at(p),net.outline),'the flood channel is open at '+p);
+{
+  // It is a real part of town: streets by name, houses, a school, and the canal with its
+  // bridges, which no street, house or tree stands in and which has a parapet all along.
+  const west=roads.filter(r=>[r.a,r.b].every(n=>{const x=n.x/map.metresPerPixel+map.origin[0],y=n.z/map.metresPerPixel+map.origin[1];return x<626&&y>264&&y-264>(x-515)*.49;}));
+  assert(west.reduce((s,r)=>s+distance(r.a,r.b),0)>14000,'更寮 has too few streets');for(const n of ['水漾路','四維路','中興路','更洲路'])assert(names.has(n),n);
+  assert(layout.buildings.filter(b=>insideOutline(b,[[508,266],[560,297],[614,317],[626,330],[626,388],[540,333]].map(net.at))).length>250,'更寮 is empty');
+  assert(layout.grounds.some(g=>g.name==='更寮國小'));assert(net.pools.length>=3);
+  for(const b of [...layout.buildings,...layout.landmarks,...layout.corners,...layout.freeway.columns])assert(![b,...corners(b,-.05)].some(layout.inPool),'something stands in the canal '+[b.look??b.kind,b.x,b.z].join());
+  for(const r of roads)for(let k=0;k<=10;k++)assert(!layout.inPool({x:r.a.x+(r.b.x-r.a.x)*k/10,z:r.a.z+(r.b.z-r.a.z)*k/10}),'a street under water '+r.name);
+  const rail=layout.fences.filter(f=>f.canal);let bare=0;
+  for(const pool of net.pools)pool.forEach((a,i)=>{const b=pool[(i+1)%pool.length],l=distance(a,b);for(let s=1;s<l-1;s+=1){const p={x:a.x+(b.x-a.x)*s/l,z:a.z+(b.z-a.z)*s/l};if(!rail.some(f=>distance(f,p)<f.w/2+1&&overlaps(f,{...p,yaw:f.yaw,w:.5,d:1})))bare++;}});
+  assert.equal(bare,0,bare+' metres of canal bank without a parapet');
+}
 {
   const line=net.outline,edge=p=>Math.min(...line.map((a,i)=>distanceToSegment(p,a,line[(i+1)%line.length])));
   for(const n of net.nodes)assert(insideOutline(n,line)||edge(n)<1,'street outside the flood wall '+JSON.stringify(n));

@@ -34,6 +34,7 @@ export function drawGround(solid,g){
 }
 export function drawFence(solid,f){
   const at=frame(f);
+  if(f.canal){box(solid,at,0,.5,0,f.w,1,f.d,0xb9b7ae);box(solid,at,0,1.03,0,f.w,.1,f.d+.12,0xd6d3c8);return;}
   if(f.low){box(solid,at,0,.42,0,f.w,.84,f.d,0x54813f,{back:!solid.lite});return;}
   // Tiled wall with a coping, a pale railing on top; both faces of the railing are one sheet.
   const s=styleOf(f.ground),x0=-f.w/2,x1=f.w/2,z=f.d/2;solid.surf=SURF.slim;front(solid,at,x0,x1,0,1.1,z,s.fence);solid.quad([at(x1,0,-z),at(x0,0,-z),at(x0,1.1,-z),at(x1,1.1,-z)],s.fence);solid.surf=SURF.plain;

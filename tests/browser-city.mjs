@@ -161,8 +161,12 @@ try{
   assert(board.total>600&&board.best===board.total&&board.score===board.total.toLocaleString('en-US')&&board.charges>.3,'score '+JSON.stringify(board));await shot({path:shots+'skate.png'});
   assert(await tab.locator('#scoreBox').isVisible()&&await tab.locator('#keys').isVisible());await fits(tab,['#keys','#dash'],1280,720);
   await tab.keyboard.press('KeyV');await tab.locator('#rideList button[data-ride="car"]').click();assert.equal(await tab.locator('#scoreBox').isVisible(),false);assert.equal(await tab.evaluate(()=>{__CITY__.render(1/60);return __CITY__.railScene.mesh.visible;}),false);
-  // Off the map on purpose: the car is put back on a street.
-  assert(await tab.evaluate(()=>{const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};t.place({x:t.layout.outline[0].x+200,z:t.layout.outline[0].z-60},0);for(let i=0;i<40;i++)t.step(idle);return t.router.snap(t.car.position).d<8;}));
+  // Off the map on purpose, 60 m west of its westernmost corner, and in the canal: the car is
+  // put back on a street.
+  assert.deepEqual(await tab.evaluate(()=>{
+    const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true},west=t.layout.outline.reduce((a,b)=>b.x<a.x?b:a),q=t.layout.fences.filter(f=>f.canal).map(f=>({x:f.x-Math.sin(f.yaw)*5,z:f.z-Math.cos(f.yaw)*5})).find(p=>t.layout.inPool(p));
+    return [{x:west.x-60,z:west.z},q].map(p=>{const before=t.router.snap(p).d;t.place(p,0);for(let i=0;i<40;i++)t.step(idle);return [before>8,t.router.snap(t.car.position).d<8,t.layout.inPool(t.car.position)];});
+  }),[[true,true,false],[true,true,false]]);
   assert.deepEqual(faults,[]);await desk.close();
   }
   console.log('Open city browser PASS');

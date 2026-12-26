@@ -123,7 +123,7 @@ function told(events){
     if(e.type==='jump')wheels.clack(1300,.14);else if(e.type==='flip')wheels.clack(1900,.05);else if(e.type==='grind')wheels.clack(3000,.12);else if(e.type==='land')wheels.clack(620,.17);else if(e.type==='trick')audio.beep(560+tricks.chain.length*70,.05,.03);
     else if(e.type==='bail'){audio.impact(.5);toast(e.lost?'摔板了，這串沒算到':'摔板了',1.2,'bad');}
     else if(e.type==='bank'){
-      stats.trick+=e.points;const d=car.drive;
+      stats.trick+=e.points;ui.score(tricks.total,tricks.best);const d=car.drive;
       // A good chain fills the boost like a drift does.
       d.gauge=(d.gauge||0)+e.points/1500;while(d.gauge>=1&&d.charges<2){d.charges++;d.gauge-=1;}d.gauge=Math.min(1,d.gauge);
       if(e.fresh)saveProgress(localStorage,{skateBest:e.points});if(e.count>1){toast(`${e.fresh?'最佳連招！':`連 ${e.count} 招`}　＋${e.points.toLocaleString('en-US')}`,1.7);audio.checkpoint(1,2);}
@@ -179,7 +179,7 @@ function advance(p,speed){
   }
   if(tick%15===0){
     const stamp=stamps.update(p);if(stamp){saveProgress(localStorage,{sanluStamps:stamps.list});audio.checkpoint(1,2);toast(`到訪 ${stamp.name}　${stamps.count}/${stamps.total}`,2.2);}
-    const {area,fresh}=areaAt(p);if(fresh&&!busy())ui.arrive(area.name,inLuzhou(area)?'蘆洲區':'三重區');
+    const {area,fresh}=areaAt(p);if(fresh&&!busy())ui.arrive(area.name,area.town??(inLuzhou(area)?'蘆洲區':'三重區'));
     const on=router.snap(p);streetName=nameOf(on.road);
     if(layout.inPool(p)||!insideOutline(p,layout.outline)&&on.d>24)recover();
   }

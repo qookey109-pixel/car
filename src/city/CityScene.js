@@ -13,20 +13,22 @@ import {drawSignals} from '../street/agents.js';
 import {BLOCK,fillPolygon,insideOutline} from './layout.js';
 import {namePosts} from './network.js';
 import {buildCityLight} from './light.js';
-import {GROUND,arcadeHouse,avenueHouse,flats,laneHouse} from './houses.js';
-import {boardUV,citySigns,english,shift} from './signs.js';
+import {GROUND,arcadeHouse,avenueHouse,flats,laneHouse,tower} from './houses.js';
+import {BOARDS,bladeUV,boardUV,citySigns,english} from './signs.js';
+import {classrooms,drawFence,drawGround,parkGate,schoolGate,schoolPaint,styleOf} from './campus.js';
 import {shrine,station,yonglian} from './landmarks.js';
 import {makeHorizon,makeTrain} from './horizon.js';
 
 // A far tile is one layout block, so it can be drawn the moment the block is filled.
 export const CELL=80,TILE=BLOCK;
-const THEME={...LUZHOU_THEME,houses:{...LUZHOU_THEME.houses,arcade:arcadeHouse,main:avenueHouse,street:laneHouse},temples:['湧蓮寺','忠義廟','學　校','三和夜市'],plates:[]};
+const THEME={...LUZHOU_THEME,houses:{...LUZHOU_THEME.houses,arcade:arcadeHouse,main:avenueHouse,street:laneHouse,tower}};
 const FONT='"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
 const SHEET=2048,PLATE=256;
 // Places every plate on the sheet: bigger streets and places at full size, the many lanes small.
 function nameSheet(names,small){
-  let x=0,y=0,row=0;const spots=names.map(({lane})=>{
-    const w=lane?small:PLATE,h=w/4;if(x+w>SHEET||row&&row!==h){x=0;y+=row;}row=h;const spot={x,y,w,h};x+=w;return spot;
+  let x=0,y=0,row=0;const spots=[];
+  for(const lane of [false,true])names.forEach((n,i)=>{
+    if(Boolean(n.lane)!==lane)return;const w=lane?small:PLATE,h=w/4;if(x+w>SHEET||row&&row!==h){x=0;y+=row;}row=h;spots[i]={x,y,w,h};x+=w;
   });
   return {spots,height:Math.ceil((y+row)/64)*64};
 }
@@ -34,10 +36,10 @@ function nameSheet(names,small){
 function nameAtlas(names,{spots,height}){
   const canvas=document.createElement('canvas');canvas.width=SHEET;canvas.height=height;
   const g=canvas.getContext('2d');g.textAlign='center';g.textBaseline='middle';
-  names.forEach(({text,color,sub},i)=>{
+  names.forEach(({text,color,sub,bare,ink='#fff'},i)=>{
     const {x,y,w}=spots[i],k=w/PLATE;g.setTransform(k,0,0,k,x,y);
-    g.fillStyle=color;g.fillRect(0,0,256,64);g.strokeStyle='#f3f7f2';g.lineWidth=4;g.strokeRect(5,5,246,54);
-    g.fillStyle='#fff';
+    g.fillStyle=color;g.fillRect(0,0,256,64);if(!bare){g.strokeStyle='#f3f7f2';g.lineWidth=4;g.strokeRect(5,5,246,54);}
+    g.fillStyle=ink;
     if(sub){g.font=`bold 34px ${FONT}`;g.fillText(text,128,25,226);g.font=`16px ${FONT}`;g.fillText(sub,128,49,226);}
     else{g.font=`bold 42px ${FONT}`;g.fillText(text,128,35,232);}
   });
@@ -47,6 +49,7 @@ let sheet=null;
 const nameUV=i=>{const s=sheet.spots[i],m=s.w/128,x=s.x+m,y=s.y+m,w=s.w-m*2,h=s.h-m*2,H=sheet.height;return [[x/SHEET,1-(y+h)/H],[(x+w)/SHEET,1-(y+h)/H],[(x+w)/SHEET,1-y/H],[x/SHEET,1-y/H]];};
 
 const tree=(solid,at,x,z,k=1)=>{box(solid,at,x,1.4*k,z,.24,2.8*k,.24,0x6b5540);blob(solid,at,x,3.7*k,z,1.8*k,2.6*k,0x3f7f43,7);blob(solid,at,x+.6*k,4.8*k,z-.3,1.2*k,1.8*k,0x57994f,6);};
+const fir=(solid,at,x,z,k=1)=>{box(solid,at,x,.8*k,z,.26,1.6*k,.26,0x5d4a38);for(const [y,r,h] of [[1.2,1.5,3.2],[3,1.15,2.9],[4.8,.75,2.7]]){const p=i=>at(x+Math.cos(i*Math.PI/3)*r*k,y*k,z-Math.sin(i*Math.PI/3)*r*k),top=at(x,(y+h)*k,z);for(let i=0;i<6;i++)solid.quad([p(i),p(i+1),top,top],i%2?0x2f5f3e:0x376b46);}};
 // A raised bed on a corner too tight for a house: hedge, one tree, now and then a bench.
 function corner({solid},c){
   const at=frame(c),w=c.w,d=c.d;box(solid,at,0,.24,0,w,.48,d,0xa9a297);box(solid,at,0,.62,0,w-.3,.4,d-.3,0x5b8a49);
@@ -57,13 +60,17 @@ const board=(names,at,id,x0,x1,y0,y1,z)=>{
   names.quad([at(x1,y0,z-.06),at(x0,y0,z-.06),at(x0,y1,z-.06),at(x1,y1,z-.06)],0xffffff,nameUV(id));
 };
 const LOTS={
-  palace:(c,lot)=>yonglian(c,{...lot,sign:100}),
+  palace:(c,lot)=>yonglian(c,lot),
   school(c,lot,id){
-    THEME.landmarks.school({...c,signs:{quad(){}}},lot,c);
-    const at=frame(lot);for(const s of [-1,1])box(c.solid,at,s*3.4,1.6,lot.d/2-.3,.7,3.2,.6,0xa8674e);
-    board(c.names,at,id,-3,3,2.5,3.9,lot.d/2);front(c.names,at,-5.5,5.5,10.6,12.9,-lot.d/2+7.42,0xffffff,nameUV(id));
+    const g=lot.ground,to=(x0,x1,y0,y1,z)=>board(c.names,frame(lot),id,x0,x1,y0,y1,z);
+    // The front building is the one that faces the gate from close by.
+    let best=null;for(const b of g?.boxes??[])for(let k=0;k<4;k++){
+      const yaw=b.yaw+k*Math.PI/2,s=Math.sin(yaw),q=Math.cos(yaw),width=k%2?b.d:b.w,depth=k%2?b.w:b.d,x=lot.x-b.x,z=lot.z-b.z,ahead=x*s+z*q-depth/2,off=Math.abs(x*q-z*s);
+      if(width<13||b.floors<2||ahead<4||s*Math.sin(lot.yaw)+q*Math.cos(lot.yaw)<.45)continue;const score=ahead+Math.max(0,off-width/2)*2;if(!best||score<best.score)best={score,b,yaw,width,depth,off:x*q-z*s,uv:nameUV};
+    }
+    schoolGate(c,lot,to,best);schoolPaint(c.solid,lot);
   },
-  temple:(c,lot)=>shrine(c,lot,101),
+  temple:(c,lot)=>shrine(c,lot),
   night(c,lot,id){
     const {solid,lit,signs,names}=c,at=frame(lot),rand=random(77);
     flat(solid,lot.x,lot.z,lot.yaw,lot.w,lot.d,.03,0x8f8a82);
@@ -72,7 +79,7 @@ const LOTS={
     for(let i=0;i<7;i++)blob(lit,at,-lot.w/2+1.8+(lot.w-3.6)*i/6,4.4,lot.d/2-.5,.34,.6,0xff5a3c,6);
     for(const z of [lot.d/2-4,-lot.d/2+2])for(let x=-lot.w/2+2;x<lot.w/2-1;x+=2.9){
       box(solid,at,x,.55,z,2.3,1.1,1.1,[0xc23428,0xd8b02e,0x2f8a5b,0x3f6fb0][Math.floor(rand()*4)]);
-      front(lit,at,x-1,x+1,1.2,1.75,z+.4,0xffc672);front(signs,at,x-1.1,x+1.1,2.1,2.6,z+.66,0xffffff,boardUV(Math.floor(rand()*56)));
+      front(lit,at,x-1,x+1,1.2,1.75,z+.4,0xffc672);front(signs,at,x-1.1,x+1.1,2.1,2.6,z+.66,0xffffff,boardUV(Math.floor(rand()*BOARDS)));
       solid.surf=SURF.canvas;solid.quad([at(x-1.3,2.6,z+.7),at(x+1.3,2.6,z+.7),at(x+1.3,2.95,z-.7),at(x-1.3,2.95,z-.7)],[0xc9503f,0x2f9a76,0x3f74b4][Math.floor(rand()*3)]);solid.surf=SURF.plain;
       for(const s of [-1,1])box(solid,at,x+s*1.2,1.3,z+.6,.05,2.6,.05,0xb7bbbd);
     }
@@ -87,6 +94,7 @@ const LOTS={
     front(lit,at,-w/2+5,-w/2+6,20,25,d/2-7.42,0xff4a3a);front(lit,at,-w/2+3.5,-w/2+7.5,22,23,d/2-7.4,0xff4a3a);
   },
   park(c,lot,id){
+    if(lot.ground)return parkGate(c,lot,(x0,x1,y0,y1,z)=>board(c.names,frame(lot),id,x0,x1,y0,y1,z));
     const {solid,names}=c,at=frame(lot),w=lot.w,d=lot.d,rand=random(Math.round(lot.x)+9000);
     flat(solid,lot.x,lot.z,lot.yaw,w,d,.03,0x6f9b57);
     solid.surf=SURF.pave;const path=(x,z,a,b)=>{const p=at(x,0,z);flat(solid,p[0],p[2],lot.yaw,a,b,.045,0xc7b9a2);};path(0,0,3,d);path(0,-d*.1,w*.8,2.6);solid.surf=SURF.plain;
@@ -99,10 +107,11 @@ const LOTS={
   }
 };
 
-// Market houses still carry coordinates of the first sign sheet.
-const older=c=>({...c,signs:{quad:(p,hex,uv)=>c.signs.quad(p,hex,uv&&shift(uv))}});
+// Market houses were drawn for an older sign sheet: only the shape of their board tells
+// what hangs there, the picture is the shop's own.
+const older=(c,b)=>({...c,signs:{quad(p,hex,uv){const tall=Math.abs(uv[0][1]-uv[2][1])*1152>Math.abs(uv[0][0]-uv[1][0])*2048,id=tall?Math.max(b.blade,b.sign):b.sign;if(id>=0)c.signs.quad(p,hex,tall?bladeUV(id):boardUV(id));}}});
 // What the board at the gate says, in full.
-const FULL={蘆洲國小:'蘆洲國民小學',三重國小:'三重國民小學',光榮國中:'光榮國民中學',厚德國小:'厚德國民小學',徐匯中學:'徐匯高級中學',聯合醫院:'新北市立聯合醫院'};
+const FULL={聯合醫院:'新北市立聯合醫院',徐匯中學:'徐匯高級中學',東海高中:'東海高級中學',格致高中:'格致高級中學',新北高中:'新北高級中學',三重高中:'三重高級中學',三民高中:'三民高級中學',三重商工:'三重高級商工',穀保家商:'穀保高級家商',空中大學:'國立空中大學'},full=name=>FULL[name]??name.replace(/國小$/,'國民小學').replace(/國中$/,'國民中學');
 const STATIONS={蘆洲站:'Luzhou',三民高中站:'Sanmin Senior High School',徐匯中學站:'St. Ignatius High School',三和國中站:'Sanhe Junior High School',三重國小站:'Sanchong Elementary School',台北橋站:'Taipei Bridge',菜寮站:'Cailiao',三重站:'Sanchong'};
 const key=(i,j)=>i+':'+j;
 const cellOf=(p,size)=>key(Math.floor(p.x/size),Math.floor(p.z/size));
@@ -112,14 +121,17 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   const light=buildCityLight(layout,{size:touch?768:1024});
   const bigger=new Set(network.roads.filter(r=>!r.minor).map(r=>r.name)),names=[...new Set(network.roads.map(r=>r.name).filter(Boolean))].map(text=>({text,color:'#0d6b43',sub:english(text),lane:!bigger.has(text)}));
   const streetNames=names.length;
-  for(const l of layout.landmarks){l.nameId=names.length;names.push(l.kind==='mrt'?{text:'捷運'+l.name,color:'#2b4a63',sub:STATIONS[l.name]}:{text:FULL[l.name]??l.name,color:l.kind==='school'?'#6b1f1c':l.kind==='hospital'?'#0f6a5b':l.kind==='night'?'#b3140f':'#7a4a26'});}
+  for(const l of layout.landmarks){l.nameId=names.length;names.push(l.kind==='mrt'?{text:'捷運'+l.name,color:'#2b4a63',sub:STATIONS[l.name]}:{text:full(l.name),lane:l.kind==='park',color:l.kind==='park'?'#3d5a3a':l.kind==='school'?'#6b1f1c':l.kind==='hospital'?'#0f6a5b':l.kind==='night'?'#b3140f':'#7a4a26'});}
+  // Raised letters on the front of a school, in the colours of the building.
+  for(const l of layout.landmarks)if(l.kind==='school'){const s=styleOf(l.ground??{id:0});l.wallId=names.length;names.push({text:full(l.name),bare:true,color:'#'+(s.panel??s.wall).toString(16).padStart(6,'0'),ink:s.panel?'#7d5f14':'#6b3a22'});}
+  for(const m of layout.marks){m.nameId=names.length;names.push({text:m.name,lane:true,color:{temple:'#8f1512',church:'#4a4f78',market:'#a5551f'}[m.kind]??'#1f4f7a'});}
   for(const b of layout.barriers){b.nameId=names.length;names.push({text:b.name+' 封閉',color:'#8a1c18'});}
-  sheet=nameSheet(names,touch?128:SHEET/12|0);if(sheet.height>4096)throw new Error('Name plates do not fit');
+  sheet=nameSheet(names,touch?128:SHEET/14|0);if(sheet.height>4096)throw new Error('Name plates do not fit');
   const plateOf=new Map(names.slice(0,streetNames).map((n,i)=>[n.text,i]));
   const words=['慢','scooter'];
   const materials={
     solid:streetMaterial({light,detail:'near'}),far:streetMaterial({light,detail:'far'}),
-    signs:new THREE.MeshBasicMaterial({map:citySigns(THEME),vertexColors:true}),names:new THREE.MeshBasicMaterial({map:nameAtlas(names,sheet),vertexColors:true}),
+    signs:new THREE.MeshBasicMaterial({map:citySigns(),vertexColors:true}),names:new THREE.MeshBasicMaterial({map:nameAtlas(names,sheet),vertexColors:true}),
     lit:new THREE.MeshBasicMaterial({vertexColors:true}),
     letters:new THREE.MeshBasicMaterial({map:paintAtlas(words),transparent:true,depthWrite:false}),
     wires:new THREE.LineBasicMaterial({color:0x23272b}),road:streetMaterial({color:0x43484f,light})
@@ -158,14 +170,14 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   // Builds one cell in small steps so no single frame carries the whole cost.
   function* build(k){
     const s=stock.get(k),cell={group:new THREE.Group()},buffers=[];
-    const fresh=()=>{const b={solid:new Buffer(),signs:new Buffer(true),lit:new Buffer(false,{linear:true}),names:new Buffer(true)};buffers.push(b);return b;};
+    const fresh=()=>{const b={solid:new Buffer(),signs:new Buffer(true),lit:new Buffer(false,{linear:true}),names:new Buffer(true)};b.plate=(at,item,x0,x1,y0,y1,z)=>front(b.names,at,x0,x1,y0,y1,z,0xffffff,nameUV(item.nameId));buffers.push(b);return b;};
     const main=fresh(),detail=fresh();detail.solid.lite=touch;
     cell.x=(Number(k.split(':')[0])+.5)*CELL;cell.z=(Number(k.split(':')[1])+.5)*CELL;
     let n=0;
-    for(const b of s.buildings){THEME.houses[b.look](b.look==='market'?older(main):main,b.look==='market'?older(detail):detail,b,b.id);if(++n%(touch?2:4)===0)yield;}
-    for(const p of s.props)flats(main,p);
+    for(const b of s.buildings){THEME.houses[b.look](b.look==='market'?older(main,b):main,b.look==='market'?older(detail,b):detail,b,b.id);if(++n%(touch?2:4)===0)yield;}
+    for(const p of s.props)if(p.kind==='flats')flats(main,p);else if(p.kind==='shrine')shrine(main,{...p,nameId:p.mark?.nameId});
     for(const c of s.corners)corner(main,c);
-    for(const t of s.trees)tree(main.solid,frame({...t,yaw:0}),0,0,t.size);
+    for(const t of s.trees)(t.fir?fir:tree)(main.solid,frame({...t,yaw:0}),0,0,t.size);
     for(const l of s.landmarks){LOTS[l.kind](main,l,l.nameId);yield;}
     for(const b of s.barriers){
       // A gantry over the closed bridge names it.
@@ -231,8 +243,8 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   }
 
   // ---- Far tiles.
-  const far=new Map(),put=(p,kind,item)=>{const k=cellOf(p,TILE);if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],deck:[]});far.get(k)[kind].push(item);};
-  const tileFor=k=>{if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],deck:[]});return far.get(k);};
+  const far=new Map(),put=(p,kind,item)=>{const k=cellOf(p,TILE);if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],deck:[],grounds:[],fences:[]});far.get(k)[kind].push(item);};
+  const tileFor=k=>{if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],deck:[],grounds:[],fences:[]});return far.get(k);};
   function addBlock(block,lights=[]){
     for(const kind of ['buildings','props','corners','poles','trees'])for(const x of block[kind])take(x,kind,x);
     for(const s of lights)take(s.p,'signals',s);
@@ -242,6 +254,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   // A cell can be dressed once every block its houses may come from is filled.
   const settled=k=>{const [i,j]=k.split(':').map(v=>Math.floor((Number(v)+.5)*CELL/BLOCK));for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)if(!layout.filled(a,b))return false;return true;};
   for(const w of layout.walls)put(w,'walls',w);
+  for(const g of layout.grounds)put(g,'grounds',g);for(const f of layout.fences)put(f,'fences',f);
   // Streets are cut into pieces no longer than a third of a tile, for culling.
   for(const r of network.roads){const n=Math.ceil(distance(r.a,r.b)/90);for(let i=0;i<n;i++){const piece={half:r.half,a:i?lerp(r.a,r.b,i/n):r.a,b:i<n-1?lerp(r.a,r.b,(i+1)/n):r.b};put(lerp(piece.a,piece.b,.5),'roads',piece);}}
   for(const b of layout.barriers){const u={x:Math.sin(b.yaw),z:Math.cos(b.yaw)};put(b,'roads',{half:b.half,a:b.at,b:{x:b.at.x+u.x*24,z:b.at.z+u.z*24}});}
@@ -259,14 +272,16 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   if(rail.station)put(rail.station,'deck',{station:rail.station});
   const BACK={main:2.3,market:1.6,arcade:2.7,street:.15};
   function drawTile(k){
-    const f=far.get(k),solid=new Buffer(),group=new THREE.Group();
-    solid.surf=SURF.facade;
+    const f=far.get(k),solid=new Buffer(),group=new THREE.Group();solid.lite=touch;
     for(const b of f.houses){
+      if(b.kind==='school'){classrooms(solid,b);continue;}if(b.kind==='shrine')continue;
+      solid.surf=b.use==='works'?SURF.sheet:b.modern?SURF.modern:SURF.facade;
       const back=BACK[b.look]??.1,inset=.12,h=(b.look==='market'?3.6:GROUND)+(b.floors-1)*3-.05,at=frame(b);
       box(solid,at,0,h/2,-back/2,b.w-inset*2,h,b.d-back-inset,b.wall);
     }
     solid.surf=SURF.plain;
-    for(const t of f.trees){const at=frame({...t,yaw:0});box(solid,at,0,1.4*t.size,0,.24,2.8*t.size,.24,0x6b5540);blob(solid,at,0,3.9*t.size,0,1.7*t.size,3*t.size,0x3f7f43,5);}
+    for(const g of f.grounds)drawGround(solid,g);for(const x of f.fences)drawFence(solid,x);
+    for(const t of f.trees){const at=frame({...t,yaw:0});if(t.fir){fir(solid,at,0,0,t.size);continue;}box(solid,at,0,1.4*t.size,0,.24,2.8*t.size,.24,0x6b5540);blob(solid,at,0,3.9*t.size,0,1.7*t.size,3*t.size,0x3f7f43,5);}
     for(const w of f.walls){
       const at=frame(w);solid.surf=SURF.rib;box(solid,at,0,2.1,0,w.w,4.2,w.d,0xb9b7ae);solid.surf=SURF.plain;box(solid,at,0,4.3,0,w.w,.25,w.d+.3,0xd6d3c8);
       front(solid,at,-w.w/2,w.w/2,.35,.75,w.d/2+.02,0xd9b23a);

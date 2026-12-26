@@ -5,6 +5,7 @@ import * as CANNON from 'cannon-es';
 import '../street/page.css';
 import './city.css';
 import MAP from '../../data/sanlu/open-map.json';
+import {readPlaces} from './places.js';
 import {VehicleController} from '../vehicle/VehicleController.js';
 import {Input} from '../core/Input.js';
 import {FIXED_DT} from '../vehicle/VectorDrive.js';
@@ -57,8 +58,10 @@ const choice={time:pick(params.get('time')??saved.cityTime,['morning','evening',
 
 // ---- The city.
 await breathe();
+// The real buildings come as a file of their own; without it the town falls back to made-up rows.
+const real=await import('../../data/sanlu/real-places.json').then(m=>readPlaces(m.default)).catch(()=>null);
 const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪三重和蘆洲的街道…');await breathe();
-const layout=buildCityLayout(network),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
+const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
 const life=buildTown(layout,{vehicles:touch?24:44,people:touch?32:72,buses:touch?2:4,reach:range,stream:true});
 const signals=[],city=buildCityScene(scene,network,layout,{touch}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm(),air=makeStormScene(scene,{touch});
 street.setPlaces(layout);
@@ -71,7 +74,7 @@ const ground=new CANNON.Body({mass:0,material:new CANNON.Material('asphalt'),sha
 const walls=makeIndex(48),live=new Map();
 const wall=(b,h)=>walls.addRect({x:b.x,z:b.z,yaw:b.yaw,w:b.w,d:b.d,h});
 for(const b of layout.landmarks)wall(b,6);
-for(const b of layout.walls)wall(b,5);for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
+for(const b of layout.walls)wall(b,5);for(const b of layout.fences)wall(b,b.h);for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
 // Houses, lamps and signals of a block join once the car comes near it.
 const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(c.p.x/BLOCK)+':'+Math.floor(c.p.z/BLOCK);if(!signalsIn.has(k))signalsIn.set(k,[]);signalsIn.get(k).push(c);}
 layout.onBlock(block=>{
@@ -214,7 +217,7 @@ function step(intent){
 const ARROWS={left:'↰',right:'↱',straight:'⬆',finish:'⚑'},goal=()=>job?job.game.target:nav;
 const icons=all=>{
   const list=places.map(q=>({...q,label:true})),p=car.position;
-  for(const l of layout.landmarks)list.push({kind:l.kind,name:l.name,x:l.x,z:l.z,label:true,done:!stamps.has(l.name)&&all});
+  for(const l of layout.landmarks)list.push({kind:l.kind,name:l.name,x:(l.at??l).x,z:(l.at??l).z,minor:l.minor,label:true,done:!stamps.has(l.name)&&all});
   return list;
 };
 let signalAhead=null,slow=0;
@@ -244,7 +247,7 @@ function hud(){
   const next=guide?.next();$('guide').hidden=!next;
   if(next){const way=guide.direction(),back=way.x*player.fx+way.z*player.fz<-.5;$('arrow').textContent=back?'↩':ARROWS[next.side];$('gateDistance').textContent=back?'回頭':next.side==='straight'?'直行':`${next.distance} m`;$('guideName').textContent=!job&&nav?nav.name:'';}
   if(countdown>0)$('toast').textContent=String(Math.ceil(countdown*FIXED_DT));else ui.fadeToast();
-  maps.drawMini({p,yaw:player.yaw,icons:icons(false),path:guide?.path,target:goal(),zoom:touch?.75:.9});
+  maps.drawMini({p,yaw:player.yaw,icons:icons(false).filter(i=>!i.minor),path:guide?.path,target:goal(),zoom:touch?.75:.9});
 }
 const beacons=places.map(()=>new THREE.Mesh(marker.geometry,marker.material));for(const b of beacons)scene.add(b);
 // What falls, blows and flashes this frame.
@@ -288,9 +291,9 @@ function aimAt(target){if(busy())return;setNav(target);closeMap();}
 maps.onPick=(p,reach)=>{const hit=icons(true).map(i=>({i,d:distance(i,p)})).sort((a,b)=>a.d-b.d)[0];
   if(hit&&hit.d<reach)return aimAt(targetOf(hit.i));const s=router.snap(p);if(s.d<220)aimAt({x:s.at.x,z:s.at.z,name:nameOf(s.road)});};
 const targetOf=i=>{const l=layout.landmarks.find(q=>q.name===i.name&&q.kind===i.kind);return l?{x:l.stop.x,z:l.stop.z,name:l.name}:{x:i.x,z:i.z,name:i.name,kind:i.kind,reach:6};};
-for(const [title,kinds] of [['捷運站',['mrt']],['地標',['palace','temple','night','park','school','hospital']]]){
+for(const [title,kinds] of [['捷運站',['mrt']],['地標',['palace','temple','night','hospital']],['學校',['school']],['公園',['park']]]){
   const box=document.createElement('div'),h=document.createElement('h3');h.textContent=title;box.append(h);
-  for(const i of layout.landmarks.filter(i=>kinds.includes(i.kind))){const b=document.createElement('button');b.type='button';const dot=document.createElement('i');dot.textContent=ICONS[i.kind].glyph;dot.style.background=ICONS[i.kind].color;b.append(dot,i.name);b.addEventListener('click',()=>aimAt(targetOf(i)));box.append(b);}
+  for(const i of layout.landmarks.filter(i=>kinds.includes(i.kind)&&!i.minor)){const b=document.createElement('button');b.type='button';const dot=document.createElement('i');dot.textContent=ICONS[i.kind].glyph;dot.style.background=ICONS[i.kind].color;b.append(dot,i.name);b.addEventListener('click',()=>aimAt(targetOf(i)));box.append(b);}
   $('places').append(box);
 }
 // ---- What to drive. Changed on the spot; a race keeps the ride it started with.

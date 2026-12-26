@@ -52,7 +52,7 @@ const HTML=`
     <button id="roam" type="button" class="go">繼續逛</button><button id="again" type="button">再來一次</button><button id="otherRace" type="button">換一條路線</button>
   </section>
 </div>
-<div id="credit">道路參考 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · ODbL，路網依道路總圖描繪 · 店家與建築為虛構</div>`;
+<div id="credit">道路參考 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · ODbL，建築外形與店面位置來自 <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a> · 店名與立面為虛構</div>`;
 
 export function buildUI(root){
   root.insertAdjacentHTML('beforeend',HTML);

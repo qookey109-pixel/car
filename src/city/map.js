@@ -11,9 +11,10 @@ const FONT='"PingFang TC","Noto Sans TC",system-ui,sans-serif';
 export function buildMaps({mini,big,network,layout}){
   const {roads,areas}=network,line=layout.outline,minX=Math.min(...line.map(p=>p.x))-60,maxX=Math.max(...line.map(p=>p.x))+260,minZ=Math.min(...line.map(p=>p.z))-120,maxZ=Math.max(...line.map(p=>p.z))+60;
   const trace=(g,points,at,close=true)=>{g.beginPath();points.forEach((p,i)=>{const [x,y]=at(p);i?g.lineTo(x,y):g.moveTo(x,y);});if(close)g.closePath();};
+  const parks=layout.grounds.filter(q=>q.kind==='park').map(q=>q.line),yards=layout.grounds.filter(q=>q.kind==='school').map(q=>q.line);
   function streets(g,at,k,{thin=1.4,list=roads}={}){
-    for(const [color,shapes] of [['#24485a',[network.river]],['#24333b',[line]],['#2c5a3c',layout.greens],['#24485a',layout.pools]]){g.fillStyle=color;for(const s of shapes){trace(g,s,at);g.fill();}}
-    for(const l of layout.landmarks)if(l.kind==='park'){g.fillStyle='#2c5a3c';const [x,y]=at(l);g.beginPath();g.arc(x,y,Math.max(3,26*k),0,7);g.fill();}
+    for(const [color,shapes] of [['#24485a',[network.river]],['#24333b',[line]],['#2c5a3c',[...layout.greens,...parks]],['#4a4f5e',yards],['#24485a',layout.pools]]){g.fillStyle=color;for(const s of shapes){trace(g,s,at);g.fill();}}
+    for(const l of layout.landmarks)if(l.kind==='park'&&!l.ground){g.fillStyle='#2c5a3c';const [x,y]=at(l);g.beginPath();g.arc(x,y,Math.max(3,26*k),0,7);g.fill();}
     g.lineCap=g.lineJoin='round';
     for(const [test,color,scale] of [[r=>r.look==='lane','#526570',1],[r=>r.look==='street','#6d818b',1],[r=>r.look==='market','#d98a4a',1],[r=>r.look==='main'&&!r.wide,'#9fb0b6',1],[r=>r.wide,'#ffe1a0',1]]){
       g.strokeStyle=color;const own=list.filter(test);if(!own.length)continue;const r=own[0];
@@ -55,11 +56,12 @@ export function buildMaps({mini,big,network,layout}){
     view.x=(minX+maxX)/2-80-(side/2)/view.k;view.z=(minZ+maxZ)/2+(side?0:40/view.k);if(r.width<=760&&p){view.k=view.fit*1.5;view.x=p.x;view.z=p.z;}
   }
   function draw(next=state){
-    state=next;if(!state)return;const {p,yaw,icons,path,target}=state,k=view.k*ratio;
+    state=next;if(!state)return;let {p,yaw,icons,path,target}=state;const k=view.k*ratio;
     g.setTransform(1,0,0,1,0,0);g.fillStyle='#1a2a20';g.fillRect(0,0,big.width,big.height);streets(g,at,k,{thin:1.3*ratio});
     if(path){g.strokeStyle='#52f0c8';g.lineWidth=4*ratio;g.beginPath();path.forEach((q,i)=>i?g.lineTo(...at(q)):g.moveTo(...at(q)));g.stroke();}
     g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
     const used=[],room=(x,y,w,h)=>{if(used.some(u=>Math.abs(u[0]-x)<(u[2]+w)/2&&Math.abs(u[1]-y)<(u[3]+h)/2))return false;used.push([x,y,w,h]);return true;};
+    icons=icons.filter(i=>!i.minor||view.k>view.fit*1.9);
     for(const i of icons){const [x,y]=at(i),r=9.5*ratio;used.push([x,y,r*2.4,r*2.4]);badge(g,x,y,i.kind,r,i.done);}
     const write=(text,x,y,px,color,turn=0)=>{const w=text.length*px,c=Math.abs(Math.cos(turn)),s=Math.abs(Math.sin(turn));if(!room(x,y,w*c+px*s+4,w*s+px*c+4))return;g.save();g.translate(x,y);g.rotate(turn);g.font=`600 ${px}px ${FONT}`;g.strokeStyle='rgba(12,22,28,.85)';g.lineWidth=px*.28;g.strokeText(text,0,0);g.fillStyle=color;g.fillText(text,0,0);g.restore();};
     for(const a of areas)write(a.name,...at(a),15*ratio,'#a8ead2');

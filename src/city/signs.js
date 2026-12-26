@@ -1,33 +1,21 @@
 // Shop signs and street plates of the open city. Street, station, temple, school and
-// market names are the real ones; every shop name is made up, because no source we
-// may use says which shop stands where. Ordinary type, no logos, no copied artwork.
+// market names are the real ones; what shops are called is made up (shops.js).
+// Ordinary type, no logos, no copied artwork.
 import * as THREE from 'three';
-import {boardUV as oldBoard,bladeUV as oldBlade} from '../sanchong/StreetScene.js';
+import {SHOPS} from './shops.js';
 
-const FONT='"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif',OLD=1152,H=2048;
-export const BOARDS=56,BLADES=64;
-// name, the one character in its roundel, what it sells, colour scheme
-const MORE=[
-  ['安康藥局','藥','健保處方．奶粉尿布','green'],['建成牙醫診所','牙','植牙．矯正．健保','sky'],['正大機車行','車','保養．輪胎．電瓶','amber'],['阿財便當','飯','雞腿．排骨．爌肉','red'],
-  ['好茶坊','茶','珍珠奶茶．鮮果茶','leaf'],['志明通訊','訊','手機維修．門號','navy'],['美心髮型','髮','洗．剪．燙．染','plum'],['永安當舖','當','汽機車借款','red'],
-  ['金城不動產','屋','買賣．租賃','green'],['升學文理補習班','文','國小．國中．高中','amber'],['大發文具行','筆','影印．刻印．禮品','sky'],['新蘆書局','書','參考書．雜誌','navy'],
-  ['阿珍早餐店','早','蛋餅．漢堡．豆漿','leaf'],['三蘆洗衣','洗','乾洗．水洗．燙衣','sky'],['祥和眼科','眼','配鏡．驗光．健保','white'],['順心中醫','醫','針灸．傷科','white'],
-  ['東北水餃','餃','手工現包．酸辣湯','red'],['港邊熱炒','炒','生猛海鮮．合菜','amber'],['福星釣具','釣','釣竿．活餌','navy'],['宏達水電行','電','安裝．修理．抓漏','white'],
-  ['上好麵包','包','現烤出爐','plum'],['毛毛寵物','寵','美容．住宿．飼料','leaf'],['聯興汽車材料','材','引擎．板金．烤漆','navy'],['佳佳幼兒園','幼','招生中','amber'],
-  ['平安旅社','宿','休息．住宿','plum'],['星空網咖','網','二十四小時','navy'],['歡唱歌坊','歌','包廂．餐飲','red'],['鐵板牛排','排','附湯．飲料','amber'],
-  ['正骨國術館','骨','跌打損傷','white'],['冷氣冷凍','冷','安裝．維修．灌冷媒','sky'],['鎖匙刻印','鎖','開鎖．晶片鎖','red'],['河堤停車場','停','月租．臨停','sky']
-];
+const FONT='"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif',W=2048,H=2048;
+export const BOARDS=SHOPS.length,BLADES=SHOPS.length;
 const SCHEMES={green:['#0f7a43','#ffffff','#ffe35a'],sky:['#f7fafc','#0b57a4','#d2322a'],amber:['#ffd21f','#c3161c','#1b1b1b'],red:['#cf1f1f','#fff7e0','#ffd93b'],leaf:['#fdfdf4','#1d7f3c','#e8731a'],navy:['#123f8c','#ffffff','#ffd93b'],plum:['#7c1f63','#fff2f7','#ffc7dd'],white:['#ffffff','#c3161c','#134a9a']};
-const OLDER=['red','amber','white','navy','green','leaf','amber','plum'];
 
-const uv=(x,y,w,h)=>[[x/2048,1-(y+h)/H],[(x+w)/2048,1-(y+h)/H],[(x+w)/2048,1-y/H],[x/2048,1-y/H]];
-// The first sheet keeps its old layout, so the market houses' own coordinates only shift.
-export const shift=q=>q.map(([u,v])=>[u,1-(1-v)*OLD/H]);
-export const boardUV=i=>i<32||i>=100?shift(oldBoard(i<32?i:i-100+32)):uv(((i-32)%4)*512+2,OLD+Math.floor((i-32)/4)*64+2,508,60);
-export const bladeUV=i=>i<32?shift(oldBlade(i)):uv((i-32)*64+2,OLD+386,60,508);
+// Boards six to a row at two thirds of their drawing size, upright blades below them.
+const BW=W/6,BH=BW/8,BLADE_Y=Math.ceil(BOARDS/6)*BH+4,VW=48,VH=240,VN=Math.floor(W/VW);
+const uv=(x,y,w,h)=>[[x/W,1-(y+h)/H],[(x+w)/W,1-(y+h)/H],[(x+w)/W,1-y/H],[x/W,1-y/H]];
+export const boardUV=i=>uv((i%6)*BW+1.5,Math.floor(i/6)*BH+1.5,BW-3,BH-3);
+export const bladeUV=i=>uv((i%VN)*VW+1.5,BLADE_Y+Math.floor(i/VN)*VH+1.5,VW-3,VH-3);
 
-export function citySigns({shops,temples}){
-  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=H;
+export function citySigns(){
+  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
   const g=canvas.getContext('2d');g.textAlign='center';g.textBaseline='middle';
   const roundel=(x,y,r,ch,fill,ink)=>{g.fillStyle=fill;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();g.fillStyle=ink;g.font=`900 ${r*1.35}px ${FONT}`;g.fillText(ch,x,y+r*.08);};
   const board=(x,y,[name,ch,sub,scheme],i)=>{
@@ -48,11 +36,8 @@ export function citySigns({shops,temples}){
     const chars=[...name],step=Math.min(78,(end-top)/chars.length),from=top+((end-top)-step*chars.length)/2;g.fillStyle=ink;g.font=`900 ${Math.min(56,step*.86)}px ${FONT}`;
     chars.forEach((c,k)=>g.fillText(c,x+32,y+from+step*(k+.52),58));
   };
-  const older=shops.map((name,i)=>[name,name.at(-1),'',OLDER[(i*5+(i>>3))%8]]);
-  older.forEach((s,i)=>{board((i%4)*512,Math.floor(i/4)*64,s,i);blade(i*64,576,448,s,i+1);});
-  temples.forEach((text,k)=>{const i=32+k,x=(i%4)*512,y=Math.floor(i/4)*64;g.fillStyle='#8f1512';g.fillRect(x,y,512,64);g.strokeStyle='#f0c24a';g.lineWidth=6;g.strokeRect(x+5,y+5,502,54);g.fillStyle='#ffd76a';g.font=`900 44px ${FONT}`;g.fillText(text,x+256,y+34,470);});
-  MORE.slice(0,24).forEach((s,i)=>board((i%4)*512,OLD+Math.floor(i/4)*64,s,i>>1));
-  MORE.forEach((s,i)=>blade(i*64,OLD+384,512,s,i));
+  SHOPS.forEach((s,i)=>{g.setTransform(BW/512,0,0,BH/64,(i%6)*BW,Math.floor(i/6)*BH);board(0,0,s,i>>1);});
+  SHOPS.forEach((s,i)=>{g.setTransform(.75,0,0,.75,(i%VN)*VW,BLADE_Y+Math.floor(i/VN)*VH);blade(0,0,320,s,i);});
   const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
 

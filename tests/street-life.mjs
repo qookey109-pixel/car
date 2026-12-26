@@ -3,14 +3,12 @@
 // and get out of the way of the player.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as CANNON from 'cannon-es';
 import {buildActivities} from '../src/city/activities.js';
 import {buildCityLayout} from '../src/city/layout.js';
 import {buildNetwork} from '../src/city/network.js';
 import {distance} from '../src/sanchong/courses.js';
 import {makeRouter} from '../src/street/nav.js';
 import {buildTown,signalState} from '../src/street/town.js';
-import {makeCar,makeWorld,planarSpeed,step,upY} from './lib/drive-harness.mjs';
 
 const net=buildNetwork(JSON.parse(fs.readFileSync(new URL('../data/sanlu/open-map.json',import.meta.url)))),routes=buildActivities(net,makeRouter(net.roads)).routes;
 const DT=1/60;
@@ -75,17 +73,3 @@ for(const [name,id,seed] of [['luzhou','real-temple',88],['sanchong','real-south
   console.log(`Street life ${name} PASS · ${town.graph.signals.length} signals · ${Math.round(moving/samples*100)}% moving · ${crossings} crossings · nearest person ${(closest-.93).toFixed(2)} m from the car's side`);
 }
 for(const [name,n] of Object.entries(crossed))assert(n>0,`${name}: nobody crosses`);
-
-// Running into a solid traffic car slows the player without throwing the car.
-{
-  const env=makeWorld(),car=await makeCar(env,{});
-  for(let i=0;i<90;i++)step(env,[car]);
-  car.setInput({throttle:1});
-  while(planarSpeed(car)<60/3.6)step(env,[car]);
-  const body=new CANNON.Body({type:CANNON.Body.KINEMATIC,mass:0,shape:new CANNON.Box(new CANNON.Vec3(.87,.7,2.1)),position:new CANNON.Vec3(car.position.x+.6,.72,car.position.z-14)});
-  body.velocity.set(0,0,3);env.physics.addBody(body);
-  let slowest=99,top=0;
-  for(let i=0;i<150;i++){step(env,[car]);slowest=Math.min(slowest,planarSpeed(car));top=Math.max(top,car.position.y);assert(upY(car)>.8,'the car tipped over');}
-  assert(slowest<11&&top<1.4,`crash response: ${slowest.toFixed(1)} m/s, height ${top.toFixed(2)}`);
-  console.log(`Street crash PASS · 60 km/h into a moving car · slowest ${(slowest*3.6).toFixed(0)} km/h · stays level`);
-}

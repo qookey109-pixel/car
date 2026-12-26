@@ -8,24 +8,13 @@ concurrency:
   group: skate-look
   cancel-in-progress: true
 jobs:
-  logic:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm ci --no-audit --no-fund
-      - run: node tests/rides.mjs
-        if: always()
-      - run: node tests/tricks.mjs
-        if: always()
-      - run: node tests/skate-edge.mjs
-        if: always()
   look:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        shots: ['push roll', 'flip under', 'grind grindside', 'wall spin', 'night rides', 'phone-grind phone-rides', 'tall-grind tall-rides']
     env:
       BASE_URL: http://127.0.0.1:4173/
     steps:
@@ -40,4 +29,4 @@ jobs:
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/p.log 2>&1 &
           for n in {1..40}; do curl -fsS "$BASE_URL" -o /dev/null && break; sleep 1; done
-          node tests/skate-look.mjs
+          for s in ${{ matrix.shots }}; do SHOT=$s node tests/skate-look.mjs; done

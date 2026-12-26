@@ -30,10 +30,10 @@ try{
     await shot(page,name+'-racing');
     // Changing your mind: closing the list goes on with the race, another route replaces it.
     await page.evaluate(()=>document.getElementById('openRaces').click());assert((await page.locator('#raceRide').textContent()).includes('現在這場會結束'));
-    await page.locator('#closeRaces').click();assert(await page.locator('#job').isVisible());
+    await page.locator('#closeRaces').click();await page.waitForFunction(()=>document.body.dataset.view==='play'&&!document.getElementById('job').hidden,null,{timeout:60000});
     if(name==='desktop'){
       await page.keyboard.press('KeyB');await page.locator('#raceList button[data-route="real-south"]').click();await page.waitForFunction(()=>document.getElementById('jobName').textContent.includes('南街廓大道')&&document.body.dataset.view==='play',null,{timeout:60000});
-      await page.keyboard.press('Escape');await page.locator('#quit').click();assert.equal(await page.locator('#job').isVisible(),false);
+      await page.keyboard.press('Escape');await page.locator('#quit').click();await page.waitForFunction(()=>document.body.dataset.view==='play'&&document.getElementById('job').hidden,null,{timeout:60000});
       // Old addresses: a route that exists here starts, any other opens the list, free roaming just drives.
       for(const [old,want] of [['sanchong/?course=south','race'],['luzhou/','list'],['sanchong/?course=loop324','list'],['luzhou/?mode=free','drive']]){
         await page.goto(root+old);await page.waitForURL('**/sanlu/**');await loaded(page);

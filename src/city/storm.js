@@ -1,28 +1,35 @@
 // What the weather puts in the air: rain, its splashes on the road, leaves torn off by a
 // typhoon and lightning on the horizon. Four small batches, each drawn only when needed.
 import * as THREE from 'three';
+import {COVER_GLSL} from './cover.js';
+import {leanOf} from './weather.js';
 
 const hash=i=>{const s=Math.sin(i*91.7)*43758.5453;return s-Math.floor(s);};
 const WRAP=`uniform vec3 uEye;vec2 wrap(vec2 p,float r){return mod(p-uEye.xz+r,2.*r)-r+uEye.xz;}
 float h(float n){return fract(sin(n*12.9898)*43758.5453);}`;
 const DROPS=2400,SPLASHES=240,LEAVES=200,BOLTS=3;
 
-export function makeStormScene(scene,{touch=false}={}){
-  const eye={value:new THREE.Vector3()},tone={value:1},add=(mesh)=>{mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);return mesh;};
+// roofs: the uniforms of light.js that hold the picture of all roofs from above.
+export function makeStormScene(scene,{touch=false,roofs}={}){
+  const {uCover,uRect,uLean}=roofs,sky={uCover,uRect,uLean},eye={value:new THREE.Vector3()},tone={value:1},add=(mesh)=>{mesh.frustumCulled=false;mesh.visible=false;scene.add(mesh);return mesh;};
   const material=(uniforms,vertexShader,fragmentShader)=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uEye:eye,uTone:tone,...uniforms},vertexShader:WRAP+vertexShader,fragmentShader:'uniform float uTone;'+fragmentShader});
   const points=(n,each,fill)=>{const v=new Float32Array(n*each*3);for(let i=0;i<n;i++)for(let k=0;k<each;k++)v.set(fill(i,k),(i*each+k)*3);return new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(v,3));};
 
   // A thin sliver per drop, never thinner than a pixel so it does not shimmer; it leans with
-  // the wind and the field wraps around the camera. Those right at the lens are left out.
+  // the wind and the field wraps around the camera. Those right at the lens are left out. A drop
+  // that a roof would stop falls farther out instead, so from under a bridge the rain is seen
+  // coming down outside; if that place is covered too it is not drawn.
   const fall={value:0},long={value:.7},slant={value:new THREE.Vector2()},ink={value:.35},time={value:0},pixel={value:600};
-  const rain=add(new THREE.Mesh(points(touch?DROPS/2:DROPS,6,(i,k)=>[hash(i)*44,hash(i+.3)*18,hash(i+.6)*44]),material({uFall:fall,uLong:long,uSlant:slant,uInk:ink,uPixel:pixel},
-    `attribute vec2 corner;uniform float uFall;uniform float uLong;uniform vec2 uSlant;uniform float uPixel;varying float vEnd;void main(){
-float y=mod(position.y-uFall,18.)+corner.y*uLong;vec2 p=wrap(position.xz,22.)-uSlant*y;vec4 q=viewMatrix*vec4(p.x,y,p.y,1.);q.x+=corner.x*max(.007,-q.z*.6/uPixel)*step(2.2,-q.z);vEnd=corner.y;gl_Position=projectionMatrix*q;}`,
+  const rain=add(new THREE.Mesh(points(touch?DROPS/2:DROPS,6,(i,k)=>[hash(i)*44,hash(i+.3)*18,hash(i+.6)*44]),material({uFall:fall,uLong:long,uSlant:slant,uInk:ink,uPixel:pixel,...sky},
+    COVER_GLSL+`attribute vec2 corner;uniform float uFall;uniform float uLong;uniform vec2 uSlant;uniform float uPixel;varying float vEnd;void main(){
+float low=mod(position.y-uFall,18.),show=1.;vec2 base=wrap(position.xz,22.);
+if(roofed(base-uSlant*low,low,uSlant)>.5){base=wrap(position.xz*1.55+7.,34.);show=step(roofed(base-uSlant*low,low,uSlant),.5);}
+float y=low+corner.y*uLong;vec2 p=base-uSlant*y;vec4 q=viewMatrix*vec4(p.x,y,p.y,1.);q.x+=corner.x*max(.007,-q.z*.6/uPixel)*step(2.2,-q.z)*show;vEnd=corner.y;gl_Position=projectionMatrix*q;}`,
     'uniform float uInk;varying float vEnd;void main(){gl_FragColor=vec4(vec3(.84,.9,.96)*uTone,uInk*(1.-.75*vEnd));}')));rain.material.side=THREE.DoubleSide;rain.material.forceSinglePass=true;
   {const n=touch?DROPS/2:DROPS,c=new Int8Array(n*12);for(let i=0;i<n;i++)c.set([-1,0,1,0,1,1,-1,0,1,1,-1,1],i*12);rain.geometry.setAttribute('corner',new THREE.BufferAttribute(c,2));}
   // Rings where drops land. Each lives a third of a second and comes back elsewhere.
-  const splash=add(new THREE.Points(points(touch?SPLASHES/2:SPLASHES,1,i=>[hash(i+.1),hash(i+.7),i]),material({uTime:time,uPixel:pixel},
-    'uniform float uTime;uniform float uPixel;varying float vAge;void main(){float t=uTime*3.+position.x,n=floor(t);vAge=fract(t);vec2 p=wrap((vec2(h(position.y+n*.37),h(position.x+n*.71+position.z))-.5)*40.,20.);vec4 q=viewMatrix*vec4(p.x,.05,p.y,1.);gl_Position=projectionMatrix*q;gl_PointSize=min(46.,uPixel*(.1+.34*vAge)/max(1.,-q.z));}',
+  const splash=add(new THREE.Points(points(touch?SPLASHES/2:SPLASHES,1,i=>[hash(i+.1),hash(i+.7),i]),material({uTime:time,uPixel:pixel,uSlant:slant,...sky},
+    COVER_GLSL+'uniform float uTime;uniform float uPixel;uniform vec2 uSlant;varying float vAge;void main(){float t=uTime*3.+position.x,n=floor(t);vAge=fract(t);vec2 p=wrap((vec2(h(position.y+n*.37),h(position.x+n*.71+position.z))-.5)*40.,20.);vec4 q=viewMatrix*vec4(p.x,.05,p.y,1.);gl_Position=projectionMatrix*q;gl_PointSize=min(46.,uPixel*(.1+.34*vAge)/max(1.,-q.z));if(roofed(p,.05,uSlant)>.5)gl_Position=vec4(2.,2.,2.,1.);}',
     'varying float vAge;void main(){vec2 p=(gl_PointCoord-.5)*vec2(2.,5.);float r=length(p),ring=smoothstep(.55,.8,r)*(1.-smoothstep(.82,1.,r));gl_FragColor=vec4(vec3(.85,.9,.95)*uTone,ring*(1.-vAge)*.6);if(gl_FragColor.a<.02)discard;}')));
   // Leaves tumbling along with the gusts.
   const blown={value:new THREE.Vector2()};
@@ -53,7 +60,7 @@ vInk=mix(vec3(.13,.24,.08),vec3(.34,.22,.08),step(.6,fract(position.x*7.)));vec3
       rain.visible=splash.visible=n>0;leaves.visible=w.leaves;bolt.visible=glow>0&&age<.5;if(bolt.visible)bolt.material.opacity=Math.min(1,(.5-age)*3);
       if(n){
         rain.geometry.setDrawRange(0,n*6);fall.value=(fall.value+dt*w.fall)%18;long.value=w.long;ink.value=w.ink;
-        const lean=w.slant*(w.wind?.45+.75*wind.k:1);slant.value.set(wind.x*lean,wind.z*lean);
+        const lean=leanOf(w,wind),steady=leanOf(w,wind,.5);slant.value.set(lean.x,lean.z);uLean.value.set(steady.x,steady.z);
         splash.geometry.setDrawRange(0,Math.round(n/DROPS*SPLASHES));pixel.value=height*.83;
       }
       time.value=(time.value+dt)%600;

@@ -8,13 +8,14 @@ export class WeatherSounds{
     this.layers={hiss:layer('highpass',1500,.7),roar:layer('bandpass',520,.45),wind:layer('bandpass',420,3.2)};
   }
 
-  // levels: {hiss,roar,wind}; gust 0..1. Call every frame; it only fades.
-  update(levels,gust=0){
+  // levels: {hiss,roar,wind}; gust 0..1; roof 0..1 under a bridge, where the hiss on the road
+  // stays outside and only the dull drumming comes through. Call every frame; it only fades.
+  update(levels,gust=0,roof=0){
     const a=this.audio,c=a.ctx;if(!c||!a.enabled)return;
     if(!this.layers){if(!levels.hiss&&!levels.wind)return;this._start();}
     const t=c.currentTime,l=this.layers;
-    l.hiss.g.gain.setTargetAtTime(levels.hiss,t,.8);l.roar.g.gain.setTargetAtTime(levels.roar,t,.8);
-    l.wind.g.gain.setTargetAtTime(levels.wind*(.25+1.15*gust),t,.35);l.wind.f.frequency.setTargetAtTime(300+420*gust,t,.4);
+    l.hiss.g.gain.setTargetAtTime(levels.hiss*(1-.8*roof),t,this.near?.25:.8);l.roar.g.gain.setTargetAtTime(levels.roar*(1-.6*roof),t,this.near?.25:.8);l.roar.f.frequency.setTargetAtTime(520-240*roof,t,.25);this.near=levels.hiss>0&&(this.near||l.hiss.g.gain.value>levels.hiss*.5);
+    l.wind.g.gain.setTargetAtTime(levels.wind*(.25+1.15*gust)*(1-.35*roof),t,.35);l.wind.f.frequency.setTargetAtTime(300+420*gust,t,.4);
   }
 
   // near 1 cracks overhead, near 0 only rolls in from far away.

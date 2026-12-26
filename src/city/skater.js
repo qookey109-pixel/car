@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RAIL} from './tricks.js';
 
-const DECK=.135,HOODIE=0xf0b429,JEANS=0x2c3b5e,SKIN=0xd9a47f,SHOE=0xf4f1ea,LEG=.43,ARM=[.29,.27],PI=Math.PI;
+const DECK=.135,HOODIE=0xf0b429,JEANS=0x2c3b5e,SKIN=0xd9a47f,SHOE=0xf4f1ea,CAPE=0x5cc4b0,LEG=.43,ARM=[.29,.27],PI=Math.PI;
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),mix=(a,b,k)=>a+(b-a)*k,smooth=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k);};
 function tinted(g,hex){g=g.index?g.toNonIndexed():g;const c=new THREE.Color(hex),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)a.set([c.r,c.g,c.b],i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));return g;}
 const put=(g,x,y,z)=>{g.translate(x,y,z);return g;};
@@ -53,8 +53,11 @@ export function buildSkater(){
   const paint=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6}),cloth=new THREE.MeshStandardMaterial({roughness:.85});
   const group=new THREE.Group(),tilt=new THREE.Group(),board=new THREE.Group(),rider=new THREE.Group(),head=headMesh(paint);head.name='Head';
   board.add(boardMesh(paint),underside());board.rotation.order=rider.rotation.order='YXZ';
-  const colours=[JEANS,JEANS,JEANS,JEANS,HOODIE,HOODIE,HOODIE,HOODIE,HOODIE,JEANS,SHOE,SHOE,SKIN,SKIN,SKIN,HOODIE],limbs=new THREE.InstancedMesh(new THREE.CapsuleGeometry(1,2,4,10),cloth,colours.length);
-  colours.forEach((c,i)=>limbs.setColorAt(i,new THREE.Color(c)));
+  const colours=[JEANS,JEANS,JEANS,JEANS,HOODIE,HOODIE,HOODIE,HOODIE,HOODIE,JEANS,SHOE,SHOE,SKIN,SKIN,SKIN,HOODIE,CAPE,CAPE],limbs=new THREE.InstancedMesh(new THREE.CapsuleGeometry(1,2,4,10),cloth,colours.length);
+  // In the rain a thin knee-long poncho goes over everything: two more limbs, wider than
+  // the body, and sleeves in its colour.
+  let pour=false;
+  const wear=on=>{pour=on;cloth.roughness=on?.4:.85;colours.forEach((c,i)=>limbs.setColorAt(i,new THREE.Color(on&&c===HOODIE?CAPE:c)));limbs.instanceColor.needsUpdate=true;limbs.count=colours.length-(on?0:2);};wear(false);
   const shade=new THREE.Mesh(new THREE.CircleGeometry(.5,20),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.34,depthWrite:false}));shade.rotation.x=-PI/2;shade.position.y=.028;
   rider.add(limbs,head);tilt.add(board,rider);group.add(shade,tilt);
   // Where things are now, eased toward where they should be.
@@ -90,6 +93,7 @@ export function buildSkater(){
     for(const [a,k] of [[f,0],[b,kick]]){const way=toes.clone().multiplyScalar(1-k).add(V(0,0,-k)).normalize();limb(V(a.x-way.x*.055,a.y-.04,a.z-way.z*.055),V(a.x+way.x*.11,a.y-.045,a.z+way.z*.11),.044,1.15,V(way.z,0,-way.x));}
     for(const a of arms){const d=a[2].clone().sub(a[1]).normalize();limb(a[2],a[2].clone().addScaledVector(d,.05),.046);}
     limb(V(chest.x,chest.y+.07,chest.z),V(chest.x+.035,chest.y+.17,chest.z-.005),.052);limb(V(chest.x-.05,chest.y+.095,chest.z-.085),V(chest.x-.05,chest.y+.095,chest.z+.085),.062);
+    if(pour){const hem=V(mix(hips.x+(kf.x+kb.x)/2,hips.x*2+.3,sit)*.5+.02,hips.y-mix(.24,.02,sit),hips.z);limb(V(chest.x,chest.y+.03,chest.z),V(hips.x+.01,hips.y,hips.z),.165,1.4,across);limb(V(hips.x+.01,hips.y+.04,hips.z),hem,.19,1.38,across);}
     limbs.instanceMatrix.needsUpdate=true;
     head.position.set(chest.x+.05,chest.y+.25,chest.z-.015);head.rotation.set(mix(0,-.25,sit),-Math.atan2(Math.sin(turn),Math.cos(turn)),0);
     // The board leaves the feet for a moment when it turns over, and rolls away after a fall.
@@ -99,7 +103,7 @@ export function buildSkater(){
     const k=1/(1+h*.5);shade.scale.set(.62*k+.1,1.05*k,1);shade.material.opacity=.36*k;
   }
   pose(1,{});
-  return {group,tilt,wheels:[],person:null,fork:null,pose};
+  return {group,tilt,wheels:[],person:null,fork:null,pose,wear};
 }
 
 // The rails near the board, out only while it is ridden. One draw call for all of them.

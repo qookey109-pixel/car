@@ -86,6 +86,27 @@ function rider({hip,chest,head,hand,elbow,knee,foot,jacket,trousers,helmet,full}
   else{k.ball(.105,0xd9a47f,[head[0],head[1]-.045,head[2]-.05],[.95,1.05,.95]);k.ball(.15,0x2b3640,[head[0],head[1]+.03,head[2]-.02],[.985,.36,1.03],24);}
   return k;
 }
+// The same rider dressed for rain, helmet and gloves as before. suit: jacket and over-trousers
+// in two colours; otherwise the long one-piece coat that hangs over the knees and the seat.
+function raincoat(who,{coat,trim,suit}){
+  const k=rider({...who,jacket:coat,trousers:suit?trim:who.trousers}),H=V(...who.hip),C=V(...who.chest),N=V(...who.head),m=(p,s)=>V(p[0]*s,p[1],p[2]),SHINE=0xe6ecee;
+  const spine=C.clone().sub(H),on=t=>H.clone().addScaledVector(spine,t);
+  k.limb(on(-.12),on(1.05),.225,.215,coat,16);k.ball(.232,coat,[C.x,C.y+.02,C.z],[1.12,.72,.9],16);
+  k.limb(on(.5),on(.62),.2265,.2255,SHINE,16);k.limb(on(.36),on(.42),.2275,.227,trim,16);
+  // The hood lies folded behind the helmet.
+  k.limb(C.clone().add(V(0,.13,.01)),N.clone().add(V(0,-.1,.03)),.125,.1,coat,12);k.ball(.12,coat,[0,C.y+.17,C.z+.13],[1.15,.62,.85]);
+  for(const s of [-1,1]){
+    const S=C.clone().add(V(.2*s,.07,0)),E=m(who.elbow,s),A=m(who.hand,s),K=m(who.knee,s),F=m(who.foot,s),L=H.clone().add(V(.1*s,.01,-.02)),wrist=E.clone().lerp(A,.86);
+    k.limb(S,E,.095,.08,coat);k.ball(.082,coat,E.toArray());k.limb(E,wrist,.078,.07,coat);k.limb(E.clone().lerp(A,.5),E.clone().lerp(A,.62),.0785,.0775,SHINE);
+    if(suit){k.limb(L,K,.115,.09,trim);k.ball(.092,trim,K.toArray());k.limb(K,F,.085,.078,trim);k.limb(K.clone().lerp(F,.55),K.clone().lerp(F,.68),.0835,.0825,SHINE);}
+    else{const drop=K.clone().add(V(.02*s,-.25,.03));k.limb(L,K,.14,.135,coat,12);k.ball(.136,coat,K.toArray(),[1,.8,1]);k.limb(K.clone().add(V(0,.03,0)),drop,.135,.155,coat,12);k.limb(drop.clone().add(V(0,.045,0)),drop.clone().add(V(0,-.005,0)),.16,.166,trim,12);}
+  }
+  if(!suit){
+    const lap=H.clone().lerp(V(0,who.knee[1],who.knee[2]),.55);k.ball(.2,coat,[0,lap.y+.03,lap.z],[1.05,.5,1.35]);
+    const [,y,z]=who.hip;k.slab([[z-.06,y+.1],[z+.2,y+.06],[z+.36,y-.24],[z+.3,y-.27],[z+.1,y-.06],[z-.06,y-.04]],.21,coat,.03);k.box(.4,.03,.05,trim,[0,y-.25,z+.335],[.5,0,0]);
+  }
+  return k;
+}
 const RED=0xd8202a;
 function moto(){
   const PAINT=0x1f5fae,DARK=0x23272b,METAL=0x8d959a,k=new Kit(),f=new Kit(),lamps=[];
@@ -104,8 +125,9 @@ function moto(){
     f.limb(V(.25*s,1.09,-.34),V(.34*s,1.25,-.36),.008,.008,DARK);f.ball(.06,DARK,[.36*s,1.27,-.35],[1.15,.7,.3]);f.ball(.032,0xf0932b,[.17*s,.93,-.5],[1.3,.8,1]);}
   f.box(.22,.03,.1,DARK,[0,.99,-.37]);f.ball(.105,DARK,[0,.95,-.47],[1,1,.95],16);f.add(new THREE.CylinderGeometry(.09,.09,.02,20),0xfff3cf,[0,.95,-.572],[Math.PI/2,0,0]);
   f.add(new THREE.CylinderGeometry(.05,.05,.05,16),0x1b1e21,[0,1.06,-.42],[.9,0,0]);f.add(new THREE.TorusGeometry(.325,.05,6,16,1.7),PAINT,[0,.3,-.68],[.5,Math.PI/2,0]);
+  const who={hip:[0,.93,.26],chest:[0,1.27,-.06],head:[0,1.56,-.18],hand:[.34,1.08,-.29],elbow:[.36,1.08,.02],knee:[.22,.78,-.14],foot:[.2,.37,.18],jacket:0x2b2f36,trousers:0x34435c,helmet:0xf1efe8,full:true};
   return {body:k,fork:f,head:V(0,.98,-.36),front:{r:.3,w:.11,at:[0,.3,-.68]},rear:{r:.3,w:.15,at:[0,.3,.68]},rim:0xc9a24a,tail:[.13,.05,.03,0,.9,.85],
-    rider:rider({hip:[0,.93,.26],chest:[0,1.27,-.06],head:[0,1.56,-.18],hand:[.34,1.08,-.29],elbow:[.36,1.08,.02],knee:[.22,.78,-.14],foot:[.2,.37,.18],jacket:0x2b2f36,trousers:0x34435c,helmet:0xf1efe8,full:true})};
+    rider:rider(who),coat:raincoat(who,{coat:0x1d6fb8,trim:0x1b2738,suit:true})};
 }
 function scooter(){
   const PAINT=0xd9583a,DARK=0x25292d,CREAM=0xeee6d4,k=new Kit(),f=new Kit();
@@ -118,8 +140,9 @@ function scooter(){
     f.limb(V(.2*s,1.05,-.44),V(.27*s,1.24,-.46),.008,.008,DARK);f.ball(.055,DARK,[.28*s,1.27,-.45],[1.1,.75,.3]);}
   f.ball(.13,PAINT,[0,1,-.48],[1.15,.78,.8],16);f.ball(.075,0xfff3cf,[0,.99,-.56],[1.25,.8,.45]);f.box(.16,.05,.03,0x1b1e21,[0,1.08,-.43],[.7,0,0]);f.limb(V(0,.95,-.46),V(0,.6,-.55),.04,.05,DARK);
   f.add(new THREE.TorusGeometry(.275,.06,6,14,1.9),PAINT,[0,.25,-.66],[.42,Math.PI/2,0]);
+  const who={hip:[0,.92,.26],chest:[0,1.32,.16],head:[0,1.62,.1],hand:[.31,1.05,-.35],elbow:[.33,1.08,-.02],knee:[.13,.74,-.2],foot:[.12,.42,-.24],jacket:0x4d8a72,trousers:0x4a4f57,helmet:0xf3c84b,full:false};
   return {body:k,fork:f,head:V(0,.98,-.46),front:{r:.25,w:.11,at:[0,.25,-.66]},rear:{r:.25,w:.12,at:[0,.25,.62]},rim:0xc4c9cc,tail:[.2,.06,.03,0,.72,.9],
-    rider:rider({hip:[0,.92,.26],chest:[0,1.32,.16],head:[0,1.62,.1],hand:[.31,1.05,-.35],elbow:[.33,1.08,-.02],knee:[.13,.74,-.2],foot:[.12,.42,-.24],jacket:0x4d8a72,trousers:0x4a4f57,helmet:0xf3c84b,full:false})};
+    rider:rider(who),coat:raincoat(who,{coat:0xf2c12b,trim:0x2f5f9e,suit:false})};
 }
 // The Hoohoo lettering and its apple, drawn stroke by stroke: round letters with a
 // little bounce, and a whole red apple with two leaves and a smile.
@@ -155,12 +178,14 @@ function van(){
 }
 
 export function makeRides(scene,car){
-  const paint=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.08}),cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}),lamp=new THREE.MeshBasicMaterial({color:0x7a1016}),models=new Map();
-  let id='car',lean=0,spin=0,restY=null;
+  const paint=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.42,metalness:.08}),cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}),vinyl=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.34}),lamp=new THREE.MeshBasicMaterial({color:0x7a1016}),models=new Map();
+  let id='car',pour=false,lean=0,spin=0,restY=null;
   const body=car.chassisBody,inertia=body.inertia.clone(),carWheels=car.vehicle.wheelInfos.map(w=>w.chassisConnectionPointLocal.clone()),base={...car.driveParams};
+  // Raincoats go on when it rains and stay on until the weather is dry again.
+  const dress=person=>{person.children[0].visible=!pour;person.children[1].visible=pour;};
   function build(name){
     if(models.has(name))return models.get(name);
-    if(name==='skate'){const model=buildSkater();model.group.name='Ride-skate';model.group.visible=false;model.group.traverse(o=>{o.frustumCulled=false;});scene.add(model.group);models.set(name,model);return model;}
+    if(name==='skate'){const model=buildSkater();model.wear(pour);model.group.name='Ride-skate';model.group.visible=false;model.group.traverse(o=>{o.frustumCulled=false;});scene.add(model.group);models.set(name,model);return model;}
     const spec={moto,scooter,van}[name](),group=new THREE.Group(),tilt=new THREE.Group(),wheels=[];group.name='Ride-'+name;group.add(tilt);
     tilt.add(spec.body.mesh(paint));
     let fork=null,person=null;
@@ -169,7 +194,7 @@ export function makeRides(scene,car){
     if(spec.fork){
       fork=new THREE.Group();fork.position.copy(spec.head);const m=spec.fork.mesh(paint);m.position.copy(spec.head).negate();fork.add(m);tilt.add(fork);
       for(const [which,parent] of [[spec.front,fork],[spec.rear,tilt]]){const w=wheel(which.r,which.w,spec.rim).mesh(paint);w.position.set(...which.at);if(parent===fork)w.position.sub(spec.head);w.userData.r=which.r;parent.add(w);wheels.push(w);}
-      person=spec.rider.mesh(cloth);tilt.add(person);
+      person=new THREE.Group();person.add(spec.rider.mesh(cloth),spec.coat.mesh(vinyl));tilt.add(person);dress(person);
     }else{
       const g=wheel(spec.r,spec.w,0xc8cdd0,6);const geometry=mergeGeometries(g.list);
       // The van leans on its springs; the wheels stay on the road.
@@ -199,6 +224,7 @@ export function makeRides(scene,car){
       for(const [name,m] of models)m.group.visible=name===id;if(id!=='car')build(id).group.visible=true;
       car.headlight.position.set(0,id==='van'?.1:.34,-z-.1);lean=0;
     },
+    wear(on){pour=on;for(const m of models.values()){if(m.person)dress(m.person);m.wear?.(on);}},get pour(){return pour;},
     drive:()=>({...base,...RIDES[id].drive}),
     // Stand the drawn ride where the physics body is.
     sync(dt,{braking=false,rest=.72,trick=null,push=false}={}){

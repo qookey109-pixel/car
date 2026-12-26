@@ -239,6 +239,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   const deck=layout.freeway.path;
   for(let i=1;i<deck.length;i++){const len=distance(deck[i-1],deck[i]),n=Math.ceil(len/30);for(let k=0;k<n;k++){const a=lerp(deck[i-1],deck[i],k/n),b=lerp(deck[i-1],deck[i],(k+1)/n);put(lerp(a,b,.5),'deck',{a,b});}}
   for(const b of layout.barriers){
+    if(b.gate)continue;
     const u={x:Math.sin(b.yaw),z:Math.cos(b.yaw)},p=s=>({x:b.x+u.x*s,z:b.z+u.z*s});
     for(let s=6;s<246;s+=20)put(p(s+10),'deck',{a:p(s),b:p(s+20),y0:Math.min(8,(s-6)*.13),y1:Math.min(8,(s+14)*.13),half:b.half,tower:s===146});
   }
@@ -261,7 +262,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
       const at=frame(w);solid.surf=SURF.rib;box(solid,at,0,2.1,0,w.w,4.2,w.d,0xb9b7ae);solid.surf=SURF.plain;box(solid,at,0,4.3,0,w.w,.25,w.d+.3,0xd6d3c8);
       front(solid,at,-w.w/2,w.w/2,.35,.75,w.d/2+.02,0xd9b23a);
       // Grass bank on the river side.
-      solid.quad([at(w.w/2,3.4,-w.d/2),at(-w.w/2,3.4,-w.d/2),at(-w.w/2,-.05,-w.d/2-9),at(w.w/2,-.05,-w.d/2-9)],0x5f8a4b);
+      if(w.bank!==false)solid.quad([at(w.w/2,3.4,-w.d/2),at(-w.w/2,3.4,-w.d/2),at(-w.w/2,-.05,-w.d/2-9),at(w.w/2,-.05,-w.d/2-9)],0x5f8a4b);
     }
     for(const d of f.deck){
       if(d.column){
@@ -363,6 +364,13 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
         if(d>nearRange+130){drop(c);cells.delete(k);continue;}
         c.group.visible=d<nearRange+30;
         for(const m of c.group.children)if(m.name==='detail')m.visible=d<detailRange+CELL*.6;else if(m.name==='lit')m.visible=dark>.1;
+      }
+      // On a phone the small things on the fronts share one allowance: where the streets are
+      // densest, the cells farthest ahead go without.
+      if(touch){
+        let left=26000;const ahead=[];
+        for(const c of cells.values()){const x=c.x-p.x,z=c.z-p.z,d=Math.hypot(x,z);if(d<detailRange+CELL*.6&&(!facing||x*facing.fx+z*facing.fz>-CELL*.6))ahead.push([d,c]);}
+        for(const [d,c] of ahead.sort((a,b)=>a[0]-b[0]))for(const m of c.group.children)if(m.name==='detail'){left-=m.geometry.index?m.geometry.index.count/3:m.geometry.attributes.position.count/3;if(left<0&&d>CELL*.45)m.visible=false;}
       }
       const r=Math.ceil(farRange/TILE),ci=Math.floor(p.x/TILE),cj=Math.floor(p.z/TILE);let made=0;
       for(let i=ci-r;i<=ci+r;i++)for(let j=cj-r;j<=cj+r;j++){

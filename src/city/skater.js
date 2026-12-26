@@ -89,9 +89,9 @@ export function buildSkater(){
     // Shoes lie across the board, toes over its edge; a kicking foot points ahead.
     for(const [a,k] of [[f,0],[b,kick]]){const way=toes.clone().multiplyScalar(1-k).add(V(0,0,-k)).normalize();limb(V(a.x-way.x*.055,a.y-.04,a.z-way.z*.055),V(a.x+way.x*.11,a.y-.045,a.z+way.z*.11),.044,1.15,V(way.z,0,-way.x));}
     for(const a of arms){const d=a[2].clone().sub(a[1]).normalize();limb(a[2],a[2].clone().addScaledVector(d,.05),.046);}
-    limb(V(chest.x,chest.y+.08,chest.z),V(chest.x+.035,chest.y+.2,chest.z-.005),.052);limb(V(chest.x-.09,chest.y+.09,chest.z-.05),V(chest.x-.09,chest.y+.09,chest.z+.05),.075);
+    limb(V(chest.x,chest.y+.07,chest.z),V(chest.x+.035,chest.y+.17,chest.z-.005),.052);limb(V(chest.x-.05,chest.y+.095,chest.z-.085),V(chest.x-.05,chest.y+.095,chest.z+.085),.062);
     limbs.instanceMatrix.needsUpdate=true;
-    head.position.set(chest.x+.05,chest.y+.285,chest.z-.015);head.rotation.set(mix(0,-.25,sit),-Math.atan2(Math.sin(turn),Math.cos(turn)),0);
+    head.position.set(chest.x+.05,chest.y+.25,chest.z-.015);head.rotation.set(mix(0,-.25,sit),-Math.atan2(Math.sin(turn),Math.cos(turn)),0);
     // The board leaves the feet for a moment when it turns over, and rolls away after a fall.
     const over=flip===null?0:Math.sin(PI*Math.min(1,flip)),run=down?Math.sin(PI*Math.min(1,bail*1.05)):0;
     board.position.set(run*.25,h-over*.05,-run*1.5);board.rotation.set(air?Math.max(-.12,Math.min(.5,vy*.085))*Math.cos(turn):0,turn,(flip??0)*PI*2);
@@ -104,7 +104,7 @@ export function buildSkater(){
 
 // The rails near the board, out only while it is ridden. One draw call for all of them.
 export function makeRailScene(scene,rails){
-  const ROOM=150,H=RAIL.height,mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({emissive:0x2a2008}),ROOM),o=new THREE.Object3D(),BAR=new THREE.Color(0xffc53a),WALL=new THREE.Color(0xff8a3c),POST=new THREE.Color(0x4a5359);
+  const ROOM=150,H=RAIL.height,mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial({emissive:0x3a0c20}),ROOM),o=new THREE.Object3D(),BAR=new THREE.Color(0xff4f9a),POST=new THREE.Color(0x4a5359);
   mesh.name='Rails';mesh.frustumCulled=false;mesh.count=0;mesh.visible=false;for(let i=0;i<ROOM;i++)mesh.setColorAt(i,BAR);scene.add(mesh);let at=null;
   return {
     mesh,
@@ -114,7 +114,7 @@ export function makeRailScene(scene,rails){
       const near=rails.near(p.x,p.z,range).map(r=>({r,d:Math.hypot((r.a.x+r.b.x)/2-p.x,(r.a.z+r.b.z)/2-p.z)})).filter(q=>q.d<range).sort((a,b)=>a.d-b.d);
       for(const {r} of near){
         const yaw=Math.atan2(r.b.x-r.a.x,r.b.z-r.a.z),posts=Math.max(2,Math.round(r.length/3.4)+1);if(n+posts+1>ROOM)break;
-        add((r.a.x+r.b.x)/2,H-.04,(r.a.z+r.b.z)/2,yaw,.085,.08,r.length,r.wall?WALL:BAR);
+        add((r.a.x+r.b.x)/2,H-.04,(r.a.z+r.b.z)/2,yaw,.11,.08,r.length,BAR);
         for(let i=0;i<posts;i++){const k=(.35+(r.length-.7)*i/(posts-1))/r.length;add(r.a.x+(r.b.x-r.a.x)*k,(H-.08)/2,r.a.z+(r.b.z-r.a.z)*k,yaw,.05,H-.08,.05,POST);}
       }
       mesh.count=n;mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;

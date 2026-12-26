@@ -109,6 +109,17 @@ export function buildCityLayout(network,{seed=1224}={}){
     for(let s=-1.2;s<=end;s+=.5)if(roadNear(at(s),.75)||ways.some(w=>distanceToSegment(at(s),w.a,w.b)<7.6)){if(from<s-.6)put(s-.5);from=s+.5;}
     put(end);
   }
+  // Side walls lead from the flood wall to the closed end of each bridge, which stands
+  // clear of the streets at its foot.
+  for(const w of ways){
+    const len=distance(w.a,w.b),ux=(w.b.x-w.a.x)/len,uz=(w.b.z-w.a.z)/len;
+    w.end=13;while(w.end<24&&[-7.4,-4,4,7.4].some(o=>roadNear({x:w.a.x+ux*w.end-uz*o,z:w.a.z+uz*w.end+ux*o},.8)))w.end+=.5;
+    take({x:w.a.x+ux*24,z:w.a.z+uz*24,yaw:Math.atan2(ux,uz),w:17,d:36});
+    for(const side of [1,-1]){
+      const off=side*7.9,at=s=>({x:w.a.x+ux*s-uz*off,z:w.a.z+uz*s+ux*off});let from=null;
+      for(let s=0;s<=w.end+1;s+=.5){const open=roadNear(at(s),.6);if(!open&&from===null)from=s;if(from!==null&&(open||s===w.end+1)){const wall={...at((from+s)/2),yaw:Math.atan2(uz*side,-ux*side),w:s-from,d:1.1,bank:false};if(wall.w>.5)walls.push(wall);from=null;}}
+    }
+  }
   const facing=(a,b,n)=>{const l=distance(a,b)||1,x=-(b.z-a.z)/l,z=(b.x-a.x)/l,k=(n.x-a.x)*x+(n.z-a.z)*z<0?-1:1;return Math.atan2(x*k,z*k);};
   // Where the rim bends outward the two walls leave a wedge open; close it.
   const ends=new Map();
@@ -133,7 +144,7 @@ export function buildCityLayout(network,{seed=1224}={}){
   // gets a short piece of its own.
   {
     const built=makeIndex();for(const w of walls)built.addRect(w);
-    const shut=p=>built.near(p.x,p.z,1).some(w=>overlaps(w,{...p,yaw:w.yaw,w:.4,d:.4})),bridged=p=>network.bridges.some(b=>distanceToSegment(p,b.at,b.out)<9.5);
+    const shut=p=>built.near(p.x,p.z,1).some(w=>overlaps(w,{...p,yaw:w.yaw,w:.4,d:.4})),bridged=p=>ways.some(w=>distanceToSegment(p,w.a,w.b)<7.3);
     const plug=(p,n)=>{
       const yaw=Math.atan2(n.x-p.x,n.z-p.z);
       for(const [w,d,out] of [[3.4,1.1,0],[2.2,1.1,0],[1.4,1.1,0],[1.2,1.1,.4],[.9,.6,0],[.9,.6,.3]]){const wall={x:p.x-Math.sin(yaw)*out,z:p.z-Math.cos(yaw)*out,yaw,w,d};if(corners(wall).some(q=>roadNear(q,.05)))continue;walls.push(wall);built.addRect(wall);take({...wall,d:3});return true;}
@@ -144,13 +155,18 @@ export function buildCityLayout(network,{seed=1224}={}){
       for(let s=.5;s<len;s+=.5){const m={x:r.a.x+ux*s,z:r.a.z+uz*s},p={x:m.x-uz*off,z:m.z+ux*off};if(!roadNear(p,.75)&&!bridged(p)&&!shut(p))plug(p,m);}
     }
     for(const n of ends.keys()){
-      const half=Math.max(...[...rim.keys()].filter(r=>r.a===n||r.b===n).map(r=>r.half));
+      const half=Math.max(...streets.near(n.x,n.z).filter(r=>r.a===n||r.b===n).map(r=>r.half));
       for(let a=0;a<Math.PI*2;a+=.045){
         const at=d=>({x:n.x+Math.sin(a)*d,z:n.z+Math.cos(a)*d});if(insideOutline(at(half+7),outline)||bridged(at(half+3)))continue;
         let open=true;for(let d=0;d<half+7&&open;d+=.4)open=!shut(at(d))&&!(d>half+1&&roadNear(at(d),0));
         if(open)for(let d=half+1.2;d<half+6.5;d+=.5)if(plug(at(d),n))break;
       }
     }
+  }
+  // A grass bank that would reach across a bridge approach is left out.
+  for(const w of walls){
+    const s=Math.sin(w.yaw),c=Math.cos(w.yaw);
+    for(let u=-w.w/2;u<=w.w/2&&w.bank!==false;u+=1)for(let v=1;v<10;v+=2){const p={x:w.x+u*c-v*s,z:w.z-u*s-v*c};if(ways.some(q=>distanceToSegment(p,q.a,q.b)<7.4)){w.bank=false;break;}}
   }
   // Freeway columns stand clear of the streets under the deck.
   const freeway={path:network.freeway,half:13,columns:[]};
@@ -333,9 +349,9 @@ export function buildCityLayout(network,{seed=1224}={}){
   const all=()=>{work({x:0,z:0},1e5);};
 
   // Bridges, closed at the flood wall.
-  const barriers=network.bridges.map(b=>{
-    const d=distance(b.at,b.out)||1,ux=(b.out.x-b.at.x)/d,uz=(b.out.z-b.at.z)/d,half=6.4,s=13;
-    return {name:b.name,x:b.at.x+ux*s,z:b.at.z+uz*s,yaw:Math.atan2(ux,uz),w:half*2+1,d:.8,half,at:b.at};
+  const barriers=network.bridges.map((b,i)=>{
+    const d=distance(b.at,b.out)||1,ux=(b.out.x-b.at.x)/d,uz=(b.out.z-b.at.z)/d,half=6.4,s=ways[i].end;
+    return {name:b.name,x:b.at.x+ux*s,z:b.at.z+uz*s,yaw:Math.atan2(ux,uz),w:half*2+1.9,d:.8,half,at:b.at};
   });
   const surfaces=roads.filter(r=>STRIP[r.look].apron).map(r=>({a:r.a,b:r.b,inner:r.half,outer:r.half+STRIP[r.look].gap,look:r.look,skip:rim.get(r)}));
   return {roads,buildings,landmarks,props,corners:beds,poles,trees,barriers,walls,freeway,rail,surfaces,blocks:[],parked:[],landmark:null,outline,greens:network.greens,pools:network.pools,inPool,lost,streets,roadNear,

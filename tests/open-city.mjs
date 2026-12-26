@@ -70,6 +70,28 @@ for(const n of new Set([...layout.rim.keys()].flatMap(r=>[r.a,r.b]))){
     if(!shut){open++;console.log('bend',n,a.toFixed(2));}}
 }
 assert.equal(open,0,`${open} of ${checked} gaps in the flood wall`);
+// Even the narrow motorbike finds no way round: flood outward from every street in half
+// metre steps; nothing gets past the flood wall or the closed bridgeheads.
+{
+  const S=.5,half=.36,line=net.outline,x0=Math.min(...line.map(p=>p.x))-60,z0=Math.min(...line.map(p=>p.z))-60,wide=Math.ceil((Math.max(...line.map(p=>p.x))+60-x0)/S),deep=Math.ceil((Math.max(...line.map(p=>p.z))+60-z0)/S);
+  const grid=new Uint8Array(wide*deep),cell=(x,z)=>Math.floor((z-z0)/S)*wide+Math.floor((x-x0)/S),middle=k=>({x:x0+(k%wide+.5)*S,z:z0+(Math.floor(k/wide)+.5)*S}),edges=line.map((a,i)=>[a,line[(i+1)%line.length]]);
+  for(const [a,b] of edges){const n=Math.ceil(distance(a,b)/8);for(let k=0;k<=n;k++)for(let u=-34;u<=34;u+=S)for(let v=-34;v<=34;v+=S)if(u*u+v*v<1156)grid[cell(a.x+(b.x-a.x)*k/n+u,a.z+(b.z-a.z)*k/n+v)]=1;}
+  for(const b of [...layout.walls,...layout.barriers]){
+    const s=Math.sin(b.yaw),c=Math.cos(b.yaw),reach=(b.w+b.d)/2+1;
+    for(let u=-reach;u<=reach;u+=S)for(let v=-reach;v<=reach;v+=S){const k=cell(b.x+u,b.z+v),q=middle(k),dx=q.x-b.x,dz=q.z-b.z;if(Math.abs(dx*c-dz*s)<b.w/2+half&&Math.abs(dx*s+dz*c)<b.d/2+half)grid[k]=2;}
+  }
+  const todo=[];for(const n of net.nodes){const k=cell(n.x,n.z);if(grid[k]===1){grid[k]=3;todo.push(k);}}
+  const onDeck=p=>layout.barriers.some(b=>{const s=Math.sin(b.yaw),c=Math.cos(b.yaw),dx=p.x-b.at.x,dz=p.z-b.at.z;return Math.abs(dx*c-dz*s)<7.6&&dx*s+dz*c<distance(b,b.at);});
+  let reached=0;
+  while(todo.length){
+    const k=todo.pop(),p=middle(k);reached++;
+    if(!insideOutline(p,line)&&edges.every(([a,b])=>distanceToSegment(p,a,b)>11)&&!onDeck(p))assert.fail('a way past the flood wall at '+JSON.stringify(p));
+    for(const q of [k+1,k-1,k+wide,k-wide])if(grid[q]===1){grid[q]=3;todo.push(q);}
+  }
+  assert(reached>1e6,'the flood never left the streets');
+}
+// Closed bridgeheads stand beside the street at their foot, never on it.
+for(const b of layout.barriers)for(const p of corners(b))assert(!layout.roadNear(p,.3),b.name+' is closed in the middle of a street');
 
 const shoelace=l=>Math.abs(l.reduce((s,p,i)=>{const q=l[(i+1)%l.length];return s+p.x*q.z-q.x*p.z;},0))/2;
 for(const l of [net.outline,net.river,...net.greens,...net.pools])assert(Math.abs(fillPolygon(l).reduce((s,t)=>s+shoelace(t),0)-shoelace(l))<1,'ground does not fill its outline');

@@ -249,6 +249,7 @@ def build(folder):
     ox, oz = city['origin']; k = city['metresPerPixel']
     outline = Polygon([((x-ox)*k, (z-oz)*k) for x, z in city['outline']]).buffer(0)
     greens = [Polygon([((x-ox)*k, (z-oz)*k) for x, z in g]).buffer(0) for g in city['greens']]
+    greens += [Polygon([((x-ox)*k, (z-oz)*k) for x, z in g]).buffer(1.6) for g in city['pools']]
     town = outline.buffer(-3).difference(unary_union(greens))
     kerbs = [LineString(l).buffer(HALF[c]+SET_BACK[c], cap_style='flat' if c == 'a' else 'round') for c, l in fit.lines if len(l) > 1 and np.ptp(l, 0).max() > .1]
     kerb_tree = STRtree(kerbs)
@@ -458,7 +459,7 @@ SHORT = {'新北市立三重高中': '三重高中', '國立空中大學': '空�
 FRONT = {
     '五華國小': (1405, -1347), '碧華國小': '五華街', '碧華國中': '自強路', '新北高中': '三信路', '三重高中': '集美街', '三重商工': '中正北路', '三和國中': '三和路', '三民高中': '三民路', '蘆洲國中': '中正路', '蘆洲國小': '中正路', '鷺江國小': '民族路', '鷺江國中': '長安西路',
     '仁愛國小': '民族路', '忠義國小': '光榮路', '成功國小': '長安街', '永福國小': '永福街', '徐匯中學': '中山一路', '厚德國小': '忠孝路', '三重國小': '三和路', '光榮國中': '介壽路', '光榮國小': '介壽路', '二重國中': '忠孝路', '二重國小': '大有街', '重陽國小': '中正北路', '明志國中': '中正北路',
-    '修德國小': '重陽路', '正義國小': '信義西街', '光興國小': '正義南路', '集美國小': '集美街', '三光國小': '大同南路', '格致高中': '大智街', '空中大學': '中正路',
+    '修德國小': '重陽路', '正義國小': '信義西街', '光興國小': '正義南路', '集美國小': '集美街', '三光國小': '大同南路', '格致高中': '大智街', '更寮國小': '四維路', '空中大學': '中正路',
 }
 
 

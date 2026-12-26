@@ -89,7 +89,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     });
   };
   const free=rect=>!taken.near(rect.x,rect.z,(rect.w+rect.d)/2).some(t=>distance(t,rect)<(Math.hypot(t.w,t.d)+Math.hypot(rect.w,rect.d))/2&&overlaps(t,rect));
-  const take=rect=>taken.addRect(rect);
+  const take=rect=>taken.addRect(rect),dry=rect=>!network.pools.length||![rect,...corners(rect)].some(inPool);
 
   const outline=network.outline,outer=(r,side)=>{
     const len=distance(r.a,r.b)||1,nx=-(r.b.z-r.a.z)/len*side,nz=(r.b.x-r.a.x)/len*side;
@@ -178,6 +178,19 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     const s=Math.sin(w.yaw),c=Math.cos(w.yaw);
     for(let u=-w.w/2;u<=w.w/2&&w.bank!==false;u+=1)for(let v=1;v<10;v+=2){const p={x:w.x+u*c-v*s,z:w.z-u*s-v*c};if(ways.some(q=>distanceToSegment(p,q.a,q.b)<7.4)){w.bank=false;break;}}
   }
+  // A low parapet follows the banks of the canal; at the bridges the street runs between two ends.
+  const fences=[];
+  for(const pool of network.pools)pool.forEach((p,i)=>{
+    const q=pool[(i+1)%pool.length],l=distance(p,q),n=Math.max(1,Math.round(l/12));if(l<.6)return;
+    const ux=(q.x-p.x)/l,uz=(q.z-p.z)/l,k=insideOutline({x:(p.x+q.x)/2-uz*.3,z:(p.z+q.z)/2+ux*.3},pool)?-1:1,yaw=Math.atan2(-uz*k,ux*k);
+    for(let j=0;j<n;j++){
+      // In a tight bend a piece gives way to its neighbour at the end where they meet.
+      const piece=(a,b)=>({x:p.x+ux*(a+b)/2-uz*k*.25,z:p.z+uz*(a+b)/2+ux*k*.25,yaw,w:b-a,d:.36}),from=j/n*l+.01,to=(j+1)/n*l-.01;
+      let rect=null;for(let cut=0;cut<1.6&&!rect;cut+=.15)for(const [a,b] of [[cut,0],[0,cut],[cut,cut]]){const r=piece(from+a,to-b);if(r.w>.3&&free(r)&&clear(r,.1)){rect=r;break;}}
+      if(!rect)continue;
+      take(rect);fences.push({...rect,h:1.05,canal:true});
+    }
+  });
   // Freeway columns stand clear of the streets under the deck.
   const freeway={path:network.freeway,half:13,columns:[]};
   const way=network.freeway;
@@ -186,7 +199,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     const a=way[i-1],b=way[i],len=distance(a,b),ux=(b.x-a.x)/len,uz=(b.z-a.z)/len;
     for(let s=14;s<len;s+=30)for(const off of [-7,7]){
       const c={x:a.x+ux*s-uz*off,z:a.z+uz*s+ux*off,yaw:Math.atan2(ux,uz),w:2,d:2.6};
-      if(!clear(c,1.6)||!insideOutline(c,outline)&&!insideOutline({x:c.x+30,z:c.z},outline)&&!insideOutline({x:c.x-30,z:c.z},outline))continue;
+      if(!clear(c,1.6)||!dry(c)||!insideOutline(c,outline)&&!insideOutline({x:c.x+30,z:c.z},outline)&&!insideOutline({x:c.x-30,z:c.z},outline))continue;
       freeway.columns.push(c);take(c);
     }
   }
@@ -229,7 +242,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
         for(let s=1;s<len-w-1;s+=4)for(const side of [1,-1]){
           const rect=lot(road,side,s,w,d,1.6),score=distance(rect,mark);
           if(best&&score>=best.score||score>170||rim.get(road)===side)continue;
-          if(!clear(rect,1.2)||!free(rect)||underDeck(rect)||[...corners(rect),rect].some(p=>groundOf(p)))continue;
+          if(!clear(rect,1.2)||!free(rect)||!dry(rect)||underDeck(rect)||[...corners(rect),rect].some(p=>groundOf(p)))continue;
           best={...rect,score,road};
         }
       }
@@ -242,7 +255,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
   const waiting=[...network.marks].filter(m=>!grounds.some(g=>g.kind===m.kind&&(g.name===m.name||distance(g,m)<90))).sort((p,q)=>order.indexOf(p.kind)-order.indexOf(q.kind));
   for(const m of waiting)if(['palace','hospital'].includes(m.kind)||!boxes.length)settleMark(m);
   // The gate of a school, the name stone of a park: the one solid thing at the way in.
-  const fences=[],gated=new Map();
+  const gated=new Map();
   for(const g of grounds){
     const school=g.kind==='school';if(!school&&!(g.kind==='park'&&g.name&&g.area>1500))continue;
     let at=g.gate;
@@ -384,7 +397,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     };
     // Beside real houses only the gaps between them are filled, and spots where a shop is known.
     const wanted=r=>!boxes.length||shopsAt(r,look).length>0||[1,-1].every(e=>{for(let k=r.w/2+2;k<24;k+=3)if(standsReal.near(r.x+Math.cos(r.yaw)*k*e,r.z-Math.sin(r.yaw)*k*e,1).some(o=>inside(o,{x:r.x+Math.cos(r.yaw)*k*e,z:r.z-Math.sin(r.yaw)*k*e},.5)))return true;return false;});
-    const fits=r=>![r,...corners(r)].some(p=>groundOf(p))&&!inGreen(r)&&clear(r,.8)&&free(r)&&!underDeck(r)&&(!apron||clear(solidFootprint(r),.12)&&free(solidFootprint(r)));
+    const fits=r=>![r,...corners(r)].some(p=>groundOf(p))&&!inGreen(r)&&dry(r)&&clear(r,.8)&&free(r)&&!underDeck(r)&&(!apron||clear(solidFootprint(r),.12)&&free(solidFootprint(r)));
     // A dead-end lane (無尾巷) stops at somebody's front door.
     for(const [p,q] of [[road.a,road.b],[road.b,road.a]])if(arms.get(p).length===1){
       const ux=(p.x-q.x)/len,uz=(p.z-q.z)/len;
@@ -430,12 +443,12 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
         if(!insideOutline({x,z},outline))continue;
         if(inGreen({x,z})){const t={x:x+jx*1.5,z:z+jz*1.5,size:.8+floors*.03};if(floors%3===0&&!inPool(t)&&!inPool({x:t.x+5,z:t.z})&&!inPool({x:t.x-5,z:t.z})&&!roadNear(t,4)&&!underDeck(t))block.trees.push(t);continue;}
         if(boxes.length){// Open ground between the houses: a tree here and there.
-          const t={x:x+jx*1.6,z:z+jz*1.6,size:.7+floors*.03};if(floors%2&&!groundOf(t)&&!roadNear(t,3)&&!underDeck(t)&&!taken.near(t.x,t.z,3.4).some(o=>inside(o,t,2.2)))block.trees.push(t);continue;
+          const t={x:x+jx*1.6,z:z+jz*1.6,size:.7+floors*.03};if(floors%2&&!groundOf(t)&&!inPool(t)&&!roadNear(t,3)&&!underDeck(t)&&!taken.near(t.x,t.z,3.4).some(o=>inside(o,t,2.2)))block.trees.push(t);continue;
         }
         const near=streets.near(x,z,56);if(!near.length)continue;
         let best=null;for(const r of near){const e=distanceToSegment({x,z},r.a,r.b);if(!best||e<best.d)best={d:e,r};}
         const rect={x:x+jx,z:z+jz,yaw:Math.atan2(best.r.b.x-best.r.a.x,best.r.b.z-best.r.a.z),w,d};
-        if(best.d>70||!insideOutline(rect,outline)||inGreen(rect)||!clear(rect,9)||!free(rect)||underDeck(rect))continue;
+        if(best.d>70||!insideOutline(rect,outline)||inGreen(rect)||!dry(rect)||!clear(rect,9)||!free(rect)||underDeck(rect))continue;
         block.props.push({...rect,kind:'flats',floors,wall});take(rect);
       }
       yield;
@@ -444,7 +457,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     for(const g of groundsIn(i,j)){
       const [x0,z0,x1,z1]=g.box,step=g.kind==='park'?8.5:6.5,edge=p=>g.line.reduce((m,q,n)=>Math.min(m,distanceToSegment(p,q,g.line[(n+1)%g.line.length])),1e9);
       for(let u=Math.max(Math.ceil(x0/step),Math.ceil(i*BLOCK/step));u*step<Math.min(x1,(i+1)*BLOCK);u++)for(let v=Math.max(Math.ceil(z0/step),Math.ceil(j*BLOCK/step));v*step<Math.min(z1,(j+1)*BLOCK);v++){
-        const t={x:u*step+(rand()-.5)*5,z:v*step+(rand()-.5)*5,size:.75+rand()*.55},roll=rand();if(!insideOutline(t,g.line)||g.kind==='park'&&roll<.22)continue;
+        const t={x:u*step+(rand()-.5)*5,z:v*step+(rand()-.5)*5,size:.75+rand()*.55},roll=rand();if(!insideOutline(t,g.line)||inPool(t)||g.kind==='park'&&roll<.22)continue;
         const e=edge(t);if(e<1.7||g.kind==='school'&&e>7||groundOf(t,['pitch','track'])||roadNear(t,2)||taken.near(t.x,t.z,3).some(o=>inside(o,t,1.9)))continue;
         if(g.kind==='school'){t.size*=1.05;t.fir=(g.id*7+u)%3===0||g.name==='五華國小';}block.trees.push(t);
       }
@@ -458,7 +471,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
         const mid=a.turn+open/2,start=Math.max(a.half,b.half)/Math.sin(open/2);
         for(let s=start+1.5;s<start+34;s+=2.6)for(const size of [4.4,3,1.9]){
           const bed={x:p.x+Math.sin(mid)*s,z:p.z+Math.cos(mid)*s,yaw:mid,w:size,d:size};
-          if(!clear(bed,1.5)||!free({...bed,w:size+1.2,d:size+1.2})||underDeck(bed))continue;
+          if(!clear(bed,1.5)||!dry(bed)||!free({...bed,w:size+1.2,d:size+1.2})||underDeck(bed))continue;
           block.corners.push(bed);take(bed);standing.addRect(bed);break;
         }
       });

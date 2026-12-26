@@ -1,11 +1,12 @@
-// The skateboard against the real walls with the real physics: jumping and flipping at the
+// The walls of the town with the real physics, the skateboard first of all: jumping and flipping at the
 // flood wall and the closed bridges, along every rail at the wall's foot, and at the houses.
 // Whatever the map's border is that day, it is read from the map itself.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as CANNON from 'cannon-es';
 import {buildNetwork} from '../src/city/network.js';
-import {buildCityLayout,insideOutline,makeIndex} from '../src/city/layout.js';
+import {buildCityLayout,insideOutline} from '../src/city/layout.js';
+import {makeWalls} from '../src/city/walls.js';
 import {readPlaces} from '../src/city/places.js';
 import {placeRails} from '../src/city/rails.js';
 import {GLIDE,makeTricks,ranInto,rideTricks} from '../src/city/tricks.js';
@@ -15,16 +16,12 @@ import {FIXED_DT} from '../src/vehicle/VectorDrive.js';
 import {makeCar,makeWorld,upY} from './lib/drive-harness.mjs';
 
 const ctx=new Proxy({},{get:()=>()=>{},set:()=>true});globalThis.document={createElement:()=>({getContext:()=>ctx})};
-const {makeRides}=await import('../src/city/rides.js');
+const {RIDES,makeRides}=await import('../src/city/rides.js');
 const read=p=>JSON.parse(fs.readFileSync(new URL('../'+p,import.meta.url))),net=buildNetwork(read('data/sanlu/open-map.json')),layout=buildCityLayout(net,{places:readPlaces(read('data/sanlu/real-places.json'))});layout.all();
 const rails=placeRails(layout),env=makeWorld();env.ground.shapes[0]=new CANNON.Box(new CANNON.Vec3(9000,.1,9000));env.ground.shapes[0].updateBoundingSphereRadius();env.ground.updateBoundingRadius();env.ground.aabbNeedsUpdate=true;
 const car=await makeCar(env),rides=makeRides(env.scene,car);rides.use('skate');
-const walls=makeIndex(48),live=new Map();
-for(const [list,h] of [[layout.landmarks,6],[layout.walls,5],[layout.barriers,2.2],[layout.freeway.columns,8],[layout.buildings.map(solidFootprint),6],[layout.props,6],[layout.corners,1.2]])for(const b of list)walls.addRect({x:b.x,z:b.z,yaw:b.yaw,w:b.w,d:b.d,h});for(const b of layout.fences)walls.addRect({...b});
-function stream(p){
-  const want=new Set(walls.near(p.x,p.z,34));for(const [w,b] of live)if(!want.has(w)){env.physics.removeBody(b);live.delete(w);}
-  for(const w of want)if(!live.has(w)){const b=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(w.w/2,w.h/2,w.d/2)),position:new CANNON.Vec3(w.x,w.h/2,w.z)});b.quaternion.setFromEuler(0,w.yaw,0);env.physics.addBody(b);live.set(w,b);}
-}
+const walls=makeWalls(env.physics),stream=walls.stream;
+for(const [list,h] of [[layout.landmarks,6],[layout.walls,5],[layout.barriers,2.2],[layout.freeway.columns,8],[layout.buildings.map(solidFootprint),6],[layout.props,6],[layout.corners,1.2]])for(const b of list)walls.wall(b,h);for(const b of layout.fences)walls.wall(b,b.h);
 const tricks=makeTricks({rails}),grip=()=>Object.assign(car.driveParams,rides.drive(),tricks.free?GLIDE:{}),go={throttle:1,steer:0,handbrake:false,nitro:false,brakeOnly:false};
 const line=net.outline,edges=line.map((a,i)=>[a,line[(i+1)%line.length]]),past=p=>insideOutline(p,line)?0:Math.min(...edges.map(([a,b])=>distanceToSegment(p,a,b)));
 const onDeck=p=>layout.barriers.some(b=>{const s=Math.sin(b.yaw),c=Math.cos(b.yaw),dx=p.x-b.at.x,dz=p.z-b.at.z;return Math.abs(dx*c-dz*s)<7.6&&dx*s+dz*c<distance(b,b.at);});
@@ -54,6 +51,6 @@ for(const b of layout.barriers)for(const [off,turn] of [[0,0],[4.5,0],[-4.5,0],[
 for(const [i,r] of rails.list.entries())if(r.wall||i%6===0)for(const [a,b] of [[r.a,r.b],[r.b,r.a]]){const ux=(b.x-a.x)/r.length,uz=(b.z-a.z)/r.length,before=slides;run({x:a.x-ux*4.5,z:a.z-uz*4.5},Math.atan2(-ux,-uz),9,5,j=>({jump:j===2,flip:j===150}));if(slides===before&&layout.roadNear({x:a.x-ux*4.5,z:a.z-uz*4.5},.3))assert.fail('this rail cannot be caught '+JSON.stringify(r));}
 // At house fronts, hedges and school walls: never through, never inside.
 const solids=[...layout.buildings.filter((b,i)=>i%130===0).map(solidFootprint),...layout.fences.filter((b,i)=>i%40===0),...layout.corners.filter((b,i)=>i%60===0)];
-for(const b of solids){const s=Math.sin(b.yaw),c=Math.cos(b.yaw),far=b.d/2+4,p={x:b.x+s*far,z:b.z+c*far};if(walls.near(p.x,p.z,1).some(o=>inside(o,p,.9)))continue;run(p,b.yaw,12,2,mash,q=>assert(!inside(b,q,-.05),'inside a building at '+JSON.stringify(b)));}
+for(const id of ['car','moto','scooter','van','skate']){rides.use(id);const own=id==='skate',most=RIDES[id].half[2];for(const b of solids){const s=Math.sin(b.yaw),c=Math.cos(b.yaw),far=b.d/2+3.4+most,p={x:b.x+s*far,z:b.z+c*far};if(walls.near(p.x,p.z,1).some(o=>inside(o,p,most)))continue;run(p,b.yaw,12,own?2:1.2,own?mash:()=>({}),q=>assert(!inside(b,q,.1),id+' inside a building at '+JSON.stringify(b)));}}
 assert(jumps>500&&slides>300&&knocks>50,`${jumps} jumps ${slides} slides ${knocks} knocks`);
 console.log(`Skateboard at the edge PASS · ${runs} runs, ${jumps} jumps, ${slides} rail slides, ${knocks} knocks · furthest past the edge line ${worst.toFixed(1)} m`);

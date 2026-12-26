@@ -11,6 +11,7 @@ import {barrier,keepClear,markings,paintAtlas,roadSurface} from '../sanchong/Str
 import {LUZHOU_THEME} from '../luzhou/scenery.js';
 import {drawSignals} from '../street/agents.js';
 import {BLOCK,fillPolygon,insideOutline} from './layout.js';
+import {namePosts} from './network.js';
 import {buildCityLight} from './light.js';
 import {GROUND,arcadeHouse,avenueHouse,flats,laneHouse} from './houses.js';
 import {boardUV,citySigns,english,shift} from './signs.js';
@@ -199,16 +200,14 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   }
   function plates(nodes,main){
     for(const {p,arms} of nodes){
-      // Bigger streets on top; a corner of lanes only gets one post.
-      const own=[...new Set([...arms].sort((a,b)=>a.minor-b.minor).map(a=>a.name).filter(Boolean))],quiet=arms.every(a=>a.minor);
-      if(arms.length<3||!own.length)continue;
-      const arm=arms[0],half=Math.max(...arms.map(a=>a.half));
-      for(const angle of [.75,-.75]){
-        const yaw=arm.yaw+angle,spot={x:p.x+Math.sin(yaw)*(half+2.2),z:p.z+Math.cos(yaw)*(half+2.2)};
-        if(layout.roadNear(spot,.2))continue;
-        box(main.solid,frame({...spot,yaw:arm.yaw}),0,1.9,0,.12,3.8,.12,0x6f767a);
-        own.slice(0,3).forEach((name,i)=>{const road=arms.find(a=>a.name===name);board(main.names,frame({...spot,yaw:road.yaw+Math.PI/2}),plateOf.get(name),.12,2.1,3.05-i*.62,3.55-i*.62,.03);});
-        if(quiet)break;
+      if(arms.length<3)continue;
+      // Two posts with different names at most; a corner of lanes only gets one.
+      const shown=new Set(),most=arms.every(a=>a.minor)?1:2;let n=0;
+      for(const post of namePosts(p,arms)){
+        if(n>=most)break;if(n&&post.plates.every(q=>shown.has(q.name))||layout.roadNear(post,.2))continue;n++;
+        box(main.solid,frame(post),0,1.9,0,.12,3.8,.12,0x6f767a);
+        // Each plate points along its own street, away from the junction.
+        post.plates.forEach(({name,yaw},i)=>{shown.add(name);board(main.names,frame({...post,yaw:yaw-Math.PI/2}),plateOf.get(name),.12,2.1,3.05-i*.62,3.55-i*.62,.03);});
       }
     }
   }

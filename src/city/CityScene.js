@@ -329,7 +329,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   light.sky.renderOrder=9;
   const horizon=makeHorizon(farRange*1.15),train=makeTrain(scene,layout.rail);horizon.mesh.renderOrder=10;scene.add(hemi,sun,light.sky,horizon.mesh);
 
-  let job=null,jobKey='',mode='morning',dark=0;
+  let job=null,jobKey='',mode='morning',dark=0,lift=0,hemiAt=1,sight=farRange;const base=new THREE.Color(),FLASH=new THREE.Color(0xb9c3ea);
   const seenCell=(p,range,use)=>{const r=Math.ceil(range/CELL),ci=Math.floor(p.x/CELL),cj=Math.floor(p.z/CELL);for(let i=ci-r;i<=ci+r;i++)for(let j=cj-r;j<=cj+r;j++){const d=Math.hypot((i+.5)*CELL-p.x,(j+.5)*CELL-p.z);if(d<range)use(key(i,j),d);}};
   const drop=c=>{scene.remove(c.group);c.group.traverse(o=>o.geometry?.dispose());};
   function work(p,budget){
@@ -372,21 +372,30 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
         if(made++&&budget)break;
         tiles.set(k,drawTile(k));
       }
-      for(const [k,t] of tiles){const d=Math.hypot(t.x-p.x,t.z-p.z);if(d>farRange+TILE*1.4){drop(t);tiles.delete(k);}else t.group.visible=d<farRange+TILE*.7;}
+      for(const [k,t] of tiles){const d=Math.hypot(t.x-p.x,t.z-p.z);if(d>farRange+TILE*1.4){drop(t);tiles.delete(k);}else t.group.visible=d<sight+TILE*.7;}
     },
-    setTimeOfDay(next,rain=0){
-      mode=next;const night=mode==='night',p=TIME_OF_DAY[mode],grey=(hex,k)=>new THREE.Color(hex).lerp(new THREE.Color(night?0x10151f:0x9aa6ad),k).getHex(),k=rain*.75;
-      dark=night?1:mode==='evening'?.55:rain===1?.4:0;
-      const back=grey(night?0x141b2e:p.background,k),top=grey(night?0x050a16:p.skyTop,k);
-      scene.background.setHex(back);light.set(mode,p.sunPosition,top,back,rain);horizon.set(back,mode,dark*(1-rain*.4));train.light(dark);
-      scene.fog.color.copy(scene.background);scene.fog.near=farRange*(rain?.12:.3);scene.fog.far=farRange*(rain?.8:1);
-      hemi.color.setHex(night?0x9fc4ea:p.hemi);hemi.groundColor.setHex(night?0x1a2735:p.ground);hemi.intensity=(night?1.15:p.intensity[0])*(1-rain*.15);
-      sun.color.setHex(night?0x9bb8ff:p.sun);sun.intensity=(night?.5:p.intensity[2])*(1-rain*.75);sun.position.set(...(night?[-90,140,60]:p.sunPosition));
-      materials.road.color.setHex(night?0x2b323d:p.road).multiplyScalar(1-rain*.35);
-      for(const m of [materials.solid,materials.far,materials.road]){m.userData.street.uSky.value.copy(scene.background);m.userData.street.uNight.value=dark;}
+    // w: one of the weathers in weather.js.
+    setTimeOfDay(next,w){
+      mode=next;lift=0;const night=mode==='night',p=TIME_OF_DAY[mode],tone=new THREE.Color(night?w.veil===1?0x262d36:0x10151f:w.tone),grey=(hex,shade=1)=>new THREE.Color(hex).lerp(tone.clone().multiplyScalar(shade),w.grey).getHex();
+      dark=night?1:Math.max(mode==='evening'?.55:0,w.lamps);
+      const back=grey(night?0x141b2e:p.background),top=grey(night?0x050a16:p.skyTop,w.veil===1?1:1-w.storm*.35);
+      base.setHex(back);scene.background.copy(base);light.set(mode,p.sunPosition,top,back,w,dark);horizon.set(back,mode,dark*(1-w.grey*.55),Math.min(1,w.grey*.35+w.veil));horizon.mesh.visible=w.veil<1;train.light(dark);
+      sight=Math.min(farRange*w.sight,w.cap);scene.fog.color.copy(base);scene.fog.near=w.veil===1?2:sight*(w.grey?.15:.3);scene.fog.far=sight;
+      hemi.color.setHex(night?0x9fc4ea:p.hemi);hemi.groundColor.setHex(night?0x1a2735:p.ground);hemi.intensity=hemiAt=(night?1.15:p.intensity[0])*(1-w.dim);
+      sun.color.setHex(night?0x9bb8ff:p.sun);sun.intensity=(night?.5:p.intensity[2])*(1-w.sun);sun.position.set(...(night?[-90,140,60]:p.sunPosition));
+      materials.road.color.setHex(night?0x2b323d:p.road).multiplyScalar(1-w.damp*.35);
+      for(const m of [materials.solid,materials.far,materials.road]){m.userData.street.uSky.value.copy(base);m.userData.street.uNight.value=dark;}
       materials.signs.color.setHex(night?0xffffff:0xeeeeee);materials.names.color.setHex(night?0xc8c8c8:0xffffff);materials.lit.color.setHex(night?0xffffff:0x9a9a9a);
-      for(const w of water)w.material.color.setHex(night?0x1b2c40:mode==='evening'?0xa58b86:0x5f8ea3);
+      for(const m of water)m.material.color.setHex(night?0x1b2c40:mode==='evening'?0xa58b86:0x5f8ea3).lerp(tone,w.grey*.5);
     },
+    // Lightning: k 0..1 lights the clouds near the stroke, and with full also lifts the
+    // streets a little. A tint of what is there, never a white screen.
+    flash(k,full,dir){
+      if(!k&&!lift)return;lift=k;const u=light.sky.material.uniforms,own=full?k*.3:0;
+      u.uFlash.value=k*(full?1:.45);if(dir)u.uBolt.value.copy(dir);
+      scene.background.copy(base).lerp(FLASH,own);scene.fog.color.copy(scene.background);u.uLow.value.copy(scene.background);hemi.intensity=hemiAt*(1+own*2.4);
+    },
+    get view(){return {sight,dark,hemi:hemi.intensity};},
     dispose(){light.dispose();for(const m of Object.values(materials)){m.map?.dispose();m.dispose();}}
   };
 }

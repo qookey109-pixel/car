@@ -194,7 +194,7 @@ export function makeRides(scene,car){
       for(const [name,m] of models)m.group.visible=name===id;if(id!=='car')build(id).group.visible=true;
       car.headlight.position.set(0,id==='van'?.1:.34,-z-.1);lean=0;
     },
-    acceleration:()=>({...base,...RIDES[id].drive}).acceleration,
+    drive:()=>({...base,...RIDES[id].drive}),
     // Stand the drawn ride where the physics body is.
     sync(dt,{braking=false,rest=.72}={}){
       if(id==='car')return;

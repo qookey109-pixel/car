@@ -239,7 +239,7 @@ export function streetMaterial({light,detail,...options}={}){
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvStreet=(modelMatrix*vec4(position,1.)).xyz;vStreetN=mat3(modelMatrix)*normal;vAcross=across*127.;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>'+HEAD+(light?LIGHT_HEAD:'')).replace('#include <color_fragment>',BODY+(light?LIGHT_BODY:''));
   };
-  material.customProgramCacheKey=()=>light?'street-surface-lit-4':'street-surface-4';
+  material.customProgramCacheKey=()=>light?'street-surface-lit-5':'street-surface-5';
   material.userData.street=uniforms;
   return material;
 }

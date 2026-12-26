@@ -103,7 +103,7 @@ export const LIGHT_BODY=`
   if(uWet>0.&&ln.y>.9&&vStreet.y<.3){
     vec3 view=cameraPosition-vStreet;float far_=length(view),puddle=smoothstep(.5,.72,streetNoise(vStreet.xz*.27));
     float shine=uWet*(.3+.7*puddle)*(.06+.94*pow(1.-view.y/far_,4.));
-    diffuseColor.rgb*=1.-.4*uWet*puddle;
-    totalEmissiveRadiance+=uSky*shine*.42+texture2D(uGlow,lp-view.xz/far_*7.*uRect.zw).rgb*vec3(1.,.8,.55)*shine*uNight*1.1;
+    diffuseColor.rgb*=1.-.45*uWet*puddle;
+    totalEmissiveRadiance+=uSky*shine*.75+texture2D(uGlow,lp-view.xz/far_*7.*uRect.zw).rgb*vec3(1.,.8,.55)*shine*uNight*1.1;
   }
 }`;

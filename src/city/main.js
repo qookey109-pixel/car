@@ -252,11 +252,11 @@ function weather(dt){
   const w=WEATHER[sky],wind=gustAt(airAt+=dt),out=storm.update(dt,w.thunder&&(view===null||view==='result'));
   if(out.bolt)strike(out.bolt);if(out.thunder!==undefined)skySounds.thunder(out.thunder);
   const glow=choice.flash==='off'?0:storm.glow;city.flash(glow,choice.flash==='full',glare);
-  air.update(dt,camera.position,w,{wind,light:mode==='night'?.5:mode==='evening'?.8:1,height:renderer.domElement.height,lite,glow,age:storm.age});
+  air.update(dt,camera.position,w,{wind,light:mode==='night'?.72:mode==='evening'?.88:1,height:renderer.domElement.height,lite,glow,age:storm.age});
   skySounds.update(view==='pause'?WEATHER.晴.sound:w.sound,wind.k);
 }
-// Mostly somewhere ahead, where it can be seen.
-function strike({turn,shape}){const yaw=player.yaw+turn*.62;glare.set(-Math.sin(yaw),.35,-Math.cos(yaw)).normalize();air.strike(camera.position,yaw,(touch?270:430)*1.12,shape);}
+// Mostly down the street ahead, where it can be seen.
+function strike({turn,shape}){const yaw=player.yaw+turn*Math.abs(turn)*.6;glare.set(-Math.sin(yaw),.35,-Math.cos(yaw)).normalize();air.strike(camera.position,yaw,(touch?270:430)*1.12,shape);}
 function render(dt){
   car._syncVisuals();rides.sync(dt,{braking:stopping});chase.update(dt,{view});setSky(false);const rush=city.ready(car.position)?1:7;layout.work(car.position,city.reach,(touch?2:3)*rush);
   city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera.position,range*1.1);counts.update(car.position);weather(dt);

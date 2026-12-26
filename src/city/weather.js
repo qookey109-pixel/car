@@ -11,11 +11,11 @@ const kind=v=>Object.freeze({...FAIR,...v});
 export const WEATHER=Object.freeze({
   晴:kind({name:'晴',icon:'☀️',note:'看得最遠，路面抓得最牢'}),
   多雲:kind({name:'多雲',icon:'⛅',note:'光線柔一點，開起來跟晴天一樣',grey:.34,dim:.07,sun:.34,sight:.8,damp:.45,storm:.15}),
-  起霧:kind({name:'起霧',icon:'🌫️',note:'只看得到前面一小段路',grey:.96,tone:0xc3cacb,dim:.12,sun:.8,lamps:.3,cap:125,damp:.4,wet:.2,veil:1,slick:.1}),
+  起霧:kind({name:'起霧',icon:'🌫️',note:'只看得到前面一小段路',grey:.96,tone:0xc3cacb,dim:.12,sun:.8,lamps:.3,cap:112,damp:.4,wet:.2,veil:1,slick:.1}),
   雨:kind({name:'小雨',icon:'🌦️',note:'路面微濕，煞車要早一點',grey:.75,dim:.15,sun:.75,lamps:.4,sight:.8,damp:1,wet:.6,storm:.4,drops:[700,560],slick:.35,sound:{hiss:.05,roar:0,wind:0}}),
-  豪雨:kind({name:'豪雨',icon:'🌧️',note:'看不遠、路很滑，過彎要慢',grey:.92,tone:0x7b878e,dim:.3,sun:.94,lamps:.55,cap:210,damp:1,wet:1,veil:.55,storm:.8,drops:[2400,1200],fall:24,long:1.25,ink:.42,slant:.12,slick:.75,sound:{hiss:.1,roar:.34,wind:0}}),
-  雷雨:kind({name:'雷雨',icon:'⛈️',note:'天色很暗，有閃電和雷聲',grey:.95,tone:0x566270,dim:.42,sun:.97,lamps:.7,sight:.72,damp:1,wet:.9,veil:.15,storm:1,drops:[1700,900],fall:22,long:1,ink:.38,slant:.18,slick:.6,thunder:true,sound:{hiss:.08,roar:.24,wind:.15}}),
-  颱風:kind({name:'颱風天',icon:'🌀',note:'強風會把車吹歪，路上人車很少',grey:.94,tone:0x77807a,dim:.3,sun:.95,lamps:.55,cap:230,damp:1,wet:1,veil:.4,storm:.9,drops:[2200,1100],fall:20,long:1.3,ink:.4,slant:.85,slick:.7,wind:5,crowd:.3,leaves:true,sound:{hiss:.09,roar:.26,wind:1}})
+  豪雨:kind({name:'豪雨',icon:'🌧️',note:'看不遠、路很滑，過彎要慢',grey:.92,tone:0x7b878e,dim:.3,sun:.94,lamps:.55,cap:170,damp:1,wet:1,veil:.55,storm:.8,drops:[2400,1200],fall:24,long:1.5,ink:.6,slant:.12,slick:.75,sound:{hiss:.1,roar:.34,wind:0}}),
+  雷雨:kind({name:'雷雨',icon:'⛈️',note:'天色很暗，有閃電和雷聲',grey:.95,tone:0x434d5c,dim:.55,sun:.98,lamps:.85,sight:.72,damp:1,wet:.9,veil:.15,storm:1,drops:[1700,900],fall:22,long:1.1,ink:.45,slant:.18,slick:.6,thunder:true,sound:{hiss:.08,roar:.24,wind:.15}}),
+  颱風:kind({name:'颱風天',icon:'🌀',note:'強風會把車吹歪，路上人車很少',grey:.94,tone:0x77807a,dim:.3,sun:.95,lamps:.55,cap:200,damp:1,wet:1,veil:.4,storm:.9,drops:[2200,1100],fall:20,long:1.5,ink:.5,slant:1,slick:.7,wind:5,crowd:.3,leaves:true,sound:{hiss:.09,roar:.26,wind:1}})
 });
 export const weatherOf=id=>Object.hasOwn(WEATHER,id)?id:'';
 

@@ -379,7 +379,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
       dark=night?1:Math.max(mode==='evening'?.55:0,w.lamps);
       const back=grey(night?0x141b2e:p.background),top=grey(night?0x050a16:p.skyTop,w.veil===1?1:1-w.storm*.35);
       base.setHex(back);scene.background.copy(base);light.set(mode,p.sunPosition,top,back,w,dark);horizon.set(back,mode,dark*(1-w.grey*.55),Math.min(1,w.grey*.35+w.veil));horizon.mesh.visible=w.veil<1;train.light(dark);
-      sight=Math.min(farRange*w.sight,w.cap);scene.fog.color.copy(base);scene.fog.near=w.veil===1?6:sight*(w.grey?.15:.3);scene.fog.far=sight;
+      sight=Math.min(farRange*w.sight,w.cap);scene.fog.color.copy(base);scene.fog.near=w.veil===1?2:sight*(w.grey?.15:.3);scene.fog.far=sight;
       hemi.color.setHex(night?0x9fc4ea:p.hemi);hemi.groundColor.setHex(night?0x1a2735:p.ground);hemi.intensity=hemiAt=(night?1.15:p.intensity[0])*(1-w.dim);
       sun.color.setHex(night?0x9bb8ff:p.sun);sun.intensity=(night?.5:p.intensity[2])*(1-w.sun);sun.position.set(...(night?[-90,140,60]:p.sunPosition));
       materials.road.color.setHex(night?0x2b323d:p.road).multiplyScalar(1-w.damp*.35);

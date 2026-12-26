@@ -33,7 +33,7 @@ import {RIDES,makeRides,recordId,rideOf} from './rides.js';
 import {gearState,gearStep} from './gears.js';
 import {GLIDE,makeTricks,ranInto,rideTricks} from './tricks.js';
 import {placeRails} from './rails.js';
-import {makeRailScene} from './skater.js';
+import {makeRailScene} from './railScene.js';
 import {SkateSounds} from '../audio/SkateSounds.js';
 import {makePortraits} from './portraits.js';
 import {TOWNS,drawRoute,kilometres,routeNamed} from './races.js';
@@ -326,6 +326,7 @@ function choose(id){
   document.body.dataset.ride=rides.id;dropTricks();ui.combo([],null,0);
 }
 const openRides=()=>{
+  if(!rides.loaded){rides.load().then(openRides,()=>toast('車子沒有載入成功，請再按一次',2));return;}
   if(view!==null&&view!=='pause')return;if(busy())return toast('計時賽跑完再換車',1.6);
   view='ride';input.clear();ui.rides(Object.entries(RIDES).map(([id,r])=>({id,...r})),{current:rides.id,gears:choice.gears,picture:portraits.get});ui.show('ride');
 },closeRides=()=>{if(view==='ride'){view=null;acc=0;last=performance.now();ui.show(null);}};
@@ -387,6 +388,7 @@ function frame(now){
 // starts elsewhere.
 {
   const left=qa?null:readProgress(localStorage).realLast,want=params.get('at')?.split(',').map(Number)??left,s=router.snap(want?.length>=2&&want.every(Number.isFinite)?{x:want[0],z:want[1]}:network.at([806,356])),{a,b}=s.road,base=Math.atan2(a.x-b.x,a.z-b.z),yaw=left&&Math.cos(base-(left[2]??base))<0?base+Math.PI:base,off=s.road.half*.42;
+  if(qa||choice.ride!=='car')await rides.load().catch(()=>{choice.ride='car';});
   rides.use(choice.ride);document.body.dataset.ride=rides.id;ui.gears(rides.id==='moto',choice.gears);
   setSky(true);place({x:s.at.x+Math.cos(yaw)*off,z:s.at.z-Math.sin(yaw)*off},yaw);life.restart(readPlayer(),crowd());
 }
@@ -403,3 +405,5 @@ if(qa)window.__CITY__={car,renderer,scene,camera,network,layout,router,life,sign
   carSize:()=>drawnSize(car),rides,choose,tricks,rails,railScene,input,get gears(){return gears;},set shift(v){shift=v;},get braking(){return stopping;},freeze(){manual=true;input.clear();},place(p,yaw){place(p,yaw);readPlayer();render(FIXED_DT);},
   get memory(){return {...renderer.info.memory,bodies:physics.bodies.length,...city.stats()};},get state(){return {countdown,liveWalls:live.size};}};
 requestAnimationFrame(frame);
+// The other rides come along once the street is on screen.
+if(!rides.loaded)setTimeout(()=>rides.load().catch(()=>{}),1500);

@@ -79,7 +79,7 @@ kbd{font:700 11px system-ui,sans-serif;border:1px solid rgba(255,255,255,.55);bo
 #controls #tricks{position:absolute;right:0;bottom:calc(100% + 10px);display:none}body[data-ride="skate"] #controls #tricks{display:flex}
 #controls #tricks button{min-width:76px;background:rgba(214,120,20,.88);border-color:#ffd99a;font-size:19px;font-weight:900}#controls #tricks button.active{background:#ffa52e}
 #scoreBox b{font-size:19px;font-variant-numeric:tabular-nums}#scoreBox small{font-size:12px;opacity:.9}#scoreBest{display:block}
-#combo{left:50%;bottom:66px;transform:translateX(-50%);min-width:210px;text-align:center;overflow:hidden;white-space:nowrap}#comboNames{display:block;font-size:14px;color:#ffd99a}#comboScore{font-size:28px;font-variant-numeric:tabular-nums;line-height:1.15}
-#comboTime{position:absolute;left:0;bottom:0;height:4px;background:#ffa52e}body[data-ride="skate"] #prompt{bottom:150px}
-@media (hover:none),(pointer:coarse){#combo{bottom:26px;min-width:150px}#comboNames{font-size:12px}#comboScore{font-size:22px}#scoreBox b{font-size:16px}#scoreBox small{font-size:11px}body[data-ride="skate"] #prompt{bottom:104px}}
-@media (max-width:560px) and (orientation:portrait){#controls #tricks{bottom:calc(100% + 84px)}#combo{bottom:auto;top:196px}body[data-ride="skate"] #prompt{bottom:250px}}
+#combo{left:50%;top:62px;transform:translateX(-50%);min-width:210px;text-align:center;overflow:hidden;white-space:nowrap}#comboNames{display:block;font-size:14px;color:#ffd99a}#comboScore{font-size:28px;font-variant-numeric:tabular-nums;line-height:1.15}
+#comboTime{position:absolute;left:0;bottom:0;height:4px;background:#ffa52e}
+@media (hover:none),(pointer:coarse){#combo{top:58px;min-width:150px}#comboNames{font-size:12px}#comboScore{font-size:22px}#scoreBox b{font-size:16px}#scoreBox small{font-size:11px}}
+@media (max-width:560px) and (orientation:portrait){#controls #tricks{bottom:calc(100% + 84px)}#combo{top:196px}body[data-ride="skate"] #prompt{bottom:250px}}

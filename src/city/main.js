@@ -331,7 +331,7 @@ const openRides=()=>{
   if(view!==null&&view!=='pause')return;if(busy())return toast('計時賽跑完再換車',1.6);
   view='ride';input.clear();ui.rides(Object.entries(RIDES).map(([id,r])=>({id,...r})),{current:rides.id,gears:choice.gears,picture:portraits.get});ui.show('ride');
 },closeRides=()=>{if(view==='ride'){view=null;acc=0;last=performance.now();ui.show(null);}};
-ui.on('openRides',openRides);ui.on('closeRides',closeRides);ui.on('ride',id=>{if(id!==rides.id)choose(id);closeRides();if(id==='skate')toast(touch?'按「跳」，落在黃色欄杆上就會滑':'J 跳、K 轉板，跳到黃色欄杆上就會滑',3.4);else toast(RIDES[id].name,1.4);});
+ui.on('openRides',openRides);ui.on('closeRides',closeRides);ui.on('ride',id=>{if(id!==rides.id)choose(id);closeRides();if(id==='skate')toast(touch?'按「跳」，落在粉紅欄杆上就會滑':'J 跳、K 轉板，跳到粉紅欄杆上就會滑',3.4);else toast(RIDES[id].name,1.4);});
 ui.on('gears',v=>{choice.gears=v;remember({cityGears:v});ui.gears(rides.id==='moto',v);});ui.on('shiftUp',()=>shift=1);ui.on('shiftDown',()=>shift=-1);
 // ---- Pick a route and race it: the car is set down at the start, wherever it was.
 const routePictures=new Map();let finished=false;

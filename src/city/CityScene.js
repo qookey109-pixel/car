@@ -15,7 +15,7 @@ import {namePosts} from './network.js';
 import {buildCityLight} from './light.js';
 import {GROUND,arcadeHouse,avenueHouse,flats,laneHouse,tower} from './houses.js';
 import {BOARDS,bladeUV,boardUV,citySigns,english} from './signs.js';
-import {classrooms,drawFence,drawGround,parkGate,schoolGate,schoolPaint,styleOf} from './campus.js';
+import {classrooms,drawFence,drawTracks,parkedCar,drawGround,parkGate,schoolGate,schoolPaint,styleOf} from './campus.js';
 import {shrine,station,yonglian} from './landmarks.js';
 import {makeHorizon,makeTrain} from './horizon.js';
 
@@ -138,7 +138,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   };
 
   // What stands in each cell, sorted once; nothing is drawn yet.
-  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],poles:[],trees:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
+  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],poles:[],trees:[],cars:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
   for(const kind of ['landmarks','barriers'])for(const x of layout[kind])take(x,kind,x);
   const along=(r,set)=>{const n=Math.ceil(distance(r.a,r.b)/20);for(let i=0;i<=n;i++){const p=lerp(r.a,r.b,i/n);for(const dx of [-9,9])for(const dz of [-9,9])stock.get(cellOf({x:p.x+dx,z:p.z+dz},CELL))?.[set].add(r);}};
   // Every cell a street touches needs an entry, houses or not.
@@ -176,7 +176,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
     let n=0;
     for(const b of s.buildings){THEME.houses[b.look](b.look==='market'?older(main,b):main,b.look==='market'?older(detail,b):detail,b,b.id);if(++n%(touch?2:4)===0)yield;}
     for(const p of s.props)if(p.kind==='flats')flats(main,p);else if(p.kind==='shrine')shrine(main,{...p,nameId:p.mark?.nameId});
-    for(const c of s.corners)corner(main,c);
+    for(const c of s.corners)corner(main,c);for(const c of s.cars)parkedCar(detail.solid,c);
     for(const t of s.trees)(t.fir?fir:tree)(main.solid,frame({...t,yaw:0}),0,0,t.size);
     for(const l of s.landmarks){LOTS[l.kind](main,l,l.nameId);yield;}
     for(const b of s.barriers){
@@ -246,7 +246,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   const far=new Map(),put=(p,kind,item)=>{const k=cellOf(p,TILE);if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],deck:[],grounds:[],fences:[]});far.get(k)[kind].push(item);};
   const tileFor=k=>{if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],deck:[],grounds:[],fences:[]});return far.get(k);};
   function addBlock(block,lights=[]){
-    for(const kind of ['buildings','props','corners','poles','trees'])for(const x of block[kind])take(x,kind,x);
+    for(const kind of ['buildings','props','corners','poles','trees','cars'])for(const x of block[kind])take(x,kind,x);
     for(const s of lights)take(s.p,'signals',s);
     const f=tileFor(block.key);f.houses.push(...block.buildings,...block.props);f.trees.push(...block.trees);
     light.addBlock(block);
@@ -254,7 +254,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   // A cell can be dressed once every block its houses may come from is filled.
   const settled=k=>{const [i,j]=k.split(':').map(v=>Math.floor((Number(v)+.5)*CELL/BLOCK));for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)if(!layout.filled(a,b))return false;return true;};
   for(const w of layout.walls)put(w,'walls',w);
-  for(const g of layout.grounds)put(g,'grounds',g);for(const f of layout.fences)put(f,'fences',f);
+  for(const g of layout.grounds)put(g,'grounds',g);for(const l of layout.tracks??[])put(l[l.length>>1],'grounds',{kind:'tracks',line:l});for(const f of layout.fences)put(f,'fences',f);
   // Streets are cut into pieces no longer than a third of a tile, for culling.
   for(const r of network.roads){const n=Math.ceil(distance(r.a,r.b)/90);for(let i=0;i<n;i++){const piece={half:r.half,a:i?lerp(r.a,r.b,i/n):r.a,b:i<n-1?lerp(r.a,r.b,(i+1)/n):r.b};put(lerp(piece.a,piece.b,.5),'roads',piece);}}
   for(const b of layout.barriers){const u={x:Math.sin(b.yaw),z:Math.cos(b.yaw)};put(b,'roads',{half:b.half,a:b.at,b:{x:b.at.x+u.x*24,z:b.at.z+u.z*24}});}
@@ -280,7 +280,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
       box(solid,at,0,h/2,-back/2,b.w-inset*2,h,b.d-back-inset,b.wall);
     }
     solid.surf=SURF.plain;
-    for(const g of f.grounds)drawGround(solid,g);for(const x of f.fences)drawFence(solid,x);
+    for(const g of f.grounds)if(g.kind==='tracks')drawTracks(solid,g.line);else drawGround(solid,g);for(const x of f.fences)drawFence(solid,x);
     for(const t of f.trees){const at=frame({...t,yaw:0});if(t.fir){fir(solid,at,0,0,t.size);continue;}box(solid,at,0,1.4*t.size,0,.24,2.8*t.size,.24,0x6b5540);blob(solid,at,0,3.9*t.size,0,1.7*t.size,3*t.size,0x3f7f43,5);}
     for(const w of f.walls){
       const at=frame(w);solid.surf=SURF.rib;box(solid,at,0,2.1,0,w.w,4.2,w.d,0xb9b7ae);solid.surf=SURF.plain;box(solid,at,0,4.3,0,w.w,.25,w.d+.3,0xd6d3c8);
@@ -319,10 +319,10 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
     }
     // Paving in small squares: one floor drawn as a few kilometre-long triangles
     // shows seams of grass close to the car. The rim keeps the big floor underneath.
-    const [bi,bj]=k.split(':').map(Number),STEP=TILE/5;solid.surf=SURF.pave;
+    const [bi,bj]=k.split(':').map(Number),STEP=TILE/5;solid.surf=SURF.cement;
     for(let u=0;u<5;u++)for(let v=0;v<5;v++){
       const x0=bi*TILE+u*STEP,z0=bj*TILE+v*STEP,c=[[x0,z0+STEP],[x0+STEP,z0+STEP],[x0+STEP,z0],[x0,z0]];
-      if(c.every(([x,z])=>insideOutline({x,z},layout.outline))&&!layout.outline.some(q=>q.x>x0&&q.x<x0+STEP&&q.z>z0&&q.z<z0+STEP))solid.quad(c.map(([x,z])=>[x,-.05,z]),0xa39f94);
+      if(c.every(([x,z])=>insideOutline({x,z},layout.outline))&&!layout.outline.some(q=>q.x>x0&&q.x<x0+STEP&&q.z>z0&&q.z<z0+STEP))solid.quad(c.map(([x,z])=>[x,-.05,z]),0x908e86);
     }
     solid.surf=SURF.plain;
     const mesh=solid.mesh(materials.far);if(mesh)group.add(mesh);
@@ -340,7 +340,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   const line=layout.outline,cx=line.reduce((s,p)=>s+p.x,0)/line.length,cz=line.reduce((s,p)=>s+p.z,0)/line.length;
   const grass=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.MeshLambertMaterial({color:0x6d8f57}));grass.rotation.x=-Math.PI/2;grass.position.set(cx,-.2,cz);scene.add(grass);
   // Paved ground between the houses, lit and shaded like the streets.
-  const floor=new Buffer();floor.surf=SURF.pave;for(const [a,b,c] of fillPolygon(line)){const p=[c,b,a].map(q=>[q.x,-.09,q.z]);floor.quad([...p,p[2]],0xa39f94);}
+  const floor=new Buffer();floor.surf=SURF.cement;for(const [a,b,c] of fillPolygon(line)){const p=[c,b,a].map(q=>[q.x,-.09,q.z]);floor.quad([...p,p[2]],0x908e86);}
   const town=floor.mesh(materials.far);town.matrixAutoUpdate=false;scene.add(town);
   // Grass and water of the old flood channel, inside the wall.
   for(const g of layout.greens)shape(g,0x6d8f57,-.03);

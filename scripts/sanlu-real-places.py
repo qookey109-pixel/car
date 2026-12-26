@@ -26,7 +26,7 @@ LAT, LON = 25.07, 121.485
 KX, KY = 111320*math.cos(math.radians(LAT)), 110770
 # 蘆洲站, 三重站, 台北橋站: a rough start for the fit, picture point -> longitude, latitude.
 PINS = {(585, 173): (121.4646, 25.0916), (768, 507): (121.4843, 25.0557), (906, 439): (121.5004, 25.0631)}
-LAYERS = {'segment': 'transportation', 'building': 'buildings', 'place': 'places', 'land_use': 'base', 'infrastructure': 'base'}
+LAYERS = {'segment': 'transportation', 'building': 'buildings', 'place': 'places', 'land_use': 'base', 'infrastructure': 'base', 'land': 'base', 'water': 'base'}
 # Half street width and the least distance from the kerb to a wall, as in src/city.
 HALF = {'a': 7.4, 'b': 5.6, 'm': 4.1, 'c': 4.2, 'd': 3.2}
 SET_BACK = {'a': 2.75, 'b': 2.75, 'm': 2.35, 'c': .95, 'd': .95}
@@ -378,24 +378,28 @@ def build(folder):
         cut = [kerbs[i].buffer(-.35) for i in kerb_tree.query(s)]
         if cut:
             s = s.difference(unary_union(cut))
-        s = max(getattr(s, 'geoms', [s]), key=lambda q: q.area, default=None) if not s.is_empty else None
-        if s is None or s.geom_type != 'Polygon' or s.area < 90:
-            continue
-        s = Polygon(s.exterior).buffer(-.6, join_style='mitre').buffer(.6, join_style='mitre').simplify(1.2 if g['class'] == 'track' else .8)
-        if s.geom_type != 'Polygon' or s.is_empty:
-            continue
-        kind = {'university': 'school', 'playground': 'pitch', 'hospital': 'yard'}.get(g['class'], g['class'])
-        if kind == 'pitch' and not any(s.representative_point().within(c['shape']) for c in grounds if c['class'] in ('school', 'park')):
-            continue
-        entry = [kind, g['name'] or '', None, [round(v*10) for p in list(s.exterior.coords)[:-1] for v in p]]
-        if kind == 'school':
-            if not g['name'] or s.area < 2500:
+        parts = sorted(whole(s), key=lambda q: -q.area)
+        if g['class'] != 'park':
+            parts = [max((Polygon(q.exterior) for q in getattr(s, 'geoms', [s]) if q.geom_type == 'Polygon'), key=lambda q: q.area)] if parts else []
+        for n, s in enumerate(parts):
+            if s.area < 90:
                 continue
-            entry[2] = [round(v*10) for v in gate(g['name'], s, streets, named)]
-        keep.append(entry)
+            s = s.buffer(-.6, join_style='mitre').buffer(.6, join_style='mitre').simplify(1.2 if g['class'] == 'track' else .8)
+            if s.geom_type != 'Polygon' or s.is_empty:
+                continue
+            kind = {'university': 'school', 'playground': 'pitch', 'hospital': 'yard'}.get(g['class'], g['class'])
+            if kind == 'pitch' and not any(s.representative_point().within(c['shape']) for c in grounds if c['class'] in ('school', 'park')):
+                continue
+            entry = [kind, g['name'] or '' if not n else '', None, [round(v*10) for p in list(s.exterior.coords)[:-1] for v in p]]
+            if kind == 'school':
+                if not g['name'] or s.area < 2500:
+                    continue
+                entry[2] = [round(v*10) for v in gate(g['name'], s, streets, named)]
+            keep.append(entry)
     keep.sort(key=lambda e: (['school', 'park', 'yard', 'track', 'pitch'].index(e[0]), e[1]))
     print(collections.Counter(e[0] for e in keep), 'schools', [e[1] for e in keep if e[0] == 'school'])
 
+    keep += open_land(read, fit, town, kerbs, kerb_tree, keep, found)
     # Temples, markets and public buildings carry their real names, each at its own spot.
     marks = []
     def mark(kind, name, p):
@@ -445,6 +449,95 @@ def build(folder):
         'kinds': KINDS, 'chains': len(CHAINS), 'boxes': base64.b64encode(pack).decode(), 'shops': base64.b64encode(spots_).decode(), 'grounds': keep, 'marks': marks}, ensure_ascii=False, separators=(',', ':')))
     print(OUT.stat().st_size, 'bytes')
     return fit, city, found, out, shops, keep, campus, streets, town
+
+
+OPEN = [
+    # What lies open for real, first match wins: how the game draws it, then the source's classes.
+    ('water', {'pond', 'basin', 'lake', 'water', 'reservoir'}), ('ball', {'stadium'}), ('court', {'pitch'}),
+    ('parking', {'parking'}), ('farm', {'farmland', 'allotments', 'orchard'}), ('works', {'construction'}),
+    ('depot', {'railway'}), ('lot', {'brownfield', 'greenfield'}),
+    ('lawn', {'grass', 'garden', 'recreation_ground', 'village_green', 'flowerbed', 'cemetery', 'meadow', 'forest', 'wood', 'grassland', 'wetland', 'scrub'}),
+]
+
+
+def whole(s):
+    """An outline has no holes in the game: cut through each one (a street through a park)."""
+    from shapely import Polygon
+    from shapely.geometry import box as span
+    todo, out = [q for q in getattr(s, 'geoms', [s]) if q.geom_type == 'Polygon'], []
+    while todo:
+        q = todo.pop()
+        hole = next((h for h in q.interiors if Polygon(h).area > 12), None)
+        if hole is None:
+            out.append(Polygon(q.exterior)); continue
+        x, z = Polygon(hole).representative_point().coords[0]; x0, z0, x1, z1 = q.bounds
+        for half in ((x0-1, z0-1, x, z1+1), (x, z0-1, x1+1, z1+1)) if x1-x0 > z1-z0 else ((x0-1, z0-1, x1+1, z), (x0-1, z, x1+1, z1+1)):
+            c = q.intersection(span(*half)); todo += [t for t in getattr(c, 'geoms', [c]) if t.geom_type == 'Polygon' and t.area > 40]
+    return out
+
+
+def open_land(read, fit, town, kerbs, kerb_tree, keep, found):
+    """Car parks, fields, building sites, the rail depot and the verges of the freeway, so that
+    open ground looks like what it is and everything else can be filled with houses."""
+    from shapely import wkb, STRtree, Polygon, LineString, box as span, unary_union
+    raw = collections.defaultdict(list)
+    for layer in ('land_use', 'infrastructure', 'land', 'water'):
+        for r in read(layer):
+            g = wkb.loads(r['geometry'])
+            if g.geom_type not in ('Polygon', 'MultiPolygon'):
+                continue
+            kind = next((k for k, names in OPEN if r['class'] in names), None)
+            name = (r['names'] or {}).get('primary') or ''
+            if r['class'] == 'residential' and '重畫' in name:
+                kind = 'lot'
+            if r['class'] in ('industrial', 'commercial'):
+                kind = 'industry'
+            if kind:
+                raw[kind].append((name, fit.shape(g).buffer(0)))
+    way = [LineString(fit.shape(wkb.loads(r['geometry']))) for r in read('segment') if r['class'] == 'motorway']
+    raw['verge'] = [('', g) for g in getattr(unary_union(way).buffer(30).buffer(-13), 'geoms', [])] or [('', unary_union(way).buffer(30).buffer(-13))]
+    homes = STRtree([b['shape'] for b in found])
+    done = unary_union([Polygon(np.array(e[3]).reshape(-1, 2)/10).buffer(.3) for e in keep if e[0] in ('school', 'park', 'yard')])
+    out = []
+    for kind in [k for k, _ in OPEN]+['verge', 'industry']:
+        for name, g in raw[kind]:
+            if not g.intersects(town):
+                continue
+            s = g.intersection(town).difference(done)
+            cut = [kerbs[i].buffer(-.35) for i in kerb_tree.query(s)]
+            if cut:
+                s = s.difference(unary_union(cut))
+            # A plot sold as building land counts as open only where nothing stands yet.
+            if kind == 'lot' and name or kind == 'verge':
+                s = s.difference(unary_union([homes.geometries[i].buffer(4) for i in homes.query(s, 'intersects')])).buffer(-3).buffer(3)
+            for q in whole(s):
+                q = q.buffer(-1.2, join_style='mitre').buffer(1.2, join_style='mitre').simplify(1.6 if kind == 'verge' else 1.)
+                q = max(getattr(q, 'geoms', [q]), key=lambda t: t.area, default=q)
+                if q.is_empty or q.geom_type != 'Polygon' or q.area < {'court': 200, 'water': 60, 'industry': 2500, 'verge': 500}.get(kind, 260):
+                    continue
+                stands = sum(homes.geometries[i].intersection(q).area for i in homes.query(q, 'intersects'))
+                if kind in ('works', 'parking', 'lot', 'lawn') and stands > .4*q.area:
+                    continue   # built on since
+                # Long strips are cut along the drawing tiles, so that a piece is never far from its tile.
+                parts = [q]
+                if kind in ('verge', 'lawn', 'depot', 'farm') and max(q.bounds[2]-q.bounds[0], q.bounds[3]-q.bounds[1]) > 200:
+                    x0, z0, x1, z1 = (int(v//240) for v in q.bounds)
+                    parts = [t for i in range(x0, x1+1) for j in range(z0, z1+1) for c in [q.intersection(span(i*240, j*240, i*240+240, j*240+240))] for t in getattr(c, 'geoms', [c]) if t.geom_type == 'Polygon' and t.area > 40]
+                for t in parts:
+                    out.append([kind, '', None, [round(v*10) for p in list(t.exterior.coords)[:-1] for v in p]])
+                if kind != 'industry':
+                    done = done.union(q.buffer(.3))
+    # The tracks of the depot.
+    yards = [g for _, g in raw['depot']]
+    for r in read('segment'):
+        if r['subtype'] != 'rail' or not yards:
+            continue
+        g = fit.shape(wkb.loads(r['geometry'])).intersection(unary_union(yards).intersection(town))
+        for q in getattr(g, 'geoms', [g]):
+            if q.geom_type == 'LineString' and q.length > 25:
+                out.append(['rails', '', None, [round(v*10) for p in q.simplify(.5).coords for v in p]])
+    print('open land', collections.Counter(e[0] for e in out), {k: round(sum(Polygon(np.array(e[3]).reshape(-1, 2)/10).area for e in out if e[0] == k)/1e4, 1) for k in {e[0] for e in out} if k != 'rails'}, 'ha')
+    return out
 
 
 PUBLIC = r'運動中心|圖書館|分局|派出所|區公所|戶政|地政|稅捐|消防|分隊|活動中心|聯合醫院|市場$|郵局$|衛生所|國民運動|靜思堂|古宅|游泳池|體育館|代表會|調解'

@@ -13,11 +13,11 @@ export function makeStormScene(scene,{touch=false}={}){
   const points=(n,each,fill)=>{const v=new Float32Array(n*each*3);for(let i=0;i<n;i++)for(let k=0;k<each;k++)v.set(fill(i,k),(i*each+k)*3);return new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(v,3));};
 
   // A thin sliver per drop, never thinner than a pixel so it does not shimmer; it leans with
-  // the wind and the field wraps around the camera. Slivers near the eye look thick.
+  // the wind and the field wraps around the camera. Those right at the lens are left out.
   const fall={value:0},long={value:.7},slant={value:new THREE.Vector2()},ink={value:.35},time={value:0},pixel={value:600};
   const rain=add(new THREE.Mesh(points(touch?DROPS/2:DROPS,6,(i,k)=>[hash(i)*44,hash(i+.3)*18,hash(i+.6)*44]),material({uFall:fall,uLong:long,uSlant:slant,uInk:ink,uPixel:pixel},
     `attribute vec2 corner;uniform float uFall;uniform float uLong;uniform vec2 uSlant;uniform float uPixel;varying float vEnd;void main(){
-float y=mod(position.y-uFall,18.)+corner.y*uLong;vec2 p=wrap(position.xz,22.)-uSlant*y;vec4 q=viewMatrix*vec4(p.x,y,p.y,1.);q.x+=corner.x*max(.007,-q.z*.6/uPixel);vEnd=corner.y;gl_Position=projectionMatrix*q;}`,
+float y=mod(position.y-uFall,18.)+corner.y*uLong;vec2 p=wrap(position.xz,22.)-uSlant*y;vec4 q=viewMatrix*vec4(p.x,y,p.y,1.);q.x+=corner.x*max(.007,-q.z*.6/uPixel)*step(2.2,-q.z);vEnd=corner.y;gl_Position=projectionMatrix*q;}`,
     'uniform float uInk;varying float vEnd;void main(){gl_FragColor=vec4(vec3(.84,.9,.96)*uTone,uInk*(1.-.75*vEnd));}')));rain.material.side=THREE.DoubleSide;rain.material.forceSinglePass=true;
   {const n=touch?DROPS/2:DROPS,c=new Int8Array(n*12);for(let i=0;i<n;i++)c.set([-1,0,1,0,1,1,-1,0,1,1,-1,1],i*12);rain.geometry.setAttribute('corner',new THREE.BufferAttribute(c,2));}
   // Rings where drops land. Each lives a third of a second and comes back elsewhere.
@@ -28,7 +28,7 @@ float y=mod(position.y-uFall,18.)+corner.y*uLong;vec2 p=wrap(position.xz,22.)-uS
   const blown={value:new THREE.Vector2()};
   const leaves=add(new THREE.Mesh(points(touch?LEAVES/2:LEAVES,3,(i,k)=>[hash(i+.2),hash(i+.9),k+i*4]),material({uTime:time,uBlown:blown},
     `uniform float uTime;uniform vec2 uBlown;varying vec3 vInk;void main(){float k=mod(position.z,4.),s=position.x*6.28+uTime*(3.+4.*position.y),a=k*2.1+s;
-vec2 p=wrap((position.xy-.5)*40.+uBlown*(.75+.5*position.x),20.);float y=.25+5.*position.y*position.y+.5*sin(uTime*2.3+position.x*40.),r=.09+.13*position.x;
+vec2 p=wrap((position.xy-.5)*40.+uBlown*(.75+.5*position.x),20.);float y=.25+5.*position.y*position.y+.5*sin(uTime*2.3+position.x*40.),r=(.09+.13*position.x)*smoothstep(3.,6.,distance(vec3(p.x,y,p.y),uEye));
 vInk=mix(vec3(.13,.24,.08),vec3(.34,.22,.08),step(.6,fract(position.x*7.)));vec3 c=vec3(p.x+cos(a)*r,y+sin(a)*r*cos(s*.7),p.y+sin(a)*r*sin(s*.7));gl_Position=projectionMatrix*viewMatrix*vec4(c,1.);}`,
     'varying vec3 vInk;void main(){gl_FragColor=vec4(vInk*uTone,1.);\n#include <colorspace_fragment>\n}')));leaves.material.side=THREE.DoubleSide;
 

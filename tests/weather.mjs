@@ -36,6 +36,7 @@ for(let t=0,last=gustAt(0);t<900;t+=.1){const g=gustAt(t);assert(g.k>=0&&g.k<=1&
     const g=storm.glow;assert(g>=0&&g<=1);if(g>was+1e-9&&!up){up=true;rises++;assert(t-lastRise>=GAP-.02,'flicker');lastRise=t;}else if(g<was)up=false;was=g;
   }
   assert(strokes>250&&strokes<500&&rises===strokes&&Math.abs(rolls-strokes)<2,JSON.stringify({strokes,rolls,rises}));
+  storm.strike();storm.update(dt,false);assert.equal(storm.glow,0);assert.equal(storm.update(9,false).thunder,undefined,'thunder after the storm has gone');
   const calm=makeStorm();for(let i=0;i<6000;i++)assert(!calm.update(dt,false).bolt);
 }
 console.log('Weather PASS · '+Object.entries(out).map(([id,v])=>`${id} 煞停 ${v.stop} m 側滑 ${v.slip}`).join(' · '));

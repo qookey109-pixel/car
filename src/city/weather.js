@@ -54,7 +54,8 @@ export function makeStorm(random=Math.random){
       for(const t of thunder)t.in-=dt;
       if(thunder[0]?.in<=0)out.thunder=thunder.shift().near;
       if(on&&(wait-=dt)<=0)out.bolt=strike();
-      if(!on)wait=Math.max(wait,3);
+      // Out of the storm nothing lingers: no late flash, no late thunder.
+      if(!on){wait=Math.max(wait,3);age=1e9;thunder.length=0;}
       return out;
     },
     // Light of the current stroke, 0..1: up in a blink, then a slow fade.

@@ -37,7 +37,8 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        district: [sanchong, luzhou, sanlu]
+        # The open city takes longest, so its two halves run side by side.
+        district: [sanchong, luzhou, sanlu-phone, sanlu-desk]
     env:
       BROWSER: ${{ matrix.browser }}
       DISTRICT: ${{ matrix.district }}
@@ -66,7 +67,7 @@ jobs:
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/car-preview.log 2>&1 &
           for n in {1..40}; do curl -fsS "$BASE_URL" -o /dev/null && break; sleep 1; done
-          if [ "$DISTRICT" = sanlu ]; then node tests/browser-city.mjs; exit; fi
+          case "$DISTRICT" in sanlu-*) PART="${DISTRICT#sanlu-}" node tests/browser-city.mjs; exit;; esac
           node tests/browser-sanchong.mjs
           node tests/browser-street-soak.mjs
       - uses: actions/upload-artifact@v4

@@ -1,11 +1,7 @@
-// The two ways to play a district, as plain rules: 計時賽 (laps) and 自由探索
-// (every street open, nothing to do but drive). No rendering.
-import {distance,makeLapTracker} from '../sanchong/courses.js';
+// The rules of a timed race, the ghost of the best lap, and what the player has done
+// so far. No rendering.
+import {makeLapTracker} from '../sanchong/courses.js';
 
-export const MODES=Object.freeze([
-  {id:'race',name:'計時賽',blurb:'跑完圈數，刷新最佳單圈'},
-  {id:'free',name:'自由探索',blurb:'全部街道開放，慢慢逛'}
-]);
 export const RANKS=[['S',17.5],['A',14.5],['B',11.5],['C',0]];
 // Grade by average speed in m/s, so every route is judged alike.
 export const rankFor=(metres,ms)=>RANKS.find(([,v])=>metres/(ms/1000)>=v)[0];

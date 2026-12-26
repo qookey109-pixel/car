@@ -46,17 +46,18 @@ try{
   assert.equal(await page.locator('#board').isVisible(),false,'no menu before driving');
   await page.keyboard.down('KeyW');await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>20,null,{timeout:60000});await page.keyboard.up('KeyW');
   await page.screenshot({path:shots+'phone.png'});
+  await page.tap('#openRaces');await fits(page,['#raceView','#closeRaces'],844,390);assert.equal(await page.locator('#raceList button').count(),10);await page.screenshot({path:shots+'phone-races.png'});await page.tap('#closeRaces');
   await page.tap('#openMap');await fits(page,['#closeMap','#legend'],844,390);await page.screenshot({path:shots+'phone-map.png'});await page.tap('#closeMap');
 
   await page.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await page.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});await page.evaluate(PILOT);
   const routes=await page.evaluate(()=>{__CITY__.freeze();return __CITY__.activities.routes.map(r=>r.id);}).then(list=>only?list.filter(id=>only.includes(id)):list);
   for(const id of routes){
-    const run=await page.evaluate(id=>{
-      const t=__CITY__,q=t.places.find(p=>p.id===id);t.choice.traffic='off';if(id===t.places[0].id)t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1},0);
+    const run=await page.evaluate(({id,first})=>{
+      const t=__CITY__,q=t.places.find(p=>p.id===id);t.choice.traffic='off';if(first)t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1},0);
       t.startJob(q);t.guide.closed=true;const r=pilot(()=>t.guide,{seconds:1200,every:id==='real-temple'?24:150,until:()=>t.view==='result'});
       const done=t.view==='result',shown=document.getElementById('resultMain').textContent;document.getElementById('roam').click();
       return {id,...r,done,shown,view:t.view,job:t.job,memory:t.memory};
-    },id);
+    },{id,first:id===routes[0]});
     console.log(`::notice title=City route ${process.env.BROWSER||'chromium'}::${JSON.stringify(run)}`);
     assert(run.done&&run.resets===0,`${id} not finished cleanly`);assert(run.view===null&&run.job===null);
     assert(run.calls<=95&&run.triangles<=130000,'touch render load '+JSON.stringify(run));assert(run.memory.cells<45&&run.memory.bodies<260,'streaming '+JSON.stringify(run.memory));
@@ -78,6 +79,8 @@ try{
   await tab.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await tab.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});await tab.evaluate(PILOT);
   await fits(tab,['#info','#dash','#mini','#menu','#keys'],1280,720);
   await tab.keyboard.press('KeyM');assert.equal(await tab.evaluate(()=>__CITY__.view),'map');await shot({path:shots+'map.png'});
+  // The picker opens over the map too; closing it goes back to the car.
+  await tab.locator('#mapRaces').click();assert.equal(await tab.evaluate(()=>__CITY__.view),'race');await fits(tab,['#raceView','#closeRaces'],1280,720);await tab.screenshot({path:shots+'races.png'});await tab.keyboard.press('Escape');assert.equal(await tab.evaluate(()=>__CITY__.view),null);await tab.keyboard.press('KeyM');
   // A tap on the map sets a destination and goes back to the car.
   await tab.mouse.click(900,300);assert.equal(await tab.evaluate(()=>__CITY__.view),null);assert(await tab.evaluate(()=>__CITY__.nav&&__CITY__.guide.total>30));
   await tab.keyboard.press('KeyM');await tab.getByRole('button',{name:'湧蓮寺'}).click();assert.equal(await tab.evaluate(()=>__CITY__.nav.name),'湧蓮寺');

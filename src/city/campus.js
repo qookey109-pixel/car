@@ -1,0 +1,116 @@
+// Schools and parks of the open city. Yards, sports grounds and the outlines of the school
+// buildings are real; fronts are our own drawing, after the look of the place where we
+// know it (五華國小 follows a street picture the owner sent) and typical elsewhere.
+import {SURF,blob,box,flat,frame,front} from '../sanchong/meshKit.js';
+import {fillPolygon} from './layout.js';
+import {distance} from '../sanchong/courses.js';
+
+const shade=(hex,k)=>[16,8,0].reduce((s,b)=>s|Math.min(255,Math.round((hex>>b&255)*k))<<b,0);
+// wall, band under the windows, upright strips, gate posts, low wall.
+const STYLES=[
+  {wall:0xe2dccd,band:0xc98f78,strip:0xb5604a,post:0xa8674e,fence:0xcfc6b4},
+  {wall:0xe6e3da,band:0xa9c3cf,strip:0x5f88a6,post:0xc9ccc8,fence:0xd6d3c8},
+  {wall:0xe0d6c0,band:0xd9b98a,strip:0xc78a4a,post:0xb98a6a,fence:0xc9bda8},
+  {wall:0xdfe2da,band:0xa8c79c,strip:0x6f9a72,post:0xd2cfc4,fence:0xd9d6cc},
+  {wall:0xd9cfc4,band:0xb98078,strip:0x8f4a44,post:0x9c5a4c,fence:0xbfb3a4}
+];
+const KNOWN={
+  五華國小:{wall:0xcdc8b8,band:0xa6cc9e,strip:0xe4c766,post:0xe9e8e2,fence:0xe4e2da,panel:0x9cc79a,mural:true},
+  碧華國小:{wall:0xe4dfd2,band:0xd9a48f,strip:0xc9705a,post:0xb9634f,fence:0xd9cdbb,mural:true}
+};
+export const styleOf=g=>KNOWN[g.name]??STYLES[g.id%STYLES.length];
+
+const fill=(buffer,line,y,hex)=>{for(const [a,b,c] of fillPolygon(line)){const p=[c,b,a].map(q=>[q.x,y,q.z]);buffer.quad([...p,p[2]],hex);}};
+// Yards, lawns, running tracks and courts, drawn once with the distant town.
+export function drawGround(solid,g){
+  if(g.kind==='school'||g.kind==='yard'){solid.surf=SURF.pave;fill(solid,g.line,.012,0xb8b0a0);solid.surf=SURF.plain;}
+  else if(g.kind==='park')fill(solid,g.line,.014,0x6f9b57);
+  else if(g.kind==='track'){
+    fill(solid,g.line,.024,0xb5573f);const inner=g.line.map(p=>({x:g.x+(p.x-g.x)*.8,z:g.z+(p.z-g.z)*.72}));fill(solid,inner,.034,0x6f9b57);
+  }else{
+    const hex=[0x3f7f6a,0x4a78a8,0xb0654a][g.id%3];fill(solid,g.line,.044,hex);
+    g.line.forEach((p,i)=>{const q=g.line[(i+1)%g.line.length],l=distance(p,q);if(l>2)flat(solid,(p.x+q.x)/2*.96+g.x*.04,(p.z+q.z)/2*.96+g.z*.04,Math.atan2(q.x-p.x,q.z-p.z),.1,l*.93,.054,0xf0efe6);});
+  }
+}
+export function drawFence(solid,f){
+  const at=frame(f);
+  if(f.low){box(solid,at,0,.42,0,f.w,.84,f.d,0x54813f,{back:!solid.lite});return;}
+  // Tiled wall with a coping, a pale railing on top; both faces of the railing are one sheet.
+  const s=styleOf(f.ground),x0=-f.w/2,x1=f.w/2,z=f.d/2;solid.surf=SURF.slim;front(solid,at,x0,x1,0,1.1,z,s.fence);solid.quad([at(x1,0,-z),at(x0,0,-z),at(x0,1.1,-z),at(x1,1.1,-z)],s.fence);solid.surf=SURF.plain;
+  solid.quad([at(x0,1.12,z+.04),at(x1,1.12,z+.04),at(x1,1.12,-z-.04),at(x0,1.12,-z-.04)],shade(s.fence,.85));front(solid,at,x0,x1,1.02,1.12,z+.04,shade(s.fence,.8));
+  const pale=0xd9dcd8,both=(a,b,y0,y1)=>{front(solid,at,a,b,y0,y1,.01,pale);solid.quad([at(b,y0,-.01),at(a,y0,-.01),at(a,y1,-.01),at(b,y1,-.01)],pale);};
+  both(x0,x1,1.78,1.86);for(let i=0,n=Math.max(1,Math.round(f.w/(solid.lite?2.3:.9)));i<n;i++){const x=x0+f.w*(i+.5)/n;both(x-.03,x+.03,1.12,1.8);}
+}
+
+// A block of classrooms: open corridors along the yard, rows of windows, coloured bands.
+export function classrooms(solid,b){
+  const at=frame(b),g=b.ground,s=g?styleOf(g):STYLES[1],floors=Math.max(1,Math.min(7,b.floors)),H=3.5,h=floors*H+.2,w=b.w,d=b.d,hall=Math.min(w,d)>19||w*d<70;
+  solid.surf=SURF.slim;box(solid,at,0,h/2,0,w,h,d,s.wall);solid.surf=SURF.plain;
+  box(solid,at,0,h+.45,0,w+.3,.9,d+.3,shade(s.wall,.94));solid.quad([at(-w/2,h+.92,d/2),at(w/2,h+.92,d/2),at(w/2,h+.92,-d/2),at(-w/2,h+.92,-d/2)],0x9c978b);
+  if(w*d<70){for(const e of [1,-1]){const q=e>0?at:(x,y,z)=>at(-x,y,-z);for(let f=0;f<Math.min(floors,2);f++)front(solid,q,-w*.3,w*.3,f*H+1.2,f*H+2.6,d/2+.03,0x5f7379);}return at;}
+  if(hall){// Assembly hall or gym: tall panes and a curved metal roof.
+    for(let k=0;k<4;k++){
+      const q=[at,(x,y,z)=>at(z,y,-x),(x,y,z)=>at(-x,y,-z),(x,y,z)=>at(-z,y,x)][k],W=k%2?d:w,z=(k%2?w:d)/2,n=Math.max(2,Math.round(W/5)),t=W/n;
+      for(let i=0;i<n;i++){const x=-W/2+t*(i+.5);front(solid,q,x-t*.3,x+t*.3,h*.42,h*.8,z+.03,0x55686e);front(solid,q,x-.05,x+.05,h*.42,h*.8,z+.04,0xc9ccc6);front(solid,q,x-t*.5,x-t*.42,0,h,z+.05,s.strip);if(i%2===0)front(solid,q,x-t*.22,x+t*.22,.2,2.6,z+.045,0x4a5558);}
+      front(solid,q,-W/2,W/2,.2,1.4,z+.04,s.band);front(solid,q,-W/2,W/2,h*.88,h*.96,z+.04,s.band);
+    }
+    solid.surf=SURF.sheet;const rise=[0,.62,.92,1,.92,.62,0],k=Math.min(3.4,d*.16);for(let i=0;i<6;i++){const z0=d/2-d*i/6,z1=d/2-d*(i+1)/6;solid.quad([at(-w/2,h+.9+rise[i]*k,z0),at(w/2,h+.9+rise[i]*k,z0),at(w/2,h+.9+rise[i+1]*k,z1),at(-w/2,h+.9+rise[i+1]*k,z1)],0x8fa9a6);}solid.surf=SURF.plain;
+    return at;
+  }
+  const cx=g?.x??b.x,cz=g?.z??b.z,long=w>=d,L=long?w:d,D=long?d:w,turn=long?at:(x,y,z)=>at(z,y,-x);
+  for(const e of [1,-1]){
+    const q=e>0?turn:(x,y,z)=>turn(-x,y,-z),p=q(0,0,D/2+4),o=q(0,0,D/2),open=(p[0]-o[0])*(cx-o[0])+(p[2]-o[2])*(cz-o[2])>0,bays=Math.max(1,Math.round(L/4.4)),step=L/bays,z=D/2;
+    for(let f=0;f<floors;f++){
+      const y=f*H+.2;
+      front(solid,q,-L/2,L/2,y+1.12,y+(open?3:2.75),z+.03,open?0x4a5254:0x5f7379);
+      front(solid,q,-L/2,L/2,y,y+1.12,z+(open?.32:.05),f%2?s.band:shade(s.wall,1.03));if(open)solid.quad([q(-L/2,y+1.12,z+.32),q(L/2,y+1.12,z+.32),q(L/2,y+1.12,z),q(-L/2,y+1.12,z)],0xbdb7a9);
+      if(open)for(let i=0;i<bays;i++){const x=-L/2+step*(i+.5);if(!solid.lite)front(solid,q,x-step*.36,x+step*.02,y+1.3,y+2.7,z+.04,0x7f979c);front(solid,q,x+step*.12,x+step*.32,y+.2,y+2.5,z+.045,shade(s.strip,.8));}
+      else for(let i=0;i<bays;i++)for(const u of solid.lite?[0]:[-.25,0,.25]){const x=-L/2+step*(i+.5+u);front(solid,q,x-.035,x+.035,y+1.12,y+2.75,z+.05,0xc9ccc6);}
+    }
+    for(let i=0;i<=bays;i++){const x=Math.max(-L/2+.2,Math.min(L/2-.2,-L/2+step*i)),wide=i===1||i===bays-1;box(solid,q,x,h/2,z+.18,wide?.95:.34,h,.44,wide?s.strip:s.wall,{back:false,top:false});}
+  }
+  // Short ends: windows on every floor beside a coloured strip.
+  for(const e of [1,-1]){
+    const q=e>0?(x,y,z)=>turn(z,y,-x):(x,y,z)=>turn(-z,y,x),z=L/2;front(solid,q,-D*.07,D*.07,.2,h,z+.05,s.strip);
+    if(D>6)for(let f=0;f<floors;f++){const y=f*H+.2;front(solid,q,-D/2,D/2,y,y+1.12,z+.03,f%2?s.band:shade(s.wall,1.03));for(const u of [-1,1]){front(solid,q,u*D*.29-D*.17,u*D*.29+D*.17,y+1.12,y+2.75,z+.035,0x5f7379);if(!solid.lite)for(const v of [-.08,.08])front(solid,q,u*D*.29+D*v-.03,u*D*.29+D*v+.03,y+1.12,y+2.75,z+.045,0xc9ccc6);}}
+  }
+  return at;
+}
+
+// The way in: posts, a low sliding gate, a guard's room, the name on the wall and,
+// on the front of the building behind it, the name once more.
+export function schoolGate(c,l,board,facade){
+  const {solid,names}=c,at=frame(l),s=styleOf(l.ground),w=l.w,open=Math.min(8.4,w*.6),z=l.d/2,side=(w-open)/2;
+  solid.surf=SURF.slim;
+  for(const e of [-1,1]){box(solid,at,e*(open/2+.45),1.7,0,.9,3.4,.9,s.post);box(solid,at,e*(open/2+side/2+.4),1.05,0,Math.max(.4,side-.9),2.1,.5,s.fence);}
+  solid.surf=SURF.plain;for(const e of [-1,1]){box(solid,at,e*(open/2+.45),3.5,0,1.1,.2,1.1,shade(s.post,.8));blob(solid,at,e*(open/2+.45),3.85,0,.26,.5,0xf2efe2,6);}
+  // Sliding gate of pale steel.
+  for(let i=0,n=Math.round(open/.34);i<=n;i++){const x=-open/2+open*i/n;box(solid,at,x,.72,.05,.05,1.4,.05,0xdfe3e2,{top:false});}for(const y of [.2,.8,1.42])box(solid,at,0,y,.05,open,.07,.08,0xdfe3e2);
+  if(side>1.9){board(-open/2-side+.5,-open/2-1,.95,.95+Math.min(.85,(side-1.5)/4+.25),z-.34);}
+  board(-1.9,1.9,2.55,3.35,z-.1);for(const e of [-1,1])box(solid,at,e*2.1,3,z-.2,.1,1.1,.1,0x8b9296);box(solid,at,0,3.45,z-.2,open+.6,.12,.16,0x8b9296,{bottom:true});
+  if(s.mural&&side>2.4){// Glazed picture of a garden: sky, hills, trees, children as dots.
+    const x0=open/2+1.1,x1=open/2+side-.1,f=z-.33;front(solid,at,x0,x1,.5,1.95,f,0xbfe0ea);front(solid,at,x0,x1,.5,1.1,f+.01,0x7fb35a);
+    for(let i=0;i<6;i++){const x=x0+(x1-x0)*(i+.5)/6;front(solid,at,x-.14,x+.14,1.1+(i%2)*.15,1.55+(i%2)*.15,f+.015,[0x4f8f45,0xd96a4a,0x4f8f45,0xe2b84a,0x3f7fb0,0x4f8f45][i]);front(solid,at,x-.1+.2*(i%2),x+.02+.2*(i%2),.68,.92,f+.02,[0xe8d23f,0xd9628a,0xffffff,0xc23b32,0xe8d23f,0x3f6fb0][i]);}
+  }
+  // Guard's room just inside.
+  const r=at(-open/2-2.4,0,-3.1),g=frame({x:r[0],z:r[2],yaw:l.yaw});box(solid,g,0,1.35,0,2.6,2.7,2.4,shade(s.wall,1.02));box(solid,g,0,2.8,0,3.1,.2,2.9,shade(s.band,.9));front(solid,g,-.9,.9,1,2.1,1.21,0x4f6268);
+  if(facade){// Raised letters on a panel under the eaves of the front building.
+    const {b,yaw,width,depth,off}=facade,h=Math.min(7,b.floors)*3.5+.2,wide=Math.min(width*.6,17),tall=wide/6.2,room=Math.max(0,width/2-wide/2-1.5),u=Math.max(-room,Math.min(room,off)),q=frame({x:b.x+Math.cos(yaw)*u,z:b.z-Math.sin(yaw)*u,yaw});if(s.panel)front(solid,q,-wide/2-.6,wide/2+.6,h-tall-.5,h+.7,depth/2+.44,s.panel);
+    const id=l.wallId;names.quad([q(-wide/2,h-tall-.1,depth/2+.47),q(wide/2,h-tall-.1,depth/2+.47),q(wide/2,h-.1,depth/2+.47),q(-wide/2,h-.1,depth/2+.47)],0xffffff,facade.uv(id));
+  }
+}
+// Name stone and a shelter at the way into a park.
+export function parkGate(c,l,board){
+  const {solid}=c,at=frame(l);box(solid,at,0,.85,0,l.w,1.7,l.d,0x9a958a);box(solid,at,0,.12,.2,l.w+.8,.24,l.d+.9,0xb7b1a4);board(-l.w*.4,l.w*.4,.45,.45+Math.min(1.1,l.w*.2),l.d/2+.02);
+  const p=at(l.w*.2+4,0,-9),q=frame({x:p[0],z:p[2],yaw:l.yaw});if(!l.ground||l.ground.area<2600)return;
+  for(const a of [-1,1])for(const b of [-1,1])box(solid,q,a*2,1.4,b*2,.25,2.8,.25,0x8a4a3a);
+  const peak=q(0,4.4,0);for(const [a,b] of [[[-2.8,2.8],[2.8,2.8]],[[2.8,2.8],[2.8,-2.8]],[[2.8,-2.8],[-2.8,-2.8]],[[-2.8,-2.8],[-2.8,2.8]]])solid.quad([q(a[0],2.8,a[1]),q(b[0],2.8,b[1]),peak,peak],0xb5693a);
+}
+// A street sign painted at a school gate: yellow box, green and white crossing.
+export function schoolPaint(solid,l){
+  const s=l.stop,dx=s.x-l.x,dz=s.z-l.z,far=Math.hypot(dx,dz);if(far<4)return;const yaw=Math.atan2(dx,dz),w=Math.min(9,l.w*.7),n=Math.min(7,Math.round(far/2)),at=frame({x:l.x,z:l.z,yaw}),z0=1.4,z1=far+1;
+  solid.surf=SURF.asphalt;solid.quad([at(-w/2-.4,.03,z1),at(w/2+.4,.03,z1),at(w/2+.4,.03,z0),at(-w/2-.4,.03,z0)],0x4a4f55);solid.surf=SURF.plain;
+  const line=(a,b,t=.13)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/l*t/2,nz=(b[0]-a[0])/l*t/2,q=[at(a[0]+nx,.036,a[1]+nz),at(b[0]+nx,.036,b[1]+nz),at(b[0]-nx,.036,b[1]-nz),at(a[0]-nx,.036,a[1]-nz)];const up=(q[1][0]-q[0][0])*(q[3][2]-q[0][2])-(q[1][2]-q[0][2])*(q[3][0]-q[0][0])<0;solid.quad(up?q:q.reverse(),0xe2b62f);};
+  for(const x of [-w/2,w/2])line([x,z0],[x,z1],.2);for(const z of [z0,z1])line([-w/2,z],[w/2,z],.2);
+  const step=1.9;for(let k=-w;k<z1-z0+w;k+=step)for(const e of [1,-1]){let a=[-w/2,z0+k],b=[w/2,z0+k+w];if(e<0){a=[w/2,z0+k];b=[-w/2,z0+k+w];}const cut=(p,q,v)=>{const t=(v-p[1])/(q[1]-p[1]);return [p[0]+(q[0]-p[0])*t,v];};if(b[1]<=z0||a[1]>=z1)continue;if(a[1]<z0)a=cut(a,b,z0);if(b[1]>z1)b=cut(a,b,z1);line(a,b);}
+}

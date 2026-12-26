@@ -2,172 +2,25 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
-  <meta name="theme-color" content="#060b12" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#a81f1c" />
+  <meta name="description" content="三重和蘆洲連成一整張地圖的開車遊戲，隨便開，或挑一條路線比賽。" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <title>Neon Racer — 三蘆標仔 · Submission Candidate</title>
+  <link rel="stylesheet" href="/src/home.css" />
+  <title>三蘆標仔</title>
 </head>
 <body>
-  <div id="app"></div>
-
-  <div id="boot" class="screen screen-visible">
-    <div class="hero-card">
-      <div class="eyebrow">NEON RACER · SANLU NIGHT RUN</div>
-      <h1>三蘆標仔</h1>
-      <p class="hero-copy">三重和蘆洲連成一整張地圖，想去哪就開去哪。</p>
-      <nav class="home-streets" aria-label="街區">
-        <a class="go" href="./sanlu/"><b>上街</b><span>整個三蘆隨便開，路上有計時賽和地標</span></a>
-        <div><a href="./sanchong/"><b>三重街區</b><span>單獨跑四條路線</span></a><a href="./luzhou/"><b>蘆洲街區</b><span>單獨跑四條路線</span></a></div>
-      </nav>
-      <div class="home-classic">
-      <div class="feature-row route-signatures" aria-label="三條路線風格">
-        <span><b>FLOW</b>河岸東環</span><span><b>PRECISION</b>霓虹西環</span><span><b>RHYTHM</b>高架折返</span>
-      </div>
-      <div id="bootRecord" class="record-strip boot-record">PERSONAL BEST · 尚未建立</div>
-      <div class="menu-actions">
-        <button id="startGame" class="primary">城市賽道</button>
-        <button id="openSettings">設定</button>
-        <button id="openControls">操作說明</button>
-      </div>
-      <div class="bridge-card">
-        <svg viewBox="0 0 118 142" role="img" aria-label="跨橋環線示意：三重街廓、跨橋、大同折返、回橋">
-          <rect x="6" y="36" width="106" height="31" rx="3" fill="#244b76"/>
-          <path d="M58 129V111H77V94H61V26H77V34H55V94H39V129H58" fill="none" stroke="#fdd28b" stroke-width="2.7" stroke-linejoin="round"/>
-          <circle cx="58" cy="129" r="4" fill="#5ef2d5"/>
-        </svg>
-        <div><b>雙北跨橋環線</b><span>三重連彎 › 跨橋 › 大同折返</span>
-          <a href="https://www.google.com/maps/search/?api=1&amp;query=%E8%87%BA%E5%8C%97%E6%A9%8B%20%E6%B7%A1%E6%B0%B4%E6%B2%B3" target="_blank" rel="noopener noreferrer">Google 地圖位置參考</a>
-          <small>台北橋地景靈感 · 虛構封閉賽道，非真實路網</small>
-        </div>
-        <div class="bridge-actions">
-          <label for="bridgeLaps">圈數</label>
-          <select id="bridgeLaps"><option value="1">1 圈計時</option><option value="2">2 圈</option><option value="3">3 圈</option></select>
-          <button id="startBridge" type="button">跑跨橋</button>
-        </div>
-      </div>
-      </div>
-      <div class="tiny-note">鍵盤 · 觸控 · 手把皆可遊玩</div>
-    </div>
-  </div>
-
-  <div id="loading" class="screen">
-    <div class="loading-card">
-      <div class="spinner"></div>
-      <div id="loadingTitle">正在建立三蘆夜景…</div>
-      <div id="loadingDetail">道路、建築、車輛與挑戰系統</div>
-    </div>
-  </div>
-
-  <div id="hud" class="hud hidden">
-    <div class="hud-top-left glass">
-      <div id="districtLabel" class="hud-kicker district-label">CORE DISTRICT · 核心商業區</div>
-      <div id="objectiveTitle" class="objective-title">城市序章</div>
-      <div id="objectiveText" class="objective-text">前往第一個挑戰點</div>
-      <div id="districtTarget" class="district-target"></div>
-      <div class="progress-track"><div id="progressBar"></div></div>
-    </div>
-    <div class="hud-top-right glass speed-panel">
-      <div><span id="speed">0</span><small>km/h</small></div>
-      <b id="gear">N</b>
-      <div class="nitro-wrap"><span>N₂O</span><div class="nitro-track"><i id="nitroBar"></i></div></div>
-      <button id="touchPause" class="touch-pause" type="button" aria-label="暫停遊戲">暫停</button>
-    </div>
-    <div class="hud-bottom-left glass score-panel">
-      <span>Score</span><b id="score">0</b>
-      <span>Combo</span><b id="combo">x1.0</b>
-    </div>
-    <div id="challengeToast" class="challenge-toast"></div>
-    <div id="ghostDelta" class="ghost-delta hidden" aria-live="polite">GHOST · PB READY</div>
-    <div id="qualityBadge" class="quality-badge">AUTO</div>
-  </div>
-
-  <div id="pause" class="screen">
-    <div class="modal-card compact">
-      <div class="eyebrow">PAUSED</div>
-      <h2>暫停</h2>
-      <button id="resumeGame" class="primary">繼續</button>
-      <button id="restartGame">重新開始</button>
-      <button id="pauseSettings">設定</button>
-      <button id="backToMenu">回主畫面</button>
-    </div>
-  </div>
-
-  <div id="settings" class="screen">
-    <div class="modal-card">
-      <div class="eyebrow">GRAPHICS & FEEL</div>
-      <h2>設定</h2>
-      <label>時段
-        <select id="timeOfDaySelect"><option value="morning" selected>早上 08:00</option><option value="evening">傍晚 17:30</option><option value="night">晚上 21:00</option></select>
-      </label>
-      <label>畫質
-        <select id="qualitySelect">
-          <option value="auto">Auto</option>
-          <option value="high">High</option>
-          <option value="medium">Medium</option>
-          <option value="low">Low</option>
-        </select>
-      </label>
-      <label>解析度比例 <span id="resolutionValue">100%</span>
-        <input id="resolutionScale" type="range" min="60" max="120" step="10" value="100" />
-      </label>
-      <label class="toggle"><span>Bloom</span><input id="bloomToggle" type="checkbox" checked /></label>
-      <label class="toggle"><span>陰影</span><input id="shadowToggle" type="checkbox" checked /></label>
-      <label class="toggle"><span>動態鏡頭</span><input id="motionToggle" type="checkbox" checked /></label>
-      <div class="menu-actions"><button id="closeSettings" class="primary">完成</button></div>
-    </div>
-  </div>
-
-  <div id="controlsModal" class="screen">
-    <div class="modal-card">
-      <div class="eyebrow">CONTROLS</div>
-      <h2>操作</h2>
-      <div class="controls-grid">
-        <div><b>W / ↑</b><span>加速</span></div><div><b>S / ↓</b><span>煞車 / 倒車</span></div>
-        <div><b>A D / ← →</b><span>轉向</span></div><div><b>Space</b><span>甩尾（集氮氣）</span></div>
-        <div><b>Shift</b><span>氮氣（集滿才有）</span></div><div><b>R</b><span>車輛重置</span></div>
-        <div><b>ESC</b><span>暫停</span></div><div><b>Gamepad</b><span>雙搖桿 + Trigger</span></div>
-        <div><b>Auto Recovery</b><span>側翻卡住時自動回正</span></div><div><b>Route Rotation</b><span>每輪切換城市路線</span></div>
-      </div>
-      <div class="menu-actions"><button id="closeControls" class="primary">返回</button></div>
-    </div>
-  </div>
-
-  <div id="complete" class="screen">
-    <div class="hero-card result-card">
-      <div class="eyebrow">JOURNEY COMPLETE</div>
-      <h1>駕駛完成</h1>
-      <div id="finalRoute" class="result-route">河岸東環</div>
-      <p id="finalRank" class="result-rank">A</p>
-      <div class="result-grid">
-        <div><span>總分</span><b id="finalScore">0</b></div>
-        <div><span>完成時間</span><b id="finalTime">00:00</b></div>
-        <div><span>最佳連段</span><b id="finalCombo">x1.0</b></div>
-      </div>
-      <div id="finalLaps" class="record-strip" hidden></div>
-      <div id="finalRecord" class="record-strip">PERSONAL BEST</div>
-      <div id="replayMomentum" class="replay-momentum" data-profile="replay-momentum-v1" aria-live="polite">
-        <div class="replay-tour-row"><span id="replayTour" class="replay-tour">CITY TOUR · 0/3 ROUTES CLEARED</span><span id="replayPips" class="replay-pips" aria-hidden="true"></span></div>
-        <div id="replayTarget" class="replay-target">NEXT TARGET · COMPLETE A RUN</div>
-      </div>
-      <div class="menu-actions">
-        <button id="playAgain" class="primary">下一條路線</button>
-        <button id="completeMenu">主畫面</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="mobileControls" class="mobile-controls hidden">
-    <div class="mobile-left">
-      <button data-control="left">◀</button><button data-control="right">▶</button>
-    </div>
-    <div class="mobile-right">
-      <button data-control="drift" class="drift">DRIFT</button>
-      <button data-control="brake" class="brake">BRAKE</button>
-      <button data-control="nitro" class="nitro">N₂O</button>
-      <button data-control="gas" class="gas">GAS</button>
-    </div>
-  </div>
-
-  <script type="module" src="/src/main.js"></script>
+  <main id="boot">
+    <h1>三蘆標仔</h1>
+    <p>三重和蘆洲連成一整張地圖，想去哪就開去哪。</p>
+    <nav aria-label="開始玩">
+      <a class="go" href="./sanlu/"><b>上街</b><span>整個三蘆隨便開</span></a>
+      <a href="./sanlu/?race"><b>比賽</b><span>十條路線，挑一條直接跑</span></a>
+    </nav>
+    <ul class="keys">
+      <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 開車</li><li><kbd>空白鍵</kbd> 煞車／甩尾</li><li><kbd>Shift</kbd> 氮氣</li><li><kbd>B</kbd> 比賽</li><li><kbd>M</kbd> 地圖</li>
+    </ul>
+    <p class="touch">手機橫著拿，按鈕在畫面上。</p>
+  </main>
 </body>
 </html>

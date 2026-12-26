@@ -3,10 +3,8 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 
 const required=[
-  'index.html','package.json','vite.config.js','src/main.js','src/core/Game.js','src/core/Input.js',
-  'src/vehicle/VehicleController.js','src/world/CityWorld.js','src/world/CityAtmosphere.js','src/gameplay/ChallengeSystem.js',
-  'src/rendering/QualityManager.js','src/audio/AudioManager.js','src/vfx/Effects.js','src/ui/HUD.js',
-  'THIRD_PARTY_ASSETS.md','docs/RESOURCE_HUB_INTEGRATION.md'
+  'index.html','sanlu/index.html','public/sanchong/index.html','public/luzhou/index.html','package.json','vite.config.js','src/home.css','src/city/main.js','src/city/races.js','src/core/Input.js',
+  'src/vehicle/VehicleController.js','src/street/town.js','src/audio/AudioManager.js','data/sanlu/open-map.json','THIRD_PARTY_ASSETS.md','docs/OPEN_CITY.md'
 ];
 for(const file of required){if(!fs.existsSync(file))throw new Error(`Missing required file: ${file}`)}
 
@@ -17,15 +15,10 @@ for(const file of jsFiles){const r=spawnSync(process.execPath,['--check',file],{
 
 const input=fs.readFileSync('src/core/Input.js','utf8');
 for(const token of ['cameraX','cameraY','pointerdown','navigator.getGamepads'])if(!input.includes(token))throw new Error(`Input contract missing ${token}`);
-const game=fs.readFileSync('src/core/Game.js','utf8');
-for(const token of ['Raycaster','_ensureRacePostFX','this.physics.step','this.challenges.update','this.quality.tick'])if(!game.includes(token))throw new Error(`Game loop contract missing ${token}`);
-const post=fs.readFileSync('src/rendering/RacePostFX.js','utf8');
-for(const token of ['EffectComposer','UnrealBloomPass','composer.addPass(bloomPass)'])if(!post.includes(token))throw new Error(`Deferred postprocessing contract missing ${token}`);
-if(!game.includes("import('../rendering/RacePostFX.js')")||!game.includes('this.quality.bloomPass=this.bloomPass'))throw new Error('Deferred bloom must remain wired to the game quality settings');
-const challenge=fs.readFileSync('src/gameplay/ChallengeSystem.js','utf8');
-for(const id of ["id:'sprint'","id:'drift'","id:'speed'"])if(!challenge.includes(id))throw new Error(`Challenge contract missing ${id}`);
-if(challenge.includes('dtForMission'))throw new Error('Legacy fixed drift mission timestep must not return');
-const atmosphere=fs.readFileSync('src/world/CityAtmosphere.js','utf8');
-for(const token of ['InstancedMesh','trafficSignals','CityTrafficSignalRed','CityTrafficSignalGreen'])if(!atmosphere.includes(token))throw new Error(`City atmosphere contract missing ${token}`);
+// The front page offers the street and the races, and nothing that was taken out.
+const home=fs.readFileSync('index.html','utf8');
+for(const token of ['href="./sanlu/"','href="./sanlu/?race"','三蘆標仔'])if(!home.includes(token))throw new Error(`Front page missing ${token}`);
+for(const gone of ['城市賽道','跨橋','街區','startGame','<script'])if(home.includes(gone))throw new Error(`Front page still has ${gone}`);
+for(const old of ['sanchong','luzhou'])if(!fs.readFileSync(`public/${old}/index.html`,'utf8').includes('../sanlu/'))throw new Error(`/${old}/ must lead to the big map`);
 
-console.log(`V0.9.2 static smoke PASS · ${jsFiles.length} JS modules checked`);
+console.log(`Static smoke PASS · ${jsFiles.length} JS modules checked`);

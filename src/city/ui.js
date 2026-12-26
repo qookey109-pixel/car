@@ -8,7 +8,7 @@ const HTML=`
   <div id="guide" hidden><span id="arrow" aria-hidden="true">⬆</span><span id="gateDistance"></span><em id="guideName"></em></div>
   <div id="toast" role="status"></div>
   <button id="prompt" type="button" hidden><kbd>E</kbd><span></span></button>
-  <div id="menu"><button id="openMap" type="button">地圖<kbd>M</kbd></button><button id="openRides" type="button">換車<kbd>V</kbd></button><button id="openWeather" type="button">天氣<kbd>T</kbd></button><button id="recover" type="button">回到路上<kbd>R</kbd></button><button id="pause" type="button">暫停<kbd>Esc</kbd></button></div>
+  <div id="menu"><button id="openRaces" type="button">比賽<kbd>B</kbd></button><button id="openMap" type="button">地圖<kbd>M</kbd></button><button id="openRides" type="button">換車<kbd>V</kbd></button><button id="openWeather" type="button">天氣<kbd>T</kbd></button><button id="recover" type="button">回到路上<kbd>R</kbd></button><button id="pause" type="button">暫停<kbd>Esc</kbd></button></div>
   <div id="mini"><canvas id="map" width="400" height="400" aria-label="小地圖"></canvas><span id="signal" hidden></span></div>
   <div id="dash" class="panel"><span id="speed">0</span> <small>km/h</small><div id="nitroTrack"><i id="nitroBar"></i></div><span id="charges">○○</span><div id="gearBox" hidden><button type="button" id="shiftDown" aria-label="降檔">－</button><b id="gearNow">1</b><small id="gearMode"></small><button type="button" id="shiftUp" aria-label="升檔">＋</button></div></div>
   <div id="keys"><span><kbd>W</kbd> 油門</span><span><kbd>S</kbd> 煞車倒車</span><span><kbd>A</kbd><kbd>D</kbd> 轉向</span><span><kbd>空白鍵</kbd> 煞車／甩尾</span><span><kbd>Shift</kbd> 氮氣</span><span><kbd>H</kbd> 喇叭</span><span id="gearKeys" hidden><kbd>Z</kbd> 降檔 <kbd>X</kbd> 升檔</span></div>
@@ -19,19 +19,23 @@ const HTML=`
 </div>
 <div id="atlas" hidden role="dialog" aria-label="三蘆地圖">
   <canvas id="big"></canvas>
-  <section id="legend"><h2>三蘆地圖</h2><p id="progress"></p><div id="places"></div></section>
+  <section id="legend"><h2>三蘆地圖</h2><p id="progress"></p><button id="mapRaces" type="button">挑路線比賽</button><div id="places"></div></section>
   <div id="mapBar"><span id="mapHint">點地圖上任何地方設定導航</span><button id="clearNav" type="button">取消導航</button><button id="closeMap" type="button">回到車上</button></div>
 </div>
 <div id="board" hidden>
   <section id="pauseView" class="board small" aria-label="暫停">
     <h2>暫停</h2>
-    <button id="resume" type="button" class="go">繼續開</button><button id="pickWeather" type="button">選天氣</button><button id="quit" type="button" hidden>結束計時賽</button>
+    <button id="resume" type="button" class="go">繼續開</button><button id="pauseRaces" type="button">挑路線比賽</button><button id="pickWeather" type="button">選天氣</button><button id="quit" type="button" hidden>結束計時賽</button>
     <div class="options">
       <label>時間<select id="timeOfDaySelect"><option value="">跟著時鐘走</option><option value="morning">早上</option><option value="evening">傍晚</option><option value="night">晚上</option></select></label>
       <label>車流<select id="trafficSelect"><option value="full">多</option><option value="light">少</option><option value="off">無</option></select></label>
       <label>音量<input id="volume" type="range" min="0" max="100" step="5"></label>
     </div>
     <a href="../">回首頁</a>
+  </section>
+  <section id="raceView" class="board" aria-label="挑路線比賽" hidden>
+    <h2>挑路線比賽</h2><p id="raceRide"></p><div id="raceList"></div>
+    <button id="closeRaces" type="button">先不比</button>
   </section>
   <section id="rideView" class="board" aria-label="換車" hidden>
     <h2>換車</h2><div id="rideList"></div>
@@ -45,17 +49,17 @@ const HTML=`
   </section>
   <section id="resultView" class="board small" aria-label="結算" hidden>
     <h2 id="resultTitle"></h2><div id="rank" aria-label="評價"></div><b id="resultMain"></b><dl id="resultList"></dl>
-    <button id="roam" type="button" class="go">繼續逛</button><button id="again" type="button">再來一次</button>
+    <button id="roam" type="button" class="go">繼續逛</button><button id="again" type="button">再來一次</button><button id="otherRace" type="button">換一條路線</button>
   </section>
 </div>
-<div id="credit">道路參考 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · ODbL，路網依道路總圖描繪 · 店家與建築為虛構</div>`;
+<div id="credit">道路參考 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · ODbL，建築外形與店面位置來自 <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a> · 店名與立面為虛構</div>`;
 
 export function buildUI(root){
   root.insertAdjacentHTML('beforeend',HTML);
   const $=id=>document.getElementById(id),handlers={},on=(name,fn)=>{handlers[name]=fn;};
-  for(const id of ['openMap','recover','pause','prompt','clearNav','closeMap','resume','quit','roam','again','openRides','closeRides','openWeather','closeWeather','shiftUp','shiftDown'])$(id).addEventListener('click',e=>{e.currentTarget.blur();handlers[id]?.();});
+  for(const id of ['openMap','recover','pause','prompt','clearNav','closeMap','resume','quit','roam','again','openRides','closeRides','openWeather','closeWeather','openRaces','closeRaces','shiftUp','shiftDown'])$(id).addEventListener('click',e=>{e.currentTarget.blur();handlers[id]?.();});
   for(const [id,name] of [['timeOfDaySelect','time'],['flashSelect','flash'],['trafficSelect','traffic'],['gearSelect','gears']])$(id).addEventListener('change',e=>{handlers[name]?.(e.target.value);e.target.blur();});
-  $('pickWeather').addEventListener('click',()=>handlers.openWeather?.());
+  $('pickWeather').addEventListener('click',()=>handlers.openWeather?.());for(const id of ['mapRaces','pauseRaces','otherRace'])$(id).addEventListener('click',()=>handlers.openRaces?.());
   $('volume').addEventListener('input',e=>handlers.volume?.(Number(e.target.value)/100));
   let toastUntil=0,arriveTimer=0;
   return {
@@ -65,15 +69,24 @@ export function buildUI(root){
     arrive(name,note=''){const a=$('arrive');a.children[0].textContent=name;a.children[1].textContent=note;a.classList.add('on');clearTimeout(arriveTimer);arriveTimer=setTimeout(()=>a.classList.remove('on'),2600);},
     prompt(text){const b=$('prompt');b.hidden=!text;if(text&&b.lastElementChild.textContent!==text)b.lastElementChild.textContent=text;},
     show(view){
-      $('board').hidden=!['pause','result','ride','weather'].includes(view);$('weatherView').hidden=view!=='weather';$('rideView').hidden=view!=='ride';$('atlas').hidden=view!=='map';document.body.dataset.view=view??'play';
+      $('board').hidden=!['pause','result','ride','weather','race'].includes(view);$('raceView').hidden=view!=='race';$('weatherView').hidden=view!=='weather';$('rideView').hidden=view!=='ride';$('atlas').hidden=view!=='map';document.body.dataset.view=view??'play';
       $('pauseView').hidden=view!=='pause';$('resultView').hidden=view!=='result';
-      const focus={pause:'resume',result:'roam',map:'closeMap',ride:'closeRides',weather:'closeWeather'}[view];if(focus)requestAnimationFrame(()=>$(focus).focus({preventScroll:true}));
+      const focus={pause:'resume',result:'roam',map:'closeMap',ride:'closeRides',weather:'closeWeather',race:'closeRaces'}[view];if(focus)requestAnimationFrame(()=>$(focus).focus({preventScroll:true}));
     },
     // Gear display: only on the geared bike, with buttons when shifting by hand.
     gears(on,mode){$('gearBox').hidden=!on;$('gearBox').dataset.mode=mode;$('gearMode').textContent=mode==='manual'?'檔 手動':'檔 自動';$('gearKeys').hidden=!on||mode!=='manual';},
     rides(list,{current,gears,picture}){
       $('gearSelect').value=gears;
       $('rideList').replaceChildren(...list.map(r=>{const b=document.createElement('button'),n=document.createElement('b'),t=document.createElement('small');b.type='button';b.dataset.ride=r.id;b.setAttribute('aria-pressed',String(r.id===current));n.textContent=r.name;t.textContent=r.note;const c=picture(r.id);if(c)b.append(c);b.append(n,t);b.addEventListener('click',()=>handlers.ride?.(r.id));return b;}));
+    },
+    // groups: [heading, routes]; one tap on a route starts it.
+    races(groups,{ride,busy}){
+      $('raceRide').textContent=`點一條就從起點開跑，這次開的是${ride}${busy?'；現在這場會結束':''}`;
+      $('raceList').replaceChildren(...groups.flatMap(([town,list])=>{
+        const h=document.createElement('h3');h.textContent=town;
+        return [h,...list.map(r=>{const b=document.createElement('button'),n=document.createElement('b'),t=document.createElement('small'),best=document.createElement('small');b.type='button';b.dataset.route=r.id;n.textContent=r.name;t.textContent=r.length;best.textContent=r.best;b.append(r.picture,n,t,best);
+          b.addEventListener('click',()=>{if($('raceList').dataset.going)return;$('raceList').dataset.going=r.id;best.textContent='開到起點…';handlers.race?.(r.id);});return b;})];
+      }));delete $('raceList').dataset.going;$('raceList').scrollTop=0;
     },
     weathers(all,{current,flash}){
       $('flashSelect').value=flash;

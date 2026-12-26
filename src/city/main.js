@@ -1,10 +1,11 @@
-// 三蘆 as one open city: no menu, the page opens with the car on the street. Races,
-// and landmarks are places on the map to drive up to.
+// 三蘆 as one open city: no menu, the page opens with the car on the street. Races are
+// picked from a list or by driving up to their start; landmarks are places to drive up to.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import '../street/page.css';
 import './city.css';
 import MAP from '../../data/sanlu/open-map.json';
+import {readPlaces} from './places.js';
 import {VehicleController} from '../vehicle/VehicleController.js';
 import {Input} from '../core/Input.js';
 import {FIXED_DT} from '../vehicle/VectorDrive.js';
@@ -32,6 +33,7 @@ import {buildUI} from './ui.js';
 import {RIDES,makeRides,recordId,rideOf} from './rides.js';
 import {gearState,gearStep} from './gears.js';
 import {makePortraits} from './portraits.js';
+import {TOWNS,drawRoute,kilometres,routeNamed} from './races.js';
 
 const params=new URLSearchParams(location.search),qa=params.has('qa'),touch=matchMedia('(pointer:coarse)').matches;
 const ui=buildUI(document.body),{$,toast}=ui,say=text=>{$('loading').textContent=text;},breathe=()=>new Promise(r=>setTimeout(r,0));
@@ -56,8 +58,10 @@ const choice={time:pick(params.get('time')??saved.cityTime,['morning','evening',
 
 // ---- The city.
 await breathe();
+// The real buildings come as a file of their own; without it the town falls back to made-up rows.
+const real=await import('../../data/sanlu/real-places.json').then(m=>readPlaces(m.default)).catch(()=>null);
 const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪三重和蘆洲的街道…');await breathe();
-const layout=buildCityLayout(network),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
+const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
 const life=buildTown(layout,{vehicles:touch?24:44,people:touch?32:72,buses:touch?2:4,reach:range,stream:true});
 const signals=[],city=buildCityScene(scene,network,layout,{touch}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm(),air=makeStormScene(scene,{touch});
 street.setPlaces(layout);
@@ -70,7 +74,7 @@ const ground=new CANNON.Body({mass:0,material:new CANNON.Material('asphalt'),sha
 const walls=makeIndex(48),live=new Map();
 const wall=(b,h)=>walls.addRect({x:b.x,z:b.z,yaw:b.yaw,w:b.w,d:b.d,h});
 for(const b of layout.landmarks)wall(b,6);
-for(const b of layout.walls)wall(b,5);for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
+for(const b of layout.walls)wall(b,5);for(const b of layout.fences)wall(b,b.h);for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
 // Houses, lamps and signals of a block join once the car comes near it.
 const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(c.p.x/BLOCK)+':'+Math.floor(c.p.z/BLOCK);if(!signalsIn.has(k))signalsIn.set(k,[]);signalsIn.get(k).push(c);}
 layout.onBlock(block=>{
@@ -213,7 +217,7 @@ function step(intent){
 const ARROWS={left:'↰',right:'↱',straight:'⬆',finish:'⚑'},goal=()=>job?job.game.target:nav;
 const icons=all=>{
   const list=places.map(q=>({...q,label:true})),p=car.position;
-  for(const l of layout.landmarks)list.push({kind:l.kind,name:l.name,x:l.x,z:l.z,label:true,done:!stamps.has(l.name)&&all});
+  for(const l of layout.landmarks)list.push({kind:l.kind,name:l.name,x:(l.at??l).x,z:(l.at??l).z,minor:l.minor,label:true,done:!stamps.has(l.name)&&all});
   return list;
 };
 let signalAhead=null,slow=0;
@@ -243,7 +247,7 @@ function hud(){
   const next=guide?.next();$('guide').hidden=!next;
   if(next){const way=guide.direction(),back=way.x*player.fx+way.z*player.fz<-.5;$('arrow').textContent=back?'↩':ARROWS[next.side];$('gateDistance').textContent=back?'回頭':next.side==='straight'?'直行':`${next.distance} m`;$('guideName').textContent=!job&&nav?nav.name:'';}
   if(countdown>0)$('toast').textContent=String(Math.ceil(countdown*FIXED_DT));else ui.fadeToast();
-  maps.drawMini({p,yaw:player.yaw,icons:icons(false),path:guide?.path,target:goal(),zoom:touch?.75:.9});
+  maps.drawMini({p,yaw:player.yaw,icons:icons(false).filter(i=>!i.minor),path:guide?.path,target:goal(),zoom:touch?.75:.9});
 }
 const beacons=places.map(()=>new THREE.Mesh(marker.geometry,marker.material));for(const b of beacons)scene.add(b);
 // What falls, blows and flashes this frame.
@@ -258,7 +262,7 @@ function weather(dt){
 // Mostly down the street ahead, where it can be seen.
 function strike({turn,shape}){const yaw=player.yaw+turn*Math.abs(turn)*.6;glare.set(-Math.sin(yaw),.35,-Math.cos(yaw)).normalize();air.strike(camera.position,yaw,(touch?270:430)*1.12,shape);}
 function render(dt){
-  car._syncVisuals();rides.sync(dt,{braking:stopping});chase.update(dt,{view});setSky(false);const rush=city.ready(car.position)?1:7;layout.work(car.position,city.reach,(touch?2:3)*rush);
+  car._syncVisuals();rides.sync(dt,{braking:stopping});chase.update(dt);setSky(false);const rush=city.ready(car.position)?1:7;layout.work(car.position,city.reach,(touch?2:3)*rush);
   city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera.position,range*1.1);counts.update(car.position);weather(dt);
   if(guide)guide.update(car.position);
   const t=goal();marker.visible=Boolean(t);if(t)marker.position.set(t.x,1.2,t.z);
@@ -287,9 +291,9 @@ function aimAt(target){if(busy())return;setNav(target);closeMap();}
 maps.onPick=(p,reach)=>{const hit=icons(true).map(i=>({i,d:distance(i,p)})).sort((a,b)=>a.d-b.d)[0];
   if(hit&&hit.d<reach)return aimAt(targetOf(hit.i));const s=router.snap(p);if(s.d<220)aimAt({x:s.at.x,z:s.at.z,name:nameOf(s.road)});};
 const targetOf=i=>{const l=layout.landmarks.find(q=>q.name===i.name&&q.kind===i.kind);return l?{x:l.stop.x,z:l.stop.z,name:l.name}:{x:i.x,z:i.z,name:i.name,kind:i.kind,reach:6};};
-for(const [title,kinds] of [['計時賽',['race']],['捷運站',['mrt']],['地標',['palace','temple','night','park','school','hospital']]]){
+for(const [title,kinds] of [['捷運站',['mrt']],['地標',['palace','temple','night','hospital']],['學校',['school']],['公園',['park']]]){
   const box=document.createElement('div'),h=document.createElement('h3');h.textContent=title;box.append(h);
-  for(const i of [...places,...layout.landmarks].filter(i=>kinds.includes(i.kind))){const b=document.createElement('button');b.type='button';const dot=document.createElement('i');dot.textContent=ICONS[i.kind].glyph;dot.style.background=ICONS[i.kind].color;b.append(dot,i.name);b.addEventListener('click',()=>aimAt(targetOf(i)));box.append(b);}
+  for(const i of layout.landmarks.filter(i=>kinds.includes(i.kind)&&!i.minor)){const b=document.createElement('button');b.type='button';const dot=document.createElement('i');dot.textContent=ICONS[i.kind].glyph;dot.style.background=ICONS[i.kind].color;b.append(dot,i.name);b.addEventListener('click',()=>aimAt(targetOf(i)));box.append(b);}
   $('places').append(box);
 }
 // ---- What to drive. Changed on the spot; a race keeps the ride it started with.
@@ -304,6 +308,17 @@ const openRides=()=>{
 },closeRides=()=>{if(view==='ride'){view=null;acc=0;last=performance.now();ui.show(null);}};
 ui.on('openRides',openRides);ui.on('closeRides',closeRides);ui.on('ride',id=>{if(id!==rides.id)choose(id);closeRides();toast(RIDES[id].name,1.4);});
 ui.on('gears',v=>{choice.gears=v;remember({cityGears:v});ui.gears(rides.id==='moto',v);});ui.on('shiftUp',()=>shift=1);ui.on('shiftDown',()=>shift=-1);
+// ---- Pick a route and race it: the car is set down at the start, wherever it was.
+const routePictures=new Map();let finished=false;
+function openRaces(){
+  if(![null,'pause','result','map'].includes(view))return;finished=view==='result';view='race';input.clear();const best=readRecords(localStorage);
+  for(const q of places)if(!routePictures.has(q.id))routePictures.set(q.id,drawRoute(document.createElement('canvas'),network.roads,q.circuit));
+  ui.races(TOWNS.map(t=>[t,places.filter(q=>q.town===t).sort((a,b)=>a.circuit.length-b.circuit.length).map(q=>{const ms=best[recordId(q.id,rides.id)];return {id:q.id,name:q.name,length:kilometres(q.circuit.length),best:ms?`最佳 ${formatTime(ms)}`:'還沒跑過',picture:routePictures.get(q.id)};})]),{ride:RIDES[rides.id].name,busy:busy()&&!finished});ui.show('race');
+}
+const closeRaces=()=>{if(view!=='race')return;if(finished)return roam();view=null;acc=0;last=performance.now();ui.show(null);};
+ui.on('openRaces',openRaces);ui.on('closeRaces',closeRaces);
+// One turn of the page first, so the tapped card can say what is going on.
+ui.on('race',id=>setTimeout(()=>{if(view!=='race')return;if(job)endJob();startJob(places.find(q=>q.id===id));acc=0;last=performance.now();},30));
 // ---- What the weather does. '' follows the clock.
 function chooseWeather(id){const before=WEATHER[sky].crowd;choice.weather=weatherOf(id);remember({cityWeather:choice.weather});setSky(true);if(WEATHER[sky].crowd!==before)refill();}
 const openWeather=()=>{if(view!==null&&view!=='pause')return;view='weather';input.clear();ui.weathers(WEATHER,{current:choice.weather,flash:choice.flash});ui.show('weather');},closeWeather=()=>{if(view==='weather'){view=null;acc=0;last=performance.now();ui.show(null);}};
@@ -318,11 +333,12 @@ addEventListener('keydown',e=>{
   if(e.repeat)return;
   if(e.code==='KeyR'&&view===null)recover();if(e.code==='KeyM'){if(view==='map')closeMap();else openMap();}
   if(e.code==='KeyV'){if(view==='ride')closeRides();else if(view===null)openRides();}
+  if(e.code==='KeyB'){if(view==='race')closeRaces();else openRaces();}
   if(e.code==='KeyT'){if(view==='weather')closeWeather();else if(view===null)openWeather();}
   if(view===null&&rides.id==='moto'&&choice.gears==='manual'){if(e.code==='KeyX')shift=1;if(e.code==='KeyZ')shift=-1;}
   if(e.code==='KeyH'&&view===null){street.horn();life.hoot(player);}
   if(e.code==='KeyE'&&view===null&&near&&!job)startJob(near);
-  if(e.code==='Escape'){if(view===null)pause();else if(view==='pause')resume();else if(view==='map')closeMap();else if(view==='ride')closeRides();else if(view==='weather')closeWeather();}
+  if(e.code==='Escape'){if(view===null)pause();else if(view==='pause')resume();else if(view==='map')closeMap();else if(view==='ride')closeRides();else if(view==='weather')closeWeather();else if(view==='race')closeRaces();}
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!qa)pause();audio.ctx?.suspend();}else audio.ctx?.resume();});
 const wake=()=>audio.init().then(()=>audio.setVolume(choice.volume*.7)).catch(()=>{});addEventListener('keydown',wake,{once:true});addEventListener('pointerdown',wake,{once:true});
@@ -352,10 +368,12 @@ function frame(now){
   setSky(true);place({x:s.at.x+Math.cos(yaw)*off,z:s.at.z-Math.sin(yaw)*off},yaw);life.restart(readPlayer(),crowd());
 }
 ui.show(null);render(FIXED_DT);$('loading').hidden=true;last=performance.now();
-toast(touch?'隨便開，地圖上有計時賽':'隨便開，按 M 看地圖',3.4);
+toast(touch?'隨便開，想比賽按「比賽」':'隨便開，按 B 挑路線比賽',3.4);
+// ?race opens the picker, ?race=name goes straight to that route's start.
+if(params.has('race')){const q=routeNamed(places,params.get('race'));if(q)startJob(q);else openRaces();}
 // Test-only hook, available with ?qa.
 if(qa)window.__CITY__={car,renderer,scene,camera,network,layout,router,life,signals,agents,counts,city,activities,stamps,places,choice,traffic:traffic.slots,maps,audio,sounds:street,stats,
-  storm,air,skySounds,strike:()=>strike(storm.strike()),chooseWeather,openWeather,
+  storm,air,skySounds,strike:()=>strike(storm.strike()),chooseWeather,openWeather,openRaces,closeRaces,
   step,render,recover,startJob,endJob,setNav,openMap,closeMap,setSky,
   get job(){return job;},get nav(){return nav;},get guide(){return guide;},get view(){return view;},get near(){return near;},get mode(){return mode;},get sky(){return sky;},get minute(){return minute;},set minute(v){minute=v;},
   carSize:()=>drawnSize(car),rides,choose,get gears(){return gears;},set shift(v){shift=v;},get braking(){return stopping;},freeze(){manual=true;input.clear();},place(p,yaw){place(p,yaw);readPlayer();render(FIXED_DT);},

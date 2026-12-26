@@ -2,7 +2,8 @@
 
 Snapshot date: 2026-12-24 Asia/Taipei. Re-read exact Git refs, workflow results and `RELEASE_SHA.txt` on the site before relying on this.
 
-- 三重、蘆洲街區、車流行人號誌、三種玩法、選單與結算、夜景與聲音都在 `main`。各輪由 `release/car-*` 分支發布。
+- 2026-12-26：城市賽道、跨橋環線和單獨的三重、蘆洲街區依需求刪除，比賽改在三蘆大地圖上挑路線跑。舊網址 `/sanchong/`、`/luzhou/` 會轉到大地圖。
+- 大地圖、車流行人號誌、天氣、四台車、夜景與聲音都在 `main`。各輪由 `release/car-*` 分支發布。
 - 驗收狀態見 [驗收結果](docs/ACCEPTANCE_REPORT.md)。未驗證的主要是真手機、真 Safari 和手感。
 - 車庫、選車依需求先不做。
 

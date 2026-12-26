@@ -5,7 +5,7 @@
 import {SURF,blob,box,front} from '../sanchong/meshKit.js';
 import {frame} from '../sanchong/meshKit.js';
 import {scooter,SCOOTERS} from '../sanchong/StreetScene.js';
-import {BOARDS,bladeUV,boardUV} from './signs.js';
+import {bladeUV,boardUV} from './signs.js';
 import {random} from '../sanchong/layout.js';
 
 export const GROUND=3.4;
@@ -109,8 +109,9 @@ function roof(main,detail,at,b,{w,d,top,rand}){
 
 export function signage(main,detail,at,b,{w,face,top}){
   const {solid,signs}=main;
-  if(b.sign>=0){
-    if(w>8.4)for(const [x0,x1,id] of [[-w/2+.15,-.08,b.sign],[.08,w/2-.15,(b.sign+11)%BOARDS]])front(signs,at,x0,x1,2.95,3.95,face+.28,0xffffff,boardUV(id));
+  if(b.mark)main.plate(at,b.mark,-w/2+.1,w/2-.1,2.85,Math.min(3.9,2.85+(w-.2)/4),face+.28);
+  else if(b.sign>=0){
+    if(b.sign2>=0)for(const [x0,x1,id] of [[-w/2+.15,-.08,b.sign],[.08,w/2-.15,b.sign2]])front(signs,at,x0,x1,2.95,3.95,face+.28,0xffffff,boardUV(id));
     else front(signs,at,-w/2+.1,w/2-.1,2.95,3.9,face+.28,0xffffff,boardUV(b.sign));
   }
   // Signs hung out over the street: long ones over two storeys, short ones below,
@@ -124,7 +125,7 @@ export function signage(main,detail,at,b,{w,face,top}){
     signs.quad([at(x+t,y0,z1),at(x+t,y0,z0),at(x+t,y1,z0),at(x+t,y1,z1)],0xffffff,uv);signs.quad([at(x-t,y0,z0),at(x-t,y0,z1),at(x-t,y1,z1),at(x-t,y1,z0)],0xffffff,uv);
   }
   // A second board across the windows of an upstairs clinic or cram school.
-  if(b.look==='main'&&b.floors>3&&b.id%5<2){const y=GROUND+3+(b.id%2)*3;front(signs,at,-w/2+.9,w/2-.9,y+2.38,y+2.38+Math.min(.62,(w-1.8)/8),face+.24,0xffffff,boardUV((b.id*7)%BOARDS));}
+  if(b.up>=0){const y=GROUND+3+(b.id%2)*3,l=Math.min(w-.8,6.4);front(signs,at,-l/2,l/2,y+2.3,y+2.3+l/8,face+.24,0xffffff,boardUV(b.up));}
 }
 
 // arcade: 騎樓 depth, 0 for a plain front straight onto the lane.
@@ -188,6 +189,7 @@ export function avenueHouse(main,detail,b,index){
   const {at,w,face,rand}=house(main,detail,b,index,{deep:2.2}),z=face+1.35,buffer=detail.solid;
   // The kerb strip: angled scooter bays, a railing, or a street tree.
   if(b.strip==='scooters'){for(let i=0,x=-w/2+.6;x<w/2-.3;i++,x+=.8)if(rand()>=.12)scooter(buffer,at,x,z+.1,SCOOTERS[(index*3+i*5)%6],false);return;}
+  if(b.strip==='none')return;
   const n=Math.max(2,Math.round(w/1.6));
   for(let i=0;i<=n;i++)box(buffer,at,-w/2+w*i/n,.5,face+2.2,.07,1,.07,0x5f8f86);
   for(const y of [.42,.94])box(buffer,at,0,y,face+2.2,w,.07,.05,0x5f8f86);
@@ -204,4 +206,30 @@ export function flats(main,b){
   solid.surf=SURF.cement;solid.quad([at(-b.w/2,h,b.d/2),at(b.w/2,h,b.d/2),at(b.w/2,h,-b.d/2),at(-b.w/2,h,-b.d/2)],0x9c978b);
   box(solid,at,x,h+1.4,0,3.6,2.8,3.4,shade(b.wall,.9));solid.surf=SURF.plain;tank(solid,at,x,h+2.8,0);tank(solid,at,-b.w*.25,h,-b.d*.2);
   for(const s of [-1,1]){box(solid,at,0,h+.45,s*(b.d/2-.1),b.w,.9,.2,shade(b.wall,.92));box(solid,at,s*(b.w/2-.1),h+.45,0,.2,.9,b.d,shade(b.wall,.92));}
+}
+
+// Apartment and office towers, markets and works halls: the shaded walls belong to the far
+// view, close by they get shop fronts, ribs, balconies and what stands on the roof.
+export function tower(main,detail,b,index){
+  const {solid,signs}=main,at=frame(b),rand=random(index*61+5),w=b.w,d=b.d,h=GROUND+(b.floors-1)*3,face=d/2;
+  flats(main,b);
+  if(b.use==='works'){solid.surf=SURF.shutter;for(let i=0,n=Math.max(1,Math.round(w/9));i<n;i++){const x=-w/2+w*(i+.5)/n;front(solid,at,x-2,x+2,0,Math.min(4,h-.3),face+.03,pick(SHUTTERS,rand));}solid.surf=SURF.plain;}
+  else{
+    const n=Math.max(1,Math.round(w/4.8)),step=w/n;
+    for(let i=0;i<n;i++){
+      const x0=-w/2+step*i+.2,x1=x0+step-.4,mine=b.side.findIndex(q=>q.u>=x0-.2&&q.u<x1+.2);
+      shopFront(main,detail,at,b,{x0,x1,z:face+.05,rand,open:mine>=0||rand()<.35});
+      if(mine>=0)front(signs,at,x0+.05,x1-.05,3,3+Math.min(.9,(x1-x0)/6),face+.42,0xffffff,boardUV(b.signs[mine]));
+      box(solid,at,-w/2+step*i,1.7,face+.16,.36,3.4,.36,shade(b.wall,.9),{back:false,top:false});
+    }
+    box(solid,at,0,2.88,face+.35,w,.14,.75,shade(b.wall,.8),{bottom:true});
+  }
+  if(b.mark)main.plate(at,b.mark,-Math.min(w*.42,5),Math.min(w*.42,5),GROUND+.5,GROUND+.5+Math.min(w*.21,2.5),face+.3);
+  if(b.floors<6)return;
+  const ribs=Math.max(2,Math.round(w/6.5)),gap=w/ribs;
+  for(const e of [1,-1]){
+    const q=e>0?at:(x,y,z)=>at(-x,y,-z);if(e<0&&detail.solid.lite)break;
+    for(let i=0;i<=ribs;i++)box(solid,q,Math.max(-w/2+.3,Math.min(w/2-.3,-w/2+gap*i)),(h+GROUND)/2+.3,face+.12,.6,h-GROUND+.6,.5,shade(b.wall,i%2?1.1:.82),{back:false});
+    for(let f=1;f<b.floors;f+=detail.solid.lite?2:1){const y=GROUND+(f-1)*3;for(let i=0;i<ribs;i++)if((i+index)%2===0)box(detail.solid,q,-w/2+gap*(i+.5),y+.5,face+.5,gap-1.1,1,1,shade(b.wall,1.12),{bottom:true,back:false});}
+  }
 }

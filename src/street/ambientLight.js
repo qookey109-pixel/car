@@ -2,7 +2,6 @@
 // lamp and shop glow for the night, one of building shadows for the day, and a sky.
 import * as THREE from 'three';
 
-const NIGHT='night';
 // Everything that shines on the ground: street lamps, open shops, stalls, temples.
 export function glowSpots(layout){
   const spots=[];
@@ -48,41 +47,6 @@ void main(){
 }`}));
   sky.renderOrder=-10;sky.frustumCulled=false;
   return sky;
-}
-
-export function buildAmbientLight(layout,area,{size=1024}={}){
-  const pad=12,rect={x:area.minX-pad,z:area.minZ-pad,w:area.maxX-area.minX+pad*2,d:area.maxZ-area.minZ+pad*2};
-  const surface=()=>{const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,size,size);return {c,g};};
-  const px=x=>(x-rect.x)/rect.w*size,pz=z=>(z-rect.z)/rect.d*size;
-  const texture=c=>{const t=new THREE.CanvasTexture(c);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t;};
-  const glow=surface(),shade=surface(),glowMap=texture(glow.c),shadeMap=texture(shade.c);
-  glow.g.globalCompositeOperation='lighter';
-  for(const s of glowSpots(layout)){
-    glow.g.save();glow.g.translate(px(s.x),pz(s.z));glow.g.scale(s.r/rect.w*size,s.r/rect.d*size);
-    const f=glow.g.createRadialGradient(0,0,0,0,0,1);
-    f.addColorStop(0,`rgba(${s.hex},${s.a})`);f.addColorStop(.45,`rgba(${s.hex},${s.a*.38})`);f.addColorStop(1,`rgba(${s.hex},0)`);
-    glow.g.fillStyle=f;glow.g.fillRect(-1,-1,2,2);glow.g.restore();
-  }
-  const uniforms={uGlow:{value:glowMap},uShade:{value:shadeMap},uRect:{value:new THREE.Vector4(rect.x,rect.z,1/rect.w,1/rect.d)},uShadow:{value:0},uCar:{value:new THREE.Vector4(0,0,0,-1)}};
-  const sky=makeSky();
-  return {
-    uniforms,sky,rect,
-    // sun: direction toward the sun. Shadows fall the other way, h/tan(elevation) long.
-    set(mode,sun,top,low){
-      sky.material.uniforms.uTop.value.setHex(top);sky.material.uniforms.uLow.value.setHex(low);sky.material.uniforms.uStars.value=mode===NIGHT?1:0;
-      uniforms.uShadow.value=mode===NIGHT?0:1;
-      if(mode===NIGHT)return;
-      const g=shade.g,run=Math.hypot(sun[0],sun[2])/sun[1],l=Math.hypot(sun[0],sun[2]);
-      g.fillStyle='#000';g.fillRect(0,0,size,size);g.fillStyle='#fff';
-      for(const b of layout.buildings){
-        const h=Math.min(16,buildingHeight(b))*run,dx=-sun[0]/l*h,dz=-sun[2]/l*h,s=Math.sin(b.yaw),c=Math.cos(b.yaw),pts=[];
-        for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const x=b.x+c*i*b.w/2+s*j*b.d/2,z=b.z-s*i*b.w/2+c*j*b.d/2;pts.push([px(x),pz(z)],[px(x+dx),pz(z+dz)]);}
-        g.beginPath();hull(pts).forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fill();
-      }
-      shadeMap.needsUpdate=true;
-    },
-    dispose(){glowMap.dispose();shadeMap.dispose();}
-  };
 }
 
 // Shared shader text: put after the surface colour is known.

@@ -248,6 +248,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   const deck=layout.freeway.path;
   for(let i=1;i<deck.length;i++){const len=distance(deck[i-1],deck[i]),n=Math.ceil(len/30);for(let k=0;k<n;k++){const a=lerp(deck[i-1],deck[i],k/n),b=lerp(deck[i-1],deck[i],(k+1)/n);put(lerp(a,b,.5),'deck',{a,b});}}
   for(const b of layout.barriers){
+    if(b.gate)continue;
     const u={x:Math.sin(b.yaw),z:Math.cos(b.yaw)},p=s=>({x:b.x+u.x*s,z:b.z+u.z*s});
     for(let s=6;s<246;s+=20)put(p(s+10),'deck',{a:p(s),b:p(s+20),y0:Math.min(8,(s-6)*.13),y1:Math.min(8,(s+14)*.13),half:b.half,tower:s===146});
   }
@@ -270,7 +271,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
       const at=frame(w);solid.surf=SURF.rib;box(solid,at,0,2.1,0,w.w,4.2,w.d,0xb9b7ae);solid.surf=SURF.plain;box(solid,at,0,4.3,0,w.w,.25,w.d+.3,0xd6d3c8);
       front(solid,at,-w.w/2,w.w/2,.35,.75,w.d/2+.02,0xd9b23a);
       // Grass bank on the river side.
-      solid.quad([at(w.w/2,3.4,-w.d/2),at(-w.w/2,3.4,-w.d/2),at(-w.w/2,-.05,-w.d/2-9),at(w.w/2,-.05,-w.d/2-9)],0x5f8a4b);
+      if(w.bank!==false)solid.quad([at(w.w/2,3.4,-w.d/2),at(-w.w/2,3.4,-w.d/2),at(-w.w/2,-.05,-w.d/2-9),at(w.w/2,-.05,-w.d/2-9)],0x5f8a4b);
     }
     for(const d of f.deck){
       if(d.column){

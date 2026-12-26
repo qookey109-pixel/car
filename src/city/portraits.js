@@ -13,9 +13,9 @@ export function makePortraits(renderer,scene,rides,car){
       const lift=car.wheelMeshes.length?.62:0;twin.position.y=lift;subject.add(twin);
       const p=car.chassisBody.position,q=new THREE.Quaternion().copy(car.chassisBody.quaternion).invert(),m=new THREE.Matrix4();
       for(const mesh of car.wheelInstances){const w=mesh.clone();w.visible=true;for(let i=0;i<4;i++){mesh.getMatrixAt(i,m);const at=new THREE.Vector3(),r=new THREE.Quaternion(),s=new THREE.Vector3();m.decompose(at,r,s);at.sub(p).applyQuaternion(q);r.premultiply(q);w.setMatrixAt(i,m.compose(at.add(new THREE.Vector3(0,lift+.05,0)),r,s));}subject.add(w);}
-    }else{subject=rides.build(id).group.clone();subject.visible=true;subject.position.set(0,0,0);subject.rotation.set(0,0,0);subject.traverse(o=>{if(o!==subject&&o.rotation.z)o.rotation.z=0;});}
+    }else{const model=rides.build(id);model.pose?.(1,{});subject=model.group.clone();subject.visible=true;subject.position.set(0,0,0);subject.rotation.set(0,0,0);subject.traverse(o=>{if(o!==subject&&o.rotation.z)o.rotation.z=0;});}
     stage.add(subject);
-    const big=id==='car'||id==='van',far=id==='van'?10.6:big?9.4:5.4;eye.position.set(-far*.62,far*.27+.5,-far*.72);eye.lookAt(0,id==='van'?1.05:big?.55:.78,0);
+    const big=id==='car'||id==='van',far=id==='van'?10.6:big?9.4:id==='skate'?4.7:5.4;eye.position.set(-far*.62,far*.27+.5,-far*.72);eye.lookAt(0,id==='van'?1.05:big?.55:.78,0);
     const before=renderer.getRenderTarget();renderer.setRenderTarget(target);renderer.render(stage,eye);
     const px=new Uint8Array(W*H*4);renderer.readRenderTargetPixels(target,0,0,W,H,px);renderer.setRenderTarget(before);target.dispose();
     const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const g=canvas.getContext('2d'),image=g.createImageData(W,H);

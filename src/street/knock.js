@@ -150,13 +150,15 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
     k.vx=-f*s+g*c;k.vz=-f*c-g*s;k.spin=slow(k.spin*Math.exp(-1.4*dt),SKID.spin);v.fx=-Math.sin(k.yaw);v.fz=-Math.cos(k.yaw);
     k.calm=Math.hypot(k.vx,k.vz)<.12&&Math.abs(k.spin)<.12?k.calm+dt:0;
   }
+  // Room to stand where it is, clear of every wall and inside the town.
+  const fits=v=>{const q=boxOf(v);q.hw-=.02;q.hl-=.02;return !wallsAt(v.x,v.z,Math.hypot(q.hw,q.hl)).some(w=>touch(q,w))&&!(world?.inside&&!world.inside(v));};
   // Vehicles sliding into others pass the blow on.
   function chain(v){
     const k=v.knock;if(Math.hypot(k.vx,k.vz)<.4)return;const mine=()=>Object.assign(boxOf(v),{mass:k.mass,vx:k.vx,vz:k.vz,spin:k.spin});
     for(const o of cars){
       if(o===v||!o.on||Math.abs(o.x-v.x)+Math.abs(o.z-v.z)>16)continue;const a=mine(),b=bodyOf(o),t=touch(a,b);if(!t)continue;
       const s=strike(a,b,t);if(s>.3){Object.assign(k,{vx:a.vx,vz:a.vz,spin:clamp(a.spin,-3.2,3.2)});shove(o,b,t,s);if(s>1.5)events.push({type:'bump',kind:o.kind,x:t.x,z:t.z,force:s*.6});}
-      v.x-=t.nx*t.depth*.5;v.z-=t.nz*t.depth*.5;const w=free(v.x,v.z,.3);if(w){v.x+=t.nx*t.depth*.5;v.z+=t.nz*t.depth*.5;}
+      v.x-=t.nx*t.depth*.5;v.z-=t.nz*t.depth*.5;if(!fits(v)){v.x+=t.nx*t.depth*.5;v.z+=t.nz*t.depth*.5;}
     }
     for(const w of walkers)if(w.on&&!w.fall&&Math.abs(w.x-v.x)+Math.abs(w.z-v.z)<8){const t=reach(boxOf(v),w.x,w.z,.28);if(t)person(w,t,k.vx*t.nx+k.vz*t.nz,k.vx,k.vz);}
   }
@@ -276,11 +278,13 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
           if(felled.has(v)&&v.kind!=='scooter')continue;if(v.knock?.down&&me.over>.45)continue;const b=bodyOf(v),t=touch(box,b);if(!t)continue;
           const light=v.kind==='scooter',vx=me.vx,vz=me.vz,a=Object.assign({},me,{x:at.x,z:at.z}),jam=v.knock?.wedged>0,s=blow(strike(a,b,t,{fixed:jam,bounce:light?.1:BOUNCE}),vx,vz);
           me.vx=a.vx;me.vz=a.vz;me.spin=a.spin;blow(0,vx,vz);if(!light)leaning=true;
+          // Shoving something along with the engine is slow work.
+          if(!light&&s<1.5){const k=1-.045*Math.min(1,MASS[v.kind]/me.mass);me.vx*=k;me.vz*=k;}
           if(!jam&&s>0&&shove(v,b,t,s)||v.knock)v.knock.since=Math.min(v.knock.since,4);
           if(s>.8&&!felled.has(v))events.push({type:'bump',kind:v.kind,x:t.x,z:t.z,force:s*Math.min(1,MASS[v.kind]/600)});if(s>6&&!light)me.hard=true;
           // Both give way, the lighter one more; what cannot leaves it to the player.
           const mine=!v.knock||jam?light&&!v.knock?0:1:MASS[v.kind]/(MASS[v.kind]+me.mass),d=t.depth+.006;if(!light||jam){me.x=at.x-t.nx*d*mine;me.z=at.z-t.nz*d*mine;stop=true;}
-          if(v.knock&&!jam){const ox=v.x,oz=v.z,m=light?1:1-mine;v.x+=t.nx*d*m;v.z+=t.nz*d*m;const q=boxOf(v);q.hw-=.02;q.hl-=.02;if(wallsAt(v.x,v.z,Math.hypot(q.hw,q.hl)).some(w=>touch(q,w))||world?.inside&&!world.inside(v)){v.x=ox;v.z=oz;v.knock.wedged=.2;}}
+          if(v.knock&&!jam){const ox=v.x,oz=v.z,m=light?1:1-mine;v.x+=t.nx*d*m;v.z+=t.nz*d*m;if(!fits(v)){v.x=ox;v.z=oz;v.knock.wedged=.2;}}
           felled.add(v);
         }
         for(const w of people){

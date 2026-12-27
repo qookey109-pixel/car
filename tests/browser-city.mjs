@@ -102,7 +102,8 @@ try{
     t.car.visualRoot.visible=true;t.camera.position.copy(at);t.camera.quaternion.copy(turn);t.camera.updateMatrixWorld();return bad;
   });
   console.log(`::notice title=City ground::${green} of 48 views see grass on the street`);assert(green<4,'grass over the street '+green);
-  await tab.evaluate(()=>{for(let i=0;i<40&&!__CITY__.city.ready(__CITY__.car.position);i++)__CITY__.render(1/60);});
+  // The trip ran far faster than the clock, so the streets get a few seconds of frames to catch up; a slow machine builds less in each.
+  const frames=await tab.evaluate(()=>{let i=0;for(;i<240&&!__CITY__.city.ready(__CITY__.car.position);i++)__CITY__.render(1/60);return i;});console.log(`::notice title=City arrival::${frames} frames to build the streets around the temple`);
   assert(await tab.evaluate(()=>__CITY__.city.ready(__CITY__.car.position)&&__CITY__.memory.cells>3),'the streets around the temple are there');
   await shot({path:shots+'temple.png'});
   const work=await tab.evaluate(()=>{

@@ -268,7 +268,7 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
         const blow=(closing,vx,vz)=>{me.jolt=Math.max(me.jolt,Math.hypot(me.vx-vx,me.vz-vz));return closing;};
         let stop=false;
         for(const p of poles){
-          const o={x:p.x,z:p.z,yaw:0,hw:.13,hl:.13},t=touch(box,o);if(!t)continue;const vx=me.vx,vz=me.vz,a=Object.assign(me,{x:at.x,z:at.z}),s=blow(strike(a,o,t,{fixed:true,bounce:.1,rub:.3}),vx,vz);
+          const o={x:p.x,z:p.z,yaw:0,hw:.13,hl:.13},t=touch(box,o);if(!t)continue;const vx=me.vx,vz=me.vz,a=Object.assign(me,{x:at.x,z:at.z}),s=blow(strike(a,o,t,{fixed:true,bounce:Math.min(.1,.7/(1+Math.hypot(vx,vz))),rub:.3}),vx,vz);
           if(s>.8){events.push({type:'pole',pole:p,force:s*Math.min(1.3,me.mass/1200),nx:t.nx,nz:t.nz,x:t.x,z:t.z});}if(s>6)me.hard=true;
           me.x-=t.nx*(t.depth+.01);me.z-=t.nz*(t.depth+.01);stop=true;
         }

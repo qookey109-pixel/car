@@ -3,13 +3,13 @@
 import assert from 'node:assert/strict';
 import {makeCollider} from '../src/city/collide.js';
 import {RIDES,SPILL,spillAt} from '../src/city/rides.js';
-import {touch} from '../src/street/knock.js';
+import {makeKnocks,touch} from '../src/street/knock.js';
 import {KINDS,buildTown} from '../src/street/town.js';
 import {heading,makeCar,makeWorld,planarSpeed,step,upY} from './lib/drive-harness.mjs';
 
 const DT=1/60,road={a:{x:0,z:400},b:{x:0,z:-400},half:12,look:'main',name:'x'};
 async function crash(kind,kmh,{offset=0,throttle=0}={}){
-  const pole={x:0,z:0},env=makeWorld(),life=buildTown({roads:[road]},{vehicles:0,people:0,reach:300,world:{near:()=>[],poles:()=>kind==='pole'?[pole]:[]}}),far={x:0,z:300,vx:0,vz:0,fx:0,fz:-1};life.restart(far);
+  const pole={x:0,z:0},env=makeWorld(),life=buildTown({roads:[road]},{hits:makeKnocks,vehicles:0,people:0,reach:300,world:{near:()=>[],poles:()=>kind==='pole'?[pole]:[]}}),far={x:0,z:300,vx:0,vz:0,fx:0,fz:-1};life.restart(far);
   let v=null;
   if(kind!=='pole'){const lane=life.graph.lanes.find(l=>l.out.z<0);v={id:0,kind,...KINDS[kind],top:0,accel:2,paint:0,on:true,lane,plan:lane.next[0],s:lane.path.points[0].z,v:0,stun:99,dodge:0,shift:0,blocked:0,patience:0,missed:0,hx:0,hz:0,knock:null,x:0,z:0,fx:0,fz:-1};life.cars.push(v);}
   const car=await makeCar(env,{x:offset,z:(v?v.length/2:0)+34}),collider=makeCollider(car,life),out={slowest:99,top:0,before:0,after:null,events:0,moved:0,deep:0};

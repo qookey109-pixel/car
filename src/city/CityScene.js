@@ -19,7 +19,6 @@ import {BOARDS,bladeUV,boardUV,citySigns,english} from './signs.js';
 import {classrooms,drawFence,drawGround,parkGate,schoolGate,schoolPaint,styleOf} from './campus.js';
 import {shrine,station,yonglian} from './landmarks.js';
 import {makeHorizon,makeTrain} from './horizon.js';
-import {makeLoose} from './loose.js';
 
 // A far tile is one layout block, so it can be drawn the moment the block is filled.
 export const CELL=80,TILE=BLOCK;
@@ -118,7 +117,7 @@ const STATIONS={蘆洲站:'Luzhou',三民高中站:'Sanmin Senior High School',�
 const key=(i,j)=>i+':'+j;
 const cellOf=(p,size)=>key(Math.floor(p.x/size),Math.floor(p.z/size));
 
-export function buildCityScene(scene,network,layout,{touch=false}={}){
+export function buildCityScene(scene,network,layout,{touch=false,loose}={}){
   const nearRange=touch?98:150,farRange=touch?270:430,detailRange=touch?30:88;
   const cover=makeCover(layout),light=buildCityLight(layout,{size:touch?768:1024,cover});
   const bigger=new Set(network.roads.filter(r=>!r.minor).map(r=>r.name)),names=[...new Set(network.roads.map(r=>r.name).filter(Boolean))].map(text=>({text,color:'#0d6b43',sub:english(text),lane:!bigger.has(text)}));
@@ -167,7 +166,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
     for(let s=16;s<len-16;s+=9)for(const off of [-3.75,3.75])flat(bucket,r.a.x+ux*s-uz*off,r.a.z+uz*s+ux*off,yaw,.12,3.2,.018,0xe8eae2);
   }
 
-  const cells=new Map(),tiles=new Map(),loose=makeLoose(CELL);
+  const cells=new Map(),tiles=new Map();
   const empty={solid:new Buffer(),signs:new Buffer(true),lit:new Buffer(),names:new Buffer(true)};
   // Builds one cell in small steps so no single frame carries the whole cost.
   function* build(k){

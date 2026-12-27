@@ -3,7 +3,6 @@
 // No rendering or physics imports, so it runs directly under node.
 import {distance,distanceToSegment,lerp} from '../sanchong/courses.js';
 import {random} from '../sanchong/layout.js';
-import {makeKnocks} from './knock.js';
 
 export const PHASE=Object.freeze({green:9,yellow:2,clear:1.6});
 const HALF_CYCLE=PHASE.green+PHASE.yellow+PHASE.clear,CYCLE=HALF_CYCLE*2;
@@ -170,7 +169,11 @@ export function signalState(cluster,group,time){
   return {light:'red',left:CYCLE-t};
 }
 
-export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null}={}){
+// Without knock.js nothing can be run into; everybody just goes about their business.
+const PEACE=()=>({riders:[],hazards:[],clear(){},survey(){},stepPerson:()=>false,stepRiders(){},impact:me=>me,drain:()=>[]});
+
+// hits: makeKnocks of knock.js, world: the walls and poles it needs.
+export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null}={}){
   const graph=buildGraph(layout.roads,{quiet:stream}),{lanes,clusters}=graph;
   let rand=random(seed),chance=random(seed+1),time=0;
   const gapOf=layout.walkOffset??(()=>-.45);
@@ -390,7 +393,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
   }
 
   const lanesNear=p=>lanes.filter(l=>touches(l.path.points,p,12));
-  const knocks=makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose:chooseLink,rand:()=>chance(),
+  const knocks=(hits??PEACE)({cars,walkers,sample,world,lanesNear,leave,choose:chooseLink,rand:()=>chance(),
     replace:(v,player)=>placeVehicle(v,player,false),replaceWalker:(w,player)=>placeWalker(w,player,false)});
 
   return {

@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        look: ['blob']
+        look: ['person,sit','car,van','scooter,row','lean,rain','spill']
     env:
       LOOK: ${{ matrix.look }}
       BASE_URL: http://127.0.0.1:4173/

@@ -74,8 +74,9 @@ kbd{font:700 11px system-ui,sans-serif;border:1px solid rgba(255,255,255,.55);bo
 @media (max-width:860px){#raceList{grid-template-columns:repeat(2,1fr);gap:6px}}
 @media (max-width:560px){#raceList{grid-template-columns:1fr}}
 @media (max-height:430px){#raceView{padding:8px 14px;gap:4px}#raceView h2{font-size:19px}#raceRide{font-size:12px}#raceList h3{font-size:14px}#raceList button{grid-template-columns:96px 1fr;padding:4px}#raceList b{font-size:15px}#raceList small{font-size:12px}}
-/* On the skateboard: its own words on the buttons, two trick buttons and the chain. */
+/* On the skateboard: its own words on the buttons, the one trick button and the chain. */
 .skate{display:none!important}body[data-ride="skate"] .skate{display:revert!important}body[data-ride="skate"] .drive{display:none!important}
+#controls button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 #controls #tricks{position:absolute;right:0;bottom:calc(100% + 10px);display:none}body[data-ride="skate"] #controls #tricks{display:flex}
 #controls #tricks button{min-width:76px;background:rgba(214,120,20,.88);border-color:#ffd99a;font-size:19px;font-weight:900}#controls #tricks button.active{background:#ffa52e}
 #scoreBox b{font-size:19px;font-variant-numeric:tabular-nums}#scoreBox small{font-size:12px;opacity:.9}#scoreBest{display:block}

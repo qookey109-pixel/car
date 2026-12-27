@@ -12,6 +12,11 @@ const browser=await testBrowser.launch({headless:true,args:['--use-angle=swiftsh
 const watch=(page,list)=>{page.on('pageerror',e=>list.push(e.message));page.on('console',m=>{if(m.type()==='error')list.push(m.text());});};
 const fits=async(page,ids,w,h)=>{for(const id of ids){const b=await page.locator(id).boundingBox();assert(b&&b.x>=0&&b.y>=0&&b.x+b.width<=w+1&&b.y+b.height<=h+1,`${id} outside ${w}x${h} `+JSON.stringify(b));}};
 // Installed in the page: follow a line at a sensible speed.
+// Runs the game n steps on what is really pressed, gas held, as the frame loop does it.
+const STEPS=n=>{
+  const t=__CITY__;let first='';for(let i=0;i<n;i++){t.step({...t.input.sample(),throttle:1});t.input.taps.jump=false;first||=t.tricks.mode;}t.render(1/60);
+  return {first,mode:t.tricks.mode,names:t.tricks.chain.map(c=>c.name),speed:Math.hypot(t.car.velocity.x,t.car.velocity.z)};
+};
 const PILOT=()=>{
   // Software drawing falls behind the script; wait for it so later screenshots are not queued behind.
   const pixel=new Uint8Array(4);window.drained=()=>{const g=__CITY__.renderer.getContext();g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,pixel);};
@@ -62,12 +67,16 @@ try{
     assert(run.done&&run.resets===0,`${id} not finished cleanly`);assert(run.view===null&&run.job===null);
     assert(run.calls<=95&&run.triangles<=130000,'touch render load '+JSON.stringify(run));assert(run.memory.cells<45&&run.memory.bodies<260,'streaming '+JSON.stringify(run.memory));
   }
-  // On the skateboard the trick buttons are on screen, clear of the others, and answer a thumb.
-  await page.evaluate(()=>{const t=__CITY__;t.endJob();t.choose('skate');t.place(t.places[0],0);});await fits(page,['#tricks button[data-control="jump"]','#tricks button[data-control="flip"]'],844,390);
-  {const boxes=await page.evaluate(()=>['#tricks','#dash','#seat','#controls button[data-control="gas"]','#menu'].map(q=>{const b=document.querySelector(q).getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];}));for(const b of boxes.slice(1))assert(b[0]>=boxes[0][2]||b[2]<=boxes[0][0]||b[1]>=boxes[0][3]||b[3]<=boxes[0][1],'trick buttons cover something '+JSON.stringify(boxes));}
-  for(const [b,mode] of [['jump','跳'],['flip','轉板']]){
-    await page.tap(`#tricks button[data-control="${b}"]`);const did=await page.evaluate(()=>{const t=__CITY__,go={throttle:1,steer:0,handbrake:false,nitro:false,brakeOnly:false},taps={...t.input.taps};t.step({...go,...taps});t.input.taps.jump=t.input.taps.flip=false;const mode=t.tricks.mode;for(let i=0;i<55;i++)t.step(go);return {taps,mode,names:t.tricks.chain.map(c=>c.name)};});
-    assert(did.taps[b]&&did.mode==='air'&&did.names.at(-1)===mode,b+' button '+JSON.stringify(did));
+  // On the skateboard the one trick button is on screen, clear of the others: a tap jumps, two
+  // flip the board, a thumb kept on it spins it; the brake button brakes and never drifts.
+  await page.evaluate(()=>{const t=__CITY__;t.endJob();t.choose('skate');t.freeze();t.choice.traffic='off';t.life.restart({x:t.car.position.x,z:t.car.position.z,vx:0,vz:0,fx:0,fz:-1},0);});await fits(page,['#tricks button[data-control="jump"]'],844,390);assert.equal(await page.locator('#tricks button').count(),1);
+  {const boxes=await page.evaluate(()=>['#tricks','#dash','#seat','#controls button[data-control="gas"]','#menu'].map(q=>{const b=document.querySelector(q).getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];}));for(const b of boxes.slice(1))assert(b[0]>=boxes[0][2]||b[2]<=boxes[0][0]||b[1]>=boxes[0][3]||b[3]<=boxes[0][1],'trick button covers something '+JSON.stringify(boxes));}
+  {
+    const key='#tricks button[data-control="jump"]',place=()=>page.evaluate(()=>{const t=__CITY__;t.place(t.places[0],0);}),finger=(q,type)=>page.evaluate(([q,type])=>document.querySelector(q).dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch'})),[q,type]);
+    await place();await page.tap(key);const one=await page.evaluate(STEPS,62);assert(one.first==='air'&&one.names.join()==='跳','one tap '+JSON.stringify(one));
+    await place();await page.tap(key);await page.evaluate(STEPS,9);await page.tap(key);const two=await page.evaluate(STEPS,60);assert(two.names.join()==='翻板','two taps '+JSON.stringify(two));
+    await place();await finger(key,'pointerdown');const long=await page.evaluate(STEPS,62);assert(long.names.join()==='轉板','a long press '+JSON.stringify(long));await page.evaluate(STEPS,60);await finger(key,'pointerup');assert.equal(await page.evaluate(()=>__CITY__.tricks.mode),'roll');
+    const brake='#controls button[data-control="drift"]';await place();const fast=await page.evaluate(STEPS,70);await finger(brake,'pointerdown');const slow=await page.evaluate(STEPS,110);await finger(brake,'pointerup');assert(fast.speed>3&&slow.speed<.6&&slow.mode==='roll','brake button '+JSON.stringify([fast,slow]));
   }
   await page.evaluate(()=>{for(let i=0;i<3;i++)__CITY__.render(1/60);drained();});await page.screenshot({path:shots+'phone-skate.png'});await page.evaluate(()=>__CITY__.choose('car'));
   // From the seat: one tap in, every ride has its own, the mirrors stay small, one tap out.
@@ -182,21 +191,32 @@ try{
     await tab.evaluate(()=>{for(let i=0;i<90;i++)__CITY__.step({throttle:1,steer:0,handbrake:false,nitro:false,brakeOnly:false});__CITY__.render(1/60);});await shot({path:shots+`ride-${id}.png`});
   }
   assert.equal(await tab.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).cityRide),'car');
-  // The skateboard's own part: real keys jump, flip and turn; a rail on a real street carries the
+  // The skateboard's own part: the space bar jumps, flips and spins; a rail on a real street carries the
   // board to its end; the chain is scored, shown and kept, and other rides hide all of it.
   await tab.keyboard.press('KeyV');await tab.locator('#rideList button[data-ride="skate"]').click();
   const board=await tab.evaluate(()=>{
     const t=__CITY__,go={throttle:1,steer:0,handbrake:false,nitro:false,brakeOnly:false},out={rails:t.rails.list.length},s=t.router.snap(t.network.at([806,356])).at;
     const r=t.rails.list.filter(r=>r.length>12).sort((a,b)=>Math.hypot(a.a.x-s.x,a.a.z-s.z)-Math.hypot(b.a.x-s.x,b.a.z-s.z))[0],ux=(r.b.x-r.a.x)/r.length,uz=(r.b.z-r.a.z)/r.length,yaw=Math.atan2(-ux,-uz);
     t.place({x:r.a.x-ux*5,z:r.a.z-uz*5},yaw);t.car.velocity.x=ux*8;t.car.velocity.z=uz*8;let top=0,slid=0,off=0;
-    for(let i=0;i<60*7;i++){t.step({...go,jump:i===0,flip:i===2,held:i<20});top=Math.max(top,t.tricks.height);if(t.tricks.mode==='grind'){if(++slid===30)out.box=t.car.position.y;const p=t.car.position;off=Math.max(off,Math.abs((p.x-r.a.x)*uz-(p.z-r.a.z)*ux));if(slid===40){t.render(1/60);out.shown=document.getElementById('comboNames').textContent+' '+document.getElementById('comboScore').textContent;out.railsDrawn=t.railScene.mesh.count;}}}
+    for(let i=0;i<60*7;i++){t.step({...go,jump:i===0||i===9});top=Math.max(top,t.tricks.height);if(t.tricks.mode==='grind'){if(++slid===30)out.box=t.car.position.y;const p=t.car.position;off=Math.max(off,Math.abs((p.x-r.a.x)*uz-(p.z-r.a.z)*ux));if(slid===40){t.render(1/60);out.shown=document.getElementById('comboNames').textContent+' '+document.getElementById('comboScore').textContent;out.railsDrawn=t.railScene.mesh.count;}}}
     t.render(1/60);return {...out,top,slid,off,ground:t.car.position.y,total:t.tricks.total,best:JSON.parse(localStorage.getItem('sanlu-street-progress-v1')).skateBest,score:document.getElementById('score').textContent,charges:t.car.drive.gauge+t.car.drive.charges};
   });
   console.log(`::notice title=City skateboard::${JSON.stringify(board)}`);
-  assert(board.slid>50&&board.top>1&&board.off<1.1&&Math.abs(board.box-board.ground)<.05&&board.shown.includes('轉板 ＋ 滑欄杆')&&board.railsDrawn>5,'rail slide '+JSON.stringify(board));
+  assert(board.slid>50&&board.top>1&&board.off<1.1&&Math.abs(board.box-board.ground)<.05&&board.shown.includes('翻板 ＋ 滑欄杆')&&board.railsDrawn>5,'rail slide '+JSON.stringify(board));
   assert(board.total>600&&board.best===board.total&&board.score===board.total.toLocaleString('en-US')&&board.charges>.3,'score '+JSON.stringify(board));await shot({path:shots+'skate.png'});
+  // The space bar itself, with a button of the page focused: it does the trick and presses nothing.
+  {
+    const place=()=>tab.evaluate(()=>{const t=__CITY__;t.place(t.places[0],0);document.getElementById('openMap').focus();}),seen=async()=>assert.equal(await tab.evaluate(()=>__CITY__.view),null,'space pressed a button');
+    await place();await tab.keyboard.press('Space');const one=await tab.evaluate(STEPS,62);await seen();
+    await place();await tab.keyboard.press('Space');await tab.evaluate(STEPS,9);await tab.keyboard.press('Space');const two=await tab.evaluate(STEPS,60);await seen();
+    await place();await tab.keyboard.down('Space');const long=await tab.evaluate(STEPS,62);await tab.keyboard.up('Space');await seen();
+    assert.deepEqual([one,two,long].map(r=>r.names.join()),['跳','翻板','轉板']);await tab.evaluate(()=>document.activeElement.blur());
+  }
   assert(await tab.locator('#scoreBox').isVisible()&&await tab.locator('#keys').isVisible());await fits(tab,['#keys','#dash'],1280,720);
-  await tab.keyboard.press('KeyV');await tab.locator('#rideList button[data-ride="car"]').click();assert.equal(await tab.locator('#scoreBox').isVisible(),false);assert.equal(await tab.evaluate(()=>{__CITY__.render(1/60);return __CITY__.railScene.mesh.visible;}),false);
+  await tab.keyboard.press('KeyV');await tab.locator('#rideList button[data-ride="car"]').click();assert.equal(await tab.locator('#scoreBox').isVisible(),false);
+  // In a car the same key is still the brake and the drift.
+  await tab.keyboard.down('Space');assert.deepEqual(await tab.evaluate(()=>{const i=__CITY__.input.sample();__CITY__.step({...i});return [i.handbrake,__CITY__.tricks.mode];}),[true,'roll']);await tab.keyboard.up('Space');
+  assert.equal(await tab.evaluate(()=>{__CITY__.render(1/60);return __CITY__.railScene.mesh.visible;}),false);
   // The view from the seat, by key: remembered, driven through a whole race in the rain, with
   // the glass wiped, dry under the freeway, and nothing of the car's own shell in the way.
   await tab.keyboard.press('KeyC');await tab.evaluate(()=>__CITY__.loadCockpit());assert.equal(await tab.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).cityView),'in');

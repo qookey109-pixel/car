@@ -131,9 +131,9 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
   for(const b of layout.barriers){b.nameId=names.length;names.push({text:b.name+' 封閉',color:'#8a1c18'});}
   sheet=nameSheet(names,touch?128:SHEET/14|0);if(sheet.height>4096)throw new Error('Name plates do not fit');
   const plateOf=new Map(names.slice(0,streetNames).map((n,i)=>[n.text,i]));
-  const words=['慢','scooter'];
+  const words=['慢','scooter','減速慢行','當心兒童'];
   const materials={
-    solid:streetMaterial({light,detail:'near'}),far:streetMaterial({light,detail:'far'}),
+    solid:streetMaterial({light,detail:'near'}),rooms:streetMaterial({light,detail:'room'}),far:streetMaterial({light,detail:'far'}),
     signs:new THREE.MeshBasicMaterial({map:citySigns(),vertexColors:true}),names:new THREE.MeshBasicMaterial({map:nameAtlas(names,sheet),vertexColors:true}),
     lit:new THREE.MeshBasicMaterial({vertexColors:true}),
     letters:new THREE.MeshBasicMaterial({map:paintAtlas(words),transparent:true,depthWrite:false}),
@@ -141,8 +141,10 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
   };
 
   // What stands in each cell, sorted once; nothing is drawn yet.
-  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],poles:[],trees:[],cars:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
+  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],poles:[],trees:[],cars:[],things:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
   for(const kind of ['landmarks','barriers'])for(const x of layout[kind])take(x,kind,x);
+  for(const g of layout.grounds)for(const t of g.plan?.things??[])take(t,'things',t);
+  for(const g of layout.grounds)if(g.kind==='pitch')take(g,'things',{...g,thing:'hoops'});
   const along=(r,set)=>{const n=Math.ceil(distance(r.a,r.b)/20);for(let i=0;i<=n;i++){const p=lerp(r.a,r.b,i/n);for(const dx of [-9,9])for(const dz of [-9,9])stock.get(cellOf({x:p.x+dx,z:p.z+dz},CELL))?.[set].add(r);}};
   // Every cell a street touches needs an entry, houses or not.
   for(const r of network.roads){const n=Math.ceil(distance(r.a,r.b)/20);for(let i=0;i<=n;i++){const p=lerp(r.a,r.b,i/n);if(!stock.has(cellOf(p,CELL)))take(p,'nodes',null);}}
@@ -156,12 +158,38 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
   // Paint is worked out per street the first time one of its cells is needed.
   const paint=new Map(),painted=new Set(),stamps=new Map();
   const bucket={surf:0,quad(p,hex){const k=cellOf({x:p[0][0],z:p[0][2]},CELL);if(!paint.has(k))paint.set(k,[]);paint.get(k).push(p,hex,this.surf);}};
+  // Drain slabs beside the smaller streets, arrows before a junction, words on the ground.
+  const yards=layout.grounds.filter(g=>g.kind==='school');
+  function wayfinding(r,len,around){
+    const ux=(r.b.x-r.a.x)/len,uz=(r.b.z-r.a.z)/len,yaw=Math.atan2(ux,uz),at=(s,off)=>({x:r.a.x+ux*s-uz*off,z:r.a.z+uz*s+ux*off}),rand=random(Math.round(r.a.x*3+r.b.z*5)+700);
+    const clear=(p,room)=>!around.some(o=>distanceToSegment(p,o.a,o.b)<o.half+room),write=(p,turn,word,w,l)=>{const k=cellOf(p,CELL);if(!stamps.has(k))stamps.set(k,[]);stamps.get(k).push({...p,yaw:turn,word,w,l});};
+    if(r.look==='street'||r.look==='lane'){
+      bucket.surf=SURF.gutter;
+      for(const side of [1,-1])for(let s=0;s<len;s+=6){const l=Math.min(6,len-s),p=at(s+l/2,side*(r.half+.24));if(clear(p,.3)&&clear(at(s,side*(r.half+.24)),.1)&&clear(at(s+l,side*(r.half+.24)),.1))flat(bucket,p.x,p.z,yaw+Math.PI/2,l,.44,.013,0x9b988e);}
+      bucket.surf=SURF.plain;
+      if(len>26&&rand()<.4){const dir=rand()<.5?1:-1,p=at(len*(.35+rand()*.3),dir*r.half*(r.half>2.6?.5:0));if(clear(p,2))write(p,yaw+(dir>0?Math.PI:0),0,1.1,2.4);}
+    }
+    if(len>34&&yards.some(g=>Math.hypot(g.x-r.a.x,g.z-r.a.z)<Math.sqrt(g.area)*.75+25)&&rand()<.7)for(const dir of [1,-1]){const p=at(len/2-dir*6,dir*r.half*.5);if(clear(p,2))write(p,yaw+(dir>0?Math.PI:0),3,1.2,6);}
+    if(r.look!=='main'||len<38)return;
+    for(const [end,dir] of [[r.a,1],[r.b,-1]]){
+      const cross=around.filter(o=>distanceToSegment(end,o.a,o.b)<1&&Math.abs((o.b.x-o.a.x)*uz-(o.b.z-o.a.z)*ux)>.4*distance(o.a,o.b));if(!cross.length)continue;
+      const s=Math.max(...cross.map(o=>o.half))+13,lanes=r.wide?[1.9,5.5]:[r.half/2];
+      lanes.forEach((off,i)=>{
+        const p=at(dir>0?s:len-s,-dir*off);if(!clear(p,1))return;
+        // Local frame of the arrow: +z is the way the traffic goes.
+        const go=yaw+(dir>0?Math.PI:0),put=frame({...p,yaw:go}),tri=(a,b,c)=>bucket.quad([put(a[0],.019,a[1]),put(b[0],.019,b[1]),put(c[0],.019,c[1]),put(c[0],.019,c[1])],0xeceee6),bar=(x0,x1,z0,z1)=>bucket.quad([put(x0,.019,z1),put(x1,.019,z1),put(x1,.019,z0),put(x0,.019,z0)],0xeceee6);
+        if(i===0&&(r.wide||rand()<.3)){bar(-.09,.09,-1.7,.55);bar(0,.62,.37,.55);tri([.62,.9],[1.25,.46],[.62,.02]);}
+        else{bar(-.09,.09,-1.7,.7);tri([-.34,.7],[0,1.8],[.34,.7]);if(i===lanes.length-1&&rand()<.6){bar(-.55,0,-.55,-.37);tri([-.55,-.86],[-1.1,-.46],[-.55,-.06]);}}
+      });
+    }
+  }
   function paintRoad(r){
     if(painted.has(r))return;painted.add(r);
     const len=distance(r.a,r.b),mid=lerp(r.a,r.b,.5);
     const around=layout.streets.near(mid.x,mid.z,len/2+16).filter(o=>o!==r);
     bucket.surf=SURF.plain;
     for(const b of markings({roads:[r,...around]},bucket,1).boxes){const k=cellOf(b,CELL);if(!stamps.has(k))stamps.set(k,[]);stamps.get(k).push(b);}
+    wayfinding(r,len,around);
     if(!r.wide)return;
     // Dashed line between the two lanes of an avenue.
     const ux=(r.b.x-r.a.x)/len,uz=(r.b.z-r.a.z)/len,yaw=Math.atan2(ux,uz);
@@ -173,7 +201,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
   // Builds one cell in small steps so no single frame carries the whole cost.
   function* build(k){
     const s=stock.get(k),cell={group:new THREE.Group()},buffers=[];
-    const fresh=()=>{const b={solid:new Buffer(),signs:new Buffer(true),lit:new Buffer(false,{linear:true}),names:new Buffer(true)};b.plate=(at,item,x0,x1,y0,y1,z)=>front(b.names,at,x0,x1,y0,y1,z,0xffffff,nameUV(item.nameId));buffers.push(b);return b;};
+    const fresh=()=>{const b={solid:new Buffer(),rooms:new Buffer(),signs:new Buffer(true),lit:new Buffer(false,{linear:true}),names:new Buffer(true)};b.plate=(at,item,x0,x1,y0,y1,z)=>front(b.names,at,x0,x1,y0,y1,z,0xffffff,nameUV(item.nameId));buffers.push(b);return b;};
     const main=fresh(),detail=fresh();detail.solid.lite=touch;
     cell.x=(Number(k.split(':')[0])+.5)*CELL;cell.z=(Number(k.split(':')[1])+.5)*CELL;
     let n=0;
@@ -181,7 +209,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
       const fine=touch&&detail.solid.position.length>180000?{...detail,solid:new Buffer()}:detail;
       THEME.houses[b.look](b.look==='market'?older(main,b):main,b.look==='market'?older(fine,b):fine,b,b.id);if(++n%(touch?2:4)===0)yield;}
     for(const p of s.props)if(p.kind==='flats')flats(main,p);else if(p.kind==='shrine')shrine(main,{...p,nameId:p.mark?.nameId});
-    for(const c of s.corners)corner(main,c);for(const c of s.cars)campus.parkedCar?.(detail.solid,c);
+    for(const c of s.corners)corner(main,c);for(const c of s.cars)campus.parkedCar?.(detail.solid,c);for(const t of s.things)campus.parkThing?.(main,detail,t);
     for(const t of s.trees)(t.fir?fir:tree)(main.solid,frame({...t,yaw:0}),0,0,t.size);
     for(const l of s.landmarks){LOTS[l.kind](main,l,l.nameId);yield;}
     for(const b of s.barriers){
@@ -206,11 +234,11 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
     plates(s.nodes,main);
     const wires=[];poles(s.poles,main,wires);
     yield;
-    for(const [b,kind] of [[main,'main'],[detail,'detail']])for(const name of ['solid','signs','lit','names']){
+    for(const [b,kind] of [[main,'main'],[detail,'detail']])for(const name of ['solid','rooms','signs','lit','names']){
       const mesh=b[name].mesh(materials[name]);if(!mesh)continue;
       mesh.name=kind==='detail'?'detail':name;mesh.matrixAutoUpdate=false;cell.group.add(mesh);b[name]=null;yield;
     }
-    const letters=new Buffer(true);for(const b of stamps.get(k)??[])flat(letters,b.x,b.z,b.yaw,1,2,.026,0xffffff,[[.5,0],[1,0],[1,1],[.5,1]]);
+    const letters=new Buffer(true);for(const b of stamps.get(k)??[]){const u=(b.word??1)/words.length,v=u+1/words.length;flat(letters,b.x,b.z,b.yaw,b.w??1,b.l??2,.026,0xffffff,[[u,0],[v,0],[v,1],[u,1]]);}
     const paper=letters.mesh(materials.letters);if(paper){paper.geometry.deleteAttribute('color');cell.group.add(paper);}
     if(wires.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(wires,3));cell.group.add(new THREE.LineSegments(g,materials.wires));}
     scene.add(cell.group);cells.set(k,cell);
@@ -397,7 +425,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
           if(!c.group.visible)continue;
           // Wholly behind the camera, but still inside its generous bounds: no small things there.
           const x=c.x-p.x,z=c.z-p.z,back=facing&&x*facing.fx+z*facing.fz+CELL/2*(Math.abs(facing.fx)+Math.abs(facing.fz))<-12;
-          if(back){for(const m of c.group.children)if(m.name==='detail')m.visible=false;}else ahead.push([Math.hypot(x,z),c]);
+          if(back){for(const m of c.group.children)if(m.name==='detail'||m.name==='rooms')m.visible=false;}else{for(const m of c.group.children)if(m.name==='rooms')m.visible=true;ahead.push([Math.hypot(x,z),c]);}
         }
         ahead.sort((a,b)=>a[0]-b[0]);
         for(const [d,c] of ahead)for(const m of c.group.children)if(m.name==='solid'){room-=size(m);if(room<least&&d>CELL*1.3){c.group.visible=false;room+=size(m);}}
@@ -423,7 +451,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
       hemi.color.setHex(night?0x9fc4ea:p.hemi);hemi.groundColor.setHex(night?0x1a2735:p.ground);hemi.intensity=hemiAt=(night?1.15:p.intensity[0])*(1-w.dim);
       sun.color.setHex(night?0x9bb8ff:p.sun);sun.intensity=(night?.5:p.intensity[2])*(1-w.sun);sun.position.set(...(night?[-90,140,60]:p.sunPosition));
       materials.road.color.setHex(night?0x2b323d:p.road).multiplyScalar(1-w.damp*.35);materials.road.userData.street.uDry.value=1/(1-w.damp*.35);
-      for(const m of [materials.solid,materials.far,materials.road]){m.userData.street.uSky.value.copy(base);m.userData.street.uNight.value=dark;}
+      for(const m of [materials.solid,materials.rooms,materials.far,materials.road]){m.userData.street.uSky.value.copy(base);m.userData.street.uNight.value=dark;}
       materials.signs.color.setHex(night?0xffffff:0xeeeeee);materials.names.color.setHex(night?0xc8c8c8:0xffffff);materials.lit.color.setHex(night?0xffffff:0x9a9a9a);
       for(const m of water)m.material.color.setHex(night?0x1b2c40:mode==='evening'?0xa58b86:0x5f8ea3).lerp(tone,w.grey*.5);
     },

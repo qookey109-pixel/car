@@ -22,6 +22,7 @@ import {makeChaseCamera,makeRouteMarks,makeTraffic} from '../street/parts.js';
 import {ghostAt,makeRace,makeRecorder,readGhosts,readProgress,saveGhost,saveProgress} from '../street/modes.js';
 import {buildNetwork} from './network.js';
 import {BLOCK,buildCityLayout,insideOutline} from './layout.js';
+import {SOLID} from './parks.js';
 import {makeWalls} from './walls.js';
 import {buildCityScene} from './CityScene.js';
 import {buildMaps,ICONS} from './map.js';
@@ -76,7 +77,7 @@ const ground=new CANNON.Body({mass:0,material:new CANNON.Material('asphalt'),sha
 // Walls join the physics world only while the car is close to them.
 const {wall,live,stream:streamWalls}=makeWalls(physics);
 for(const b of layout.landmarks)wall(b,6);
-for(const b of layout.walls)wall(b,5);for(const b of layout.fences)wall(b,b.h);for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
+for(const b of layout.walls)wall(b,5);for(const b of layout.fences)wall(b,b.h);for(const g of layout.grounds)for(const t of g.plan?.things??[]){const [w,d]=SOLID[t.thing]??[];if(w)wall({...t,w,d},2);}for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
 // Houses, lamps and signals of a block join once the car comes near it.
 const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(c.p.x/BLOCK)+':'+Math.floor(c.p.z/BLOCK);if(!signalsIn.has(k))signalsIn.set(k,[]);signalsIn.get(k).push(c);}
 layout.onBlock(block=>{

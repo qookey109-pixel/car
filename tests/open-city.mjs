@@ -74,6 +74,10 @@ for(const p of [[500,300],[525,335],[560,365],[590,385]])assert(!insideOutline(n
   console.log(`Open ground · ${spots.length} of ${seen} spots with nothing near`);assert(spots.length<seen*.004,spots.length+' blank spots '+spots.slice(0,12).join(' | '));
   const wrong=[...layout.buildings,...layout.props].filter(b=>(b.guess||!b.real&&!b.kind)&&open.near(b.x,b.z,1).some(o=>!['school','works'].includes(o.g.kind)&&insideOutline(b,o.g.line)));
   assert.equal(wrong.length,0,'made-up houses on open ground '+wrong.slice(0,5).map(b=>[b.kind??b.look,b.x,b.z]));
+  // Paths and play things of the parks keep to the park, off the streets, courts and houses.
+  let laid=0,seats=0;for(const g of layout.grounds)if(g.plan){laid+=g.plan.paths.length>8;for(const t of g.plan.things){seats+=t.thing==='bench';assert(insideOutline(t,g.line)&&!layout.roadNear(t,.3)&&!built.near(t.x,t.z,1).some(b=>inside(b,t,.2)),`${t.thing} of ${g.name} in the way at ${t.x},${t.z}`);}for(const q of g.plan.paths)assert(!layout.grounds.some(o=>o.kind==='pitch'&&(insideOutline(q.a,o.line)||insideOutline(q.b,o.line))),'path across a court in '+g.name);}
+  assert(laid>50&&seats>400,`${laid} parks with paths, ${seats} benches`);
+  for(const t of layout.trees)for(const g of open.near(t.x,t.z,1).map(o=>o.g))if(g.plan)assert(!g.plan.paths.some(q=>distanceToSegment(t,q.a,q.b)<q.w/2),'tree on a park path in '+g.name);
   let cars=0;for(const c of parked){assert(ground(c),'a parked car outside its ground '+[c.x,c.z]);cars++;}assert(cars>1000,'parked cars '+cars);
 }
 {

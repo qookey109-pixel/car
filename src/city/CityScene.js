@@ -141,8 +141,10 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
   };
 
   // What stands in each cell, sorted once; nothing is drawn yet.
-  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],poles:[],trees:[],cars:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
+  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],poles:[],trees:[],cars:[],things:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
   for(const kind of ['landmarks','barriers'])for(const x of layout[kind])take(x,kind,x);
+  for(const g of layout.grounds)for(const t of g.plan?.things??[])take(t,'things',t);
+  for(const g of layout.grounds)if(g.kind==='pitch')take(g,'things',{...g,thing:'hoops'});
   const along=(r,set)=>{const n=Math.ceil(distance(r.a,r.b)/20);for(let i=0;i<=n;i++){const p=lerp(r.a,r.b,i/n);for(const dx of [-9,9])for(const dz of [-9,9])stock.get(cellOf({x:p.x+dx,z:p.z+dz},CELL))?.[set].add(r);}};
   // Every cell a street touches needs an entry, houses or not.
   for(const r of network.roads){const n=Math.ceil(distance(r.a,r.b)/20);for(let i=0;i<=n;i++){const p=lerp(r.a,r.b,i/n);if(!stock.has(cellOf(p,CELL)))take(p,'nodes',null);}}
@@ -207,7 +209,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
       const fine=touch&&detail.solid.position.length>180000?{...detail,solid:new Buffer()}:detail;
       THEME.houses[b.look](b.look==='market'?older(main,b):main,b.look==='market'?older(fine,b):fine,b,b.id);if(++n%(touch?2:4)===0)yield;}
     for(const p of s.props)if(p.kind==='flats')flats(main,p);else if(p.kind==='shrine')shrine(main,{...p,nameId:p.mark?.nameId});
-    for(const c of s.corners)corner(main,c);for(const c of s.cars)campus.parkedCar?.(detail.solid,c);
+    for(const c of s.corners)corner(main,c);for(const c of s.cars)campus.parkedCar?.(detail.solid,c);for(const t of s.things)campus.parkThing?.(main,detail,t);
     for(const t of s.trees)(t.fir?fir:tree)(main.solid,frame({...t,yaw:0}),0,0,t.size);
     for(const l of s.landmarks){LOTS[l.kind](main,l,l.nameId);yield;}
     for(const b of s.barriers){

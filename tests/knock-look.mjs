@@ -8,11 +8,12 @@ async function open(ctx,q=''){const p=await ctx.newPage();p.on('pageerror',e=>co
     const t=__CITY__,px=new Uint8Array(4),idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:false};t.freeze();
     window.drained=()=>{const g=t.renderer.getContext();g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);};
     window.steps=(n,o={})=>{for(let i=0;i<n;i++){t.step({...idle,...o});if(i%3===2)t.city.loose.update(.05,{x:t.car.position.x,z:t.car.position.z,fx:0,fz:0});}};
-    window.shoot=(eye=null,on=null)=>{for(let i=0;i<4;i++)t.render(1/60);document.getElementById('toast').textContent='';if(eye){t.camera.position.set(on.x+eye[0],eye[1],on.z+eye[2]);t.camera.lookAt(on.x,on.y??.7,on.z);t.agents.update(t.camera.position,160);t.renderer.render(t.scene,t.camera);}drained();const i=t.renderer.info.render;return [i.calls,i.triangles];};
+    window.shoot=(eye=null,on=null)=>{for(let i=0;i<4;i++)t.render(1/60);for(const i of ['toast','prompt','arrive','banner'])if(document.getElementById(i))document.getElementById(i).style.opacity=0;if(eye){t.camera.position.set(on.x+eye[0],eye[1],on.z+eye[2]);t.camera.lookAt(on.x,on.y??.7,on.z);t.agents.update(t.camera.position,160);t.renderer.render(t.scene,t.camera);}drained();const i=t.renderer.info.render;return [i.calls,i.triangles];};
     // Set the player down behind something and send it off.
     window.aim=(o,speed,{gap=9,side=0,fx=o.fx,fz=o.fz}={})=>{const yaw=Math.atan2(-fx,-fz);t.place({x:o.x-fx*gap-fz*side,z:o.z-fz*gap+fx*side},yaw);t.car.velocity.x=fx*speed;t.car.velocity.z=fz*speed;};
     window.nearest=(list,ok)=>list.filter(o=>o.on&&ok(o)).map(o=>({o,d:Math.hypot(o.x-t.car.position.x,o.z-t.car.position.z)})).sort((a,b)=>a.d-b.d)[0]?.o;
     window.start=(at)=>{const p=at??t.places.find(q=>q.id==='real-south');t.place(p,0);t.life.restart({x:p.x,z:p.z,vx:0,vz:0,fx:0,fz:-1},1);steps(60);};
+    window.roadEye=w=>{const l=w.path.line.points,d=Math.hypot(l[1].x-l[0].x,l[1].z-l[0].z),ux=(l[1].x-l[0].x)/d,uz=(l[1].z-l[0].z)/d,k=-w.path.side;return [-uz*k*3.6+ux*2.2,1.5,ux*k*3.6+uz*2.2];};
     // Clear daylight: a street wide enough, no house between eye and scene.
     window.eyeFor=(o,r=5,h=2)=>{let best=null;for(let a=0;a<6.28;a+=.26){const x=Math.sin(a)*r,z=Math.cos(a)*r;let room=0;for(let k=1;k<=r+2;k+=.5){if(t.life.free?.(o.x+Math.sin(a)*k,o.z+Math.cos(a)*k)||!t.layout.roadNear({x:o.x+Math.sin(a)*k,z:o.z+Math.cos(a)*k},.6))break;room=k;}if(!best||room>best.room)best={room,eye:[x,h,z]};}return best.eye;};
   });return p;}
@@ -20,7 +21,7 @@ const desk=await b.newContext({viewport:{width:760,height:430}}),p=await open(de
 const snap=async(name,f,arg)=>{try{console.log(name,JSON.stringify(await p.evaluate(f,arg)));print(name+'.jpg',await p.screenshot({type:'jpeg',quality:70}));}catch(e){console.log('FAILED',name,e.message);}};
 if(has('person')||has('sit'))for(const [n,speed,times] of [['person',13,[14,45,110,190,250,300]],['sit',2.4,[18,60,150,200]]].filter(x=>has(x[0]))){
   await p.evaluate(({speed})=>{const t=__CITY__;start(t.places.find(q=>q.id==='real-lanes'));const w=nearest(t.life.walkers,w=>w.mode==='walk'&&w.path.look!=='main'&&w.path.length>20&&w.s>8&&w.s<w.path.length-8);w.alert=99;window.W=w;const l=w.path.line.points,d=Math.hypot(l[1].x-l[0].x,l[1].z-l[0].z);aim({x:w.x,z:w.z,fx:(l[1].x-l[0].x)/d,fz:(l[1].z-l[0].z)/d},speed,{gap:speed>5?6:2.8,side:-w.path.side*.75});for(let i=0;i<150&&!w.fall;i++){if(speed<5){t.car.velocity.x=t.me.vx=(l[1].x-l[0].x)/d*speed;t.car.velocity.z=(l[1].z-l[0].z)/d*speed;}steps(1);}window.T=0;},{speed});
-  for(const k of times)await snap(n+k,k=>{steps(k-T,{brakeOnly:true});T=k;return {fall:W.fall&&{...W.fall,pose:undefined,from:undefined},mode:W.mode,at:[W.x,W.z],r:shoot(eyeFor(W,4.4,1.7),W)};},k);
+  for(const k of times)await snap(n+k,k=>{steps(k-T,{brakeOnly:true});T=k;return {fall:W.fall&&{...W.fall,pose:undefined,from:undefined},mode:W.mode,at:[W.x,W.z],r:shoot(roadEye(W),W)};},k);
 }
 for(const [n,ride,kind] of [['car','car','car'],['van','van','car'],['bus','car','bus']].filter(x=>has(x[0]))){
   await p.evaluate(({ride,kind})=>{const t=__CITY__;start();t.choose(ride);const v=nearest(t.life.cars,v=>v.kind===kind&&!v.link&&v.lane.path.length-v.s>25&&v.s>16);window.V=v;v.stun=99;window.O={x:v.x,z:v.z};aim(v,15,{gap:v.length/2+7,side:.5});for(let i=0;i<120&&!v.knock&&i<90;i++)steps(1);window.T=0;},{ride,kind});

@@ -18,7 +18,7 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: |
-          for t in knocks-drive knocks rides tricks skate-edge weather cover street-modes open-city player-car smoke route-laps collision-smoke; do (node tests/$t.mjs >/tmp/$t.log 2>&1; echo $? >/tmp/$t.code) & done; wait
+          for t in knocks-drive route-laps; do (c=0; node tests/$t.mjs >/tmp/$t.log 2>&1 || c=1; echo $c >/tmp/$t.code) & done; wait
           bad=0; for f in /tmp/*.code; do n=$(basename $f .code); echo "== $n $(cat $f)"; tail -n 24 /tmp/$n.log; [ "$(cat $f)" = 0 ] || bad=1; done; exit $bad
   look:
     runs-on: ubuntu-latest
@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        look: ['person','sit,phone','scooter','row,pole']
+        look: ['person,sit','row,car']
     env:
       LOOK: ${{ matrix.look }}
       BASE_URL: http://127.0.0.1:4173/

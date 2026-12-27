@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'src/vehicle/**'
+      - 'src/core/**'
       - 'tests/lib/drive-harness.mjs'
       - 'tests/driving-feel-measure.mjs'
       - 'tests/collision-smoke.mjs'

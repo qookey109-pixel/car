@@ -31,8 +31,8 @@ export function makeLoose(size=80){
     if(q.t!==null||down.size>=ROOM*3)return false;
     q.side=side;q.t=0;q.next=null;
     // The one it falls on holds it up a little, and goes over in turn.
-    for(const o of cells.get(q.cell)?.scooters??[]){if(o===q||o.t!==null)continue;const dx=o.x-q.x,dz=o.z-q.z,u=(dx*q.rx+dz*q.rz)*side,v=Math.abs(dx*q.fx+dz*q.fz);if(u>.3&&u<1.05&&v<.5&&Math.abs(o.fx*q.fx+o.fz*q.fz)>.8)q.next=o;}
-    q.most=q.next?LEAN:FLAT;down.add(q);events++;return true;
+    for(const o of cells.get(q.cell)?.scooters??[]){if(o===q||o.t!==null)continue;const dx=o.x-q.x,dz=o.z-q.z,u=(dx*q.rx+dz*q.rz)*side,v=Math.abs(dx*q.fx+dz*q.fz);if(u>.3&&u<1.3&&v<.5&&Math.abs(o.fx*q.fx+o.fz*q.fz)>.8&&(!q.next||u<q.gap)){q.next=o;q.gap=u;}}
+    q.most=q.next?Math.min(FLAT,LEAN*Math.max(1,q.gap/.8)**1.6):FLAT;down.add(q);events++;return true;
   }
   return {
     // parts: what CityScene noted while it drew a cell: {scooters:[{mesh,x,z,fx,fz}], poles:[[pole,piece]]}.
@@ -82,7 +82,7 @@ export function makeLoose(size=80){
         const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz);
         if(d>95||d>38&&dx*p.fx+dz*p.fz<0){tilt(q,0);q.t=null;down.delete(q);continue;}
         if(q.t>=1.4)continue;q.t+=dt;const t=q.t/.5,a=t<1?q.most*t*t:q.most*(1-.07*Math.max(0,Math.sin((t-1)*5))*Math.exp(-(t-1)*3));
-        if(q.next&&a>.42){topple(q.next,(q.next.rx*q.rx+q.next.rz*q.rz>0?1:-1)*q.side);q.next=null;}
+        if(q.next&&a>Math.min(.95,.42*q.gap/.8)){topple(q.next,(q.next.rx*q.rx+q.next.rz*q.rz>0?1:-1)*q.side);q.next=null;}
         tilt(q,a);
       }
     },

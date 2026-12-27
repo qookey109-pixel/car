@@ -4,9 +4,9 @@
 import * as THREE from 'three';
 import {LIGHT_BODY,LIGHT_HEAD} from '../street/ambientLight.js';
 
-export const SURF=Object.freeze({plain:0,tile:1,rib:2,brick:3,asphalt:4,pave:5,stain:6,sheet:7,glass:8,windows:9,canvas:10,barred:11,slim:12,facade:13,cement:14,window:15,caged:16,shutter:17,modern:18,room:19});
+export const SURF=Object.freeze({plain:0,tile:1,rib:2,brick:3,asphalt:4,pave:5,stain:6,sheet:7,glass:8,windows:9,canvas:10,barred:11,slim:12,facade:13,cement:14,window:15,caged:16,shutter:17,modern:18,room:19,gutter:20});
 // Kinds whose picture is laid out across the quad itself: columns from its left to its right edge.
-const FITTED=new Set([13,15,16,18,19]);
+const FITTED=new Set([13,15,16,18,19,20]);
 
 const unlit=new THREE.Color();
 export class Buffer{
@@ -16,7 +16,7 @@ export class Buffer{
     const ax=p[1][0]-p[0][0],ay=p[1][1]-p[0][1],az=p[1][2]-p[0][2],bx=p[3][0]-p[0][0],by=p[3][1]-p[0][1],bz=p[3][2]-p[0][2];
     let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;const l=Math.hypot(nx,ny,nz)||1;nx=nx/l*127;ny=ny/l*127;nz=nz/l*127;
     if(this.linear)hex=unlit.setHex(hex).getHex(THREE.LinearSRGBColorSpace);
-    const r=hex>>16&255,g=hex>>8&255,b=hex&255,columns=!this.uv&&FITTED.has(this.surf)?this.surf===13||this.surf===18?Math.min(120,Math.max(1,Math.round(Math.hypot(ax,az)/2.9))):this.columns??1:0;
+    const r=hex>>16&255,g=hex>>8&255,b=hex&255,columns=!this.uv&&FITTED.has(this.surf)?this.surf===13||this.surf===18?Math.min(120,Math.max(1,Math.round(Math.hypot(ax,az)/2.9))):this.surf===20?Math.max(1,Math.round(Math.hypot(ax,az)/.6)):this.columns??1:0;
     for(const i of [0,1,2,0,2,3]){
       this.position.push(p[i][0],p[i][1],p[i][2]);this.normal.push(nx,ny,nz,i===1||i===2?columns:0);this.color.push(r,g,b,this.uv?255:this.surf);
       if(this.uv)this.uv.push(...uv[i]);
@@ -262,6 +262,12 @@ const BODY=`
     vec3 frame=tone;tone=streetPane(q,vec2(wide*.5,.7),w,pick,frame,tone);
     totalEmissiveRadiance+=tone*streetLit*.8;
     if(kind==16&&w.x<.12){float bars=max(streetBars(q.x,.13,.011,w.x),streetBars(q.y+.1,.5,.016,w.y));tone=mix(tone,frame*.9,bars);}
+  }
+  else if(kind==20){
+    // Drain slabs end to end; every so often a steel grating.
+    float slab=floor(vAcross),f=fract(vAcross),w=fwidth(vAcross),pick=streetHash(vec2(slab,floor(dot(vStreet.xz,vec2(.13,.17)))));
+    tone*=.84+.3*pick;if(pick>.8)tone=mix(vec3(.13,.14,.15),vec3(.03),streetBars(f*.6,.075,.016,w*.6));
+    tone*=1.-.7*(1.-smoothstep(.02,.02+w,min(f,1.-f)))*(1.-smoothstep(.2,.6,w));
   }
   else if(kind==19){
     // red: sort of shop, green: its own number, blue: glazed or open to the street.

@@ -131,7 +131,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
   for(const b of layout.barriers){b.nameId=names.length;names.push({text:b.name+' 封閉',color:'#8a1c18'});}
   sheet=nameSheet(names,touch?128:SHEET/14|0);if(sheet.height>4096)throw new Error('Name plates do not fit');
   const plateOf=new Map(names.slice(0,streetNames).map((n,i)=>[n.text,i]));
-  const words=['慢','scooter'];
+  const words=['慢','scooter','減速慢行','當心兒童'];
   const materials={
     solid:streetMaterial({light,detail:'near'}),far:streetMaterial({light,detail:'far'}),
     signs:new THREE.MeshBasicMaterial({map:citySigns(),vertexColors:true}),names:new THREE.MeshBasicMaterial({map:nameAtlas(names,sheet),vertexColors:true}),
@@ -156,12 +156,38 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
   // Paint is worked out per street the first time one of its cells is needed.
   const paint=new Map(),painted=new Set(),stamps=new Map();
   const bucket={surf:0,quad(p,hex){const k=cellOf({x:p[0][0],z:p[0][2]},CELL);if(!paint.has(k))paint.set(k,[]);paint.get(k).push(p,hex,this.surf);}};
+  // Drain slabs beside the smaller streets, arrows before a junction, words on the ground.
+  const yards=layout.grounds.filter(g=>g.kind==='school');
+  function wayfinding(r,len,around){
+    const ux=(r.b.x-r.a.x)/len,uz=(r.b.z-r.a.z)/len,yaw=Math.atan2(ux,uz),at=(s,off)=>({x:r.a.x+ux*s-uz*off,z:r.a.z+uz*s+ux*off}),rand=random(Math.round(r.a.x*3+r.b.z*5)+700);
+    const clear=(p,room)=>!around.some(o=>distanceToSegment(p,o.a,o.b)<o.half+room),write=(p,turn,word,w,l)=>{const k=cellOf(p,CELL);if(!stamps.has(k))stamps.set(k,[]);stamps.get(k).push({...p,yaw:turn,word,w,l});};
+    if(r.look==='street'||r.look==='lane'){
+      bucket.surf=SURF.gutter;
+      for(const side of [1,-1])for(let s=0;s<len;s+=6){const l=Math.min(6,len-s),p=at(s+l/2,side*(r.half+.24));if(clear(p,.3)&&clear(at(s,side*(r.half+.24)),.1)&&clear(at(s+l,side*(r.half+.24)),.1))flat(bucket,p.x,p.z,yaw+Math.PI/2,l,.44,.013,0x9b988e);}
+      bucket.surf=SURF.plain;
+      if(len>26&&rand()<.4){const dir=rand()<.5?1:-1,p=at(len*(.35+rand()*.3),dir*r.half*(r.half>2.6?.5:0));if(clear(p,2))write(p,yaw+(dir>0?Math.PI:0),0,1.1,2.4);}
+    }
+    if(len>34&&yards.some(g=>Math.hypot(g.x-r.a.x,g.z-r.a.z)<Math.sqrt(g.area)*.75+25)&&rand()<.7)for(const dir of [1,-1]){const p=at(len/2-dir*6,dir*r.half*.5);if(clear(p,2))write(p,yaw+(dir>0?Math.PI:0),3,1.2,6);}
+    if(r.look!=='main'||len<38)return;
+    for(const [end,dir] of [[r.a,1],[r.b,-1]]){
+      const cross=around.filter(o=>distanceToSegment(end,o.a,o.b)<1&&Math.abs((o.b.x-o.a.x)*uz-(o.b.z-o.a.z)*ux)>.4*distance(o.a,o.b));if(!cross.length)continue;
+      const s=Math.max(...cross.map(o=>o.half))+13,lanes=r.wide?[1.9,5.5]:[r.half/2];
+      lanes.forEach((off,i)=>{
+        const p=at(dir>0?s:len-s,-dir*off);if(!clear(p,1))return;
+        // Local frame of the arrow: +z is the way the traffic goes.
+        const go=yaw+(dir>0?Math.PI:0),put=frame({...p,yaw:go}),tri=(a,b,c)=>bucket.quad([put(a[0],.019,a[1]),put(b[0],.019,b[1]),put(c[0],.019,c[1]),put(c[0],.019,c[1])],0xeceee6),bar=(x0,x1,z0,z1)=>bucket.quad([put(x0,.019,z1),put(x1,.019,z1),put(x1,.019,z0),put(x0,.019,z0)],0xeceee6);
+        if(i===0&&(r.wide||rand()<.3)){bar(-.09,.09,-1.7,.55);bar(0,.62,.37,.55);tri([.62,.9],[1.25,.46],[.62,.02]);}
+        else{bar(-.09,.09,-1.7,.7);tri([-.34,.7],[0,1.8],[.34,.7]);if(i===lanes.length-1&&rand()<.6){bar(-.55,0,-.55,-.37);tri([-.55,-.86],[-1.1,-.46],[-.55,-.06]);}}
+      });
+    }
+  }
   function paintRoad(r){
     if(painted.has(r))return;painted.add(r);
     const len=distance(r.a,r.b),mid=lerp(r.a,r.b,.5);
     const around=layout.streets.near(mid.x,mid.z,len/2+16).filter(o=>o!==r);
     bucket.surf=SURF.plain;
     for(const b of markings({roads:[r,...around]},bucket,1).boxes){const k=cellOf(b,CELL);if(!stamps.has(k))stamps.set(k,[]);stamps.get(k).push(b);}
+    wayfinding(r,len,around);
     if(!r.wide)return;
     // Dashed line between the two lanes of an avenue.
     const ux=(r.b.x-r.a.x)/len,uz=(r.b.z-r.a.z)/len,yaw=Math.atan2(ux,uz);
@@ -210,7 +236,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
       const mesh=b[name].mesh(materials[name]);if(!mesh)continue;
       mesh.name=kind==='detail'?'detail':name;mesh.matrixAutoUpdate=false;cell.group.add(mesh);b[name]=null;yield;
     }
-    const letters=new Buffer(true);for(const b of stamps.get(k)??[])flat(letters,b.x,b.z,b.yaw,1,2,.026,0xffffff,[[.5,0],[1,0],[1,1],[.5,1]]);
+    const letters=new Buffer(true);for(const b of stamps.get(k)??[]){const u=(b.word??1)/words.length,v=u+1/words.length;flat(letters,b.x,b.z,b.yaw,b.w??1,b.l??2,.026,0xffffff,[[u,0],[v,0],[v,1],[u,1]]);}
     const paper=letters.mesh(materials.letters);if(paper){paper.geometry.deleteAttribute('color');cell.group.add(paper);}
     if(wires.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(wires,3));cell.group.add(new THREE.LineSegments(g,materials.wires));}
     scene.add(cell.group);cells.set(k,cell);

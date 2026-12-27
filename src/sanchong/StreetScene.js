@@ -117,7 +117,10 @@ export function markings(layout,paint,count=Infinity){
     for(let s=4+wear()*9;s<len-4;s+=8+wear()*12){
       const p=at(s,(wear()-.5)*r.half);
       if(wear()<.55)flat(paint,p.x,p.z,yaw,1+wear()*1.8,1.5+wear()*4,.008,wear()<.5?0x34383e:0x52575d);
-      else for(const turn of [0,Math.PI/4])flat(paint,p.x,p.z,yaw+turn,.62,.62,.012+turn*.002,0x24272b);
+      else{
+        // A round cast-iron lid in its collar.
+        for(const [radius,y,hex] of [[.43,.011,0x2a2c2e],[.36,.013,wear()<.5?0x4a443d:0x54575a]]){const c=k=>[p.x+Math.cos(k*Math.PI/4)*radius,y,p.z-Math.sin(k*Math.PI/4)*radius];paint.quad([c(0),c(1),c(2),c(3)],hex);paint.quad([c(0),c(3),c(4),c(7)],hex);paint.quad([c(4),c(5),c(6),c(7)],hex);}
+      }
     }
   }
   return {boxes};

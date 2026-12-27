@@ -62,11 +62,11 @@ const choice={time:pick(params.get('time')??saved.cityTime,['morning','evening',
 // ---- The city.
 await breathe();
 // The real buildings come as a file of their own; without it the town falls back to made-up rows.
-const real=await import('../../data/sanlu/real-places.json').then(m=>readPlaces(m.default)).catch(()=>null);
+const [real,grounds]=await Promise.all([import('../../data/sanlu/real-places.json').then(m=>readPlaces(m.default)).catch(()=>null),import('./campus.js').catch(()=>null)]);
 const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪三重和蘆洲的街道…');await breathe();
 const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
 const life=buildTown(layout,{vehicles:touch?24:44,people:touch?32:72,buses:touch?2:4,reach:range,stream:true});
-const signals=[],city=buildCityScene(scene,network,layout,{touch}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
+const signals=[],city=buildCityScene(scene,network,layout,{touch,grounds}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
 street.setPlaces(layout);
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});
 const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics),traffic=makeTraffic(physics);

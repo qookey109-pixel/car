@@ -11,9 +11,10 @@ const FONT='"PingFang TC","Noto Sans TC",system-ui,sans-serif';
 export function buildMaps({mini,big,network,layout}){
   const {roads,areas}=network,line=layout.outline,minX=Math.min(...line.map(p=>p.x))-60,maxX=Math.max(...line.map(p=>p.x))+260,minZ=Math.min(...line.map(p=>p.z))-120,maxZ=Math.max(...line.map(p=>p.z))+60;
   const trace=(g,points,at,close=true)=>{g.beginPath();points.forEach((p,i)=>{const [x,y]=at(p);i?g.lineTo(x,y):g.moveTo(x,y);});if(close)g.closePath();};
-  const parks=layout.grounds.filter(q=>q.kind==='park').map(q=>q.line),yards=layout.grounds.filter(q=>q.kind==='school').map(q=>q.line);
+  const parks=layout.grounds.filter(q=>q.kind==='park').map(q=>q.line),yards=layout.grounds.filter(q=>q.kind==='school').map(q=>q.line),
+    green=layout.grounds.filter(q=>['lawn','verge','farm','ball'].includes(q.kind)).map(q=>q.line),bare=layout.grounds.filter(q=>['works','lot','depot','parking'].includes(q.kind)).map(q=>q.line),ponds=layout.grounds.filter(q=>q.kind==='water').map(q=>q.line);
   function streets(g,at,k,{thin=1.4,list=roads}={}){
-    for(const [color,shapes] of [['#24485a',[network.river]],['#24333b',[line]],['#2c5a3c',[...layout.greens,...parks]],['#4a4f5e',yards],['#24485a',layout.pools]]){g.fillStyle=color;for(const s of shapes){trace(g,s,at);g.fill();}}
+    for(const [color,shapes] of [['#24485a',[network.river]],['#24333b',[line]],['#29492f',green],['#39413f',bare],['#2c5a3c',[...layout.greens,...parks]],['#4a4f5e',yards],['#24485a',[...layout.pools,...ponds]]]){g.fillStyle=color;for(const s of shapes){trace(g,s,at);g.fill();}}
     for(const l of layout.landmarks)if(l.kind==='park'&&!l.ground){g.fillStyle='#2c5a3c';const [x,y]=at(l);g.beginPath();g.arc(x,y,Math.max(3,26*k),0,7);g.fill();}
     g.lineCap=g.lineJoin='round';
     for(const [test,color,scale] of [[r=>r.look==='lane','#526570',1],[r=>r.look==='street','#6d818b',1],[r=>r.look==='market','#d98a4a',1],[r=>r.look==='main'&&!r.wide,'#9fb0b6',1],[r=>r.wide,'#ffe1a0',1]]){

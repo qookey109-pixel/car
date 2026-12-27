@@ -2,7 +2,7 @@
 // buildings are real; fronts are our own drawing, after the look of the place where we
 // know it (五華國小 follows a street picture the owner sent) and typical elsewhere.
 import {SURF,blob,box,flat,frame,front} from '../sanchong/meshKit.js';
-import {fillPolygon} from './layout.js';
+import {baysOf,fillPolygon,insideOutline as inside,longest,strips} from './layout.js';
 import {distance} from '../sanchong/courses.js';
 
 const shade=(hex,k)=>[16,8,0].reduce((s,b)=>s|Math.min(255,Math.round((hex>>b&255)*k))<<b,0);
@@ -22,7 +22,44 @@ export const styleOf=g=>KNOWN[g.name]??STYLES[g.id%STYLES.length];
 
 const fill=(buffer,line,y,hex)=>{for(const [a,b,c] of fillPolygon(line)){const p=[c,b,a].map(q=>[q.x,y,q.z]);buffer.quad([...p,p[2]],hex);}};
 // Yards, lawns, running tracks and courts, drawn once with the distant town.
+const OPEN={lawn:0x7a9a5a,verge:0x6d8f57,farm:0x85714f,works:0x9c8d70,lot:0x97957a,depot:0x8b8780,parking:0x6e7072,ball:0x6f9b57,water:0x5f8ea3};
+function openLand(solid,g){
+  if(g.kind==='works'||g.kind==='depot'||g.kind==='parking')solid.surf=SURF.cement;fill(solid,g.line,.01,OPEN[g.kind]);solid.surf=SURF.plain;
+  const strip=(at,a,b,w,y,hex)=>{const m=at((a+b)/2);flat(solid,m.x,m.z,g.yaw,w,b-a,y,hex);};
+  g.yaw??=longest(g.line);
+  if(g.kind==='farm')strips(g.line,g.yaw,solid.lite?4.6:2.6,(at,a,b,n)=>b-a>3&&strip(at,a+1,b-1,1.3,.02,[0x5f8f45,0x7fa552,0x4f7f3f,0xa3a45c][(n>>3)%4]));
+  if(g.kind==='lot')strips(g.line,g.yaw,9,(at,a,b,n)=>{for(let u=a+3+n%3*3;u<b-4;u+=11+n%4*3){const p=at(u,n%5-2);blob(solid,frame({...p,yaw:0}),0,.02,0,1.1+n%3*.5,.5+n%2*.4,[0x7d9455,0x8d9a5c][n%2],5,false);}});
+  // Bays on both sides of every aisle, white lines between them.
+  if(g.kind==='parking')for(const p of baysOf(g))if(!solid.lite||p.n%2===0)flat(solid,p.x+Math.sin(g.yaw)*1.25,p.z+Math.cos(g.yaw)*1.25,g.yaw+Math.PI/2,.1,4.8,.03,0xe6e6de);
+  if(g.kind==='ball'){// Infield in red earth, bases and the mound.
+    const r=Math.min(34,Math.sqrt(g.area)*.2),at=frame({x:g.x,z:g.z,yaw:g.yaw+Math.PI/4}),d=(x,z,w,y,hex)=>{const p=at(x,0,z);flat(solid,p[0],p[2],g.yaw+Math.PI/4,w,w,y,hex);};
+    d(0,0,r*1.25,.02,0xa9744c);d(0,0,r*.86,.028,0x6f9b57);d(0,0,r*.16,.036,0xa9744c);for(const [x,z] of [[-1,-1],[1,-1],[1,1],[-1,1]])d(x*r*.46,z*r*.46,1,.04,0xf2f1ea);
+  }
+  if(g.site)frameOf(solid,g.site,g.id);
+}
+// A building going up: slabs on columns, green netting on the finished floors, a tower crane.
+function frameOf(solid,b,id){
+  const at=frame(b),n=b.floors,nx=Math.max(2,Math.round(b.w/6)),nz=Math.max(1,Math.round(b.d/6)),H=3.2;
+  for(let f=1;f<=n;f++)box(solid,at,0,f*H,0,b.w,.3,b.d,0xb4b1a8,{bottom:true});
+  for(let i=0;i<=nx;i++)for(let k=0;k<=nz;k++)if(i%nx===0||k%nz===0)box(solid,at,(i/nx-.5)*(b.w-.8),n*H/2+.4,(k/nz-.5)*(b.d-.8),.55,n*H+.8,.55,0xa9a69c,{top:false});
+  solid.surf=SURF.sheet;const top=(n-1-id%2)*H;for(let e=0;e<4;e++){const q=[at,(x,y,z)=>at(z,y,-x),(x,y,z)=>at(-x,y,-z),(x,y,z)=>at(-z,y,x)][e],w=e%2?b.d:b.w,z=(e%2?b.w:b.d)/2+.35;front(solid,q,-w/2,w/2,0,top,z,id%3?0x4f8f6c:0x5b84ad);}solid.surf=SURF.plain;
+  if(n>4){const x=b.w/2+1.4,h=n*H+13;box(solid,at,x,h/2,0,.9,h,.9,0xd9b13a);box(solid,at,x-7,h-1,0,30,.8,.8,0xd9b13a,{bottom:true});box(solid,at,x+7,h-2,0,2.6,2,1.4,0x9a9a94,{bottom:true});}
+}
+// A parked car, seen over a hedge.
+export function parkedCar(solid,c){
+  const at=frame(c),l=c.long?5:4.3;box(solid,at,0,.62,0,1.72,.62,l,c.hex);
+  const w=.74,y0=.93,y1=c.long?1.75:1.42,a=c.long?-2.1:-1.5,b=c.long?1.6:.95,glass=0x39464e,g=c.long?.1:.42;
+  solid.quad([at(-w,y0,b),at(w,y0,b),at(w*.88,y1,b-g),at(-w*.88,y1,b-g)],glass);solid.quad([at(w,y0,a),at(-w,y0,a),at(-w*.88,y1,a+g),at(w*.88,y1,a+g)],glass);
+  solid.quad([at(w,y0,b),at(w,y0,a),at(w*.88,y1,a+g),at(w*.88,y1,b-g)],c.long?c.hex:glass);solid.quad([at(-w,y0,a),at(-w,y0,b),at(-w*.88,y1,b-g),at(-w*.88,y1,a+g)],c.long?c.hex:glass);
+  solid.quad([at(-w*.88,y1,b-g),at(w*.88,y1,b-g),at(w*.88,y1,a+g),at(-w*.88,y1,a+g)],c.hex);
+  if(!solid.lite)for(const e of [1,-1])for(const z of [-l*.31,l*.31]){const x=e*.875;solid.quad(e>0?[at(x,0,z+.32),at(x,0,z-.32),at(x,.62,z-.32),at(x,.62,z+.32)]:[at(x,0,z-.32),at(x,0,z+.32),at(x,.62,z+.32),at(x,.62,z-.32)],0x17191b);}
+}
+export function drawTracks(solid,l){
+  for(let i=1;i<l.length;i++){const p=l[i-1],q=l[i],m={x:(p.x+q.x)/2,z:(p.z+q.z)/2},yaw=Math.atan2(q.x-p.x,q.z-p.z),d=distance(p,q),c=Math.cos(yaw),s=Math.sin(yaw);
+    flat(solid,m.x,m.z,yaw,2.4,d,.022,0x716a60);for(const e of [-.72,.72])flat(solid,m.x+c*e,m.z-s*e,yaw,.14,d,.045,0xb9bcbd);}
+}
 export function drawGround(solid,g){
+  if(g.kind==='industry')return;if(OPEN[g.kind])return openLand(solid,g);
   if(g.kind==='school'||g.kind==='yard'){solid.surf=SURF.pave;fill(solid,g.line,.012,0xb8b0a0);solid.surf=SURF.plain;}
   else if(g.kind==='park')fill(solid,g.line,.014,0x6f9b57);
   else if(g.kind==='track'){
@@ -36,6 +73,11 @@ export function drawFence(solid,f){
   const at=frame(f);
   if(f.canal){box(solid,at,0,.5,0,f.w,1,f.d,0xb9b7ae);box(solid,at,0,1.03,0,f.w,.1,f.d+.12,0xd6d3c8);return;}
   if(f.low){box(solid,at,0,.42,0,f.w,.84,f.d,0x54813f,{back:!solid.lite});return;}
+  if(f.plain){// Hoarding of a building site or an empty plot; the depot has a plain wall.
+    const k=f.ground.kind==='depot',hex=k?0xc3c0b6:[0x5f9a80,0xdfe3e0,0x8fb3c4,0xdfe3e0][f.ground.id%4],z=f.d/2,x0=-f.w/2,x1=f.w/2;solid.surf=k?SURF.cement:SURF.sheet;
+    front(solid,at,x0,x1,0,f.h,z,hex);solid.quad([at(x1,0,-z),at(x0,0,-z),at(x0,f.h,-z),at(x1,f.h,-z)],shade(hex,.9));solid.surf=SURF.plain;
+    front(solid,at,x0,x1,f.h-.14,f.h,z+.02,shade(hex,.72));if(!k)front(solid,at,x0,x1,.02,.4,z+.02,0xd8b13c);solid.quad([at(x0,f.h,z),at(x1,f.h,z),at(x1,f.h,-z),at(x0,f.h,-z)],shade(hex,.8));return;
+  }
   // Tiled wall with a coping, a pale railing on top; both faces of the railing are one sheet.
   const s=styleOf(f.ground),x0=-f.w/2,x1=f.w/2,z=f.d/2;solid.surf=SURF.slim;front(solid,at,x0,x1,0,1.1,z,s.fence);solid.quad([at(x1,0,-z),at(x0,0,-z),at(x0,1.1,-z),at(x1,1.1,-z)],s.fence);solid.surf=SURF.plain;
   solid.quad([at(x0,1.12,z+.04),at(x1,1.12,z+.04),at(x1,1.12,-z-.04),at(x0,1.12,-z-.04)],shade(s.fence,.85));front(solid,at,x0,x1,1.02,1.12,z+.04,shade(s.fence,.8));

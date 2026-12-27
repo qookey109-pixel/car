@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import {Buffer,blob,box,extrude as pull,frame,wheelFace} from '../sanchong/meshKit.js';
 
 // Part kinds carried in the vertex alpha.
-const PAINT=20,HEAD=21,TAIL=22,LEFT=23,RIGHT=24,ARM_L=25,ARM_R=26,TAXI=27;
+const PAINT=20,HEAD=21,TAIL=22,LEFT=23,RIGHT=24,ARM_L=25,ARM_R=26,TAXI=27,COAT=28,CAPE=29,STRIPE=19;
+// Raincoats as seen on every rainy street: yellow, navy, pink, green, purple, red, pale blue.
+const COATS=[0xf2c12b,0x27478f,0xe77fa6,0x2f8f63,0x7a5aa8,0xcf3b34,0xa9d4e6];
 const HIP=.86,SHOULDER=1.36;
 
 function agentMaterial(uniforms){
@@ -12,7 +14,7 @@ function agentMaterial(uniforms){
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
-attribute vec3 tint;attribute vec3 act;varying vec3 vTone;varying float vGlow;uniform float uNight;`)
+attribute vec3 tint;attribute vec3 act;varying vec3 vTone;varying float vGlow;uniform float uNight;uniform float uRain;uniform vec3 uCoats[${COATS.length}];`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
 int part=int(color.a*255.+.5);
 float swing=0.,pivot=${HIP};
@@ -21,7 +23,9 @@ if(part==${RIGHT}||part==${ARM_L})swing=-sin(act.x)*act.y;
 if(part==${ARM_L}||part==${ARM_R}){pivot=${SHOULDER};swing=mix(swing,2.6,act.z);}
 if(swing!=0.){float c=cos(swing),s=sin(swing),y=transformed.y-pivot,z=transformed.z;transformed.y=pivot+y*c+z*s;transformed.z=z*c-y*s;}
 if(part==${TAXI}&&act.x<.5)transformed=vec3(0.);
+if(uRain<.5&&(part==${COAT}||part==${CAPE}||part==${STRIPE})||part==${CAPE}&&act.x<4.)transformed=vec3(0.);
 vTone=pow(color.rgb,vec3(2.2));vGlow=0.;
+if(part==${COAT}||part==${CAPE})vTone*=uCoats[int(act.x+.5)];if(part==${STRIPE})vGlow=.25*uNight;
 if(part==${PAINT}||part==${ARM_L}||part==${ARM_R})vTone*=tint;
 if(part==${HEAD}||part==${TAXI})vGlow=.35+uNight*1.1;
 if(part==${TAIL})vGlow=.12+uNight*.5+act.y*1.2;`);
@@ -29,7 +33,7 @@ if(part==${TAIL})vGlow=.12+uNight*.5+act.y*1.2;`);
       .replace('#include <color_fragment>','diffuseColor.rgb*=vTone;')
       .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=vTone*vGlow;');
   };
-  material.customProgramCacheKey=()=>'street-agents-1';
+  material.customProgramCacheKey=()=>'street-agents-2';
   return material;
 }
 
@@ -94,6 +98,13 @@ function scooterGeometry(){
   for(const s of [-1,1])b.quad(s>0?[at(.3,1.02,-.56),at(.2,1.4,.04),at(.2,1.26,.06),at(.3,.94,-.52)]:[at(-.3,.94,-.52),at(-.2,1.26,.06),at(-.2,1.4,.04),at(-.3,1.02,-.56)],0xdcdcdc);
   b.surf=0;for(const s of [-1,1]){box(b,at,s*.13,.8,-.1,.13,.14,.44,0x343a44);box(b,at,s*.13,.56,-.3,.12,.42,.13,0x343a44);}
   blob(b,at,0,1.6,-.02,.17,.34,0xe9e6dc,7);box(b,at,0,1.6,-.17,.22,.12,.05,0x20262b);
+  // Raincoat over all that: body, a skirt over the knees, a tail over the seat, sleeves and
+  // the hood behind the helmet. Some wear the cape that reaches over the handlebar.
+  b.surf=COAT;extrude(b,[[-.12,.8],[-.17,1.44],[.15,1.5],[.31,.8]],.25,0xffffff,.25);extrude(b,[[-.44,.48],[-.4,.92],[-.02,1],[.08,.74],[-.3,.44]],.27,0xf2f2f2,.23);extrude(b,[[.12,.78],[.14,1],[.3,1],[.5,.6],[.42,.58]],.23,0xe6e6e6,.2);
+  blob(b,at,0,1.47,.13,.14,.2,0xdedede,6);
+  for(const s of [-1,1]){const p=[at(s*.36,1.09,-.56),at(s*.27,1.46,.08),at(s*.29,1.2,.1),at(s*.37,.9,-.52)],q=[at(s*.2,1.1,-.58),at(s*.2,1.48,.02),p[1],p[0]];b.quad(s>0?p:p.slice().reverse(),0xf2f2f2);b.quad(s>0?q:q.slice().reverse(),0xffffff);}
+  b.surf=CAPE;extrude(b,[[-.68,.9],[-.66,1.12],[-.16,1.44],[-.05,1.2],[-.4,.7]],.36,0xffffff,.26);
+  b.surf=STRIPE;extrude(b,[[-.15,1.14],[-.155,1.2],[.235,1.2],[.25,1.14]],.256,0xe6ecee);
   return b;
 }
 function personGeometry(){
@@ -107,7 +118,7 @@ function personGeometry(){
 }
 
 export function buildAgents(scene,town){
-  const uniforms={uNight:{value:0}},material=agentMaterial(uniforms),dummy=new THREE.Object3D(),tint=new THREE.Color();
+  const uniforms={uNight:{value:0},uRain:{value:0},uCoats:{value:COATS.map(c=>new THREE.Color(c))}},material=agentMaterial(uniforms),dummy=new THREE.Object3D(),tint=new THREE.Color();
   const make=(geometry,count)=>{
     const g=geometry.mesh(material).geometry,mesh=new THREE.InstancedMesh(g,material,count);
     g.setAttribute('tint',new THREE.InstancedBufferAttribute(new Float32Array(count*3),3).setUsage(THREE.DynamicDrawUsage));
@@ -151,7 +162,7 @@ export function buildAgents(scene,town){
         const yaw=Math.atan2(-v.fx,-v.fz);
         const lean=v.kind==='scooter'?Math.max(-.35,Math.min(.35,Math.atan2(Math.sin(yaw-(v.seen??yaw)),Math.cos(yaw-(v.seen??yaw)))*5)):0;
         v.lean=(v.lean??0)+(lean-(v.lean??0))*.15;v.seen=yaw;
-        put(meshes[v.kind],v.x,.02,v.z,yaw,1,v.paint,v.taxi?1:0,v.brake?1:0,0,v.lean);
+        put(meshes[v.kind],v.x,.02,v.z,yaw,1,v.paint,v.kind==='scooter'?v.id%COATS.length:v.taxi?1:0,v.brake?1:0,0,v.lean);
       }
       for(const w of town.life.walkers){
         if(!w.on||Math.hypot(w.x-cx,w.z-cz)>range*.8)continue;
@@ -167,6 +178,8 @@ export function buildAgents(scene,town){
       });
       if(dirty)lampMesh.instanceColor.needsUpdate=true;
     },
+    // Everyone on a scooter wears a raincoat while it rains, under bridges too.
+    setRain(on){uniforms.uRain.value=on?1:0;},
     setNight(night){uniforms.uNight.value=night;}
   };
 }

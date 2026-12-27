@@ -233,14 +233,14 @@ const BODY=`
 export function streetMaterial({light,detail,...options}={}){
   const material=new THREE.MeshLambertMaterial({vertexColors:true,...options});
   if(detail)material.defines={['STREET_'+detail.toUpperCase()]:1};
-  const uniforms={uSky:{value:new THREE.Color(0xc5e1f4)},uNight:{value:0},...light?.uniforms};
+  const uniforms={uSky:{value:new THREE.Color(0xc5e1f4)},uNight:{value:0},uDry:{value:1},...light?.uniforms};
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float across;varying vec3 vStreet;varying vec3 vStreetN;varying float vAcross;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvStreet=(modelMatrix*vec4(position,1.)).xyz;vStreetN=mat3(modelMatrix)*normal;vAcross=across*127.;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>'+HEAD+(light?LIGHT_HEAD:'')).replace('#include <color_fragment>',BODY+(light?LIGHT_BODY:''));
   };
-  material.customProgramCacheKey=()=>light?'street-surface-lit-6':'street-surface-6';
+  material.customProgramCacheKey=()=>light?'street-surface-lit-7':'street-surface-7';
   material.userData.street=uniforms;
   return material;
 }

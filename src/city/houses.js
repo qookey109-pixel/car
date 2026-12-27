@@ -120,7 +120,7 @@ function shopFront(main,detail,at,b,{x0,x1,z,rand,open,sign=-1,room=.9}){
       }else if(roll<.88){
         solid.surf=SURF.barred;front(solid,at,x0,x1,.05,2.35,z,pick([0x5f2621,0x2c4a40,0x8d9492],rand));solid.surf=SURF.plain;front(solid,at,x0,x1,2.35,3,z,shade(b.wall,.9));front(solid,at,m-.03,m+.03,.05,2.35,z+.014,0x3a3d3f);front(solid,at,m+.1,m+.2,1,1.16,z+.02,0xd6b25a);
       }else{
-        solid.surf=SURF.room;solid.columns=1;front(solid,at,x0,x1,.04,2.2,z,10*16+8<<16|(rand()*254|0)<<8);solid.surf=SURF.shutter;front(solid,at,x0,x1,2.2,2.95,z+.012,pick(SHUTTERS,rand));solid.surf=SURF.plain;
+        main.rooms.surf=SURF.room;front(main.rooms,at,x0,x1,.04,2.2,z,10*16+8<<16|(rand()*254|0)<<8);solid.surf=SURF.shutter;front(solid,at,x0,x1,2.2,2.95,z+.012,pick(SHUTTERS,rand));solid.surf=SURF.plain;
       }
       return;
     }
@@ -128,7 +128,7 @@ function shopFront(main,detail,at,b,{x0,x1,z,rand,open,sign=-1,room=.9}){
     front(solid,at,x0,x1,2.75,3,z+.012,0x6d6a62);return;
   }
   const kind=kindOf(sign);
-  solid.surf=SURF.room;solid.columns=1;front(solid,at,x0,x1,.04,2.62,z,roomOf(kind,rand()));solid.surf=SURF.plain;
+  main.rooms.surf=SURF.room;front(main.rooms,at,x0,x1,.04,2.62,z,roomOf(kind,rand()));
   // The box a shutter rolls up into.
   front(solid,at,x0,x1,2.62,3,z+.012,0xb4b6b0);if(!detail.solid.lite)front(detail.solid,at,x0,x1,2.62,2.7,z+.03,0x5b605f);
   goodsOut(detail.solid,at,kind,{x0,x1,z,rand,room});

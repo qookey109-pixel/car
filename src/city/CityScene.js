@@ -133,7 +133,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
   const plateOf=new Map(names.slice(0,streetNames).map((n,i)=>[n.text,i]));
   const words=['慢','scooter','減速慢行','當心兒童'];
   const materials={
-    solid:streetMaterial({light,detail:'near'}),far:streetMaterial({light,detail:'far'}),
+    solid:streetMaterial({light,detail:'near'}),rooms:streetMaterial({light,detail:'room'}),far:streetMaterial({light,detail:'far'}),
     signs:new THREE.MeshBasicMaterial({map:citySigns(),vertexColors:true}),names:new THREE.MeshBasicMaterial({map:nameAtlas(names,sheet),vertexColors:true}),
     lit:new THREE.MeshBasicMaterial({vertexColors:true}),
     letters:new THREE.MeshBasicMaterial({map:paintAtlas(words),transparent:true,depthWrite:false}),
@@ -201,7 +201,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
   // Builds one cell in small steps so no single frame carries the whole cost.
   function* build(k){
     const s=stock.get(k),cell={group:new THREE.Group()},buffers=[];
-    const fresh=()=>{const b={solid:new Buffer(),signs:new Buffer(true),lit:new Buffer(false,{linear:true}),names:new Buffer(true)};b.plate=(at,item,x0,x1,y0,y1,z)=>front(b.names,at,x0,x1,y0,y1,z,0xffffff,nameUV(item.nameId));buffers.push(b);return b;};
+    const fresh=()=>{const b={solid:new Buffer(),rooms:new Buffer(),signs:new Buffer(true),lit:new Buffer(false,{linear:true}),names:new Buffer(true)};b.plate=(at,item,x0,x1,y0,y1,z)=>front(b.names,at,x0,x1,y0,y1,z,0xffffff,nameUV(item.nameId));buffers.push(b);return b;};
     const main=fresh(),detail=fresh();detail.solid.lite=touch;
     cell.x=(Number(k.split(':')[0])+.5)*CELL;cell.z=(Number(k.split(':')[1])+.5)*CELL;
     let n=0;
@@ -234,7 +234,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
     plates(s.nodes,main);
     const wires=[];poles(s.poles,main,wires);
     yield;
-    for(const [b,kind] of [[main,'main'],[detail,'detail']])for(const name of ['solid','signs','lit','names']){
+    for(const [b,kind] of [[main,'main'],[detail,'detail']])for(const name of ['solid','rooms','signs','lit','names']){
       const mesh=b[name].mesh(materials[name]);if(!mesh)continue;
       mesh.name=kind==='detail'?'detail':name;mesh.matrixAutoUpdate=false;cell.group.add(mesh);b[name]=null;yield;
     }
@@ -425,7 +425,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
           if(!c.group.visible)continue;
           // Wholly behind the camera, but still inside its generous bounds: no small things there.
           const x=c.x-p.x,z=c.z-p.z,back=facing&&x*facing.fx+z*facing.fz+CELL/2*(Math.abs(facing.fx)+Math.abs(facing.fz))<-12;
-          if(back){for(const m of c.group.children)if(m.name==='detail')m.visible=false;}else ahead.push([Math.hypot(x,z),c]);
+          if(back){for(const m of c.group.children)if(m.name==='detail'||m.name==='rooms')m.visible=false;}else{for(const m of c.group.children)if(m.name==='rooms')m.visible=true;ahead.push([Math.hypot(x,z),c]);}
         }
         ahead.sort((a,b)=>a[0]-b[0]);
         for(const [d,c] of ahead)for(const m of c.group.children)if(m.name==='solid'){room-=size(m);if(room<least&&d>CELL*1.3){c.group.visible=false;room+=size(m);}}
@@ -451,7 +451,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
       hemi.color.setHex(night?0x9fc4ea:p.hemi);hemi.groundColor.setHex(night?0x1a2735:p.ground);hemi.intensity=hemiAt=(night?1.15:p.intensity[0])*(1-w.dim);
       sun.color.setHex(night?0x9bb8ff:p.sun);sun.intensity=(night?.5:p.intensity[2])*(1-w.sun);sun.position.set(...(night?[-90,140,60]:p.sunPosition));
       materials.road.color.setHex(night?0x2b323d:p.road).multiplyScalar(1-w.damp*.35);materials.road.userData.street.uDry.value=1/(1-w.damp*.35);
-      for(const m of [materials.solid,materials.far,materials.road]){m.userData.street.uSky.value.copy(base);m.userData.street.uNight.value=dark;}
+      for(const m of [materials.solid,materials.rooms,materials.far,materials.road]){m.userData.street.uSky.value.copy(base);m.userData.street.uNight.value=dark;}
       materials.signs.color.setHex(night?0xffffff:0xeeeeee);materials.names.color.setHex(night?0xc8c8c8:0xffffff);materials.lit.color.setHex(night?0xffffff:0x9a9a9a);
       for(const m of water)m.material.color.setHex(night?0x1b2c40:mode==='evening'?0xa58b86:0x5f8ea3).lerp(tone,w.grey*.5);
     },

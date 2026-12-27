@@ -49,7 +49,7 @@ float since(vec2 p){
 // Seconds of rain a spot has had since it was last wiped.
 float rained(vec2 p){float s=since(p);return s>900.?s:uDry>0.?max(0.,s-uDry):min(s,uOpen);}
 // A drop is a small lens: it shows the street upside down, sky below and road above.
-vec4 bead(vec2 d,float alpha){float l=length(d);if(l>1.)return vec4(0.);float rim=smoothstep(.45,1.,l);vec3 c=mix(uRoad,uSky,smoothstep(-.55,.75,-d.y))*(1.-.5*rim);c+=(uSky*.6+vec3(.5,.42,.3)*uNight)*smoothstep(.34,.1,length(d-vec2(-.28,.36)));return vec4(c,(1.-smoothstep(.8,1.,l))*alpha);}
+vec4 bead(vec2 d,float alpha){float l=length(d);if(l>1.)return vec4(0.);float rim=smoothstep(.45,1.,l);vec3 c=mix(uRoad,uSky,smoothstep(-.55,.75,-d.y))*(1.-.5*rim);c+=(uSky*.6+vec3(.5,.42,.3)*uNight)*smoothstep(.34,.1,length(d-vec2(-.28,.36)));return vec4(c,(1.-smoothstep(.8,1.,l))*alpha*(1.-.35*uNight));}
 vec4 over(vec4 a,vec4 b){float o=b.a+a.a*(1.-b.a);return o<.001?vec4(0.):vec4((b.rgb*b.a+a.rgb*a.a*(1.-b.a))/o,o);}
 vec4 drops(vec2 p,float cell,float lo,float hi,float seed,float share){
   vec2 g=p/cell,id=floor(g),f=g-id;float a=h(id+seed),b=h(id+seed+7.7),c=h(id+seed+3.1),q=h(id+seed+9.4);vec2 at=.32+.36*vec2(a,b);float r=mix(lo,hi,c*c);vec2 d=(f-at)/r;d.y*=.86;
@@ -93,7 +93,7 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
   const u={uTime:{value:0},uWet:{value:0},uRate:{value:1},uDry:{value:0},uOpen:{value:0},uClock:{value:0},uLast:{value:3},uStroke:{value:1},uNight:{value:0},uHaze:{value:0},uBlade:{value:new THREE.Vector4()},uHalf:{value:new THREE.Vector2(.3,.17)},uSky:{value:new THREE.Color()},uRoad:{value:new THREE.Color()}};
   const glass=new THREE.ShaderMaterial({uniforms:u,vertexShader:GLASS_VERTEX,fragmentShader:GLASS_FRAGMENT,defines:touch?{}:{FINE:1},transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
   const wet=makeWet(),cabins=new Map(),still=o=>{o.matrixAutoUpdate=false;o.updateMatrix();return o;};
-  let lights=null,frame=0,active=null,speed=0,surge=0,steer=0,roll=0,look=0,side=0,height=null,rpm=.1,head=null;
+  const load={calls:0,triangles:0};let lights=null,frame=0,active=null,speed=0,surge=0,steer=0,roll=0,look=0,side=0,height=null,rpm=.1,head=null;
 
   const shaded=(kit,low,high)=>{
     const g=mergeGeometries(kit.list),p=g.attributes.position,c=g.attributes.color;
@@ -161,10 +161,10 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
     else if(id==='skate')hide(rides.build(id).group.getObjectByName('Head'));
     else{hide(rides.build(id).group);hide(car.nitroGlow);}
   }
-  const from=V(),to=V(),axis=V(),q=new THREE.Quaternion(),UP=V(0,1,0),size=V(),middle=V(),tone=new THREE.Color();
+  const from=V(),to=V(),axis=V(),q=new THREE.Quaternion(),UP=V(0,1,0),size=V(),middle=V(),tone=new THREE.Color(),LAMPS=new THREE.Color(0xffc98a);
   function sit(id){active=id;height=null;speed=0;surge=0;roll=0;look=0;side=0;for(const [n,c] of cabins)c.group.visible=n===id;}
   return {
-    stage,eye,wet,build,picture,get active(){return active;},
+    stage,eye,wet,build,picture,load,get active(){return active;},
     // Leaves the seat; the street camera goes back to how the chase view had it.
     leave(){if(!active)return;active=null;camera.near=.35;renderer.info.autoReset=true;camera.rotation.order='XYZ';camera.updateProjectionMatrix();},
     // Puts the street camera at the eye. p: player with yaw, s: how the ride moves.
@@ -215,7 +215,7 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
         // Small things on the house fronts, rain and the horizon are lost at this size.
         const kept=hidden.length;for(const o of scene.children)if(o.isGroup)for(const m of o.children)if(m.name==='detail')hide(m);
         const [,ry,rz]=c.spec.rear,fog=scene.fog,near=fog.near,far=fog.far;back.position.set(car.position.x-p.fx*rz,ry,car.position.z-p.fz*rz);back.rotation.order='YXZ';back.rotation.set(-.035,p.yaw+PI,0);
-        fog.near=Math.min(near,REAR.far*.45);fog.far=Math.min(far,REAR.far);const ratio=renderer.getRenderTarget();renderer.setRenderTarget(picture);renderer.render(scene,back);renderer.setRenderTarget(ratio);fog.near=near;fog.far=far;
+        fog.near=Math.min(near,REAR.far*.45);fog.far=Math.min(far,REAR.far);const ratio=renderer.getRenderTarget();renderer.setRenderTarget(picture);renderer.render(scene,back);renderer.setRenderTarget(ratio);load.calls=info.render.calls;load.triangles=info.render.triangles;fog.near=near;fog.far=far;
         while(hidden.length>kept)hidden.pop().visible=true;
       }
       renderer.render(scene,camera);while(hidden.length)hidden.pop().visible=true;
@@ -226,7 +226,7 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
       sun.position.copy(lights.sun.position).normalize().applyAxisAngle(UP,-p.yaw).multiplyScalar(5);
       c.face.color.setScalar(mix(.82,1.12,dark));needle.color.setHex(0xff5a2a).multiplyScalar(mix(.85,1.25,dark));mirror.color.setScalar(mix(.93,.8,dark));
       const pace=wet.pace;u.uTime.value=(u.uTime.value+dt)%900;u.uWet.value=wet.wet;u.uRate.value=pace.rate;u.uDry.value=wet.dry;u.uOpen.value=wet.open;u.uClock.value=wet.clock;u.uLast.value=wet.last;u.uStroke.value=pace.stroke;u.uNight.value=dark;u.uHaze.value=.05+.035*pace.rate;
-      tone.copy(scene.fog.color);u.uSky.value.copy(tone).multiplyScalar(1.12);u.uRoad.value.copy(tone).multiplyScalar(.2);
+      tone.copy(scene.fog.color);u.uSky.value.copy(tone).multiplyScalar(1.12);u.uSky.value.lerp(LAMPS,dark*.16);u.uRoad.value.copy(tone).multiplyScalar(mix(.2,.7,dark));
       const swing=wiperAt(wet.clock,pace.stroke);for(const b of c.blades)b.rotation.z=WIPE.rest-.02+swing*WIPE.arc;if(c.blade)u.uBlade.value.fromArray(c.blade);
       for(const o of c.group.children)if(o.material===glass)o.visible=wet.wet>0;
       renderer.autoClear=false;renderer.clearDepth();renderer.render(stage,eye);renderer.autoClear=true;

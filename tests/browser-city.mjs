@@ -70,6 +70,24 @@ try{
     assert(did.taps[b]&&did.mode==='air'&&did.names.at(-1)===mode,b+' button '+JSON.stringify(did));
   }
   await page.evaluate(()=>{for(let i=0;i<3;i++)__CITY__.render(1/60);drained();});await page.screenshot({path:shots+'phone-skate.png'});await page.evaluate(()=>__CITY__.choose('car'));
+  // From the seat: one tap in, every ride has its own, the mirrors stay small, one tap out.
+  await fits(page,['#seat'],844,390);await page.tap('#seat');await page.evaluate(()=>__CITY__.loadCockpit());
+  {
+    const boxes=await page.evaluate(()=>['#seat','#info','#guide','#menu','#mini'].map(q=>{const b=document.querySelector(q).getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];}));for(const b of boxes.slice(1))assert(b[2]<=b[0]||b[0]>=boxes[0][2]||b[2]<=boxes[0][0]||b[1]>=boxes[0][3]||b[3]<=boxes[0][1],'the seat button covers something '+JSON.stringify(boxes));
+    const seats=await page.evaluate(()=>{
+      const t=__CITY__,P=t.network.nodes,out={};t.chooseWeather('豪雨');
+      for(const id of ['car','van','scooter','moto','skate']){
+        t.choose(id);const o=out[id]={calls:0,triangles:0,rear:0,cabin:t.cockpit.active};
+        for(let i=0;i<P.length;i+=id==='car'?97:389){t.place(P[i],i);for(let k=0;k<3;k++){t.render(1/60);drained();const r=t.renderer.info.render,back=t.cockpit.load;o.calls=Math.max(o.calls,r.calls);o.triangles=Math.max(o.triangles,r.triangles);o.rear=Math.max(o.rear,back.triangles);}}
+        o.cabin=t.cockpit.active;o.near=t.camera.near;o.eye=+t.camera.position.y.toFixed(2);
+      }
+      t.choose('car');return out;
+    });
+    console.log(`::notice title=City seats on a phone::${JSON.stringify(seats)}`);
+    for(const [id,o] of Object.entries(seats)){assert(o.cabin===id&&o.near<.2&&o.eye>.9&&o.eye<1.9,id+' seat '+JSON.stringify(o));assert(o.calls<=160&&o.triangles<=175000&&o.rear<=45000,'seat load '+id+JSON.stringify(o));}
+    await page.screenshot({path:shots+'phone-seat.png'});await page.tap('#seat');
+    assert.deepEqual(await page.evaluate(()=>{const t=__CITY__;t.render(1/60);return [t.choice.view,t.cockpit.active,t.camera.near,t.renderer.info.autoReset,t.car.visualRoot.children.some(o=>o.isMesh&&o.visible)];}),['out',null,.35,true,true]);
+  }
   // The picker on a phone, and the heaviest weather inside the touch budget.
   await page.evaluate(()=>{__CITY__.endJob();__CITY__.openWeather();});await fits(page,['#weatherView'],844,390);await page.screenshot({path:shots+'phone-weather.png'});
   await page.locator('#weatherList button[data-weather="颱風"]').click();await page.evaluate(()=>{for(let i=0;i<4;i++)__CITY__.render(1/60);drained();});await page.screenshot({path:shots+'phone-typhoon.png'});
@@ -171,6 +189,21 @@ try{
   assert(board.total>600&&board.best===board.total&&board.score===board.total.toLocaleString('en-US')&&board.charges>.3,'score '+JSON.stringify(board));await shot({path:shots+'skate.png'});
   assert(await tab.locator('#scoreBox').isVisible()&&await tab.locator('#keys').isVisible());await fits(tab,['#keys','#dash'],1280,720);
   await tab.keyboard.press('KeyV');await tab.locator('#rideList button[data-ride="car"]').click();assert.equal(await tab.locator('#scoreBox').isVisible(),false);assert.equal(await tab.evaluate(()=>{__CITY__.render(1/60);return __CITY__.railScene.mesh.visible;}),false);
+  // The view from the seat, by key: remembered, driven through a whole race in the rain, with
+  // the glass wiped, dry under the freeway, and nothing of the car's own shell in the way.
+  await tab.keyboard.press('KeyC');await tab.evaluate(()=>__CITY__.loadCockpit());assert.equal(await tab.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).cityView),'in');
+  const seat=await tab.evaluate(()=>{
+    const t=__CITY__,out={};t.chooseWeather('豪雨');t.choice.traffic='off';t.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);t.startJob(t.places.find(p=>p.id==='real-lanes'));t.guide.closed=true;let wiped=0,last=0;
+    const r=pilot(()=>t.guide,{seconds:500,top:18,every:20,until:()=>{if(t.cockpit.wet.clock<last)wiped++;last=t.cockpit.wet.clock;return t.view==='result';}});
+    out.run={...r,done:t.view==='result',wiped};document.getElementById('roam').click();
+    const x=1005,z=-117,p=t.router.snap({x,z}).at;t.place(p,0);for(let i=0;i<90;i++)t.step({throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true});out.dry=t.dry;for(let i=0;i<60;i++)t.render(.1);out.under={dry:t.cockpit.wet.dry,running:t.cockpit.wet.running};
+    t.chooseWeather('晴');for(let i=0;i<200;i++)t.render(.1);out.after=t.cockpit.wet.wet;
+    const v=t.camera.position,q=t.car.position;out.eye=[Math.hypot(v.x-q.x,v.z-q.z),v.y];t.recover();return out;
+  });
+  console.log(`::notice title=City seat::${JSON.stringify(seat)}`);
+  assert(seat.run.done&&seat.run.resets===0&&seat.run.wiped>10&&seat.run.calls<=260&&seat.run.triangles<=380000,'race from the seat '+JSON.stringify(seat.run));
+  assert(seat.dry===1&&seat.under.dry>3&&!seat.under.running&&seat.after===0&&seat.eye[0]<1&&seat.eye[1]>1&&seat.eye[1]<1.4,'glass '+JSON.stringify(seat));
+  await tab.evaluate(()=>{for(let i=0;i<3;i++)__CITY__.render(1/60);});await shot({path:shots+'seat.png'});await tab.keyboard.press('KeyC');assert.equal(await tab.evaluate(()=>{__CITY__.render(1/60);return __CITY__.cockpit.active;}),null);
   // Off the map on purpose, 60 m west of its westernmost corner, and in the canal: the car is
   // put back on a street.
   assert.deepEqual(await tab.evaluate(()=>{

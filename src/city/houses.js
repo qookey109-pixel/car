@@ -184,7 +184,7 @@ function house(main,detail,b,index,{deep}){
   const iron=pick([0x8d9492,0x8d9492,0xc9cbc4,0x2f5a48,0x4a4f50],rand),frameHex=pick([0xb4b9b7,0xb4b9b7,0x8a7a62,0x5f6a6c],rand);
   // Walls: tiled in front, bare cement on the sides nobody was meant to see.
   if(floors){
-    solid.surf=b.surf;front(solid,at,-w/2,w/2,GROUND,rim,face,b.wall);solid.surf=SURF.cement;
+    solid.surf=b.surf;front(solid,at,-w/2,w/2,GROUND,rim,face,b.wall);solid.surf=SURF.side;
     solid.quad([at(w/2,GROUND,face),at(w/2,GROUND,-face),at(w/2,rim,-face),at(w/2,rim,face)],back);solid.quad([at(-w/2,GROUND,-face),at(-w/2,GROUND,face),at(-w/2,rim,face),at(-w/2,rim,-face)],back);
     solid.quad([at(w/2,GROUND,-face),at(-w/2,GROUND,-face),at(-w/2,rim,-face),at(w/2,rim,-face)],back);
   }

@@ -1,0 +1,83 @@
+name: Car Blender forecourt candidate acceptance
+on:
+  push:
+    branches: [feature/sanlu-blender-forecourt-20261227]
+    paths: [.github/workflows/car-blender-forecourt-20261227-acceptance.yml]
+concurrency:
+  group: car-blender-forecourt-acceptance
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  validate:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+      BASE_URL: http://127.0.0.1:4173/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 749bf2948187ef10fc6a2b3c9b43a969fa24c43e
+          persist-credentials: false
+      - name: Verify pinned source
+        run: test "$(git rev-parse HEAD)" = 749bf2948187ef10fc6a2b3c9b43a969fa24c43e
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: release-tools
+          sparse-checkout: tests/browser-zhongshan-release.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: cp release-tools/tests/browser-zhongshan-release.mjs tests/ && rm -rf release-tools
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Logic and production budget
+        run: |
+          npm test
+          node tests/vector-drive-smoke.mjs
+          node tests/studio-brake-smoke.mjs
+          node tests/studio-handling-smoke.mjs
+          node tests/driving-feel-measure.mjs
+          node tests/collision-smoke.mjs
+          node tests/route-laps.mjs
+          npm run build
+          node tests/asset-size-smoke.mjs
+          node -e "const b=require('./test-results/asset-size.json'); if(b.totalBytes>5000000) process.exit(1)"
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Start preview and validate playable game
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/car-pilot.log 2>&1 &
+          for n in {1..40}; do
+            curl -fsS "$BASE_URL" -o /dev/null && break
+            sleep 1
+          done
+          curl -fsS "$BASE_URL" -o /dev/null
+          npm run test:browser
+          node tests/browser-zhongshan-release.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: car-blender-forecourt-${{ matrix.browser }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: success() && matrix.browser == 'chromium'
+        with:
+          name: car-blender-forecourt-tested-build
+          path: |
+            dist/
+            test-results/asset-size.json
+          if-no-files-found: error
+          retention-days: 14
+

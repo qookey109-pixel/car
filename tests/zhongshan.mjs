@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import map from '../data/sanlu/open-map.json' with {type:'json'};
 import data from '../data/sanlu/real-places.json' with {type:'json'};
-import {buildNetwork} from '../src/city/network.js';
+import {buildNetwork,namePosts} from '../src/city/network.js';
 import {readPlaces} from '../src/city/places.js';
 import {buildCityLayout} from '../src/city/layout.js';
 import {makeCover} from '../src/city/cover.js';
@@ -16,6 +16,34 @@ const site=city.junction,{station,p,islands,walls,lots}=site;
 const roads=net.roads.filter(r=>distanceToSegment(p,r.a,r.b)<.1);
 assert.equal(roads.length,6);
 for(const name of ['永安南路','中山一路','中山二路','四維路'])assert(roads.some(r=>r.name===name));
+{
+
+ // The owner's reference labels the ditch-side entry as 四維路185巷. Preserve
+ // the mapped alignment, connect to 四維路, and leave the fork unnamed.
+ const name='四維路185巷',id=map.names.indexOf(name);
+ assert(id>0);
+ const path=map.roads.filter(r=>r[1]===id);
+ assert.equal(path.length,14);
+ assert.deepEqual(path[0].slice(2,4),[6150,3177]);
+ assert.deepEqual(path.at(-1).slice(-2),[5161,2669]);
+ for(let i=1;i<path.length;i++)assert.deepEqual(path[i-1].slice(-2),path[i].slice(2,4));
+ assert(path.every(r=>r[0]==='d'));
+ assert(map.roads.some(r=>r[1]===0&&r[2]===6112&&r[3]===3170&&r[4]===5956));
+ const entry=net.at([615,317.7]),node=net.nodes.find(n=>distance(n,entry)<.1);
+ const arms=net.roads.filter(r=>r.a===node||r.b===node).map(r=>{
+   const q=r.a===node?r.b:r.a;
+   return {yaw:Math.atan2(q.x-node.x,q.z-node.z),half:r.half,name:r.name,minor:r.minor};
+ });
+ assert(arms.some(a=>a.name===name)&&arms.some(a=>a.name==='四維路'));
+ // Match CityScene's post selection to verify the actual name will be rendered.
+ const shown=new Set();let count=0;
+ for(const post of namePosts(node,arms)){
+   if(count>=2)break;
+   if((count&&post.plates.every(q=>shown.has(q.name)))||city.roadNear(post,.2))continue;
+   count++;for(const q of post.plates)shown.add(q.name);
+ }
+ assert(shown.has(name),'entry street plate missing');
+}
 city.work(p,400);
 const nearby=[...city.buildings,...city.props,...city.corners,...city.freeway.columns,...city.fences].filter(b=>distance(b,p)<95);
 for(const lot of lots){

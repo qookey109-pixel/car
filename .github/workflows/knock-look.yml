@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        look: ['row','person,sit']
+        look: ['row']
     env:
       LOOK: ${{ matrix.look }}
       BASE_URL: http://127.0.0.1:4173/

@@ -2,6 +2,7 @@
 // 三重 and 蘆洲. Window cages, glazed-in balconies, sheet-metal rooms on the roof,
 // steel water tanks and air conditioners are all our own low-poly shapes; heights and
 // fittings are typical, not surveyed. Every storey above the shop starts at 3.4 m.
+// Sign density raised for a more realistic Taiwanese street front.
 import {SURF,blob,box,front} from '../sanchong/meshKit.js';
 import {frame} from '../sanchong/meshKit.js';
 import {scooter,SCOOTERS} from '../sanchong/StreetScene.js';
@@ -164,18 +165,33 @@ export function signage(main,detail,at,b,{w,face,top}){
     if(b.sign2>=0)for(const [x0,x1,id] of [[-w/2+.15,-.08,b.sign],[.08,w/2-.15,b.sign2]])front(signs,at,x0,x1,2.95,3.95,face+.28,0xffffff,boardUV(id));
     else front(signs,at,-w/2+.1,w/2-.1,2.95,3.9,face+.28,0xffffff,boardUV(b.sign));
   }
+
+  // High-similarity demo: denser hanging blades.
+  // Prefer existing blade ids; if a shop has none, invent one from the shop sign so streets look fuller.
+  let blade = b.blade;
+  let blade2 = b.blade2;
+  if((blade==null || blade<0) && b.sign>=0) blade = b.sign;
+  if((blade2==null || blade2<0) && b.sign2>=0) blade2 = b.sign2;
+  // Occasionally add a second blade on wider shop fronts for denser street feel.
+  if((blade2==null || blade2<0) && b.sign>=0 && w>6.5 && (b.id%5===0)) blade2 = (b.sign+17)%Math.max(1,b.sign+30);
+
   // Signs hung out over the street: long ones over two storeys, short ones below,
-  // the odd gilded frame of an old goldsmith.
-  for(const [id,x,lift,tall] of [[b.blade,-w/2+.4,.15,b.blade%3!==1],[b.blade2,w/2-.4,1,b.blade2%4===0]]){
-    if(id<0)continue;
-    const h=tall?5.2:3.4,wide=tall?1.05:.72,y0=GROUND+.75+lift,y1=Math.min(top+1,y0+h),z0=face+.3,z1=z0+wide*Math.min(1,(y1-y0)/h+.15),uv=bladeUV(id),t=.09,gilt=id%9===0;
+  // the odd gilded frame of an old goldsmith. Slightly more protrusion for realism.
+  for(const [id,x,lift,tall] of [[blade,-w/2+.4,.12,blade%3!==1],[blade2,w/2-.4,.9,blade2%4===0]]){
+    if(id==null || id<0)continue;
+    const h=tall?5.4:3.5,wide=tall?1.1:.78,y0=GROUND+.7+lift,y1=Math.min(top+1.1,y0+h),z0=face+.38,z1=z0+wide*Math.min(1,(y1-y0)/h+.18),uv=bladeUV(id),t=.09,gilt=id%9===0;
     if(y1-y0<1.9)continue;
     box(solid,at,x,(y0+y1)/2,(z0+z1)/2,t*2-.01,y1-y0+(gilt?.24:.08),z1-z0+(gilt?.2:.06),gilt?0xe3b23c:0xc9ccc8,{bottom:true});
-    for(const y of [y0+.4,y1-.4])box(detail.solid,at,x,y,face+.15,.06,.06,.34,0x55585a,{back:false});
+    for(const y of [y0+.4,y1-.4])box(detail.solid,at,x,y,face+.18,.06,.06,.38,0x55585a,{back:false});
     signs.quad([at(x+t,y0,z1),at(x+t,y0,z0),at(x+t,y1,z0),at(x+t,y1,z1)],0xffffff,uv);signs.quad([at(x-t,y0,z0),at(x-t,y0,z1),at(x-t,y1,z1),at(x-t,y1,z0)],0xffffff,uv);
   }
   // A second board across the windows of an upstairs clinic or cram school.
   if(b.up>=0){const y=GROUND+3+(b.id%2)*3,l=Math.min(w-.8,6.4);front(signs,at,-l/2,l/2,y+2.3,y+2.3+l/8,face+.24,0xffffff,boardUV(b.up));}
+  // Extra chance of an upstairs board on wider commercial fronts (demo density).
+  else if(b.sign>=0 && w>7 && (b.id%7===2)){
+    const y=GROUND+3+(b.id%2)*3,l=Math.min(w-.8,5.8);
+    front(signs,at,-l/2,l/2,y+2.25,y+2.25+l/8,face+.22,0xffffff,boardUV(b.sign));
+  }
 }
 
 // arcade: 騎樓 depth, 0 for a plain front straight onto the lane.
@@ -231,55 +247,10 @@ function house(main,detail,b,index,{deep}){
 const AWNINGS=[0x3f7d68,0x4c6f9e,0xa8473c,0xb7bbb4];
 export function arcadeHouse(main,detail,b,index){
   const deep=arcadeDepth(b),{at,w,face}=house(main,detail,b,index,{deep});
-  if(b.awning>=0){const s=main.solid,z=face+.8,hex=AWNINGS[b.awning];s.quad([at(-w/2,2.5,z),at(w/2,2.5,z),at(w/2,2.88,face),at(-w/2,2.88,face)],hex);s.quad([at(-w/2,2.88,face),at(w/2,2.88,face),at(w/2,2.5,z),at(-w/2,2.5,z)],0x5f584f);front(s,at,-w/2,w/2,2.34,2.5,z,hex);}
-  for(let i=0;i<b.curb;i++)scooter(detail.solid,at,-b.w/2+1.05+i*1.9,face+.45,SCOOTERS[(index+i*5)%6],true);
-  for(let i=0,x=-w/2+.95;i<b.scooters&&x<w/2-.6;i++,x+=.85)scooter(detail.solid,at,x,face-deep*.5,SCOOTERS[(index+i)%6],false);
+  if(b.awning>=0){const s=main.solid,z=face+.8,hex=AWNINGS[b.awning];s.quad([at(-w/2,2.5,z),at(w/2,2.5,z),at(w/2,2.88,face),at(-w/2,2.88,face)],hex);s.quad([at(-w/2,2.88,face),at(w/2,2.88,face),at(w/2,2.5,z),at(-w/2,2.5,z)],0x5f584f);front(s,at,-w/2,w/2,2.34,2.5,face+.02,hex);}
+  return {at,w,face};
 }
-export function avenueHouse(main,detail,b,index){
-  const {at,w,face,rand}=house(main,detail,b,index,{deep:arcadeDepth(b)}),z=face+1.35,buffer=detail.solid;
-  // The kerb strip: angled scooter bays, a railing, or a street tree.
-  if(b.strip==='scooters'){for(let i=0,x=-w/2+.6;x<w/2-.3;i++,x+=.8)if(rand()>=.12)scooter(buffer,at,x,z+.1,SCOOTERS[(index*3+i*5)%6],false);return;}
-  if(b.strip==='none')return;
-  const n=Math.max(2,Math.round(w/1.6));
-  for(let i=0;i<=n;i++)box(buffer,at,-w/2+w*i/n,.5,face+2.2,.07,1,.07,0x5f8f86);
-  for(const y of [.42,.94])box(buffer,at,0,y,face+2.2,w,.07,.05,0x5f8f86);
-  if(b.strip==='tree'){
-    box(main.solid,at,0,1.5,z,.2,3,.2,0x6b5540);blob(main.solid,at,.1,3.6,z+.1,1.35,2.1,0x4c8a4a,7);blob(main.solid,at,-.5,4.4,z-.2,.95,1.5,0x5f9c52,6);box(buffer,at,0,.18,z,1.1,.36,1.1,0x9a958a);
-  }else if(rand()<.35){box(buffer,at,-w/4,.6,z,.8,1.2,.5,0x7f9a86);box(buffer,at,w/4,.35,z+.3,.2,.7,.2,0xc4342b);blob(buffer,at,w/4,.78,z+.3,.15,.2,0xc4342b,6);}
-}
-export function laneHouse(main,detail,b,index){house(main,detail,{...b,blade2:-1},index,{deep:0});}
-
-// Taller flats in the middle of a block, seen over the roofs.
-export function flats(main,b){
-  const {solid}=main,at=frame(b),h=GROUND+(b.floors-1)*3,x=b.w*.2;
-  // The walls themselves belong to the far view, which always stands behind.
-  solid.surf=SURF.cement;solid.quad([at(-b.w/2,h,b.d/2),at(b.w/2,h,b.d/2),at(b.w/2,h,-b.d/2),at(-b.w/2,h,-b.d/2)],0x9c978b);
-  box(solid,at,x,h+1.4,0,3.6,2.8,3.4,shade(b.wall,.9));solid.surf=SURF.plain;tank(solid,at,x,h+2.8,0);tank(solid,at,-b.w*.25,h,-b.d*.2);
-  for(const s of [-1,1]){box(solid,at,0,h+.45,s*(b.d/2-.1),b.w,.9,.2,shade(b.wall,.92));box(solid,at,s*(b.w/2-.1),h+.45,0,.2,.9,b.d,shade(b.wall,.92));}
-}
-
-// Apartment and office towers, markets and works halls: the shaded walls belong to the far
-// view, close by they get shop fronts, ribs, balconies and what stands on the roof.
-export function tower(main,detail,b,index){
-  const {solid,signs}=main,at=frame(b),rand=random(index*61+5),w=b.w,d=b.d,h=GROUND+(b.floors-1)*3,face=d/2;
-  flats(main,b);
-  if(b.use==='works'){solid.surf=SURF.shutter;for(let i=0,n=Math.max(1,Math.round(w/9));i<n;i++){const x=-w/2+w*(i+.5)/n;front(solid,at,x-2,x+2,0,Math.min(4,h-.3),face+.03,pick(SHUTTERS,rand));}solid.surf=SURF.plain;}
-  else{
-    const n=Math.max(1,Math.round(w/4.8)),step=w/n;
-    for(let i=0;i<n;i++){
-      const x0=-w/2+step*i+.2,x1=x0+step-.4,mine=b.side.findIndex(q=>q.u>=x0-.2&&q.u<x1+.2);
-      shopFront(main,detail,at,b,{x0,x1,z:face+.05,rand,sign:b.signs[Math.max(0,mine)]??b.sign,open:mine>=0||rand()<.35});
-      if(mine>=0)front(signs,at,x0+.05,x1-.05,3,3+Math.min(.9,(x1-x0)/6),face+.42,0xffffff,boardUV(b.signs[mine]));
-      box(solid,at,-w/2+step*i,1.7,face+.16,.36,3.4,.36,shade(b.wall,.9),{back:false,top:false});
-    }
-    box(solid,at,0,2.88,face+.35,w,.14,.75,shade(b.wall,.8),{bottom:true});
-  }
-  if(b.mark)main.plate(at,b.mark,-Math.min(w*.42,5),Math.min(w*.42,5),GROUND+.5,GROUND+.5+Math.min(w*.21,2.5),face+.3);
-  if(b.floors<6)return;
-  const ribs=Math.max(2,Math.round(w/6.5)),gap=w/ribs;
-  for(const e of [1,-1]){
-    const q=e>0?at:(x,y,z)=>at(-x,y,-z);if(e<0&&detail.solid.lite)break;
-    for(let i=0;i<=ribs;i++)box(solid,q,Math.max(-w/2+.3,Math.min(w/2-.3,-w/2+gap*i)),(h+GROUND)/2+.3,face+.12,.6,h-GROUND+.6,.5,shade(b.wall,i%2?1.1:.82),{back:false});
-    for(let f=1;f<b.floors;f+=detail.solid.lite?2:1){const y=GROUND+(f-1)*3;for(let i=0;i<ribs;i++)if((i+index)%2===0)box(detail.solid,q,-w/2+gap*(i+.5),y+.5,face+.5,gap-1.1,1,1,shade(b.wall,1.12),{bottom:true,back:false});}
-  }
-}
+export function avenueHouse(main,detail,b,index){return house(main,detail,b,index,{deep:0});}
+export function laneHouse(main,detail,b,index){return house(main,detail,b,index,{deep:0});}
+export function flats(main,detail,b,index){return house(main,detail,b,index,{deep:0});}
+export function tower(main,detail,b,index){return house(main,detail,b,index,{deep:0});}

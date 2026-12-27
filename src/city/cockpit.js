@@ -164,7 +164,7 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
   const from=V(),to=V(),axis=V(),q=new THREE.Quaternion(),UP=V(0,1,0),size=V(),middle=V(),tone=new THREE.Color(),LAMPS=new THREE.Color(0xffc98a);
   function sit(id){active=id;height=null;speed=0;surge=0;roll=0;look=0;side=0;for(const [n,c] of cabins)c.group.visible=n===id;}
   return {
-    stage,eye,wet,build,picture,load,get active(){return active;},
+    stage,eye,back,wet,build,picture,load,get active(){return active;},
     // Leaves the seat; the street camera goes back to how the chase view had it.
     leave(){if(!active)return;active=null;camera.near=.35;renderer.info.autoReset=true;camera.rotation.order='XYZ';camera.updateProjectionMatrix();},
     // Puts the street camera at the eye. p: player with yaw, s: how the ride moves.
@@ -180,8 +180,8 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
       camera.rotation.order='YXZ';let tip;
       if(id==='skate'){
         head??=rides.build(id).group.getObjectByName('Head');head.updateWorldMatrix(true,false);from.setFromMatrixPosition(head.matrixWorld);side+=((trick?.h??0)*.05-side)*ease(6,dt);
-        // A hand's breadth behind the head, so the arms that keep the balance are in the picture.
-        camera.position.set(from.x-p.fx*.16,from.y+.07,from.z-p.fz*.16);tip=-.34-side;
+        // The arms that keep the balance come into the picture in the air and on a rail.
+        camera.position.set(from.x+p.fx*.03,from.y+.05,from.z+p.fz*.03);tip=-.33-side;
       }else{
         const [ex,ey,ez]=c.spec.eye,shift=two?-Math.sin(rides.lean)*.24*k:0,s=Math.sin(p.yaw),n=Math.cos(p.yaw),x=ex+shift;
         camera.position.set(pos.x+x*n+ez*s,height+ey-(two?(1-Math.cos(rides.lean))*.45*k:0),pos.z-x*s+ez*n);tip=c.spec.pitch;

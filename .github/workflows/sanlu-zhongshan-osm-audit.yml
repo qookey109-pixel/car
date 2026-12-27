@@ -1,0 +1,45 @@
+name: Sanlu Zhongshan bounded OSM geometry audit
+on:
+  push:
+    branches: [audit/sanlu-zhongshan-osm-20261227]
+    paths: [.github/workflows/sanlu-zhongshan-osm-audit.yml]
+permissions:
+  contents: read
+jobs:
+  spatial-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch one bounded OSM map snapshot
+        run: |
+          mkdir -p audit
+          curl --fail --location --retry 1 --retry-delay 4 --max-time 75 --user-agent 'Car-Sanlu-Geography-Audit/1.0 (qookey109-pixel/car)' 'https://api.openstreetmap.org/api/0.6/map?bbox=121.4655,25.074,121.4715,25.080' -o audit/zhongshan.osm
+          python3 - <<'PY'
+          import json, xml.etree.ElementTree as E
+          from pathlib import Path
+          root=E.parse('audit/zhongshan.osm').getroot()
+          nodes={n.attrib['id']:[float(n.attrib['lon']),float(n.attrib['lat'])] for n in root.findall('node')}
+          tags=lambda e:{t.attrib['k']:t.attrib['v'] for t in e.findall('tag')}
+          out={'source':'https://api.openstreetmap.org/api/0.6/map?bbox=121.4655,25.074,121.4715,25.080','license':'ODbL 1.0; OpenStreetMap contributors','nodes':[],'ways':[]}
+          for n in root.findall('node'):
+              t=tags(n)
+              if t: out['nodes'].append({'id':n.attrib['id'],'tags':t,'point':nodes[n.attrib['id']]})
+          for w in root.findall('way'):
+              t=tags(w); ids=[nd.attrib['ref'] for nd in w.findall('nd')]
+              if t: out['ways'].append({'id':w.attrib['id'],'tags':t,'points':[nodes.get(i) for i in ids],'refs':ids})
+          Path('audit/zhongshan.json').write_text(json.dumps(out,ensure_ascii=False,separators=(',',':')))
+          print('OSM geometry:',len(nodes),'nodes,',len(out['ways']),'tagged ways')
+          for k in ['nodes','ways']:
+              for r in out[k]:
+                  t=r['tags']; n=t.get('name','')
+                  if t.get('amenity')=='fuel' or n in ['中山一路','中山二路','永安南路','永安南路一段','永安南路二段','四維路','四維路185巷']:
+                      print(k,r['id'],json.dumps(t,ensure_ascii=False),r.get('point') or r['points'][:2])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sanlu-zhongshan-osm-audit
+          path: audit/
+          retention-days: 14

@@ -39,7 +39,7 @@ if(has('blob')){
 }
 if(has('row')){
   await p.evaluate(()=>{const t=__CITY__;start();for(let i=0;i<60;i++)t.render(1/60);let best=null;for(const [k,c] of t.city.loose.cells)for(const q of c.scooters){const n=c.scooters.filter(o=>Math.abs(o.fx*q.fx+o.fz*q.fz)>.95&&Math.abs((o.x-q.x)*q.fx+(o.z-q.z)*q.fz)<.4&&Math.hypot(o.x-q.x,o.z-q.z)<6).length;if(!best||n>best.n)best={n,q};}
-    const q=best.q;window.Q=q;const road=t.router.snap(q),fx=(road.at.x-q.x),fz=(road.at.z-q.z),l=Math.hypot(fx,fz);const ux=-fz/l,uz=fx/l;window.away=[fx/l,fz/l];const k=Math.min(l,2.35);t.place({x:q.x+fx/l*k-ux*9,z:q.z+fz/l*k-uz*9},Math.atan2(-(ux-fx/l*.12),-(uz-fz/l*.12)));t.car.velocity.x=(ux-fx/l*.12)*9;t.car.velocity.z=(uz-fz/l*.12)*9;window.T=0;});
+    const q=best.q;window.Q=q;const road=t.router.snap(q),fx=(road.at.x-q.x),fz=(road.at.z-q.z),l=Math.hypot(fx,fz);const ux=-fz/l,uz=fx/l;window.away=[fx/l,fz/l];const k=Math.min(l,1.9);t.place({x:q.x+fx/l*k-ux*9,z:q.z+fz/l*k-uz*9},Math.atan2(-(ux-fx/l*.12),-(uz-fz/l*.12)));t.car.velocity.x=(ux-fx/l*.12)*9;t.car.velocity.z=(uz-fz/l*.12)*9;window.T=0;});
   for(const k of [60,150])await snap('row'+k,k=>{steps(k-T,{throttle:.3});T=k;const q=Q;return {s:__CITY__.city.loose.stats,q:[q.x,q.z,q.t],car:[__CITY__.car.position.x,__CITY__.car.position.z],r:shoot([away[0]*6,2.4,away[1]*6],q)};},k);
 }
 for(const [n,speed] of [['pole',12],['lean',24]].filter(x=>has(x[0]))){

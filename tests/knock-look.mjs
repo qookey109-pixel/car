@@ -31,6 +31,12 @@ if(has('scooter')){
   await p.evaluate(()=>{const t=__CITY__;start();t.choose('car');const v=nearest(t.life.cars,v=>v.kind==='scooter'&&!v.link&&v.lane.path.length-v.s>25&&v.s>10);window.V=v;v.stun=99;aim(v,11,{gap:6});for(let i=0;i<90&&!v.knock;i++)steps(1);window.T=0;});
   for(const k of [8,20,60,400])await snap('scooter'+k,k=>{steps(k-T,{brakeOnly:true});T=k;const v=V;return {knock:v.knock&&{stage:v.knock.stage,down:v.knock.down,roll:v.knock.roll},rider:v.knock?.rider&&{f:v.knock.rider.fall?.stage,m:v.knock.rider.mode},r:shoot(eyeFor(v,5,2.2),v)};},k);
 }
+if(has('blob')){
+  await p.evaluate(()=>{const t=__CITY__;start();t.choose('car');const v=nearest(t.life.cars,v=>v.kind==='scooter'&&!v.link&&v.lane.path.length-v.s>25&&v.s>10);window.V=v;v.stun=99;aim(v,11,{gap:6});for(let i=0;i<90&&!v.knock;i++)steps(1);steps(60,{brakeOnly:true});});
+  await snap('blob',()=>shoot(eyeFor(V,5,2.2),V));
+  console.log('OBJ',await p.evaluate(()=>{const t=__CITY__,g=t.renderer.getContext(),W=g.drawingBufferWidth,H=g.drawingBufferHeight,grab=()=>{t.renderer.render(t.scene,t.camera);const a=new Uint8Array(W*H*4);g.readPixels(0,0,W,H,g.RGBA,g.UNSIGNED_BYTE,a);return a;};
+    const base=grab(),out=[];t.scene.traverse(o=>{if(!(o.isMesh||o.isLine||o.isPoints||o.isSprite)||!o.visible)return;o.visible=false;const a=grab();o.visible=true;let n=0,x0=1e9,x1=-1,y0=1e9,y1=-1;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-base[i])+Math.abs(a[i+1]-base[i+1])+Math.abs(a[i+2]-base[i+2])>12){n++;const x=i/4%W,y=H-1-Math.floor(i/4/W);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}if(n)out.push([o.name||o.parent?.name||o.type,o.parent?.parent?.name??'',n,x0,x1,y0,y1].join(' '));});return '\n'+out.join('\n');}));
+}
 if(has('row')){
   await p.evaluate(()=>{const t=__CITY__;start();for(let i=0;i<60;i++)t.render(1/60);let best=null;for(const [k,c] of t.city.loose.cells)for(const q of c.scooters){const n=c.scooters.filter(o=>Math.abs(o.fx*q.fx+o.fz*q.fz)>.95&&Math.abs((o.x-q.x)*q.fx+(o.z-q.z)*q.fz)<.4&&Math.hypot(o.x-q.x,o.z-q.z)<6).length;if(!best||n>best.n)best={n,q};}
     const q=best.q;window.Q=q;const road=t.router.snap(q),fx=(road.at.x-q.x),fz=(road.at.z-q.z),l=Math.hypot(fx,fz);const ux=-fz/l,uz=fx/l;window.away=[fx/l,fz/l];const k=Math.min(l,2.35);t.place({x:q.x+fx/l*k-ux*9,z:q.z+fz/l*k-uz*9},Math.atan2(-(ux-fx/l*.12),-(uz-fz/l*.12)));t.car.velocity.x=(ux-fx/l*.12)*9;t.car.velocity.z=(uz-fz/l*.12)*9;window.T=0;});

@@ -193,10 +193,10 @@ try{
   // the glass wiped, dry under the freeway, and nothing of the car's own shell in the way.
   await tab.keyboard.press('KeyC');await tab.evaluate(()=>__CITY__.loadCockpit());assert.equal(await tab.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).cityView),'in');
   const seat=await tab.evaluate(()=>{
-    const t=__CITY__,out={};t.chooseWeather('豪雨');t.choice.traffic='off';t.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);t.startJob(t.places.find(p=>p.id==='real-lanes'));t.guide.closed=true;const before=t.cockpit.wet.strokes,r=pilot(()=>t.guide,{seconds:500,top:18,every:50,until:()=>t.view==='result'}),wiped=t.cockpit.wet.strokes-before;
+    const t=__CITY__,out={};t.chooseWeather('豪雨');t.choice.traffic='off';t.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);t.startJob(t.places.find(p=>p.id==='real-lanes'));t.guide.closed=true;const before=t.cockpit.wet.strokes,r=pilot(()=>t.guide,{seconds:500,top:18,every:240,until:()=>t.view==='result'}),wiped=t.cockpit.wet.strokes-before;
     out.run={...r,done:t.view==='result',wiped};document.getElementById('roam').click();
-    const x=1005,z=-117,p=t.router.snap({x,z}).at;t.place(p,0);for(let i=0;i<90;i++)t.step({throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true});out.dry=t.dry;for(let i=0;i<60;i++)t.render(.1);out.under={dry:t.cockpit.wet.dry,running:t.cockpit.wet.running};
-    t.chooseWeather('晴');for(let i=0;i<200;i++)t.render(.1);out.after=t.cockpit.wet.wet;
+    const x=1005,z=-117,p=t.router.snap({x,z}).at;t.place(p,0);for(let i=0;i<90;i++)t.step({throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true});out.dry=t.dry;t.render(1/60);const wait=s=>{for(let i=0;i<s*20;i++)t.cockpit.wet.update(.05,t.weatherNow(),t.dry);t.render(1/60);drained();};wait(6);out.under={dry:t.cockpit.wet.dry,running:t.cockpit.wet.running};
+    t.chooseWeather('晴');wait(20);out.after=t.cockpit.wet.wet;
     const v=t.camera.position,q=t.car.position;out.eye=[Math.hypot(v.x-q.x,v.z-q.z),v.y];t.recover();return out;
   });
   console.log(`::notice title=City seat::${JSON.stringify(seat)}`);

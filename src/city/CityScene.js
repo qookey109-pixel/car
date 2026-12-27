@@ -13,6 +13,7 @@ import {drawSignals} from '../street/agents.js';
 import {BLOCK,fillPolygon,insideOutline} from './layout.js';
 import {namePosts} from './network.js';
 import {buildCityLight} from './light.js';
+import {DECK,THICK,deckPieces,makeCover} from './cover.js';
 import {GROUND,arcadeHouse,avenueHouse,flats,laneHouse,tower} from './houses.js';
 import {BOARDS,bladeUV,boardUV,citySigns,english} from './signs.js';
 import {classrooms,drawFence,drawGround,parkGate,schoolGate,schoolPaint,styleOf} from './campus.js';
@@ -118,7 +119,7 @@ const cellOf=(p,size)=>key(Math.floor(p.x/size),Math.floor(p.z/size));
 
 export function buildCityScene(scene,network,layout,{touch=false}={}){
   const nearRange=touch?98:150,farRange=touch?270:430,detailRange=touch?30:88;
-  const light=buildCityLight(layout,{size:touch?768:1024});
+  const cover=makeCover(layout),light=buildCityLight(layout,{size:touch?768:1024,cover});
   const bigger=new Set(network.roads.filter(r=>!r.minor).map(r=>r.name)),names=[...new Set(network.roads.map(r=>r.name).filter(Boolean))].map(text=>({text,color:'#0d6b43',sub:english(text),lane:!bigger.has(text)}));
   const streetNames=names.length;
   for(const l of layout.landmarks){l.nameId=names.length;names.push(l.kind==='mrt'?{text:'捷運'+l.name,color:'#2b4a63',sub:STATIONS[l.name]}:{text:full(l.name),lane:l.kind==='park',color:l.kind==='park'?'#3d5a3a':l.kind==='school'?'#6b1f1c':l.kind==='hospital'?'#0f6a5b':l.kind==='night'?'#b3140f':'#7a4a26'});}
@@ -249,7 +250,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
     for(const kind of ['buildings','props','corners','poles','trees'])for(const x of block[kind])take(x,kind,x);
     for(const s of lights)take(s.p,'signals',s);
     const f=tileFor(block.key);f.houses.push(...block.buildings,...block.props);f.trees.push(...block.trees);
-    light.addBlock(block);
+    cover.addBlock(block);light.addBlock(block);
   }
   // A cell can be dressed once every block its houses may come from is filled.
   const settled=k=>{const [i,j]=k.split(':').map(v=>Math.floor((Number(v)+.5)*CELL/BLOCK));for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)if(!layout.filled(a,b))return false;return true;};
@@ -258,18 +259,10 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
   // Streets are cut into pieces no longer than a third of a tile, for culling.
   for(const r of network.roads){const n=Math.ceil(distance(r.a,r.b)/90);for(let i=0;i<n;i++){const piece={half:r.half,a:i?lerp(r.a,r.b,i/n):r.a,b:i<n-1?lerp(r.a,r.b,(i+1)/n):r.b};put(lerp(piece.a,piece.b,.5),'roads',piece);}}
   for(const b of layout.barriers){const u={x:Math.sin(b.yaw),z:Math.cos(b.yaw)};put(b,'roads',{half:b.half,a:b.at,b:{x:b.at.x+u.x*24,z:b.at.z+u.z*24}});}
-  const deck=layout.freeway.path;
-  for(let i=1;i<deck.length;i++){const len=distance(deck[i-1],deck[i]),n=Math.ceil(len/30);for(let k=0;k<n;k++){const a=lerp(deck[i-1],deck[i],k/n),b=lerp(deck[i-1],deck[i],(k+1)/n);put(lerp(a,b,.5),'deck',{a,b});}}
-  for(const b of layout.barriers){
-    if(b.gate)continue;
-    const u={x:Math.sin(b.yaw),z:Math.cos(b.yaw)},p=s=>({x:b.x+u.x*s,z:b.z+u.z*s});
-    for(let s=6;s<246;s+=20)put(p(s+10),'deck',{a:p(s),b:p(s+20),y0:Math.min(8,(s-6)*.13),y1:Math.min(8,(s+14)*.13),half:b.half,tower:s===146});
-  }
+  for(const {at,piece} of deckPieces(layout))put(at,'deck',piece);
   for(const c of layout.freeway.columns)put(c,'deck',{column:c});
   const rail=layout.rail;
-  for(let i=1;i<rail.path.length;i++){const a=rail.path[i-1],b=rail.path[i],n=Math.ceil(distance(a,b)/40);for(let k=0;k<n;k++)put(lerp(a,b,(k+.5)/n),'deck',{rail:true,a:lerp(a,b,k/n),b:lerp(a,b,(k+1)/n),y0:rail.y,y1:rail.y,half:rail.half});}
   for(const c of rail.columns)put(c,'deck',{column:c,high:rail.y-1.7});
-  if(rail.station)put(rail.station,'deck',{station:rail.station});
   const BACK={main:2.3,market:1.6,arcade:2.7,street:.15};
   function drawTile(k){
     const f=far.get(k),solid=new Buffer(),group=new THREE.Group();solid.lite=touch;
@@ -305,13 +298,13 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
         }
         continue;
       }
-      const len=distance(d.a,d.b),yaw=Math.atan2(d.b.x-d.a.x,d.b.z-d.a.z),half=d.half??layout.freeway.half,y0=d.y0??8.6,y1=d.y1??8.6,at=frame({x:(d.a.x+d.b.x)/2,z:(d.a.z+d.b.z)/2,yaw}),l=len/2+.3;
+      const len=distance(d.a,d.b),yaw=Math.atan2(d.b.x-d.a.x,d.b.z-d.a.z),half=d.half??layout.freeway.half,y0=d.y0??DECK,y1=d.y1??DECK,at=frame({x:(d.a.x+d.b.x)/2,z:(d.a.z+d.b.z)/2,yaw}),l=len/2+.3;
       const slab=(x0,x1,lo,hi,hex)=>{
         const v=(x,y,z)=>at(x,(z<0?y0:y1)+y,z*l);
         solid.quad([v(x0,hi,1),v(x1,hi,1),v(x1,hi,-1),v(x0,hi,-1)],hex);solid.quad([v(x0,lo,-1),v(x1,lo,-1),v(x1,lo,1),v(x0,lo,1)],hex);
         solid.quad([v(x1,lo,1),v(x1,lo,-1),v(x1,hi,-1),v(x1,hi,1)],hex);solid.quad([v(x0,lo,-1),v(x0,lo,1),v(x0,hi,1),v(x0,hi,-1)],hex);
       };
-      slab(-half,half,-.9,0,d.half?0x4a5057:0x9fa09a);for(const s of [-1,1])slab(s*half-.25,s*half+.25,0,1.1,d.half?0xd9d6cc:0xc4c2ba);
+      slab(-half,half,-THICK,0,d.half?0x4a5057:0x9fa09a);for(const s of [-1,1])slab(s*half-.25,s*half+.25,0,1.1,d.half?0xd9d6cc:0xc4c2ba);
       if(d.rail){for(const x of [-2.8,-1.4,1.4,2.8])slab(x-.08,x+.08,0,.2,0x8d8f90);slab(-1.6,1.6,-2,-.9,0xb4b2aa);continue;}
       if(!d.half&&Math.round(d.a.x)%2===0)slab(-half+1,half-1,-1.9,-.9,0xb4b2aa);
       if(d.half&&y0>3)for(const s of [-1,1])box(solid,at,s*(half-1),y0/2-.5,0,1.4,y0-1,1.6,0xb4b2aa,{top:false});
@@ -338,7 +331,9 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
     const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:hex}));m.matrixAutoUpdate=false;scene.add(m);return m;
   };
   const line=layout.outline,cx=line.reduce((s,p)=>s+p.x,0)/line.length,cz=line.reduce((s,p)=>s+p.z,0)/line.length;
-  const grass=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.MeshLambertMaterial({color:0x6d8f57}));grass.rotation.x=-Math.PI/2;grass.position.set(cx,-.2,cz);scene.add(grass);
+  // In squares of a few hundred metres: two kilometre-long triangles are so imprecise that, seen
+  // from low down, the grass came up through the streets.
+  const grass=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000,24,24),new THREE.MeshLambertMaterial({color:0x6d8f57}));grass.rotation.x=-Math.PI/2;grass.position.set(cx,-.2,cz);scene.add(grass);
   // Paved ground between the houses, lit and shaded like the streets.
   const floor=new Buffer();floor.surf=SURF.pave;for(const [a,b,c] of fillPolygon(line)){const p=[c,b,a].map(q=>[q.x,-.09,q.z]);floor.quad([...p,p[2]],0xa39f94);}
   const town=floor.mesh(materials.far);town.matrixAutoUpdate=false;scene.add(town);
@@ -375,7 +370,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
     let done=true;seenCell(p,CELL*.75,k=>{if(stock.has(k)&&!cells.has(k))done=false;});return done;
   };
   return {
-    ready,group:scene,materials,light,train,horizon,addBlock,reach:farRange+TILE*.75,
+    ready,group:scene,materials,light,cover,train,horizon,addBlock,reach:farRange+TILE*.75,
     stats:()=>({cells:cells.size,tiles:tiles.size,buildings:layout.buildings.length,stock:stock.size}),
     // Finish everything around a point, for arrivals behind a loading screen.
     settle(p){for(let n=0;n<4000&&!work(p,50);n++);this.update(p,null,0);},
@@ -414,7 +409,7 @@ export function buildCityScene(scene,network,layout,{touch=false}={}){
       sight=Math.min(farRange*w.sight,w.cap);scene.fog.color.copy(base);scene.fog.near=w.veil===1?2:sight*(w.grey?.15:.3);scene.fog.far=sight;
       hemi.color.setHex(night?0x9fc4ea:p.hemi);hemi.groundColor.setHex(night?0x1a2735:p.ground);hemi.intensity=hemiAt=(night?1.15:p.intensity[0])*(1-w.dim);
       sun.color.setHex(night?0x9bb8ff:p.sun);sun.intensity=(night?.5:p.intensity[2])*(1-w.sun);sun.position.set(...(night?[-90,140,60]:p.sunPosition));
-      materials.road.color.setHex(night?0x2b323d:p.road).multiplyScalar(1-w.damp*.35);
+      materials.road.color.setHex(night?0x2b323d:p.road).multiplyScalar(1-w.damp*.35);materials.road.userData.street.uDry.value=1/(1-w.damp*.35);
       for(const m of [materials.solid,materials.far,materials.road]){m.userData.street.uSky.value.copy(base);m.userData.street.uNight.value=dark;}
       materials.signs.color.setHex(night?0xffffff:0xeeeeee);materials.names.color.setHex(night?0xc8c8c8:0xffffff);materials.lit.color.setHex(night?0xffffff:0x9a9a9a);
       for(const m of water)m.material.color.setHex(night?0x1b2c40:mode==='evening'?0xa58b86:0x5f8ea3).lerp(tone,w.grey*.5);

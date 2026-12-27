@@ -7,8 +7,9 @@ import {frame} from '../sanchong/meshKit.js';
 import {scooter,SCOOTERS} from '../sanchong/StreetScene.js';
 import {bladeUV,boardUV} from './signs.js';
 import {random} from '../sanchong/layout.js';
+import {CEILING,arcadeDepth} from './cover.js';
 
-export const GROUND=3.4;
+export const GROUND=CEILING;
 const HOODS=[0x2f7a5c,0x3b6d9a,0x9aa19d,0x8f4a3e,0xb9bcb4],SHUTTERS=[0x9aa3a8,0x7d8b93,0x6f8078,0x8f8a7c,0x4f6b86,0xb7b2a2],DOORS=[0x7a2f26,0x2f5a4c,0x8a8f92,0x5b4a3b],CLOTHES=[0xd9628a,0x3f6fb0,0xe8e2d5,0x2f3238,0xd8a53a,0x5b9a8b,0xb0463b];
 const pick=(list,rand)=>list[Math.floor(rand()*list.length)];
 const shade=(hex,k)=>[16,8,0].reduce((s,b)=>s|Math.min(255,Math.round((hex>>b&255)*k))<<b,0);
@@ -180,13 +181,13 @@ function house(main,detail,b,index,{deep}){
 
 const AWNINGS=[0x3f7d68,0x4c6f9e,0xa8473c,0xb7bbb4];
 export function arcadeHouse(main,detail,b,index){
-  const deep=Math.min(2.6,b.d*.4),{at,w,face}=house(main,detail,b,index,{deep});
+  const deep=arcadeDepth(b),{at,w,face}=house(main,detail,b,index,{deep});
   if(b.awning>=0){const s=main.solid,z=face+.8,hex=AWNINGS[b.awning];s.quad([at(-w/2,2.5,z),at(w/2,2.5,z),at(w/2,2.88,face),at(-w/2,2.88,face)],hex);s.quad([at(-w/2,2.88,face),at(w/2,2.88,face),at(w/2,2.5,z),at(-w/2,2.5,z)],0x5f584f);front(s,at,-w/2,w/2,2.34,2.5,z,hex);}
   for(let i=0;i<b.curb;i++)scooter(detail.solid,at,-b.w/2+1.05+i*1.9,face+.45,SCOOTERS[(index+i*5)%6],true);
   for(let i=0,x=-w/2+.95;i<b.scooters&&x<w/2-.6;i++,x+=.85)scooter(detail.solid,at,x,face-deep*.5,SCOOTERS[(index+i)%6],false);
 }
 export function avenueHouse(main,detail,b,index){
-  const {at,w,face,rand}=house(main,detail,b,index,{deep:2.2}),z=face+1.35,buffer=detail.solid;
+  const {at,w,face,rand}=house(main,detail,b,index,{deep:arcadeDepth(b)}),z=face+1.35,buffer=detail.solid;
   // The kerb strip: angled scooter bays, a railing, or a street tree.
   if(b.strip==='scooters'){for(let i=0,x=-w/2+.6;x<w/2-.3;i++,x+=.8)if(rand()>=.12)scooter(buffer,at,x,z+.1,SCOOTERS[(index*3+i*5)%6],false);return;}
   if(b.strip==='none')return;

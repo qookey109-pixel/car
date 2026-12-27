@@ -1,6 +1,7 @@
 // Light that lies on the street without costing a draw call: a map from above of
 // lamp and shop glow for the night, one of building shadows for the day, and a sky.
 import * as THREE from 'three';
+import {COVER_GLSL} from '../city/cover.js';
 
 // Everything that shines on the ground: street lamps, open shops, stalls, temples.
 export function glowSpots(layout){
@@ -50,7 +51,7 @@ void main(){
 }
 
 // Shared shader text: put after the surface colour is known.
-export const LIGHT_HEAD='uniform sampler2D uGlow;uniform sampler2D uShade;uniform vec4 uRect;uniform float uShadow;uniform vec4 uCar;uniform float uWet;';
+export const LIGHT_HEAD='uniform sampler2D uGlow;uniform sampler2D uShade;uniform vec4 uRect;uniform float uShadow;uniform vec4 uCar;uniform float uWet;uniform float uDry;'+COVER_GLSL.replace('uniform vec4 uRect;','');
 export const LIGHT_BODY=`
 {
   vec3 ln=normalize(vStreetN);
@@ -63,11 +64,13 @@ export const LIGHT_BODY=`
   vec2 to=vStreet.xz-uCar.xy;float along=dot(to,uCar.zw),off=abs(to.x*uCar.w-to.y*uCar.z);
   float spread=off/(1.1+max(along,0.)*.2),beam=smoothstep(1.2,6.,along)*(1.-smoothstep(5.,34.,along))*exp(-spread*spread*1.6)*(1.-smoothstep(.5,2.6,vStreet.y));
   totalEmissiveRadiance+=(diffuseColor.rgb+.045*step(.9,ln.y))*(pool*low*2.6+vec3(1.,.93,.78)*beam*2.1)*uNight;
+  float dry=uWet>0.&&vStreet.y<5.?roofed(vStreet.xz+ln.xz*.2,vStreet.y,uLean):0.,soaked=uWet*(1.-dry);
+  diffuseColor.rgb*=mix(1.,uDry,dry);
   // A wet road mirrors the sky and smears the lamps toward the eye, most of all in puddles.
-  if(uWet>0.&&ln.y>.9&&vStreet.y<.3){
+  if(soaked>.01&&ln.y>.9&&vStreet.y<.3){
     vec3 view=cameraPosition-vStreet;float far_=length(view),puddle=smoothstep(.5,.72,streetNoise(vStreet.xz*.27));
-    float shine=uWet*(.3+.7*puddle)*(.06+.94*pow(1.-view.y/far_,4.));
-    diffuseColor.rgb*=1.-.45*uWet*puddle;
+    float shine=soaked*(.3+.7*puddle)*(.06+.94*pow(1.-view.y/far_,4.));
+    diffuseColor.rgb*=1.-.45*soaked*puddle;
     totalEmissiveRadiance+=uSky*shine*1.05+texture2D(uGlow,lp-view.xz/far_*7.*uRect.zw).rgb*vec3(1.,.8,.55)*shine*uNight*1.1;
   }
 }`;

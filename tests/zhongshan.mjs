@@ -44,8 +44,13 @@ for(const name of ['永安南路','中山一路','中山二路','四維路'])ass
  }
  assert(shown.has(name),'entry street plate missing');
 }
+// The source point is between 44–47 m east and 83–92 m north of
+// the mapped junction; the placement stays within that bracket.
+assert(station.x-p.x>=44&&station.x-p.x<=48);
+assert(station.z-p.z<=-83&&station.z-p.z>=-93);
+assert.equal(station.w,20);assert.equal(station.d,17);
 city.work(p,400);
-const nearby=[...city.buildings,...city.props,...city.corners,...city.freeway.columns,...city.fences].filter(b=>distance(b,p)<95);
+const nearby=[...city.buildings,...city.props,...city.corners,...city.freeway.columns,...city.fences].filter(b=>lots.some(lot=>distance(b,lot)<55));
 for(const lot of lots){
   for(const b of nearby)assert(!overlaps(lot,b),JSON.stringify(b).slice(0,180));
   for(const c of [lot,...corners(lot)])assert(!city.inPool(c)&&!city.roadNear(c,.4),'corner on road');

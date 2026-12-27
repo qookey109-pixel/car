@@ -4,7 +4,11 @@
 export function zhongshan(network){
   const p=network.at([615.8,315.8]);
   const lot=(x,z,yaw,w,d)=>({x:p.x+x,z:p.z+z,yaw,w,d});
-  const station=lot(36,-10,-1.16,20,17);
+  // CPC's official Zhongshan 2nd Rd. 309 station point and OSM node 3665419984
+  // place the forecourt north-east of the junction, not in the near corner.
+  // Keep the existing model/orientation. A small clearance adjustment fits the
+  // traced game streets; this is a location estimate, not a surveyed footprint.
+  const station=lot(47,-88,-1.16,20,17);
   const garden=lot(-16,0,-.65,10,4);
   const shed=lot(22,14,-2.13,5.2,6.8);
   const islands=[],walls=[{...shed,h:3.2}];
@@ -19,6 +23,6 @@ export function zhongshan(network){
   const sign=fixed(station,-7,9,1.8,.55,6.8);
   fixed(garden,0,0,10,4,1.25);
   // Reserve the entrance separately so filling cannot close the sightline.
-  const lots=[station,kiosk,sign,garden,shed,lot(21,-5,-1.16,8,10),lot(30,-7,-1.16,16,13)];
+  const lots=[station,kiosk,sign,garden,shed,lot(32,-83,-1.16,8,10),lot(41,-85,-1.16,16,13)];
   return {p,shed,station,garden,islands,kiosk,sign,walls,lots};
 }

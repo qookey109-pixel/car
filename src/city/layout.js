@@ -7,6 +7,7 @@ import {distance,distanceToSegment} from '../sanchong/courses.js';
 import {corners,inside,overlaps,random,solidFootprint} from '../sanchong/layout.js';
 import {STRIP} from '../luzhou/layout.js';
 import {signOf} from './shops.js';
+import {onPaving,planPark} from './parks.js';
 
 const ARCADE_GAP=.9,GRID=21;
 export const BLOCK=240;
@@ -292,6 +293,9 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     b.ground=groundOf(b,['school'])??null;if(b.ground)(b.ground.boxes??=[]).push(b);take(b);standsReal.addRect(b);const k=mid(b.x)+':'+mid(b.z);if(!boxesIn.has(k))boxesIn.set(k,[]);boxesIn.get(k).push(b);
   }
   if(boxes.length)for(const m of waiting)if(!['palace','hospital'].includes(m.kind))settleMark(m);
+  // Paths, benches and play things of the parks, clear of courts, houses, water and streets.
+  for(const g of grounds)if(g.kind==='park')g.plan=planPark(g,{inside:p=>insideOutline(p,g.line),free:(p,room)=>!groundOf(p,['pitch','track','water'])&&!inPool(p)&&!roadNear(p,room)&&!underDeck(p)&&!taken.near(p.x,p.z,room+1).some(o=>inside(o,p,room))});
+  for(const g of grounds)for(const t of g.plan?.things??[])take({x:t.x,z:t.z,yaw:t.yaw,w:t.room*1.4,d:t.room*1.4});
   // Walls round the schools, low hedges round the parks, in short pieces that leave the gate free.
   for(const g of grounds){
     if(g.kind!=='school'&&!(g.kind==='park'&&g.area>400))continue;const school=g.kind==='school',d=school?.34:.6;
@@ -513,7 +517,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
       const [x0,z0,x1,z1]=g.box,step={park:8.5,school:6.5,lawn:11,verge:15}[g.kind],edge=p=>g.line.reduce((m,q,n)=>Math.min(m,distanceToSegment(p,q,g.line[(n+1)%g.line.length])),1e9);
       for(let u=Math.max(Math.ceil(x0/step),Math.ceil(i*BLOCK/step));u*step<Math.min(x1,(i+1)*BLOCK);u++)for(let v=Math.max(Math.ceil(z0/step),Math.ceil(j*BLOCK/step));v*step<Math.min(z1,(j+1)*BLOCK);v++){
         const t={x:u*step+(rand()-.5)*5,z:v*step+(rand()-.5)*5,size:.75+rand()*.55},roll=rand();if(!insideOutline(t,g.line)||inPool(t)||g.kind!=='school'&&roll<(g.kind==='park'?.22:.45)||underDeck(t))continue;
-        const e=edge(t);if(e<1.7||g.kind==='school'&&e>7||groundOf(t,['pitch','track'])||roadNear(t,2)||inPool(t)||taken.near(t.x,t.z,3).some(o=>inside(o,t,1.9)))continue;
+        const e=edge(t);if(e<1.7||g.kind==='school'&&e>7||groundOf(t,['pitch','track'])||roadNear(t,2)||inPool(t)||onPaving(g.plan,t)||taken.near(t.x,t.z,3).some(o=>inside(o,t,1.9)))continue;
         if(g.kind==='school'){t.size*=1.05;t.fir=(g.id*7+u)%3===0||g.name==='五華國小';}block.trees.push(t);
       }
       yield;

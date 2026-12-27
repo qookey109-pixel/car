@@ -19,7 +19,7 @@ export const wiperPace=w=>w.drops[0]<1000?{stroke:1.25,every:3,rate:.42}:w.drops
 export const wiperAt=(t,stroke)=>t>=stroke?0:.5-.5*Math.cos(2*PI*t/stroke);
 // covered: 0 open sky .. 1 under a bridge. Rain falls on the glass only in the open.
 export function makeWet(){
-  const s={clock:0,last:3,dry:1e3,open:0,wet:0,falling:0,pace:WIPE_IDLE,running:false};
+  const s={clock:0,last:3,dry:1e3,open:0,wet:0,falling:0,strokes:0,pace:WIPE_IDLE,running:false};
   return Object.assign(s,{
     update(dt,w,covered=0){
       const rain=w.drops[0]>0,falling=rain&&covered<.5;
@@ -29,7 +29,7 @@ export function makeWet(){
       s.falling+=((falling?1:0)-s.falling)*ease(falling?1.6:.7,dt);
       // The blades finish their stroke, then rest once nothing falls any more.
       s.running=falling||s.dry<3&&s.wet>0;s.clock+=dt;
-      if(s.clock>=s.pace.every&&s.running){s.last=s.clock;s.clock=0;}
+      if(s.clock>=s.pace.every&&s.running){const over=s.clock-s.pace.every,next=over<dt?over:0;s.last=s.clock-next;s.clock=next;s.strokes++;}
       return s;
     }
   });

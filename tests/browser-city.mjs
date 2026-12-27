@@ -84,7 +84,7 @@ try{
       t.choose('car');return out;
     });
     console.log(`::notice title=City seats on a phone::${JSON.stringify(seats)}`);
-    for(const [id,o] of Object.entries(seats)){assert(o.cabin===id&&o.near<.2&&o.eye>.9&&o.eye<1.9,id+' seat '+JSON.stringify(o));assert(o.calls<=160&&o.triangles<=175000&&o.rear<=62000,'seat load '+id+JSON.stringify(o));}
+    for(const [id,o] of Object.entries(seats)){assert(o.cabin===id&&o.near<.2&&o.eye>.9&&o.eye<1.9,id+' seat '+JSON.stringify(o));assert(o.calls<=120&&o.triangles<=150000&&o.rear<=55000,'seat load '+id+JSON.stringify(o));}
     await page.screenshot({path:shots+'phone-seat.png'});await page.tap('#seat');
     assert.deepEqual(await page.evaluate(()=>{const t=__CITY__;t.render(1/60);return [t.choice.view,t.cockpit.active,t.camera.near,t.renderer.info.autoReset,t.car.visualRoot.children.some(o=>o.isMesh&&o.visible)];}),['out',null,.35,true,true]);
   }
@@ -193,15 +193,14 @@ try{
   // the glass wiped, dry under the freeway, and nothing of the car's own shell in the way.
   await tab.keyboard.press('KeyC');await tab.evaluate(()=>__CITY__.loadCockpit());assert.equal(await tab.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).cityView),'in');
   const seat=await tab.evaluate(()=>{
-    const t=__CITY__,out={};t.chooseWeather('豪雨');t.choice.traffic='off';t.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);t.startJob(t.places.find(p=>p.id==='real-lanes'));t.guide.closed=true;let wiped=0,last=0;
-    const r=pilot(()=>t.guide,{seconds:500,top:18,every:50,until:()=>{if(t.cockpit.wet.clock<last)wiped++;last=t.cockpit.wet.clock;return t.view==='result';}});
+    const t=__CITY__,out={};t.chooseWeather('豪雨');t.choice.traffic='off';t.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);t.startJob(t.places.find(p=>p.id==='real-lanes'));t.guide.closed=true;const before=t.cockpit.wet.strokes,r=pilot(()=>t.guide,{seconds:500,top:18,every:50,until:()=>t.view==='result'}),wiped=t.cockpit.wet.strokes-before;
     out.run={...r,done:t.view==='result',wiped};document.getElementById('roam').click();
     const x=1005,z=-117,p=t.router.snap({x,z}).at;t.place(p,0);for(let i=0;i<90;i++)t.step({throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true});out.dry=t.dry;for(let i=0;i<60;i++)t.render(.1);out.under={dry:t.cockpit.wet.dry,running:t.cockpit.wet.running};
     t.chooseWeather('晴');for(let i=0;i<200;i++)t.render(.1);out.after=t.cockpit.wet.wet;
     const v=t.camera.position,q=t.car.position;out.eye=[Math.hypot(v.x-q.x,v.z-q.z),v.y];t.recover();return out;
   });
   console.log(`::notice title=City seat::${JSON.stringify(seat)}`);
-  assert(seat.run.done&&seat.run.resets===0&&seat.run.wiped>10&&seat.run.calls<=260&&seat.run.triangles<=380000,'race from the seat '+JSON.stringify(seat.run));
+  assert(seat.run.done&&seat.run.resets===0&&seat.run.wiped>10&&seat.run.calls<=200&&seat.run.triangles<=340000,'race from the seat '+JSON.stringify(seat.run));
   assert(seat.dry===1&&seat.under.dry>3&&!seat.under.running&&seat.after===0&&seat.eye[0]<1&&seat.eye[1]>1&&seat.eye[1]<1.4,'glass '+JSON.stringify(seat));
   await tab.evaluate(()=>{for(let i=0;i<3;i++)__CITY__.render(1/60);});await shot({path:shots+'seat.png'});await tab.keyboard.press('KeyC');assert.equal(await tab.evaluate(()=>{__CITY__.render(1/60);return __CITY__.cockpit.active;}),null);
   // Off the map on purpose, 60 m west of its westernmost corner, and in the canal: the car is

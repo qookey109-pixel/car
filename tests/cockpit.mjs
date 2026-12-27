@@ -13,10 +13,12 @@ for(const id of ['雨','豪雨','雷雨','颱風']){
   let last=0;for(let t=0;t<p.every;t+=1/60){const k=wiperAt(t,p.stroke);assert(Math.abs(k-last)<.08);last=k;}
 }
 assert(wiperPace(WEATHER.豪雨).every<wiperPace(WEATHER.雷雨).every&&wiperPace(WEATHER.雷雨).every<wiperPace(WEATHER.雨).every,'heavier rain, faster wipers');
-const run=(wet,seconds,w,covered=0)=>{let strokes=0,was=wet.clock;for(let i=0;i<seconds*60;i++){wet.update(1/60,w,covered);if(wet.clock<was)strokes++;was=wet.clock;}return strokes;};
+const run=(wet,seconds,w,covered=0)=>{const was=wet.strokes;for(let i=0;i<seconds*60;i++)wet.update(1/60,w,covered);return wet.strokes-was;};
 {
   const wet=makeWet();assert.equal(run(wet,20,WEATHER.晴),0);assert.equal(wet.wet,0,'dry glass on a fair day');
   assert(run(wet,20,WEATHER.豪雨)>=20&&wet.wet>.99&&wet.dry===0&&wet.open>19);
+  // A slow device in the same rain loses no strokes.
+  const slow=makeWet();for(let i=0;i<80;i++)slow.update(.25,WEATHER.豪雨);assert(slow.strokes>=23,'strokes at four frames a second '+slow.strokes);
   // Under a bridge: no new rain, one last wipe or two, then the blades rest; out again they go on.
   const under=run(wet,12,WEATHER.豪雨,1);assert(under>=2&&under<=5,'strokes under a bridge '+under);assert(wet.dry>11&&wet.falling<.01&&!wet.running&&wiperAt(wet.clock,wet.pace.stroke)===0);
   assert(run(wet,5,WEATHER.豪雨)>=5&&wet.dry===0&&wet.open<5.1);

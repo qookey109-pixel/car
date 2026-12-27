@@ -8,7 +8,7 @@ export default defineConfig({
   build:{target:'es2022',modulePreload:{polyfill:false},sourcemap:false,assetsInlineLimit:4096,minify:'terser',terserOptions:{module:true,compress:{passes:4},maxWorkers:2},
     rollupOptions:{input:{main:resolve('index.html'),sanlu:resolve('sanlu/index.html')},
       // The game waits for campus.js while it starts, so what both use can't sit in the game's own file.
-      output:{manualChunks:id=>/src\/(city\/(layout|network|places)|sanchong\/(meshKit|courses))\.js$/.test(id)?'town':undefined}}},
+      output:{manualChunks:id=>/src\/(city\/(layout|network|parks|places)|sanchong\/(meshKit|courses))\.js$/.test(id)?'town':undefined}}},
   server:{host:'0.0.0.0'},
   preview:{host:'0.0.0.0'}
 });

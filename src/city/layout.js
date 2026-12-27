@@ -3,6 +3,7 @@
 // comes near. A block always turns out the same, whichever way the car arrives.
 // The street plan, the outlines of the buildings, the school grounds, the parks and the spots
 // of the shops follow the real place; fronts and shop names are invented, heights partly guessed.
+import {zhongshan} from './zhongshan.js';
 import {distance,distanceToSegment} from '../sanchong/courses.js';
 import {corners,inside,overlaps,random,solidFootprint} from '../sanchong/layout.js';
 import {STRIP} from '../luzhou/layout.js';
@@ -286,6 +287,9 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
       const l={...rect,kind:g.kind,name:g.name,ground:g,at:{x:g.x,z:g.z},stop:{x:stop.x,z:stop.z},minor:!school&&g.area<9000};landmarks.push(l);take(rect);gated.set(g,l);break;
     }
   }
+  const junction=zhongshan(network);
+  for(const lot of junction.lots)take(lot);
+  for(const b of junction.walls)standing.addRect(b);
   // Real buildings, each kept if the wall, the freeway and the landmarks leave it room.
   const boxesIn=new Map(),standsReal=makeIndex();
   for(const b of boxes){
@@ -572,7 +576,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     return {name:b.name,gate:b.gate,x:b.at.x+ux*s,z:b.at.z+uz*s,yaw:Math.atan2(ux,uz),w:half*2+1.9,d:.8,half,at:b.at};
   });
   const surfaces=roads.filter(r=>STRIP[r.look].apron).map(r=>({a:r.a,b:r.b,inner:r.half,outer:r.half+STRIP[r.look].gap,look:r.look,skip:rim.get(r)}));
-  return {roads,buildings,landmarks,props,corners:beds,poles,trees,barriers,walls,freeway,rail,surfaces,blocks:[],parked:[],landmark:null,outline,greens:network.greens,pools:network.pools,inPool,lost,grounds,tracks:places?.tracks??[],fences,marks,groundOf,streets,roadNear,
+  return {junction,roads,buildings,landmarks,props,corners:beds,poles,trees,barriers,walls,freeway,rail,surfaces,blocks:[],parked:[],landmark:null,outline,greens:network.greens,pools:network.pools,inPool,lost,grounds,tracks:places?.tracks??[],fences,marks,groundOf,streets,roadNear,
     // Blocks: work() fills them near a point, all() everywhere, onBlock() hears of each.
     work,all,onBlock(f){listeners.push(f);},filled:(i,j)=>!onMap(i,j)||filled.has(keyOf(i,j)),
     stands:(p,grow=0)=>standing.near(p.x,p.z,grow+.1).some(b=>inside(b,p,grow)),

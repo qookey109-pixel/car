@@ -38,6 +38,7 @@ const holds=(r,x,z)=>{const dx=x-r.x,dz=z-r.z,s=Math.sin(r.yaw),c=Math.cos(r.yaw
 
 export function makeCover(layout){
   const roofs=makeIndex(48);
+  if(layout.junction)roofs.addRect({...layout.junction.station,h:4.73});
   for(const {piece} of deckPieces(layout)){const r=under(layout,piece);if(r)roofs.addRect(r);}
   const covered=(x,z,y)=>{let h=0;for(const r of roofs.near(x,z))if(r.h>y&&r.h>h&&holds(r,x,z))h=r.h;return h;};
   return {

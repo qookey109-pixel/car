@@ -175,7 +175,7 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
       const st=clamp(car.drive.steer??0,-1,1);steer+=(st-steer)*(first?1:ease(14,dt));
       // Glance into the bend, and toward where a slide is taking the ride.
       const slide=along>6?Math.atan2(-v.x*p.fz+v.z*p.fx,along):0;look+=((calm?0:st*.055*Math.min(1,fast/6))-clamp(slide,-.8,.8)*.4-look)*(first?1:ease(5,dt));
-      const c=id==='skate'?null:build(id),two=id!=='car'&&id!=='van',lean=id==='car'?car.drive.roll??0:id==='skate'?0:rides.lean,k=calm?.25:1;roll+=(lean*(two?.5:1)*k-roll)*(first?1:ease(12,dt));
+      const c=id==='skate'?null:build(id);if(c)c.group.visible=true;const two=id!=='car'&&id!=='van',lean=id==='car'?car.drive.roll??0:id==='skate'?0:rides.lean,k=calm?.25:1;roll+=(lean*(two?.5:1)*k-roll)*(first?1:ease(12,dt));
       const y=Math.max(0,pos.y-.72);height=height===null?y:height+(y-height)*ease(9,dt);
       camera.rotation.order='YXZ';let tip;
       if(id==='skate'){

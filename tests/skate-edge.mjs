@@ -19,7 +19,7 @@ const ctx=new Proxy({},{get:()=>()=>{},set:()=>true});globalThis.document={creat
 const {RIDES,makeRides}=await import('../src/city/rides.js');
 const read=p=>JSON.parse(fs.readFileSync(new URL('../'+p,import.meta.url))),net=buildNetwork(read('data/sanlu/open-map.json')),layout=buildCityLayout(net,{places:readPlaces(read('data/sanlu/real-places.json'))});layout.all();
 const rails=placeRails(layout),env=makeWorld();env.ground.shapes[0]=new CANNON.Box(new CANNON.Vec3(9000,.1,9000));env.ground.shapes[0].updateBoundingSphereRadius();env.ground.updateBoundingRadius();env.ground.aabbNeedsUpdate=true;
-const car=await makeCar(env),rides=makeRides(env.scene,car);rides.use('skate');
+const car=await makeCar(env),rides=makeRides(env.scene,car);await rides.load();rides.use('skate');
 const walls=makeWalls(env.physics),stream=walls.stream;
 for(const [list,h] of [[layout.landmarks,6],[layout.walls,5],[layout.barriers,2.2],[layout.freeway.columns,8],[layout.buildings.map(solidFootprint),6],[layout.props,6],[layout.corners,1.2]])for(const b of list)walls.wall(b,h);for(const b of layout.fences)walls.wall(b,b.h);
 const tricks=makeTricks({rails}),grip=()=>Object.assign(car.driveParams,rides.drive(),tricks.free?GLIDE:{}),go={throttle:1,steer:0,handbrake:false,nitro:false,brakeOnly:false};

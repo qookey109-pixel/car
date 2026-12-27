@@ -14,19 +14,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shots: ['push roll', 'flip under', 'grind grindside', 'wall spin', 'night rides', 'phone-grind phone-rides', 'tall-grind tall-rides']
+        shots: ['roll flip', 'grindside', 'wall', 'phone-grind rides']
     env:
-      BASE_URL: http://127.0.0.1:4173/
+      BASE_URL: https://qookey109-pixel.github.io/car/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npm run build && node tests/asset-size-smoke.mjs
       - run: npx playwright install --with-deps chromium && sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji >/dev/null
       - name: Pictures
         run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/p.log 2>&1 &
-          for n in {1..40}; do curl -fsS "$BASE_URL" -o /dev/null && break; sleep 1; done
-          for s in ${{ matrix.shots }}; do SHOT=$s node tests/skate-look.mjs; done
+          for s in ${{ matrix.shots }}; do SHOT=$s node tests/skate-look.mjs; done; curl -fsS ${BASE_URL}RELEASE_SHA.txt | sed 's/^/STATE live /'

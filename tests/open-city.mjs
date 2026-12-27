@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import {buildNetwork,namePosts,pieces} from '../src/city/network.js';
 import {buildCityLayout,fillPolygon,insideOutline,makeIndex} from '../src/city/layout.js';
 import {readPlaces} from '../src/city/places.js';
-import {CHAINS,SHOPS,TRADES,trades} from '../src/city/shops.js';
+import {CHAINS,SHOPS,TRADES,kindOf,roomOf,trades} from '../src/city/shops.js';
 import {buildActivities,clockText,makeAreas,makeStamps,partOfDay} from '../src/city/activities.js';
 import {makeGuide,makeRouter,smooth} from '../src/street/nav.js';
 import {buildTown} from '../src/street/town.js';
@@ -85,6 +85,9 @@ assert(layout.trees.every(t=>!layout.inPool(t)&&!layout.roadNear(t,2)));
 const solids=[...layout.fences,...layout.buildings.map(solidFootprint),...layout.landmarks,...layout.props,...layout.corners,...layout.freeway.columns];
 for(const b of solids)for(const p of [...corners(b,-.03),b])assert(!layout.streets.near(p.x,p.z,1).some(r=>distanceToSegment(p,r.a,r.b)<r.half),`something stands in a street: ${b.look??b.kind??'fence'} ${b.id} ${b.x},${b.z} ${b.w}x${b.d}`);
 for(const w of layout.walls)for(const p of corners(w,-.03))assert(!layout.roadNear(p,-.1),'flood wall on a street');
+// Every shop name leads to a trade, and every trade to a room one can look into.
+for(let i=0;i<SHOPS.length;i++){const k=kindOf(i),c=roomOf(k,.5);assert(TRADES.includes(k),'no trade for '+SHOPS[i][0]);assert(c>>20<10&&(c>>8&255)>0,'no room for '+k);}
+assert.equal(kindOf(SHOPS.findIndex(s=>s[0]==='小五郎')),'drink');assert.equal(kindOf(SHOPS.findIndex(s=>s[0]==='他家')),'conv');assert.equal(kindOf(SHOPS.findIndex(s=>s[0]==='寵物樂園')),'pet');
 const index=makeIndex();let clash=0;for(const b of solids){if(index.near(b.x,b.z,(b.w+b.d)/2).some(o=>overlaps(o,b)))clash++;index.addRect(b);}
 assert.equal(clash,0,'overlapping buildings');
 for(const [what,list] of [['street',net.nodes],['house',solids],['mark',net.marks],['area',net.areas]])assert(!list.some(gone),what+' left in the removed block');

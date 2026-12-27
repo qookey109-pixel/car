@@ -7,6 +7,7 @@ import {frame} from '../sanchong/meshKit.js';
 import {scooter,SCOOTERS} from '../sanchong/StreetScene.js';
 import {bladeUV,boardUV} from './signs.js';
 import {random} from '../sanchong/layout.js';
+import {kindOf,roomOf} from './shops.js';
 import {CEILING,arcadeDepth} from './cover.js';
 
 export const GROUND=CEILING;
@@ -69,20 +70,68 @@ function bay(main,detail,at,b,s){
   if(!low&&rand()<.5)unit(d,at,cx+(rand()<.5?-1:1)*Math.max(0,half-.3),y+.38,face+(caged?.62:.2));
 }
 
-function shopFront(main,detail,at,b,{x0,x1,z,rand,open}){
-  const {solid,lit}=main;
+const FRUIT=[0xd8452e,0xe8a13a,0x9cc04a,0xe6cf4a,0xc23b5a];
+// What a shop puts out on the step or in its arcade. room: how far it may come out.
+function goodsOut(d,at,kind,{x0,x1,z,rand,room}){
+  const w=x1-x0,mid=(x0+x1)/2,side=rand()<.5?-1:1,steel=0xb9c0c2;
+  if(kind==='breakfast'||kind==='food'||kind==='hotpot'){
+    // The steel counter with its pots and glass guard; folding stools beside it.
+    const l=Math.min(1.9,w*.5),x=mid+side*(w-l)*.42,y=.92;box(d,at,x,y/2,z+.38,l,y,.6,steel,{back:false});
+    box(d,at,x,1.62,z+.5,l,.05,.5,[0xb8402f,0x2f6f52,0xd9a03a][Math.floor(rand()*3)],{back:false,bottom:true});for(const e of [-1,1])box(d,at,x+e*(l/2-.03),1.27,z+.62,.04,.7,.04,0x8d9698,{back:false,top:false});
+    for(let i=0;i<(d.lite?1:3);i++)blob(d,at,x-l*.3+i*l*.3,y+.14,z+.36,.17,.3,i%2?0x6f777a:0xd8dcdc,6,false);
+    if(room>1.6&&!d.lite){const t=mid-side*w*.26;box(d,at,t,.71,z+.85,.75,.05,.62,0xdfe2e0,{back:false});box(d,at,t,.35,z+.85,.07,.7,.07,0x777d7e,{top:false,back:false});for(const e of [-1,1])box(d,at,t+e*.58,.21,z+.85,.28,.42,.28,0xb8322a,{back:false});}
+    return;
+  }
+  if(kind==='drink'){box(d,at,mid+side*w*.33,.62,z+.28,.62,1.24,.06,0x2b3438,{back:false});front(d,at,mid+side*w*.33-.25,mid+side*w*.33+.25,.2,1.15,z+.32,0xe9e2cf);return;}
+  if(kind==='grocer'||kind==='flower'){
+    // Crates on a slant.
+    const n=Math.max(2,Math.min(d.lite?3:6,Math.floor(w/.62)));
+    for(let i=0;i<n;i++){const x=x0+w*(i+.5)/n,hex=kind==='flower'?[0xd9628a,0xe8c04a,0xf0e6ea][i%3]:FRUIT[(i+Math.floor(x0*3)&7)%5];box(d,at,x,.25,z+.45,.54,.5,.5,0x7c6a4c,{back:false,top:false});d.quad([at(x-.27,.5,z+.7),at(x+.27,.5,z+.7),at(x+.27,.68,z+.2),at(x-.27,.68,z+.2)],hex);
+      if(!d.lite)for(let k=0;k<3;k++)blob(d,at,x-.17+k*.17,kind==='flower'?.78:.64,z+.5,kind==='flower'?.13:.09,kind==='flower'?.4:.16,k%2?shade(hex,.85):hex,5,false);}
+    return;
+  }
+  if(kind==='moto'||kind==='car'){
+    // Old tyres in a stack and a compressor.
+    const x=mid+side*(w/2-.4);for(let i=0;i<(d.lite?2:4);i++)blob(d,at,x,.13+i*.2,z+.4,.32,.24,i%2?0x1b1d1f:0x26282a,7,false);
+    if(!d.lite){box(d,at,mid-side*(w/2-.5),.32,z+.35,.7,.4,.34,0xc2452f,{back:false});box(d,at,mid-side*(w/2-.5),.62,z+.35,.3,.22,.26,0x33383b,{back:false});}
+    return;
+  }
+  if(kind==='hair'){
+    // The turning pole.
+    const x=mid+side*(w/2-.12),y=1.55;for(let i=0;i<6;i++)box(d,at,x,y+i*.13,z+.16,.16,.13,.16,[0xe9ece8,0xc4342b,0xe9ece8,0x2f5fa8][i%4],{back:false,top:i===5});return;
+  }
+  if(kind==='hardware'||kind==='store'){
+    for(let i=0,x=x0+.35;x<x1-.3&&i<(d.lite?2:5);i++,x+=.55)if(rand()<.7)box(d,at,x,.3,z+.36,.42,.4+rand()*.35,.4,[0x2f62b0,0xc23b32,0xb9a27a,0x2f8a5b,0xe0ddd2][Math.floor(rand()*5)],{back:false});
+    if(!d.lite)for(let i=0;i<4;i++)box(d,at,x0+.25+i*.16,1.5,z+.18,.05,1.1,.05,[0xb98a52,0x8a9a5b,0xc7cacb][i%3],{back:false});return;
+  }
+  if(kind==='altar'){box(d,at,mid,.42,z+.55,.62,.84,.44,0x8a5a2a,{back:false});blob(d,at,mid,1,z+.55,.24,.34,0xc99a3a,6);for(const e of [-1,1])blob(d,at,mid+e*(w/2-.35),2.25,z+.2,.24,.5,0xd8322a,7);return;}
+  if(kind==='clinic'||kind==='dentist'||kind==='pharmacy'||kind==='bank'||kind==='estate'||kind==='coffee'||kind==='hotel'){for(const e of rand()<.6?[side]:[-1,1]){const x=mid+e*(w/2-.28);box(d,at,x,.2,z+.3,.34,.4,.32,0xe6e2d8,{back:false});blob(d,at,x,.75,z+.3,.27,.75,0x4c8a4a,5,false);}}
+}
+function shopFront(main,detail,at,b,{x0,x1,z,rand,open,sign=-1,room=.9}){
+  const {solid}=main;
   if(!open){
+    // Homes: a roller shutter mostly, or sliding doors, an iron gate, a front room left open.
+    const roll=b.sign>=0?0:rand();
+    if(roll>.52){
+      const m=(x0+x1)/2,frame_=pick([0xc3c8c8,0x8f9694,0x6d5a48],rand);
+      if(roll<.76){
+        solid.surf=SURF.glass;front(solid,at,x0,x1,.1,2.2,z,0x55666a);solid.surf=SURF.plain;front(solid,at,x0,x1,2.2,3,z,0xbfc4bf);
+        for(const x of [x0+.04,m-(x1-x0)/4,m,m+(x1-x0)/4,x1-.04])front(solid,at,x-.035,x+.035,.1,2.95,z+.012,frame_);for(const y of [.1,1.02,2.17])front(solid,at,x0,x1,y,y+.08,z+.014,frame_);
+      }else if(roll<.88){
+        solid.surf=SURF.barred;front(solid,at,x0,x1,.05,2.35,z,pick([0x5f2621,0x2c4a40,0x8d9492],rand));solid.surf=SURF.plain;front(solid,at,x0,x1,2.35,3,z,shade(b.wall,.9));front(solid,at,m-.03,m+.03,.05,2.35,z+.014,0x3a3d3f);front(solid,at,m+.1,m+.2,1,1.16,z+.02,0xd6b25a);
+      }else{
+        solid.surf=SURF.room;solid.columns=1;front(solid,at,x0,x1,.04,2.2,z,10*16+8<<16|(rand()*254|0)<<8);solid.surf=SURF.shutter;front(solid,at,x0,x1,2.2,2.95,z+.012,pick(SHUTTERS,rand));solid.surf=SURF.plain;
+      }
+      return;
+    }
     solid.surf=SURF.shutter;front(solid,at,x0,x1,0,2.75,z,pick(SHUTTERS,rand));solid.surf=SURF.plain;
     front(solid,at,x0,x1,2.75,3,z+.012,0x6d6a62);return;
   }
-  solid.surf=SURF.glass;front(solid,at,x0,x1,.12,2.6,z,0x2a3a40);solid.surf=SURF.plain;
-  front(lit,at,x0+.12,x1-.12,.75,2.45,z+.012,rand()<.6?0xffdca6:0xdff0ff);
-  // Shelves against the light inside.
-  for(const y of [1.25,1.8])front(solid,at,x0+.2,x1-.2,y,y+.09,z+.018,0x6b5a48);
-  const m=(x0+x1)/2;front(solid,at,m-.04,m+.04,.12,2.6,z+.024,0xb9c0c1);
-  front(solid,at,x0,x1,2.6,3,z+.012,0xcac5b8);
-  // Goods on the step.
-  if(rand()<.45)for(let i=0,x=x0+.35;x<x1-.3&&i<3;i++,x+=.62)box(detail.solid,at,x,.28,z+.4,.5,.56,.42,[0x2f62b0,0xc23b32,0xb9a27a,0x2f8a5b,0xe0ddd2][Math.floor(rand()*5)],{back:false});
+  const kind=kindOf(sign);
+  solid.surf=SURF.room;solid.columns=1;front(solid,at,x0,x1,.04,2.62,z,roomOf(kind,rand()));solid.surf=SURF.plain;
+  // The box a shutter rolls up into.
+  front(solid,at,x0,x1,2.62,3,z+.012,0xb4b6b0);if(!detail.solid.lite)front(detail.solid,at,x0,x1,2.62,2.7,z+.03,0x5b605f);
+  goodsOut(detail.solid,at,kind,{x0,x1,z,rand,room});
 }
 
 function roof(main,detail,at,b,{w,d,top,rand}){
@@ -149,7 +198,7 @@ function house(main,detail,b,index,{deep}){
     box(detail.lit,at,0,GROUND-.12,face-deep*.55,Math.min(1.3,w*.3),.06,.1,0xf2f6ea,{bottom:true,top:false});
   }
   const gate=!b.sign||b.sign<0||w>7.4,shops=Math.max(1,Math.round((w-(gate?1.2:0))/4.4)),left=-w/2+(deep?.12:.22),right=w/2-(deep?.12:.22)-(gate?1.15:0),step=(right-left)/shops;
-  for(let i=0;i<shops;i++)shopFront(main,detail,at,b,{x0:left+step*i+.1,x1:left+step*(i+1)-.1,z:inner+.02,rand,open:b.sign>=0&&!(b.shutter&&i%2===0)&&rand()<.85});
+  for(let i=0;i<shops;i++)shopFront(main,detail,at,b,{x0:left+step*i+.1,x1:left+step*(i+1)-.1,z:inner+.02,rand,room:deep,sign:i&&b.sign2>=0?b.sign2:b.sign,open:b.sign>=0&&!(b.shutter&&i%2===0)&&rand()<.85});
   if(gate){
     // Street door of the flats upstairs, with letter boxes.
     const x=w/2-(deep?.12:.22)-.55;front(solid,at,x-.46,x+.46,0,2.15,inner+.02,pick(DOORS,rand));front(solid,at,x-.52,x+.52,2.15,2.7,inner+.025,0x55605f);
@@ -219,7 +268,7 @@ export function tower(main,detail,b,index){
     const n=Math.max(1,Math.round(w/4.8)),step=w/n;
     for(let i=0;i<n;i++){
       const x0=-w/2+step*i+.2,x1=x0+step-.4,mine=b.side.findIndex(q=>q.u>=x0-.2&&q.u<x1+.2);
-      shopFront(main,detail,at,b,{x0,x1,z:face+.05,rand,open:mine>=0||rand()<.35});
+      shopFront(main,detail,at,b,{x0,x1,z:face+.05,rand,sign:b.signs[Math.max(0,mine)]??b.sign,open:mine>=0||rand()<.35});
       if(mine>=0)front(signs,at,x0+.05,x1-.05,3,3+Math.min(.9,(x1-x0)/6),face+.42,0xffffff,boardUV(b.signs[mine]));
       box(solid,at,-w/2+step*i,1.7,face+.16,.36,3.4,.36,shade(b.wall,.9),{back:false,top:false});
     }

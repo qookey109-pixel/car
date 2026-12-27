@@ -64,7 +64,7 @@ try{
   }
   // On the skateboard the trick buttons are on screen, clear of the others, and answer a thumb.
   await page.evaluate(()=>{const t=__CITY__;t.endJob();t.choose('skate');t.place(t.places[0],0);});await fits(page,['#tricks button[data-control="jump"]','#tricks button[data-control="flip"]'],844,390);
-  {const boxes=await page.evaluate(()=>['#tricks','#dash','#controls button[data-control="gas"]','#menu'].map(q=>{const b=document.querySelector(q).getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];}));for(const b of boxes.slice(1))assert(b[0]>=boxes[0][2]||b[2]<=boxes[0][0]||b[1]>=boxes[0][3]||b[3]<=boxes[0][1],'trick buttons cover something '+JSON.stringify(boxes));}
+  {const boxes=await page.evaluate(()=>['#tricks','#dash','#seat','#controls button[data-control="gas"]','#menu'].map(q=>{const b=document.querySelector(q).getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];}));for(const b of boxes.slice(1))assert(b[0]>=boxes[0][2]||b[2]<=boxes[0][0]||b[1]>=boxes[0][3]||b[3]<=boxes[0][1],'trick buttons cover something '+JSON.stringify(boxes));}
   for(const [b,mode] of [['jump','跳'],['flip','轉板']]){
     await page.tap(`#tricks button[data-control="${b}"]`);const did=await page.evaluate(()=>{const t=__CITY__,go={throttle:1,steer:0,handbrake:false,nitro:false,brakeOnly:false},taps={...t.input.taps};t.step({...go,...taps});t.input.taps.jump=t.input.taps.flip=false;const mode=t.tricks.mode;for(let i=0;i<55;i++)t.step(go);return {taps,mode,names:t.tricks.chain.map(c=>c.name)};});
     assert(did.taps[b]&&did.mode==='air'&&did.names.at(-1)===mode,b+' button '+JSON.stringify(did));

@@ -175,20 +175,20 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
       const st=clamp(car.drive.steer??0,-1,1);steer+=(st-steer)*(first?1:ease(14,dt));
       // Glance into the bend, and toward where a slide is taking the ride.
       const slide=along>6?Math.atan2(-v.x*p.fz+v.z*p.fx,along):0;look+=((calm?0:st*.055*Math.min(1,fast/6))-clamp(slide,-.8,.8)*.28-look)*(first?1:ease(5,dt));
-      const c=id==='skate'?null:build(id);if(c)c.group.visible=true;const two=id!=='car'&&id!=='van',lean=id==='car'?car.drive.roll??0:id==='skate'?0:rides.lean,k=calm?.25:1;roll+=(lean*(two?.5:1)*k-roll)*(first?1:ease(12,dt));
+      const c=id==='skate'?null:build(id);if(c)c.group.visible=true;const two=id!=='car'&&id!=='van',lean=id==='car'?car.drive.roll??0:id==='skate'?0:rides.lean,k=calm?.25:1;roll+=(lean*(two?.42:1)*k-roll)*(first?1:ease(12,dt));
       const y=Math.max(0,pos.y-.72);height=height===null?y:height+(y-height)*ease(9,dt);
       camera.rotation.order='YXZ';let tip;
       if(id==='skate'){
         head??=rides.build(id).group.getObjectByName('Head');head.updateWorldMatrix(true,false);from.setFromMatrixPosition(head.matrixWorld);side+=((trick?.h??0)*.05-side)*ease(6,dt);
-        // Eyes ride with the head, a hand's breadth ahead of it.
-        camera.position.set(from.x+p.fx*.16,from.y+.06,from.z+p.fz*.16);tip=-.2-side;
+        // A hand's breadth behind the head, so the arms that keep the balance are in the picture.
+        camera.position.set(from.x-p.fx*.16,from.y+.07,from.z-p.fz*.16);tip=-.34-side;
       }else{
         const [ex,ey,ez]=c.spec.eye,shift=two?-Math.sin(rides.lean)*.24*k:0,s=Math.sin(p.yaw),n=Math.cos(p.yaw),x=ex+shift;
         camera.position.set(pos.x+x*n+ez*s,height+ey-(two?(1-Math.cos(rides.lean))*.45*k:0),pos.z-x*s+ez*n);tip=c.spec.pitch;
       }
       const nod=k*clamp(surge*.0021,-.03,.018);
       camera.rotation.set(tip+nod*(id==='skate'?0:1),p.yaw+look,roll);
-      const fov=fieldFor((c?.spec.fov??70)+(calm?0:6*Math.min(1,fast/50)+(car.nitroActive?4:0)),camera.aspect);
+      const fov=fieldFor((c?.spec.fov??76)+(calm?0:6*Math.min(1,fast/50)+(car.nitroActive?4:0)),camera.aspect);
       camera.fov+=(fov-camera.fov)*(first?1:ease(5,dt));camera.near=.14;camera.updateProjectionMatrix();if(!c)return;
       eye.fov=camera.fov;eye.aspect=camera.aspect;eye.updateProjectionMatrix();eye.rotation.order='YXZ';eye.rotation.set(tip,look,0);
       // The body gives a little under braking and in bends.

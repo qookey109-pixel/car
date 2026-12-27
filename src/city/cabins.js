@@ -82,7 +82,7 @@ function coupe(){
     beam(k,low(s),top(s),.05,.036,LINER);beam(k,top(s),V(mid+s*.572,.25,.5),.05,.04,LINER);
     k.slab([[-.99,-.225],[-.4,-.232],[.5,-.225],[.5,-.8],[-.99,-.8]],.045,VINYL,.02,[mid+s*.735,0,0]);k.box(.022,.02,1.2,DARK,[mid+s*.7,-.214,-.3]);
     // The foot of the door mirror.
-    k.slab([[-.87,-.225],[-.86,-.19],[-.83,-.19],[-.82,-.225]],.05,0x15171a,.006,[mid+s*.8,0,0]);
+    k.slab([[-.89,-.245],[-.88,-.222],[-.85,-.222],[-.84,-.245]],.07,0x15171a,.005,[mid+s*.8,0,0]);
   }
   beam(k,top(-1),top(1),.04,.04,LINER);k.box(1.2,.02,1,LINER,[mid,.274,.08]);
   for(const x of [0,mid*2])k.box(.36,.014,.14,0x8f8a80,[x,.252,-.32],[-.08,0,0]);
@@ -97,8 +97,8 @@ function coupe(){
   dial(g,512,96,72,{max:4,step:1,every:9,unit:'油',sub:1});dial(g,512,250,72,{max:4,step:1,every:9,unit:'水溫',sub:1});lampRow(g,[[90,40,'#2b5f35'],[934,40,'#2b5f35'],[90,300,'#6a2320'],[934,300,'#4d4a20']]);
   const out={
     eye:[SEAT.x,SEAT.y,SEAT.z],pitch:-.07,fov:60,body:k,paint,low:-.62,high:-.16,
-    column:{at:[0,-.305,-.47],tilt:-.38,kit:w,turn:.85,centre:true},
-    hands:[-1,1].map(s=>({at:[s*R*.96,.052,0],turn:[-.15,0,-s*(PI/2-.22)],elbow:[s*.31,-.56,-.12]})),sleeve:0x3c536e,
+    column:{at:[0,-.292,-.415],tilt:-.38,kit:w,turn:.85,centre:true},
+    hands:[-1,1].map(s=>({at:[s*R*.96,.052,0],turn:[-.15,0,-s*(PI/2-.22)],elbow:[s*.31,-.56,-.08]})),sleeve:0x3c536e,
     panel:{at:[0,-.268,-.575],turn:-.28,size:[.336,.11],canvas:c,needles:[{x:300,y:172,r:150,read:'kmh',max:200},{x:724,y:172,r:150,read:'rpm',max:8},{x:512,y:96,r:72,fixed:.7},{x:512,y:250,r:72,fixed:.48}]},
     mirrors:[{at:[mid,.13,-.515],turn:[.03,-.3,0],size:[.165,.046],view:[.26,.74]},{at:[mid-.88,-.158,-.822],turn:[0,.24,0],size:[.15,.092],view:[.57,.97]},{at:[mid+.88,-.158,-.822],turn:[0,-.5,0],size:[.15,.092],view:[.03,.43]}],
     rear:[0,1.02,2],
@@ -114,8 +114,8 @@ function coupe(){
 function van(){
   const GREY=0x4b5250,DARK=0x24282a,SOFT=0x5d6663,LINER=0xb8b5a6,GREEN=0x1f5a41,k=new Kit(),mid=.42;
   k.slab([[-.93,-.405],[-.62,-.372],[-.572,-.39],[-.555,-.45],[-.585,-.54],[-.56,-.8],[-.93,-.8]],.8,GREY,.018,[mid,0,0]);
-  k.slab([[-.88,-.38],[-.82,-.255],[-.71,-.232],[-.668,-.238],[-.67,-.25],[-.75,-.262],[-.77,-.38]],.196,GREY,.014);
-  for(const s of [-1,1])k.slab([[-.76,-.252],[-.68,-.246],[-.655,-.385],[-.76,-.385]],.009,GREY,.005,[s*.19,0,0]);
+  k.slab([[-.88,-.38],[-.82,-.222],[-.71,-.197],[-.668,-.203],[-.67,-.215],[-.75,-.227],[-.77,-.38]],.196,GREY,.014);
+  for(const s of [-1,1])k.slab([[-.76,-.217],[-.68,-.211],[-.655,-.385],[-.76,-.385]],.009,GREY,.005,[s*.19,0,0]);
   k.box(.36,.12,.01,DARK,[0,-.316,-.728],[-.3,0,0]);
   const vent=x=>{k.box(.12,.05,.02,DARK,[x,-.42,-.558],[-.2,0,0]);for(let i=0;i<3;i++)k.box(.108,.005,.014,SOFT,[x,-.434+i*.014,-.549],[.4,0,0]);};vent(.34);vent(.48);vent(-.29);vent(1.12);
   // A tray on the ledge with delivery slips and a pen, a radio below.
@@ -133,7 +133,7 @@ function van(){
   const [c,g]=sheet(1024,360);g.fillStyle='#14171a';g.fillRect(0,0,1024,360);dial(g,512,186,164,{max:140,step:20,unit:'km/h',ink:'#f2efe4',size:.18});dial(g,190,196,112,{max:4,step:1,every:9,unit:'油',ink:'#f2efe4',sub:1});dial(g,834,196,112,{max:4,step:1,every:9,unit:'水溫',ink:'#f2efe4',sub:1});lampRow(g,[[330,40,'#2b5f35'],[694,40,'#2b5f35']]);
   const out={
     eye:[-.42,1.66,-1.2],pitch:-.14,fov:62,body:k,low:-.8,high:-.28,
-    column:{at:[0,-.425,-.45],tilt:-.95,kit:w,turn:.85,centre:true},
+    column:{at:[0,-.455,-.42],tilt:-1.0,kit:w,turn:.85,centre:true},
     hands:[-1,1].map(s=>({at:[s*R*.95,.075,0],turn:[.45,0,-s*(PI/2-.3)],elbow:[s*.32,-.66,-.1]})),sleeve:0x6b7a52,
     panel:{at:[0,-.314,-.72],turn:-.3,size:[.336,.118],canvas:c,needles:[{x:512,y:186,r:164,read:'kmh',max:140},{x:190,y:196,r:112,fixed:.6},{x:834,y:196,r:112,fixed:.45}]},
     mirrors:[{at:[mid-1.03,-.004,-.79],turn:[0,.3,0],size:[.172,.29],view:[.74,.95]},{at:[mid+1.03,-.004,-.79],turn:[0,-.6,0],size:[.172,.29],view:[.05,.26]}],
@@ -160,13 +160,13 @@ const GRIPS=(w,DARK)=>{for(const s of [-1,1]){
 }};
 function moto(){
   const PAINT=0x1f5fae,DARK=0x23272b,METAL=0x8d959a,k=new Kit(),w=new Kit();
-  k.ball(.2,PAINT,[0,-.555,-.43],[.9,.78,1.4],28);k.ball(.2,0xf1ede2,[0,-.5535,-.43],[.24,.78,1.4],20);k.add(new THREE.CylinderGeometry(.04,.042,.012,22),0xb4babd,[0,-.40,-.46],[-.12,0,0]);
+  k.ball(.2,PAINT,[0,-.555,-.43],[.9,.78,1.4],28);k.ball(.2,0xf1ede2,[0,-.551,-.43],[.22,.79,1.4],28);k.add(new THREE.CylinderGeometry(.027,.029,.012,22),0xb4babd,[0,-.393,-.44],[-.05,0,0]);
   k.ball(.09,DARK,[0,-.5,-.72],[1.1,1,1],16);for(const s of [-1,1])k.limb(V(.09*s,-.40,-.76),V(.09*s,-1.05,-1.02),.026,.028,METAL,12);
   // Top clamp with its bolts and key, bar, cables.
-  w.slab([[-.795,-.39],[-.795,-.378],[-.69,-.374],[-.675,-.386]],.11,METAL,.006);for(const s of [-1,1])w.add(new THREE.CylinderGeometry(.021,.021,.02,16),0x5c6266,[.09*s,-.362,-.755]);w.add(new THREE.CylinderGeometry(.013,.015,.018,14),DARK,[0,-.358,-.70]);w.box(.004,.022,.014,0xc9ced1,[0,-.342,-.70]);
+  w.slab([[-.795,-.39],[-.795,-.378],[-.69,-.374],[-.675,-.386]],.1,0x4d5358,.005);for(const s of [-1,1])w.add(new THREE.CylinderGeometry(.021,.021,.02,16),0x5c6266,[.09*s,-.362,-.755]);w.add(new THREE.CylinderGeometry(.013,.015,.018,14),DARK,[0,-.358,-.70]);w.box(.004,.022,.014,0xc9ced1,[0,-.342,-.70]);
   w.limb(V(-.1,-.345,-.735),V(.1,-.345,-.735),.0135,.0135,DARK,10);for(const s of [-1,1]){w.limb(V(.1*s,-.345,-.735),V(.2*s,-.33,-.72),.0135,.0135,DARK,10).limb(V(.2*s,-.33,-.72),V(.27*s,-.335,-.69),.0135,.0135,DARK,10);w.box(.035,.03,.05,METAL,[.045*s,-.352,-.735]);
     w.limb(V(.225*s,-.345,-.745),V(.13*s,-.39,-.86),.005,.005,0x121416,6).limb(V(.13*s,-.39,-.86),V(.05*s,-.47,-.88),.005,.005,0x121416,6);}
-  w.box(.06,.035,.045,0xd8dcdc,[.2,-.298,-.735],[0,-.2,0]);w.box(.064,.008,.049,DARK,[.2,-.278,-.735],[0,-.2,0]);
+  w.box(.044,.028,.036,0x9c977f,[.195,-.304,-.735],[0,-.2,0]);w.box(.048,.007,.04,DARK,[.195,-.288,-.735],[0,-.2,0]);
   // Two round clocks with the gear between them, the headlamp ahead.
   for(const s of [-1,1])w.add(new THREE.CylinderGeometry(.056,.046,.05,26),DARK,[.062*s,-.296,-.822],[PI/2-.42,0,0]);w.box(.07,.05,.04,DARK,[0,-.296,-.826],[-.42,0,0]);
   w.ball(.098,DARK,[0,-.43,-.9],[1,.95,.95],20);w.add(new THREE.TorusGeometry(.092,.009,8,28),0xb9bfc3,[0,-.43,-.955]);for(const s of [-1,1]){w.limb(V(.07*s,-.43,-.9),V(.15*s,-.43,-.89),.008,.008,DARK,6);w.ball(.026,0xf0932b,[.17*s,-.43,-.89],[1.2,.8,1],12);}

@@ -86,4 +86,4 @@ kbd{font:700 11px system-ui,sans-serif;border:1px solid rgba(255,255,255,.55);bo
 /* In or out of the car: a button beside the speed. */
 #seat{position:absolute;right:calc(100% + 8px);top:0;min-height:44px;min-width:64px;padding:4px 12px;border:1px solid #4d7388;border-radius:8px;background:rgba(9,24,36,.8);color:#f4fbff;font:700 14px system-ui,"PingFang TC","Noto Sans TC",sans-serif;white-space:nowrap;pointer-events:auto;cursor:pointer}
 #seat:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
-@media (max-width:560px) and (orientation:portrait){#seat{right:0;top:calc(100% + 8px)}}
+@media (hover:none),(pointer:coarse),(max-width:560px){#seat{right:0;top:calc(100% + 8px)}}

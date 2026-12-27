@@ -1,5 +1,5 @@
 // Pieces of the street page: route ribbon, target ring, start line,
-// ghost car, traffic the car can hit, and the chase camera.
+// ghost car and the chase camera.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import {distance} from '../sanchong/courses.js';
@@ -39,27 +39,6 @@ export function makeRouteMarks(scene){
   })();
   return {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh};
 }
-
-// Traffic the car can hit. Scooters and people swerve away instead.
-export function makeTraffic(physics){
-  const slot=(kind,w,h,l)=>({kind,body:new CANNON.Body({type:CANNON.Body.KINEMATIC,mass:0,collisionFilterGroup:2,shape:new CANNON.Box(new CANNON.Vec3(w,h,l))}),vehicle:null});
-  const slots=[...Array.from({length:8},()=>slot('car',.87,.7,2.1)),slot('bus',1.18,1.4,4.9),slot('bus',1.18,1.4,4.9)];
-  return {
-    slots,
-    clear(){for(const t of slots)if(t.vehicle){physics.removeBody(t.body);t.vehicle=null;}},
-    sync(p,cars){
-      const near=v=>v.on&&v.solid&&Math.abs(v.x-p.x)<26&&Math.abs(v.z-p.z)<26;
-      for(const t of slots)if(t.vehicle&&!near(t.vehicle)){physics.removeBody(t.body);t.vehicle=null;}
-      for(const v of cars){
-        if(!near(v))continue;
-        const big=v.kind==='bus';let slot=slots.find(t=>t.vehicle===v);
-        if(!slot){slot=slots.find(t=>!t.vehicle&&(t.kind==='bus')===big);if(!slot)continue;slot.vehicle=v;physics.addBody(slot.body);}
-        slot.body.position.set(v.x,big?1.45:.72,v.z);slot.body.velocity.set(v.fx*v.v,0,v.fz*v.v);slot.body.quaternion.setFromEuler(0,Math.atan2(-v.fx,-v.fz),0);
-      }
-    }
-  };
-}
-
 
 // Behind the car, pulled in when a wall is in the way.
 export function makeChaseCamera(camera,car,physics){

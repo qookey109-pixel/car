@@ -32,7 +32,7 @@ import {makeCountdowns} from './effects.js';
 import {buildUI} from './ui.js';
 import {RIDES,makeRides,recordId,rideOf} from './rides.js';
 import {gearState,gearStep} from './gears.js';
-import {GLIDE,makeTricks,ranInto,rideTricks} from './tricks.js';
+import {GLIDE,boardKeys,makeTricks,ranInto,rideTricks} from './tricks.js';
 import {placeRails} from './rails.js';
 import {makeRailScene} from './railScene.js';
 import {SkateSounds} from '../audio/SkateSounds.js';
@@ -124,7 +124,7 @@ function place(position,yaw){
 const dropTricks=()=>{const free=tricks.free;tricks.reset();if(free)grip();};
 function told(events){
   for(const e of events){
-    if(e.type==='jump')wheels.clack(1300,.14);else if(e.type==='flip')wheels.clack(1900,.05);else if(e.type==='grind')wheels.clack(3000,.12);else if(e.type==='land')wheels.clack(620,.17);else if(e.type==='trick')audio.beep(560+tricks.chain.length*70,.05,.03);
+    if(e.type==='jump')wheels.clack(1300,.14);else if(e.type==='flip'||e.type==='spin')wheels.clack(e.type==='flip'?1900:1500,.05);else if(e.type==='grind')wheels.clack(3000,.12);else if(e.type==='land')wheels.clack(620,.17);else if(e.type==='trick')audio.beep(560+tricks.chain.length*70,.05,.03);
     else if(e.type==='bail'){audio.impact(.5);toast(e.lost?'摔板了，這串沒算到':'摔板了',1.2,'bad');}
     else if(e.type==='bank'){
       stats.trick+=e.points;ui.score(tricks.total,tricks.best);const d=car.drive;
@@ -211,6 +211,7 @@ function step(intent){
     if(gears.changed)audio.beep(150,.035,.03);
     car.driveParams.acceleration=dryPull*gears.pull;if(gears.cut&&intent.throttle>0&&!intent.brakeOnly)intent={...intent,throttle:0};
   }
+  if(skating())intent=boardKeys(intent);
   intent=brakeDrift(intent,Math.hypot(car.velocity.x,car.velocity.z)*3.6);
   for(const e of life.step(FIXED_DT,readPlayer())){if(e.type==='miss')nearMiss();else if(e.type==='honk')street.horn();}
   const windy=WEATHER[sky].wind;
@@ -331,7 +332,7 @@ const openRides=()=>{
   if(view!==null&&view!=='pause')return;if(busy())return toast('計時賽跑完再換車',1.6);
   view='ride';input.clear();ui.rides(Object.entries(RIDES).map(([id,r])=>({id,...r})),{current:rides.id,gears:choice.gears,picture:portraits.get});ui.show('ride');
 },closeRides=()=>{if(view==='ride'){view=null;acc=0;last=performance.now();ui.show(null);}};
-ui.on('openRides',openRides);ui.on('closeRides',closeRides);ui.on('ride',id=>{if(id!==rides.id)choose(id);closeRides();if(id==='skate')toast(touch?'按「跳」，落在粉紅欄杆上就會滑':'J 跳、K 轉板，跳到粉紅欄杆上就會滑',3.4);else toast(RIDES[id].name,1.4);});
+ui.on('openRides',openRides);ui.on('closeRides',closeRides);ui.on('ride',id=>{if(id!==rides.id)choose(id);closeRides();if(id==='skate')toast(touch?'「跳」點一下跳，點兩下翻板，按住轉板':'空白鍵按一下跳，按兩下翻板，按住轉板',3.4);else toast(RIDES[id].name,1.4);});
 ui.on('gears',v=>{choice.gears=v;remember({cityGears:v});ui.gears(rides.id==='moto',v);});ui.on('shiftUp',()=>shift=1);ui.on('shiftDown',()=>shift=-1);
 // ---- Pick a route and race it: the car is set down at the start, wherever it was.
 const routePictures=new Map();let finished=false;
@@ -378,11 +379,11 @@ function frame(now){
   const elapsed=Math.min(.25,Math.max(0,(now-last)/1000));last=now;
   if(!manual&&view!=='map'){
     if(view===null){
-      acc=Math.min(.25,acc+elapsed);const intent=input.sample();while(view===null&&acc+1e-9>=FIXED_DT){step(intent);intent.jump=intent.flip=input.taps.jump=input.taps.flip=false;acc=Math.max(0,acc-FIXED_DT);}
+      acc=Math.min(.25,acc+elapsed);const intent=input.sample();while(view===null&&acc+1e-9>=FIXED_DT){step(intent);intent.jump=input.taps.jump=false;acc=Math.max(0,acc-FIXED_DT);}
       engineSound(intent);wheels.update(skating(),{speed:Math.hypot(car.velocity.x,car.velocity.z),mode:tricks.mode});
-    }else{audio.update(0,0,false,0);wheels.update(false);if(view==='result'){acc=Math.min(.1,acc+elapsed);while(acc>=FIXED_DT){life.step(FIXED_DT,readPlayer());acc-=FIXED_DT;}}}
+    }else{input.taps.jump=false;audio.update(0,0,false,0);wheels.update(false);if(view==='result'){acc=Math.min(.1,acc+elapsed);while(acc>=FIXED_DT){life.step(FIXED_DT,readPlayer());acc-=FIXED_DT;}}}
     street.update(elapsed,readPlayer(),life.cars,mode,view==='pause');adapt(elapsed);render(elapsed);
-  }else if(view==='map'){audio.update(0,0,false,0);wheels.update(false);}
+  }else if(view==='map'){input.taps.jump=false;audio.update(0,0,false,0);wheels.update(false);}
   requestAnimationFrame(frame);
 }
 // The first day starts on 忠孝路 in 三重; later ones where the car was left. ?at=x,z

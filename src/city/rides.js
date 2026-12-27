@@ -14,7 +14,7 @@ export const RIDES=Object.freeze({
     drive:{acceleration:11.5,accelFade:.6,maxSpeed:27,brake:17,steerSpeed:3,steerRise:.15,steerReturn:.1,highSpeedSteer:.52,lateralFriction:.78,driftSteer:1.15,reverseMax:2}},
   van:{name:'Hoohoo 小貨車',note:'又高又重，轉彎慢慢來',half:[.86,.5,2.1],track:.72,back:9,up:4.9,lean:-.085,
     drive:{acceleration:9,accelFade:.5,maxSpeed:31,brake:14,steerSpeed:1.8,steerRise:.28,steerReturn:.15,highSpeedSteer:.42,driftFriction:.93,driftSteer:1.12,reverseMax:8}},
-  skate:{name:'滑板',note:'會跳、會轉板、會滑欄杆，連著做分數往上加',half:[.36,.34,.62],track:.34,back:4.5,up:2.35,lean:.4,
+  skate:{name:'滑板',note:'會跳、會翻板，落在粉紅欄杆上會滑，連著做分數往上加',half:[.36,.34,.62],track:.34,back:4.5,up:2.35,lean:.4,
     drive:{acceleration:8.5,accelFade:.55,maxSpeed:16,brake:12,drag:.998,steerSpeed:2.9,steerRise:.14,steerReturn:.1,highSpeedSteer:.55,lateralFriction:.82,driftFriction:.955,driftSteer:1.3,reverseMax:1.5,boostCap:1.4,boostAccel:2.6}}
 });
 export const rideOf=id=>RIDES[id]?id:'car';

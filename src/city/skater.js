@@ -67,7 +67,7 @@ export function buildSkater(){
     y.copy(b).sub(a);const l=y.length()||1e-3;y.divideScalar(l);x.copy(side??(Math.abs(y.x)<.9?V(1,0,0):V(0,0,1)));x.addScaledVector(y,-x.dot(y)).normalize();z.crossVectors(x,y);
     mid.copy(a).add(b).multiplyScalar(.5);m.makeBasis(x.multiplyScalar(r*flat),y.multiplyScalar((l+r*1.2)/4),z.multiplyScalar(r)).setPosition(mid);limbs.setMatrixAt(n++,m);
   };
-  function pose(dt,{mode='roll',h=0,vy=0,flip=null,turn=0,bail=0,land=0,speed=0,push=false,steer=0}={}){
+  function pose(dt,{mode='roll',h=0,vy=0,flip=null,spin=null,turn=0,bail=0,land=0,speed=0,push=false,steer=0}={}){
     const ease=1-Math.exp(-13*dt),air=mode==='air',grind=mode==='grind',down=mode==='bail';now.time+=dt;
     // Kicking along: the back foot reaches for the road and sweeps past.
     now.push+=((push&&mode==='roll'&&speed<13?1:0)-now.push)*(1-Math.exp(-7*dt));if(now.push>.02)now.cycle=(now.cycle+dt*1.15)%1;else now.cycle=0;
@@ -95,9 +95,9 @@ export function buildSkater(){
     if(pour){const hem=V(mix(hips.x+(kf.x+kb.x)/2,hips.x*2+.3,sit)*.5+.02,hips.y-mix(.24,.02,sit),hips.z);limb(V(chest.x,chest.y+.03,chest.z),V(hips.x+.01,hips.y,hips.z),.165,1.4,across);limb(V(hips.x+.01,hips.y+.04,hips.z),hem,.19,1.38,across);}
     limbs.instanceMatrix.needsUpdate=true;
     head.position.set(chest.x+.05,chest.y+.25,chest.z-.015);head.rotation.set(mix(0,-.25,sit),-Math.atan2(Math.sin(turn),Math.cos(turn)),0);
-    // The board leaves the feet for a moment when it turns over, and rolls away after a fall.
-    const over=flip===null?0:Math.sin(PI*Math.min(1,flip)),run=down?Math.sin(PI*Math.min(1,bail*1.05)):0;
-    board.position.set(run*.25,h-over*.05,-run*1.5);board.rotation.set(air?Math.max(-.12,Math.min(.5,vy*.085))*Math.cos(turn):0,turn,(flip??0)*PI*2);
+    // The board leaves the feet for a moment when it turns over or round, and rolls away after a fall.
+    const over=Math.sin(PI*Math.min(1,Math.max(flip??0,spin??0))),run=down?Math.sin(PI*Math.min(1,bail*1.05)):0;
+    board.position.set(run*.25,h-over*.05,-run*1.5);board.rotation.set(air?Math.max(-.12,Math.min(.5,vy*.085))*Math.cos(turn):0,turn+(spin??0)*PI*2,(flip??0)*PI*2);
     rider.position.set(0,h+DECK+over*.17,0);rider.rotation.y=turn;
     const k=1/(1+h*.5);shade.scale.set(.62*k+.1,1.05*k,1);shade.material.opacity=.36*k;
   }

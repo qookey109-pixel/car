@@ -2,7 +2,7 @@
 // jump could take it.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {BAIL,FLIP,JUMP,LINK,POINTS,RAIL,makeTricks,timeLeft,worth} from '../src/city/tricks.js';
+import {BAIL,HOLD,JUMP,LINK,POINTS,RAIL,boardKeys,makeTricks,timeLeft,worth} from '../src/city/tricks.js';
 import {placeRails} from '../src/city/rails.js';
 import {buildNetwork} from '../src/city/network.js';
 import {buildCityLayout,insideOutline} from '../src/city/layout.js';
@@ -24,25 +24,39 @@ function ride(keys,{seconds=4,rails=null,b=box(),best=0,free=true}={}){
   return {t,log,modes,top,names:log.filter(e=>e.type==='trick').map(e=>e.name),bank:log.filter(e=>e.type==='bank'),bails:log.filter(e=>e.type==='bail').length,b};
 }
 const at=(...list)=>i=>({jump:list.includes(i)}),first=k=>i=>i===5?k:{};
+// The one key as a thumb works it: pressed at step `from`, kept down for `n` steps.
+const press=(...list)=>i=>({jump:list.some(([from])=>from===i),held:list.some(([from,n=6])=>i>=from&&i<from+n)}),HELD=Math.ceil(HOLD*60)+2;
+const AIR=2*JUMP.speed/JUMP.fall;
 {
-  // A tap is a small jump, holding the key a higher one; both come down by themselves.
-  const tap=ride(at(5)),hold=ride(i=>({jump:i===5,held:i>=5}));
-  assert.deepEqual(tap.names,['跳']);assert(tap.top>1&&tap.top<1.3&&hold.top>tap.top+.3&&hold.top<1.8,`${tap.top} ${hold.top}`);
-  const air=tap.modes.filter(m=>m==='air').length*dt;assert(Math.abs(air-2*JUMP.speed/JUMP.fall)<.06,'air '+air);assert.equal(tap.bank[0].points,POINTS.跳);
-  assert(Math.abs(timeLeft(0,JUMP.speed)-2*JUMP.speed/JUMP.fall)<1e-9);
-  // A press just before landing is not lost.
-  const land=5+Math.round(air/dt);assert.deepEqual(ride(at(5,land-6)).names,['跳','跳']);
+  // A short press jumps at once, always equally high, and comes down by itself.
+  const tap=ride(at(5)),longer=ride(press([5,HELD-4]));
+  assert.equal(tap.modes[5],'air');assert.deepEqual(tap.names,['跳']);assert.deepEqual(longer.names,['跳']);assert(tap.top>1.3&&tap.top<1.6&&longer.top===tap.top,`${tap.top} ${longer.top}`);
+  const air=tap.modes.filter(m=>m==='air').length*dt;assert(Math.abs(air-AIR)<.06,'air '+air);assert.equal(tap.bank[0].points,POINTS.跳);assert(Math.abs(timeLeft(0,JUMP.speed)-AIR)<1e-9);
+  // A press just before landing is the next jump, not lost and not a flip.
+  const land=5+Math.round(air/dt);assert.deepEqual(ride(at(5,land-8)).names,['跳','跳']);
 }
 {
-  // One button for the thumb: a flip from the ground jumps too. Too late in the air and the rider falls.
-  const flip=ride(first({flip:true}));assert.deepEqual(flip.names,['轉板']);assert.equal(flip.bails,0);
-  const two=ride(i=>({jump:i===5,held:i>=5,flip:i===8||i===8+Math.ceil(FLIP*60)+1}));assert.deepEqual(two.names,['轉板','轉板']);
-  const late=ride(i=>({jump:i===5,flip:i===32}));assert.equal(late.bails,1);assert.deepEqual(late.names,[]);assert.equal(late.t.mode,'roll');assert(late.modes.filter(m=>m==='bail').length<=BAIL*60+2);
+  // Twice is a flip, however quick or slow the second press; kept down is a flat spin, once.
+  for(const gap of [2,6,12,18,26])assert.deepEqual(ride(press([5,Math.min(6,gap-1)],[5+gap])).names,['翻板'],'second press after '+gap);
+  const spin=ride(press([5,HELD]));assert.deepEqual(spin.names,['轉板']);assert(spin.t.pose.spin===null&&spin.t.pose.turn===0);
+  const leaning=ride(press([5,400]),{seconds:7});assert.deepEqual(leaning.names,['轉板'],'holding on must not jump again');assert.equal(leaning.log.filter(e=>e.type==='jump').length,1);
+  assert.deepEqual(ride(press([5],[14,60])).names,['翻板'],'the second press kept down is still a flip');
+  assert.deepEqual(ride(press([5,16],[25])).names.sort(),['翻板','轉板'].sort());
+  // Whatever the thumb does, the key alone never makes anyone fall, and all ends flat.
+  for(let a=1;a<60;a+=2)for(let b=1;b<60;b+=3)for(const n of [1,20,50]){const r=ride(press([5,a],[5+a+b,n]),{seconds:3});assert.equal(r.bails,0);assert(r.t.pose.flip===null&&r.t.pose.spin===null&&r.t.mode==='roll');}
+  for(let i=0;i<40;i++){const r=ride(j=>({jump:(j*7+i)%11===0||(j+i)%17===0,held:(j+i)%23<15}),{seconds:5});assert.equal(r.bails,0);}
+  // Only a knock does that, and the rider is up again a second later.
+  const t=makeTricks();t.update(dt,box(),{jump:true,held:true});for(let i=0;i<20;i++)t.update(dt,box(),{held:true});assert(t.knock()[0].type==='bail'&&t.pose.spin===null);let down=0;while(t.mode==='bail'){t.update(dt,box());down++;}assert(down<=BAIL*60+1);
+}
+{
+  // The brake key of the other rides is the trick key here; the brake button brakes straight.
+  const go={throttle:1,steer:1,handbrake:true,nitro:false,brakeOnly:false};
+  assert.deepEqual(boardKeys(go),{...go,handbrake:false});const s=boardKeys({...go,stop:true});assert(!s.handbrake&&s.throttle===-1&&s.brakeOnly&&s.steer===1);assert.equal(boardKeys({...go,throttle:0,stop:true}).brakeOnly,false);
 }
 {
   // Half turns always finish: whatever moment the player leans, the board ends straight.
   const half=ride(i=>({jump:i===5,steer:i>5&&i<30?1:0}));assert.deepEqual(half.names,['轉身']);assert(Math.abs(half.t.pose.turn-Math.PI)<1e-6);
-  const full=ride(i=>({jump:i===5,held:true,steer:i>5?-1:0}));assert.deepEqual(full.names,['轉身']);assert(full.bank[0].points===POINTS.轉身*3&&full.bails===0);
+  const full=ride(i=>({jump:i===5,steer:i>5?-1:0}));assert.deepEqual(full.names,['轉身']);assert(full.bank[0].points===POINTS.轉身*3&&full.bails===0);
   for(let from=5;from<60;from++)for(const n of [3,8,20,60]){const r=ride(i=>({jump:i===5,held:n===20,steer:i>=from&&i<from+n?1:0}),{seconds:2});assert.equal(r.bails,0);const k=r.t.pose.turn/Math.PI;assert(Math.abs(k-Math.round(k))<1e-6,'sideways '+k);}
   // A short touch of the wheel while jumping out of a bend is no trick.
   assert.deepEqual(ride(i=>({jump:i===5,steer:i<9?1:0})).names,['跳']);
@@ -50,28 +64,29 @@ const at=(...list)=>i=>({jump:list.includes(i)}),first=k=>i=>i===5?k:{};
 {
   // Linking: more tricks, more points; the same one again is worth less; waiting ends it.
   const t=(...names)=>names.map(name=>({name,points:POINTS[name]}));
-  assert.equal(worth(t('跳')).total,50);assert.equal(worth(t('跳','轉板')).total,500);assert(worth(t('轉身','轉板','滑欄杆')).total>worth(t('轉板','轉板','轉板')).total);
-  assert(worth(t(...Array(30).fill('跳'))).total<worth(t('轉板','轉身','滑欄杆','轉板')).total*2,'hopping on the spot must not pay');
-  const linked=ride(i=>({jump:i===5||i===90,flip:i===92}),{seconds:6});assert.equal(linked.bank.length,1);assert.equal(linked.bank[0].points,500);assert.equal(linked.bank[0].count,2);
+  assert.equal(worth(t('跳')).total,50);assert.equal(worth(t('跳','翻板')).total,500);assert(worth(t('轉身','翻板','滑欄杆')).total>worth(t('翻板','翻板','翻板')).total);
+  assert(worth(t(...Array(30).fill('跳'))).total<worth(t('翻板','轉身','滑欄杆','轉板')).total*2,'hopping on the spot must not pay');
+  const linked=ride(i=>({jump:i===5||i===90||i===96}),{seconds:6});assert.equal(linked.bank.length,1);assert.equal(linked.bank[0].points,500);assert.equal(linked.bank[0].count,2);
   const apart=ride(at(5,60+Math.ceil(LINK*60)+5),{seconds:6});assert.equal(apart.bank.length,2);assert.equal(apart.t.total,100);
   const seen=ride(at(5),{best:9999});assert.equal(seen.bank[0].fresh,false);assert.equal(seen.t.best,9999);
   // A knock costs the chain, not what is already banked; something daring joins a living chain only.
-  const k=makeTricks();k.bonus('驚險閃過');assert.equal(k.chain.length,0);k.update(dt,box(),{jump:true});for(let i=0;i<55;i++)k.update(dt,box());k.bonus('驚險閃過');assert.equal(k.chain.length,2);assert.equal(k.knock()[0].lost,true);assert.equal(k.chain.length,0);assert.equal(k.total,0);assert.equal(k.knock().length,0);
+  const k=makeTricks();k.bonus('驚險閃過');assert.equal(k.chain.length,0);k.update(dt,box(),{jump:true});for(let i=0;i<60;i++)k.update(dt,box());k.bonus('驚險閃過');assert.equal(k.chain.length,2);assert.equal(k.knock()[0].lost,true);assert.equal(k.chain.length,0);assert.equal(k.total,0);assert.equal(k.knock().length,0);
 }
 const line=(x,z0,z1)=>({a:{x,z:z0},b:{x,z:z1},length:Math.abs(z1-z0)}),one=r=>({near:(x,z,g)=>distanceToSegment({x,z},r.a,r.b)<g?[r]:[]});
 {
   // Jumping beside a rail is enough: the board is drawn onto it, slides to the end and hops off.
-  for(const [x,flipAt] of [[0,-1],[.7,-1],[-.8,-1],[.5,8]]){
-    const r=ride(i=>({jump:i===5,flip:i===flipAt}),{rails:one(line(0,-6,-26)),b:box({x}),seconds:6});
-    assert.deepEqual(r.names,flipAt>0?['轉板','滑欄杆']:['滑欄杆']);assert(Math.abs(r.b.x)<.03,'off the rail '+r.b.x);assert.equal(r.bails,0);assert(r.modes.filter(m=>m==='grind').length>70);
+  for(const [x,flipAt] of [[0,-1],[.7,-1],[-.8,-1],[.5,11]]){
+    const r=ride(i=>({jump:i===5||i===flipAt}),{rails:one(line(0,-6,-26)),b:box({x}),seconds:6});
+    assert.deepEqual(r.names,flipAt>0?['翻板','滑欄杆']:['滑欄杆']);assert(Math.abs(r.b.x)<.03,'off the rail '+r.b.x);assert.equal(r.bails,0);assert(r.modes.filter(m=>m==='grind').length>70);
     assert(r.bank[0].points>(flipAt>0?600:200)&&r.bank[0].count===(flipAt>0?2:1),JSON.stringify(r.bank));assert(r.log.some(e=>e.type==='hop'));
   }
   // The other way along works as well, crossing it or crawling does not, and one can jump off.
   assert.deepEqual(ride(at(5),{rails:one(line(0,-26,-6)),seconds:6}).names,['滑欄杆']);
   assert.deepEqual(ride(at(5),{rails:one({a:{x:-9,z:-6},b:{x:9,z:-6},length:18}),seconds:6}).names,['跳']);
   assert.deepEqual(ride(at(5),{rails:one(line(0,-1,-20)),b:box({vz:-1}),seconds:4}).names,['跳']);
-  const off=ride(i=>({jump:i===5,flip:i===80}),{rails:one(line(0,-6,-26)),seconds:6});assert.deepEqual(off.names,['滑欄杆','轉板']);assert.equal(off.bank[0].count,2);
-  const turned=ride(i=>({jump:i===5,held:true,steer:i>5&&i<16?1:0}),{rails:one(line(0,-6,-26)),seconds:6});assert.deepEqual(turned.names,['轉身','滑欄杆']);
+  assert.deepEqual(ride(press([5,30]),{rails:one(line(0,-6,-26)),seconds:6}).names,['轉板','滑欄杆']);
+  const off=ride(i=>({jump:i===5||i===80||i===88}),{rails:one(line(0,-6,-26)),seconds:6});assert.deepEqual(off.names,['滑欄杆','翻板']);assert.equal(off.bank[0].count,2);
+  const turned=ride(i=>({jump:i===5,steer:i>5&&i<16?1:0}),{rails:one(line(0,-6,-26)),seconds:6});assert.deepEqual(turned.names,['轉身','滑欄杆']);
   // Blocked on the rail: let go instead of pushing on for ever.
   const t=makeTricks({rails:one(line(0,-6,-26))}),b=box();let n=0;for(let i=0;i<600;i++){t.update(dt,b,{jump:i===5});const p=t.steerBox(b);if(p&&b.z>-14){b.vx=p.vx;b.vz=p.vz;}else if(p){b.vx=b.vz=0;n++;}b.x+=b.vx*dt;b.z+=b.vz*dt;}assert(n>5&&n<30&&t.mode==='roll','stuck '+n);
 }

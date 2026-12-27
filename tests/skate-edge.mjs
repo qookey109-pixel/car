@@ -39,7 +39,7 @@ function run(p,yaw,speed,seconds,keys,check=()=>{}){
     check(q);
   }
 }
-const rand=random(12),mash=i=>({jump:i%53===4,flip:i%53===9,held:i%106<30,steer:Math.sin(i/40)*.3});
+const rand=random(12),mash=i=>({jump:i%53===4||i%53===12,held:i%106<30,steer:Math.sin(i/40)*.3});
 // Straight and slanting at the wall, all the way round.
 const rim=[...layout.rim];for(let i=0;i<rim.length;i+=Math.max(1,Math.floor(rim.length/90))){
   const [r,side]=rim[i],len=distance(r.a,r.b),ux=(r.b.x-r.a.x)/len,uz=(r.b.z-r.a.z)/len,nx=-uz*side,nz=ux*side,s=len*(.3+rand()*.4),t=(rand()-.5)*1.6,dx=nx*Math.cos(t)+ux*Math.sin(t),dz=nz*Math.cos(t)+uz*Math.sin(t);
@@ -48,7 +48,7 @@ const rim=[...layout.rim];for(let i=0;i<rim.length;i+=Math.max(1,Math.floor(rim.
 // Into every closed bridge head and street end, from the street at its foot.
 for(const b of layout.barriers)for(const [off,turn] of [[0,0],[4.5,0],[-4.5,0],[0,.35],[0,-.35]]){const s=Math.sin(b.yaw),c=Math.cos(b.yaw);run({x:b.at.x+c*off,z:b.at.z-s*off},b.yaw+Math.PI+turn,16,3,mash);}
 // Along each rail beside the wall and a good many others, both ways, to the end and off it.
-for(const [i,r] of rails.list.entries())if(r.wall||i%6===0)for(const [a,b] of [[r.a,r.b],[r.b,r.a]]){const ux=(b.x-a.x)/r.length,uz=(b.z-a.z)/r.length,before=slides;run({x:a.x-ux*4.5,z:a.z-uz*4.5},Math.atan2(-ux,-uz),9,5,j=>({jump:j===2,flip:j===150}));if(slides===before&&layout.roadNear({x:a.x-ux*4.5,z:a.z-uz*4.5},.3))assert.fail('this rail cannot be caught '+JSON.stringify(r));}
+for(const [i,r] of rails.list.entries())if(r.wall||i%6===0)for(const [a,b] of [[r.a,r.b],[r.b,r.a]]){const ux=(b.x-a.x)/r.length,uz=(b.z-a.z)/r.length,before=slides;run({x:a.x-ux*4.5,z:a.z-uz*4.5},Math.atan2(-ux,-uz),9,5,j=>({jump:j===2||j===150}));if(slides===before&&layout.roadNear({x:a.x-ux*4.5,z:a.z-uz*4.5},.3))assert.fail('this rail cannot be caught '+JSON.stringify(r));}
 // At house fronts, hedges and school walls: never through, never inside.
 const solids=[...layout.buildings.filter((b,i)=>i%130===0).map(solidFootprint),...layout.fences.filter((b,i)=>i%40===0),...layout.corners.filter((b,i)=>i%60===0)];
 for(const id of ['car','moto','scooter','van','skate']){rides.use(id);const own=id==='skate',most=RIDES[id].half[2];for(const b of solids){const s=Math.sin(b.yaw),c=Math.cos(b.yaw),far=b.d/2+3.4+most,p={x:b.x+s*far,z:b.z+c*far};if(walls.near(p.x,p.z,1).some(o=>inside(o,p,most))||past(p)>0)continue;run(p,b.yaw,12,own?2:1.2,own?mash:()=>({}),q=>assert(!inside(b,q,.1),`${id} inside a building at ${b.x},${b.z} ${b.w}x${b.d}`));}}

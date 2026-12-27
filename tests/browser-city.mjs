@@ -113,7 +113,15 @@ try{
   const trip=await tab.evaluate(()=>{const t=__CITY__;t.freeze();t.choice.traffic='off';t.life.restart({x:t.car.position.x,z:t.car.position.z,vx:0,vz:0,fx:0,fz:-1},0);const far=t.guide.total,r=pilot(()=>t.guide,{seconds:400,every:90,until:()=>!t.nav});return {far,...r,arrived:!t.nav,stamps:t.stamps.list};});
   console.log(`::notice title=City navigation::${JSON.stringify(trip)}`);assert(trip.arrived&&trip.far>1000&&trip.stamps.includes('湧蓮寺')&&trip.resets===0);
   assert(trip.calls<=190&&trip.triangles<=260000,'desktop render load '+JSON.stringify(trip));
-  await tab.evaluate(()=>{for(let i=0;i<40&&!__CITY__.city.ready(__CITY__.car.position);i++)__CITY__.render(1/60);});
+  // Whichever way the camera looks, a street is never drawn over by the grass far below it.
+  const green=await tab.evaluate(()=>{
+    const t=__CITY__,g=t.renderer.getContext(),px=new Uint8Array(4),{x,z}=t.car.position,h=t.renderer.domElement.height,w=t.renderer.domElement.width,at=t.camera.position.clone(),turn=t.camera.quaternion.clone(),n=t.network.nodes.reduce((a,b)=>Math.hypot(a.x-x,a.z-z)<Math.hypot(b.x-x,b.z-z)?a:b);let bad=0;t.car.visualRoot.visible=false;
+    for(let a=0;a<48;a++){const y=a/48*Math.PI*2;t.camera.position.set(n.x,3.2,n.z);t.camera.lookAt(n.x+Math.sin(y)*20,1,n.z+Math.cos(y)*20);t.camera.updateMatrixWorld();t.renderer.render(t.scene,t.camera);g.readPixels(w>>1,h*.04|0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);if(px[1]>px[0]+12&&px[1]>px[2]+20)bad++;}
+    t.car.visualRoot.visible=true;t.camera.position.copy(at);t.camera.quaternion.copy(turn);t.camera.updateMatrixWorld();return bad;
+  });
+  console.log(`::notice title=City ground::${green} of 48 views see grass on the street`);assert(green<4,'grass over the street '+green);
+  // The trip ran far faster than the clock, so the streets get a few seconds of frames to catch up; a slow machine builds less in each.
+  const frames=await tab.evaluate(()=>{let i=0;for(;i<240&&!(__CITY__.city.ready(__CITY__.car.position)&&__CITY__.memory.cells>3);i++)__CITY__.render(1/60);return i;});console.log(`::notice title=City arrival::${frames} frames to build the streets around the temple`);
   assert(await tab.evaluate(()=>__CITY__.city.ready(__CITY__.car.position)&&__CITY__.memory.cells>3),'the streets around the temple are there');
   await shot({path:shots+'temple.png'});
   const work=await tab.evaluate(()=>{

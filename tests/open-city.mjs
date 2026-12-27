@@ -5,14 +5,14 @@ import fs from 'node:fs';
 import {buildNetwork,namePosts,pieces} from '../src/city/network.js';
 import {buildCityLayout,fillPolygon,insideOutline,makeIndex} from '../src/city/layout.js';
 import {readPlaces} from '../src/city/places.js';
-import {CHAINS,SHOPS,TRADES,trades} from '../src/city/shops.js';
+import {CHAINS,SHOPS,TRADES,kindOf,roomOf,trades} from '../src/city/shops.js';
 import {buildActivities,clockText,makeAreas,makeStamps,partOfDay} from '../src/city/activities.js';
 import {makeGuide,makeRouter,smooth} from '../src/street/nav.js';
 import {buildTown} from '../src/street/town.js';
 import {BLADES,BOARDS,bladeUV,boardUV,english} from '../src/city/signs.js';
 import {TOWNS,kilometres,routeNamed} from '../src/city/races.js';
 import {distance,distanceToSegment} from '../src/sanchong/courses.js';
-import {corners,overlaps,solidFootprint} from '../src/sanchong/layout.js';
+import {corners,inside,overlaps,solidFootprint} from '../src/sanchong/layout.js';
 
 const map=JSON.parse(fs.readFileSync(new URL('../data/sanlu/open-map.json',import.meta.url)));
 const net=buildNetwork(map),{roads}=net,degree=new Map();
@@ -28,11 +28,11 @@ const names=new Set(roads.map(r=>r.name).filter(Boolean));for(const n of ['三�
 const gone=p=>{const x=p.x/map.metresPerPixel+map.origin[0],y=p.z/map.metresPerPixel+map.origin[1];return ((x-637)/84)**2+((y-535)/112)**2<1;};
 
 const raw=JSON.parse(fs.readFileSync(new URL('../data/sanlu/real-places.json',import.meta.url))),fresh=()=>readPlaces(raw);
-const layout=buildCityLayout(net,{places:fresh()}),again=buildCityLayout(buildNetwork(map),{places:fresh()});
+const layout=buildCityLayout(net,{places:fresh()}),again=buildCityLayout(buildNetwork(map),{places:fresh()}),parked=[];
 {
   // The town is filled in block by block; arriving from two different sides gives the
   // very same houses, and only what is near is worked out.
-  let blocks=0;layout.onBlock(()=>blocks++);const first=performance.now();layout.work(net.at([806,356]),500);const near=layout.buildings.length;assert(near>1200&&near<12000&&blocks<45,`${near} houses in ${blocks} blocks`);
+  let blocks=0;layout.onBlock(b=>{blocks++;parked.push(...b.cars);});const first=performance.now();layout.work(net.at([806,356]),500);const near=layout.buildings.length;assert(near>1200&&near<12000&&blocks<45,`${near} houses in ${blocks} blocks`);
   const slice=[];again.work(net.at([600,200]),500);for(let n=0;n<4000;n++){const t=performance.now(),done=again.work(net.at([700,300]),2000,2);slice.push(performance.now()-t);if(done)break;}
   slice.sort((a,b)=>a-b);assert(slice[Math.floor(slice.length*.95)]<12,'filling stutters '+slice.at(-1));
   layout.all();again.all();const flat=l=>l.buildings.map(b=>[b.id,b.x,b.z,b.w,b.d,b.floors,b.sign,b.wall].join()).sort();assert.deepEqual(flat(layout),flat(again),'same town every time');
@@ -57,6 +57,29 @@ for(const p of [[500,300],[525,335],[560,365],[590,385]])assert(!insideOutline(n
   for(const pool of net.pools)pool.forEach((a,i)=>{const b=pool[(i+1)%pool.length],l=distance(a,b);for(let s=1;s<l-1;s+=1){const p={x:a.x+(b.x-a.x)*s/l,z:a.z+(b.z-a.z)*s/l};if(!rail.some(f=>distance(f,p)<f.w/2+1&&overlaps(f,{...p,yaw:f.yaw,w:.5,d:1})))bare++;}});
   assert.equal(bare,0,bare+' metres of canal bank without a parapet');
 }
+// No blank squares: inside the flood wall every spot is a house, a street, or ground of a known
+// kind, or close to one. Made-up houses never stand on ground known to be open.
+{
+  const built=makeIndex(),open=makeIndex(),kinds=new Set(layout.grounds.map(g=>g.kind));
+  for(const b of [...layout.buildings,...layout.props,...layout.landmarks,...layout.corners])built.addRect(b);
+  for(const g of layout.grounds)if(g.kind!=='industry'){const [x0,z0,x1,z1]=g.box;open.addRect({x:(x0+x1)/2,z:(z0+z1)/2,w:x1-x0,d:z1-z0,yaw:0,g});}
+  for(const k of ['park','school','parking','works','lot','lawn','verge','farm','depot','water','ball'])assert(kinds.has(k),'no '+k);
+  const [xs,zs]=[net.outline.map(p=>p.x),net.outline.map(p=>p.z)],spots=[];let seen=0;
+  const ground=p=>open.near(p.x,p.z,1).some(o=>insideOutline(p,o.g.line));
+  for(let x=Math.min(...xs);x<Math.max(...xs);x+=12)for(let z=Math.min(...zs);z<Math.max(...zs);z+=12){
+    const p={x,z};if(!insideOutline(p,net.outline))continue;seen++;
+    if(ground(p)||layout.inPool(p)||layout.roadNear(p,18)||built.near(x,z,24).some(b=>inside(b,p,18)))continue;
+    if(net.outline.some((a,i)=>distanceToSegment(p,a,net.outline[(i+1)%net.outline.length])<30)||layout.freeway.path.some((a,i,l)=>i&&distanceToSegment(p,l[i-1],a)<30))continue;spots.push([Math.round(x),Math.round(z)]);
+  }
+  console.log(`Open ground · ${spots.length} of ${seen} spots with nothing near`);assert(spots.length<seen*.004,spots.length+' blank spots '+spots.slice(0,12).join(' | '));
+  const wrong=[...layout.buildings,...layout.props].filter(b=>(b.guess||!b.real&&!b.kind)&&open.near(b.x,b.z,1).some(o=>!['school','works'].includes(o.g.kind)&&insideOutline(b,o.g.line)));
+  assert.equal(wrong.length,0,'made-up houses on open ground '+wrong.slice(0,5).map(b=>[b.kind??b.look,b.x,b.z]));
+  // Paths and play things of the parks keep to the park, off the streets, courts and houses.
+  let laid=0,seats=0;for(const g of layout.grounds)if(g.plan){laid+=g.plan.paths.length>8;for(const t of g.plan.things){seats+=t.thing==='bench';assert(insideOutline(t,g.line)&&!layout.roadNear(t,.3)&&!built.near(t.x,t.z,1).some(b=>inside(b,t,.2)),`${t.thing} of ${g.name} in the way at ${t.x},${t.z}`);}for(const q of g.plan.paths)assert(!layout.grounds.some(o=>o.kind==='pitch'&&(insideOutline(q.a,o.line)||insideOutline(q.b,o.line))),'path across a court in '+g.name);}
+  assert(laid>50&&seats>400,`${laid} parks with paths, ${seats} benches`);
+  for(const t of layout.trees)for(const g of open.near(t.x,t.z,1).map(o=>o.g))if(g.plan)assert(!g.plan.paths.some(q=>distanceToSegment(t,q.a,q.b)<q.w/2),'tree on a park path in '+g.name);
+  let cars=0;for(const c of parked){assert(ground(c),'a parked car outside its ground '+[c.x,c.z]);cars++;}assert(cars>1000,'parked cars '+cars);
+}
 {
   const line=net.outline,edge=p=>Math.min(...line.map((a,i)=>distanceToSegment(p,a,line[(i+1)%line.length])));
   for(const n of net.nodes)assert(insideOutline(n,line)||edge(n)<1,'street outside the flood wall '+JSON.stringify(n));
@@ -66,6 +89,9 @@ assert(layout.trees.every(t=>!layout.inPool(t)&&!layout.roadNear(t,2)));
 const solids=[...layout.fences,...layout.buildings.map(solidFootprint),...layout.landmarks,...layout.props,...layout.corners,...layout.freeway.columns];
 for(const b of solids)for(const p of [...corners(b,-.03),b])assert(!layout.streets.near(p.x,p.z,1).some(r=>distanceToSegment(p,r.a,r.b)<r.half),`something stands in a street: ${b.look??b.kind??'fence'} ${b.id} ${b.x},${b.z} ${b.w}x${b.d}`);
 for(const w of layout.walls)for(const p of corners(w,-.03))assert(!layout.roadNear(p,-.1),'flood wall on a street');
+// Every shop name leads to a trade, and every trade to a room one can look into.
+for(let i=0;i<SHOPS.length;i++){const k=kindOf(i),c=roomOf(k,.5);assert(TRADES.includes(k),'no trade for '+SHOPS[i][0]);assert(c>>20<10&&(c>>8&255)>0,'no room for '+k);}
+assert.equal(kindOf(SHOPS.findIndex(s=>s[0]==='小五郎')),'drink');assert.equal(kindOf(SHOPS.findIndex(s=>s[0]==='他家')),'conv');assert.equal(kindOf(SHOPS.findIndex(s=>s[0]==='寵物樂園')),'pet');
 const index=makeIndex();let clash=0;for(const b of solids){if(index.near(b.x,b.z,(b.w+b.d)/2).some(o=>overlaps(o,b)))clash++;index.addRect(b);}
 assert.equal(clash,0,'overlapping buildings');
 for(const [what,list] of [['street',net.nodes],['house',solids],['mark',net.marks],['area',net.areas]])assert(!list.some(gone),what+' left in the removed block');

@@ -22,6 +22,7 @@ import {makeChaseCamera,makeRouteMarks,makeTraffic} from '../street/parts.js';
 import {ghostAt,makeRace,makeRecorder,readGhosts,readProgress,saveGhost,saveProgress} from '../street/modes.js';
 import {buildNetwork} from './network.js';
 import {BLOCK,buildCityLayout,insideOutline} from './layout.js';
+import {SOLID} from './parks.js';
 import {makeWalls} from './walls.js';
 import {buildCityScene} from './CityScene.js';
 import {buildMaps,ICONS} from './map.js';
@@ -62,11 +63,11 @@ const choice={time:pick(params.get('time')??saved.cityTime,['morning','evening',
 // ---- The city.
 await breathe();
 // The real buildings come as a file of their own; without it the town falls back to made-up rows.
-const real=await import('../../data/sanlu/real-places.json').then(m=>readPlaces(m.default)).catch(()=>null);
+const [real,grounds]=await Promise.all([import('../../data/sanlu/real-places.json').then(m=>readPlaces(m.default)).catch(()=>null),import('./campus.js').catch(()=>null)]);
 const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪三重和蘆洲的街道…');await breathe();
 const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
 const life=buildTown(layout,{vehicles:touch?24:44,people:touch?32:72,buses:touch?2:4,reach:range,stream:true});
-const signals=[],city=buildCityScene(scene,network,layout,{touch}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
+const signals=[],city=buildCityScene(scene,network,layout,{touch,grounds}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
 street.setPlaces(layout);
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});
 const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,traffic=makeTraffic(physics);
@@ -76,7 +77,7 @@ const ground=new CANNON.Body({mass:0,material:new CANNON.Material('asphalt'),sha
 // Walls join the physics world only while the car is close to them.
 const {wall,live,stream:streamWalls}=makeWalls(physics);
 for(const b of layout.landmarks)wall(b,6);
-for(const b of layout.walls)wall(b,5);for(const b of layout.fences)wall(b,b.h);for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
+for(const b of layout.walls)wall(b,5);for(const b of layout.fences)wall(b,b.h);for(const g of layout.grounds)for(const t of g.plan?.things??[]){const [w,d]=SOLID[t.thing]??[];if(w)wall({...t,w,d},2);}for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
 // Houses, lamps and signals of a block join once the car comes near it.
 const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(c.p.x/BLOCK)+':'+Math.floor(c.p.z/BLOCK);if(!signalsIn.has(k))signalsIn.set(k,[]);signalsIn.get(k).push(c);}
 layout.onBlock(block=>{

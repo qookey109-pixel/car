@@ -63,3 +63,12 @@ export const SHOPS=Object.freeze(LIST);
 // The sign a shop of this trade hangs out; pick in 0..1 chooses among the invented names.
 export const signOf=(trade,pick)=>{const [at,n]=FIRST[trade]??FIRST[0];return at+Math.floor(pick*n);};
 export const trades=TRADES.length+CHAINS;
+
+// What one sees inside a shop, by trade (the rooms drawn in meshKit.js), and whether it is glazed.
+const ROOM={conv:1,drink:3,breakfast:2,food:2,hotpot:2,coffee:2,bakery:0,grocer:8,pharmacy:5,clinic:5,dentist:5,optic:5,hair:6,massage:6,clothes:9,moto:4,car:4,hardware:0,electric:0,phone:5,bank:5,estate:5,cram:5,nursery:5,pet:0,laundry:9,altar:7,hotel:5,gym:6,books:0,store:0,firm:4,parking:5,print:0,flower:8,karaoke:2};
+const OPEN=new Set(['drink','breakfast','food','grocer','moto','car','hardware','altar','store','firm','flower']);
+// The chains in order, as trade and how many follow each other.
+const RUNS=[['conv',7],['store',2],['pharmacy',3],['drink',10],['food',15],['breakfast',7],['coffee',4],['bank',4],['estate',3],['phone',4],['electric',2],['optic',2],['hair',2],['cram',2],['parking',1],['gym',1],['pet',1]];
+const KINDS=[...Object.entries(KIND).flatMap(([k,names])=>names.map(()=>k)),...RUNS.flatMap(([k,n])=>Array(n).fill(k))];
+export const kindOf=sign=>KINDS[sign]??'store';
+export const roomOf=(kind,seed)=>ROOM[kind]*16+8<<16|(seed*254|0)<<8|(OPEN.has(kind)?0:255);

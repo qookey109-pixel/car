@@ -4,9 +4,9 @@
 import * as THREE from 'three';
 import {LIGHT_BODY,LIGHT_HEAD} from '../street/ambientLight.js';
 
-export const SURF=Object.freeze({plain:0,tile:1,rib:2,brick:3,asphalt:4,pave:5,stain:6,sheet:7,glass:8,windows:9,canvas:10,barred:11,slim:12,facade:13,cement:14,window:15,caged:16,shutter:17,modern:18});
+export const SURF=Object.freeze({plain:0,tile:1,rib:2,brick:3,asphalt:4,pave:5,stain:6,sheet:7,glass:8,windows:9,canvas:10,barred:11,slim:12,facade:13,cement:14,window:15,caged:16,shutter:17,modern:18,room:19,gutter:20,side:21});
 // Kinds whose picture is laid out across the quad itself: columns from its left to its right edge.
-const FITTED=new Set([13,15,16,18]);
+const FITTED=new Set([13,15,16,18,19,20,21]);
 
 const unlit=new THREE.Color();
 export class Buffer{
@@ -16,7 +16,7 @@ export class Buffer{
     const ax=p[1][0]-p[0][0],ay=p[1][1]-p[0][1],az=p[1][2]-p[0][2],bx=p[3][0]-p[0][0],by=p[3][1]-p[0][1],bz=p[3][2]-p[0][2];
     let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;const l=Math.hypot(nx,ny,nz)||1;nx=nx/l*127;ny=ny/l*127;nz=nz/l*127;
     if(this.linear)hex=unlit.setHex(hex).getHex(THREE.LinearSRGBColorSpace);
-    const r=hex>>16&255,g=hex>>8&255,b=hex&255,columns=!this.uv&&FITTED.has(this.surf)?this.surf===13||this.surf===18?Math.min(120,Math.max(1,Math.round(Math.hypot(ax,az)/2.9))):this.columns??1:0;
+    const r=hex>>16&255,g=hex>>8&255,b=hex&255,columns=!this.uv&&FITTED.has(this.surf)?this.surf===13||this.surf===18||this.surf===21?Math.min(120,Math.max(1,Math.round(Math.hypot(ax,az)/2.9))):this.surf===20?Math.max(1,Math.round(Math.hypot(ax,az)/.6)):this.columns??1:0;
     for(const i of [0,1,2,0,2,3]){
       this.position.push(p[i][0],p[i][1],p[i][2]);this.normal.push(nx,ny,nz,i===1||i===2?columns:0);this.color.push(r,g,b,this.uv?255:this.surf);
       if(this.uv)this.uv.push(...uv[i]);
@@ -165,6 +165,28 @@ const BODY=`
     totalEmissiveRadiance+=tone*streetLit*.8;
     if(kind==16&&w.x<.12){float bars=max(streetBars(q.x,.13,.011,w.x),streetBars(q.y+.1,.5,.016,w.y));tone=mix(tone,frame*.9,bars);}
   }
+  else if(kind==21){
+    // The side of a house nobody was meant to see: bare cement or sheet metal, small windows
+    // one above the other, a drain pipe, an air conditioner here and there.
+    float seed=streetHash(vec2(floor(dot(vStreet.xz,n.xz)*2.+.25),floor(n.x*9.+n.z*31.))),y=vStreet.y-3.4,storey=floor(y/3.),fy=y-storey*3.,c=floor(vAcross),pick=streetHash(vec2(c+seed*91.,seed*57.)),flat_=streetHash(vec2(c*3.+storey,seed*31.));
+    vec2 q=vec2((fract(vAcross)-.5)*2.9,fy),w=vec2(fwidth(vAcross)*2.9,fwidth(y))+1e-4;bool clad=seed>.8;
+    if(clad){float f=fract(p.x/.24),k=1.-smoothstep(.2,.7,w.x/.24);tone=(seed>.93?vec3(.42,.5,.47):seed>.86?vec3(.5,.55,.6):vec3(.6,.58,.5))*mix(.95,.78+.34*abs(f*2.-1.),k);}
+    else{tone*=.9+.16*streetNoise(p*.8);tone*=1.-.12*streetJoint(vec2(p.x,p.y-.4),vec2(40.,3.),.02);tone=mix(tone,tone*.72+.05,smoothstep(.62,.9,streetNoise(vec2(p.x*3.,p.y*.25+seed*9.)))*.6);}
+    if(pick>(clad?.7:.42)&&y>0.){
+      vec2 h=pick>.82?vec2(.62,.55):vec2(.36,.4),mid=vec2(pick*1.2-.8,1.75);float inside=streetRect(q,mid,h,w);
+      tone*=1.-.35*streetRect(q,mid-vec2(0.,h.y+.45),vec2(h.x*.8,.45),w)*streetNoise(vec2(p.x*9.,2.));
+      vec3 pane=streetPane(q-mid,h,w,flat_,vec3(.55,.57,.55),tone);if(flat_>.45&&w.x<.1)pane=mix(pane,vec3(.45,.47,.46),max(streetBars(q.x,.13,.011,w.x),streetBars(q.y,.42,.014,w.y)));
+      tone=mix(tone,pane,inside);totalEmissiveRadiance+=tone*streetLit*inside*.8;
+      if(fract(flat_*17.)>.62){vec2 ac=mid+vec2(h.x+.62,-.35);float body=streetRect(q,ac,vec2(.4,.27),w);tone=mix(tone,mix(vec3(.6,.61,.58),vec3(.1),1.-smoothstep(.2,.2+w.y,length(q-ac+vec2(.1,0.)))),body);tone*=1.-.3*streetRect(q,ac-vec2(0.,.36),vec2(.4,.1),w);}
+    }
+    if(fract(pick*23.)>.6)tone=mix(tone,vec3(.5,.52,.5),streetRect(q,vec2(1.32,1.5),vec2(.055,1.6),w)*.9);
+  }
+  else if(kind==20){
+    // Drain slabs end to end; every so often a steel grating.
+    float slab=floor(vAcross),f=fract(vAcross),w=fwidth(vAcross),pick=streetHash(vec2(slab,floor(dot(vStreet.xz,vec2(.13,.17)))));
+    tone*=.84+.3*pick;if(pick>.8)tone=mix(vec3(.13,.14,.15),vec3(.03),streetBars(f*.6,.075,.016,w*.6));
+    tone*=1.-.7*(1.-smoothstep(.02,.02+w,min(f,1.-f)))*(1.-smoothstep(.2,.6,w));
+  }
 #endif
 #ifdef STREET_FAR
   else if((kind==13||kind==18)&&wall){
@@ -221,11 +243,129 @@ const BODY=`
 #endif
 #endif
   // Rain streaks and grime on walls, and soft shade where a wall meets the ground.
-  if(wall&&(kind==1||kind==3||kind==6||kind==9||kind>=12&&kind<=14||kind==18)){
+  if(wall&&(kind==1||kind==3||kind==6||kind==9||kind>=12&&kind<=14||kind==18||kind==21)){
     tone*=.84+.22*streetNoise(vec2(p.x*1.7,p.y*.22));
     tone*=mix(.72,1.,smoothstep(0.,2.6,vStreet.y));
   }
   diffuseColor.rgb*=tone;
+}`;
+
+// Shop interiors have a program of their own, so no wall or road pays for them.
+const ROOM_HEAD=`
+// What is seen through an open shop front: a room behind the wall, worked out for every pixel,
+// so it shifts as one drives by. p is metres along and up a surface, kind the sort of shop.
+vec3 roomHue(float h){return clamp(vec3(.56,.48,.42)+vec3(.42,.36,.38)*cos(6.283*(h+vec3(0.,.13,.3))),0.,1.);}
+vec3 roomGoods(vec2 p,vec2 size,float seed){
+  vec2 f=fract(p/size);float h=streetHash(floor(p/size)+seed*37.);
+  return mix(vec3(.07),mix(roomHue(h),vec3(.9),.6*step(.6,fract(h*13.)))*.8,step(.08,f.x)*step(f.x,.92)*step(f.y,.5+.42*fract(h*7.)));
+}
+float roomBox(vec2 q,vec2 mid,vec2 h){vec2 d=step(abs(q-mid),h);return d.x*d.y;}
+float roomDisc(vec2 q,vec2 mid,float r){return step(length(q-mid),r);}
+vec3 roomWall(int kind,vec2 p,float seed,bool back){
+  vec3 c=vec3(.78,.74,.66);float cell,f;
+  if(kind==0)return p.y<2.05?roomGoods(p,vec2(.24,.37),seed):c;
+  if(kind==1)return p.y<1.95?roomGoods(p,vec2(.17,.32),seed)*1.25:p.y<2.3?roomHue(seed):vec3(.95);
+  if(kind==2){
+    // Tiled dado, and the dishes written on strips of paper.
+    c=p.y<1.15?vec3(.74,.78,.74)*(1.-.15*step(.93,fract(p.x/.2))):c;cell=floor(p.x/.3);f=fract(p.x/.3)*.3;
+    return mix(c,mix(vec3(.82,.18,.12),vec3(.95,.9,.78),step(.55,streetHash(vec2(cell,seed)))),step(.3,streetHash(vec2(cell+9.,seed)))*roomBox(vec2(f,p.y),vec2(.15,1.8),vec2(.1,.34)));
+  }
+  if(kind==3){
+    cell=floor(p.x/.85);f=fract(p.x/.85)*.85;c=p.y<1.3?vec3(.62,.65,.67)*(1.-.3*step(.95,fract(p.x/.6))):vec3(.5,.42,.36);
+    float card=roomBox(vec2(f,p.y),vec2(.425,2.),vec2(.38,.33));return mix(c,mix(vec3(1.,.95,.84),roomHue(streetHash(vec2(cell,seed)))*.5,step(.55,fract(p.y/.11))*step(.12,f)*step(f,.6)),card);
+  }
+  if(kind==4){
+    // Tyres on pegs over shelves of parts.
+    c=vec3(.4,.4,.38);if(p.y<1.1)return roomGoods(p,vec2(.3,.36),seed)*.45;
+    vec2 q=vec2(fract(p.x/.62)-.5,p.y/.62-2.7);float r=length(q);return mix(c,vec3(.05),step(.24,r)*step(r,.46)*step(.25,streetHash(vec2(floor(p.x/.62),seed))));
+  }
+  if(kind==5){
+    c=p.y<.9?mix(vec3(.62,.72,.74),roomHue(seed),.25):vec3(.92,.93,.9);cell=floor(p.x/.95);f=fract(p.x/.95)*.95;
+    return mix(c,mix(roomHue(streetHash(vec2(cell,seed+3.))),vec3(.95),.55),roomBox(vec2(f,p.y),vec2(.47,1.62),vec2(.27,.36)));
+  }
+  if(kind==6){f=fract(p.x/1.15)*1.15;c=mix(vec3(.85,.82,.8),roomHue(seed),.15);c=mix(c,vec3(.16),roomBox(vec2(f,p.y),vec2(.57,1.45),vec2(.42,.62)));return mix(c,vec3(.6,.72,.78)*(.7+.3*p.y/2.),roomBox(vec2(f,p.y),vec2(.57,1.45),vec2(.37,.57)));}
+  if(kind==7){
+    c=mix(vec3(.42,.06,.04),vec3(.85,.6,.18),step(.94,fract(p.y/.9)));if(!back)return c;
+    c=mix(c,vec3(.9,.66,.2)*(.6+.4*streetHash(floor(p/.07))),roomBox(p,vec2(0.,1.5),vec2(.95,.6)));
+    return mix(c,vec3(.95,.2,.1),max(roomDisc(vec2(abs(p.x),p.y),vec2(1.15,1.7),.14),roomDisc(p,vec2(0.,1.45),.2)));
+  }
+  if(kind==8)return p.y<1.2?vec3(.82,.84,.8)*(1.-.12*step(.92,fract(p.x/.2))):p.y<2.1?roomGoods(p,vec2(.15,.3),seed):c;
+  if(kind==10)return p.y<1.1?vec3(.6,.58,.52):c;
+  c=mix(vec3(.88,.86,.82),roomHue(seed),.12);cell=floor(p.x/.16);f=fract(p.x/.16);float long_=.35+.5*streetHash(vec2(cell,seed+1.));
+  c=mix(c,roomHue(streetHash(vec2(cell,seed)))*.6+.12,step(1.75-long_,p.y)*step(p.y,1.75)*step(.1,f));return mix(c,vec3(.3),step(abs(p.y-1.78),.02));
+}
+vec4 roomPerson(vec2 q,float x,float seed){
+  float body=roomBox(q,vec2(x,1.12),vec2(.2,.3)),head=roomDisc(q,vec2(x,1.56),.115),hair=head*step(1.58,q.y);
+  return vec4(mix(mix(roomHue(seed)*.55+.15,vec3(.72,.5,.38),head),vec3(.05),hair),max(body,head));
+}
+// Things standing in the room, on an upright sheet z metres in. rgb and how solid it is.
+vec4 roomThing(int kind,int row,vec2 q,float wide,float seed){
+  vec4 none=vec4(0.),who;float side=seed>.5?1.:-1.,f;
+  if(kind==0)return row==0?vec4(roomGoods(q,vec2(.22,.33),seed+2.),roomBox(q,vec2(side*wide*.12,.66),vec2(wide*.2,.68))):none;
+  if(kind==1){if(row==0){who=roomPerson(q,-side*wide*.36,seed);return who.a>.5&&q.y>1.?who:vec4(mix(vec3(.9),roomHue(seed),.5),roomBox(q,vec2(-side*wide*.36,.5),vec2(wide*.13,.5)));}return vec4(roomGoods(q,vec2(.15,.28),seed+2.)*1.2,roomBox(q,vec2(side*wide*.14,.62),vec2(wide*.27,.64)));}
+  if(kind==2){
+    f=(fract(q.x/1.45+seed)-.5)*1.45;who=roomPerson(q-vec2(0.,-.28),(floor(q.x/1.45+seed)+.5-seed)*1.45+.5,fract(seed*7.)+float(row)*.3);
+    if(who.a>.5&&streetHash(vec2(floor(q.x/1.45+seed),float(row)+seed))>.45)return who;
+    float top=roomBox(vec2(f,q.y),vec2(0.,.73),vec2(.42,.03)),leg=roomBox(vec2(abs(f),q.y),vec2(.33,.36),vec2(.02,.36)),stool=roomBox(vec2(abs(f),q.y),vec2(.58,.22),vec2(.13,.22));
+    return vec4(mix(mix(vec3(.75,.77,.78),vec3(.3),leg),mix(vec3(.75,.14,.1),vec3(.12,.3,.55),step(.6,seed)),stool),max(top,max(leg,stool)));
+  }
+  if(kind==3){
+    if(row==1)return roomPerson(q,side*wide*.15,seed);
+    if(q.y<1.02)return vec4(mix(roomHue(seed)*.5+.25,vec3(.7,.72,.73),step(.95,q.y)),1.);
+    f=fract(q.x/.13)-.5;return vec4(mix(vec3(.9),roomHue(streetHash(vec2(floor(q.x/.13),1.))),.6),step(abs(f),.32)*step(q.y,1.2)*step(.35,fract(q.x/1.1)));
+  }
+  if(kind==4||kind==10){
+    // A scooter up on its stand, a tool trolley beside it.
+    if(row==1&&kind==10)return vec4(vec3(.42,.3,.2),roomBox(q,vec2(-side*wide*.3,.55),vec2(.45,.55)));
+    if(row==1)return vec4(vec3(.7,.12,.08)*(1.-.4*step(.85,fract(q.y/.16))),roomBox(q,vec2(side*wide*.3,.45),vec2(.32,.45)));
+    vec2 b=vec2((q.x+side*wide*.16)*side,q.y-.12);float wheel=max(roomDisc(b,vec2(-.6,.25),.25),roomDisc(b,vec2(.6,.25),.25)),body=max(max(roomBox(b,vec2(-.38,.55),vec2(.36,.17)),roomBox(b,vec2(.05,.28),vec2(.4,.06))),roomBox(b,vec2(.48,.62),vec2(.07,.34)));
+    return vec4(mix(roomHue(seed)*.7,vec3(.05),wheel),max(wheel,body));
+  }
+  if(kind==5||kind==8&&row==1){
+    if(row==1){who=roomPerson(q,side*wide*.14,seed);if(q.y>1.&&who.a>.5)return who;return vec4(mix(vec3(.62,.46,.3),vec3(.9),step(.97,q.y)),step(q.y,1.03)*step(abs(q.x-side*wide*.1),wide*.32));}
+    f=fract(q.x/.55)-.5;return vec4(vec3(.2,.34,.5),step(abs(f),.42)*(step(abs(q.y-.4),.05)+step(abs(q.y-.65),.13))*step(q.x*side,-wide*.1));
+  }
+  if(kind==6){if(row==1)return none;f=(fract(q.x/1.15)-.5)*1.15;return vec4(vec3(.1,.09,.1),max(roomBox(vec2(f,q.y),vec2(0.,.75),vec2(.27,.36)),roomBox(vec2(f,q.y),vec2(0.,.2),vec2(.05,.2))));}
+  if(kind==7)return row==0?vec4(mix(vec3(.75,.1,.06),vec3(.95,.75,.25),step(.82,q.y)),step(q.y,.95)*step(abs(q.x),.9)):none;
+  if(kind==8){
+    // Crates of fruit, one kind to a crate.
+    vec2 c=vec2(floor(q.x/.52),floor(q.y/.36));vec2 g=fract(q/.12)-.5;vec3 fruit=roomHue(.02+.4*streetHash(c+seed));
+    return vec4(mix(vec3(.2,.36,.2),fruit*1.1,step(length(g),.47)*step(.09,fract(q.x/.52))*step(.12,fract(q.y/.36))),step(q.y,.98)*step(.12,q.y));
+  }
+  return row==0?vec4(roomWall(9,q+vec2(0.,.28),seed+.3,false),roomBox(q,vec2(side*wide*.1,.95),vec2(wide*.22,.55))):none;
+}
+vec3 roomView(int kind,vec3 o,vec3 d,float wide,float seed){
+  float deep=3.2+1.6*fract(seed*9.),high=2.75,tx=((d.x>0.?.5:-.5)*wide-o.x)/(abs(d.x)<1e-4?1e-4:d.x),ty=((d.y>0.?high:0.)-o.y)/(abs(d.y)<1e-4?1e-4:d.y),t=min(deep,min(tx,ty));
+  // Front to back: what stands before a wall saves working out the wall.
+  float near_=kind==3||kind==8?.35:1.15;vec4 a;
+  if(near_<t){a=roomThing(kind,0,o.xy+d.xy*near_,wide,seed);if(a.a>.5)return a.rgb*.95;}
+  if(near_+1.25<t){a=roomThing(kind,1,o.xy+d.xy*(near_+1.25),wide,seed);if(a.a>.5)return a.rgb*.8;}
+  vec3 h=o+d*t,c;
+  if(t==deep)c=roomWall(kind,h.xy,seed,true);
+  else if(t==tx)c=roomWall(kind,vec2(h.z,h.y),seed+.37,false)*.82;
+  else if(d.y>0.)c=vec3(.8,.8,.76)*.7+vec3(1.4)*step(abs(fract(h.z/1.6)-.5),.05)*step(abs(h.x),wide*.28);
+  else c=(kind==4||kind==10?vec3(.3,.3,.29):vec3(.62,.58,.52))*(1.-.22*max(step(.95,fract(h.x/.5)),step(.95,fract(h.z/.5))));
+  c*=mix(1.,.55,t/deep);
+  return c;
+}
+`;
+const ROOM_BODY=`
+{
+    vec3 tone,n=normalize(vStreetN);
+    // red: sort of shop, green: its own number, blue: glazed or open to the street.
+    int sort=int(vColor.r*255./16.);float seed=vColor.g,u=fract(vAcross),side=dot(vViewPosition,(viewMatrix*vec4(n.z,0.,-n.x,0.)).xyz),px=length(vec2(dFdx(side),dFdy(side))),wide=px/max(length(vec2(dFdx(vAcross),dFdy(vAcross))),1e-5);
+    vec3 v=vStreet-cameraPosition,d=vec3(dot(v.xz,vec2(n.z,-n.x)),v.y,max(.02,-dot(v,n)));d/=d.z;d.xy=clamp(d.xy,-9.,9.);
+    vec3 o=vec3((u-.5)*wide,vStreet.y,0.),c=mix(vec3(.34,.31,.27),roomHue(seed)*.4+.1,.3);
+    // Far off the small things run together, and nobody can tell what is in there.
+    if(px<.1)c=mix(roomView(sort,o,d,wide,seed),c,smoothstep(.025,.1,px));
+    float open_=uNight*step(.12,fract(seed*5.7)),glow=mix(.62,.12+open_*(sort==1?1.15:.8),uNight);vec3 warm=mix(vec3(1.),sort==1||sort==5?vec3(.92,1.,1.06):vec3(1.12,.95,.74),uNight);
+    totalEmissiveRadiance+=c*glow*warm;tone=c*.22;
+    if(vColor.b>.5){
+      float fresnel=.1+.6*pow(1.-abs(dot(normalize(v),n)),3.);totalEmissiveRadiance=mix(totalEmissiveRadiance,uSky*.7,fresnel*(1.-.8*uNight));
+      vec2 w=vec2(px,fwidth(vStreet.y))+1e-4;float bar=max(1.-streetRect(vec2(o.x,vStreet.y),vec2(0.,1.3),vec2(wide*.5-.05,1.22),w),max(streetRect(vec2(o.x,vStreet.y),vec2(0.,1.3),vec2(.03,1.3),w),streetRect(vec2(o.x,vStreet.y),vec2(0.,2.12),vec2(wide,.03),w)));
+      totalEmissiveRadiance*=1.-bar;tone=mix(tone,vec3(.5,.52,.53),bar);
+    }
+      diffuseColor.rgb*=tone;
 }`;
 
 // detail: 'near' adds the old flats' tiles and windows, 'far' keeps to what distant blocks
@@ -238,9 +378,9 @@ export function streetMaterial({light,detail,...options}={}){
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float across;varying vec3 vStreet;varying vec3 vStreetN;varying float vAcross;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvStreet=(modelMatrix*vec4(position,1.)).xyz;vStreetN=mat3(modelMatrix)*normal;vAcross=across*127.;');
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>'+HEAD+(light?LIGHT_HEAD:'')).replace('#include <color_fragment>',BODY+(light?LIGHT_BODY:''));
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>'+HEAD+(detail==='room'?ROOM_HEAD:'')+(light?LIGHT_HEAD:'')).replace('#include <color_fragment>',(detail==='room'?ROOM_BODY:BODY)+(light?LIGHT_BODY:''));
   };
-  material.customProgramCacheKey=()=>light?'street-surface-lit-7':'street-surface-7';
+  material.customProgramCacheKey=()=>(light?'street-surface-lit-10':'street-surface-10')+(detail==='room'?'-room':'');
   material.userData.street=uniforms;
   return material;
 }

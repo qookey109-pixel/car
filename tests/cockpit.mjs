@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {WEATHER} from '../src/city/weather.js';
 import {WIPE,fieldFor,makeWet,wiperAt,wiperPace} from '../src/city/cockpit.js';
 import {CABINS,equip,forearm,hand} from '../src/city/cabins.js';
-import {Kit,RIDES} from '../src/city/rides.js';
+import {RIDES} from '../src/city/rides.js';
 import {CAR_FIT} from '../src/sanchong/streetCar.js';
 
 // A stroke starts and ends at rest, reaches the far end once and never jumps.
@@ -25,7 +25,7 @@ const run=(wet,seconds,w,covered=0)=>{let strokes=0,was=wet.clock;for(let i=0;i<
 assert.equal(fieldFor(60,16/9),60);assert(fieldFor(60,390/844)>80&&fieldFor(60,390/844)<=88);assert(WIPE.arc<Math.PI);
 // Cabins: painted with a stand-in canvas, everything ahead or beside, nothing in the eye.
 const pen=new Proxy({},{get:(_,k)=>k==='canvas'?null:()=>{},set:()=>true});globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>pen})};
-equip(Kit,CAR_FIT);let most=0;
+equip(CAR_FIT);let most=0;
 for(const [id,make] of Object.entries(CABINS)){
   assert(RIDES[id]);const c=make();let n=0;
   for(const kit of [c.body,c.column.kit])for(const g of kit.list){n+=g.attributes.position.count/3;const p=g.attributes.position;for(let i=0;i<p.count;i++){const at=kit===c.column.kit&&c.column.centre?[0,0,-1]:[p.getX(i),p.getY(i),p.getZ(i)];assert(at.every(Number.isFinite)&&Math.hypot(...at)>.13,id+' touches the eye '+at);}}

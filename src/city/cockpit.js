@@ -84,8 +84,8 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function makeCockpit({renderer,scene,camera,rides,car,Kit,fit,touch=false,calm=false}){
-  equip(Kit,fit);
+export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,calm=false}){
+  equip(fit);
   const stage=new THREE.Scene(),eye=new THREE.PerspectiveCamera(60,1,.03,8),hemi=new THREE.HemisphereLight(0xffffff,0x777777,2),sun=new THREE.DirectionalLight(0xffffff,1);stage.add(hemi,sun,sun.target);
   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.04}),paintwork=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.05}),rubber=new THREE.MeshBasicMaterial({color:0x0c0e10}),needle=new THREE.MeshBasicMaterial({color:0xff5a2a});
   // What is behind, small and only as far as it matters.

@@ -171,6 +171,23 @@ try{
   assert(board.total>600&&board.best===board.total&&board.score===board.total.toLocaleString('en-US')&&board.charges>.3,'score '+JSON.stringify(board));await shot({path:shots+'skate.png'});
   assert(await tab.locator('#scoreBox').isVisible()&&await tab.locator('#keys').isVisible());await fits(tab,['#keys','#dash'],1280,720);
   await tab.keyboard.press('KeyV');await tab.locator('#rideList button[data-ride="car"]').click();assert.equal(await tab.locator('#scoreBox').isVisible(),false);assert.equal(await tab.evaluate(()=>{__CITY__.render(1/60);return __CITY__.railScene.mesh.visible;}),false);
+  // Running into things in the real page: a car, a scooter, someone on foot, a utility pole and
+  // a row of parked scooters each give way as they should, and the street sorts itself out.
+  const hits=await tab.evaluate(()=>{
+    const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:false},out={},q=t.places.find(p=>p.id==='real-lanes');t.chooseWeather('晴');t.choice.traffic='full';
+    const near=(list,ok)=>list.filter(o=>o.on&&ok(o)).sort((a,b)=>Math.hypot(a.x-q.x,a.z-q.z)-Math.hypot(b.x-q.x,b.z-q.z))[0],fresh=()=>{t.place(q,0);t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1},1);for(let i=0;i<60;i++)t.step(idle);};
+    const send=(o,fx,fz,speed,gap,side=0)=>{t.place({x:o.x-fx*gap-fz*side,z:o.z-fz*gap+fx*side},Math.atan2(-fx,-fz));t.car.velocity.x=fx*speed;t.car.velocity.z=fz*speed;};
+    const watch=(o,down,n=90)=>{for(let i=0;i<n&&!down();i++)t.step(idle);const hit=Boolean(down()),after=Math.hypot(t.car.velocity.x,t.car.velocity.z);for(let i=0;i<60;i++)t.step({...idle,brakeOnly:true});t.render(1/60);return {hit,after:+after.toFixed(1)};};
+    for(const kind of ['car','scooter']){fresh();const v=near(t.life.cars,v=>v.kind===kind&&!v.link&&v.s>14&&v.lane.path.length-v.s>18);v.stun=99;const at={x:v.x,z:v.z};send(v,v.fx,v.fz,13,v.length/2+5);out[kind]={...watch(v,()=>v.knock),moved:+Math.hypot(v.x-at.x,v.z-at.z).toFixed(1),down:v.knock?.down};}
+    fresh();const w=near(t.life.walkers,w=>w.mode==='walk'&&w.path.look!=='main'&&w.path.length>20&&w.s>8&&w.s<w.path.length-8),[a,b]=w.path.line.points,l=Math.hypot(b.x-a.x,b.z-a.z);w.alert=99;send(w,(b.x-a.x)/l,(b.z-a.z)/l,12,5,-w.path.side*.75);out.person={...watch(w,()=>w.fall),stage:w.fall?.stage};
+    for(let i=0;i<600;i++)t.step({...idle,brakeOnly:true});out.person.up=!w.fall;
+    fresh();const p=t.layout.poles.filter(p=>p.next&&p.span>7).sort((a,b)=>Math.hypot(a.x-q.x,a.z-q.z)-Math.hypot(b.x-q.x,b.z-q.z))[0],m=Math.hypot(p.next.x-p.x,p.next.z-p.z),ux=(p.next.x-p.x)/m,uz=(p.next.z-p.z)/m;send(p,(ux+p.nx*.22)/1.024,(uz+p.nz*.22)/1.024,24,6);out.pole={...watch(p,()=>t.city.loose.bent.get(p)),lean:+Math.hypot(t.city.loose.bent.get(p)?.tx,t.city.loose.bent.get(p)?.tz).toFixed(2)};
+    const row=[...t.city.loose.cells.values()].flatMap(c=>c.scooters)[0],n=t.city.loose.brush({x:row.x,z:row.z,yaw:0,hw:.4,hl:.4},3,0);for(let i=0;i<90;i++)t.city.loose.update(1/60,{x:row.x,z:row.z,fx:0,fz:1});out.row={n,down:t.city.loose.stats.down};drained();const r=t.renderer.info.render;out.calls=r.calls;out.triangles=r.triangles;
+    for(let i=0;i<60*36;i++)t.life.step(1/60,{x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1,yaw:0});out.left=t.life.cars.filter(v=>v.on&&v.knock).length+t.life.walkers.filter(w=>w.on&&w.fall).length+t.life.riders.length;return out;
+  });
+  console.log(`::notice title=City hits::${JSON.stringify(hits)}`);
+  assert(hits.car.hit&&hits.car.moved>1&&hits.scooter.hit&&hits.scooter.down&&hits.person.hit&&hits.person.stage&&hits.person.up,JSON.stringify(hits));
+  assert(hits.pole.hit&&hits.pole.after<4&&hits.pole.lean>.4&&hits.row.n>0&&hits.row.down>0&&hits.left===0&&hits.calls<=190&&hits.triangles<=260000,JSON.stringify(hits));
   // Off the map on purpose, 60 m west of its westernmost corner, and in the canal: the car is
   // put back on a street.
   assert.deepEqual(await tab.evaluate(()=>{

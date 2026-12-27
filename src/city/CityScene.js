@@ -343,7 +343,8 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
     const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:hex}));m.matrixAutoUpdate=false;scene.add(m);return m;
   };
   const line=layout.outline,cx=line.reduce((s,p)=>s+p.x,0)/line.length,cz=line.reduce((s,p)=>s+p.z,0)/line.length;
-  const grass=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.MeshLambertMaterial({color:0x6d8f57}));grass.rotation.x=-Math.PI/2;grass.position.set(cx,-.2,cz);scene.add(grass);
+  // Cut into squares: as two triangles nine kilometres long it was drawn over whole streets from some angles.
+  const grass=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000,30,30),new THREE.MeshLambertMaterial({color:0x6d8f57}));grass.rotation.x=-Math.PI/2;grass.position.set(cx,-.2,cz);scene.add(grass);
   // Paved ground between the houses, lit and shaded like the streets.
   const floor=new Buffer();floor.surf=SURF.cement;for(const [a,b,c] of fillPolygon(line)){const p=[c,b,a].map(q=>[q.x,-.09,q.z]);floor.quad([...p,p[2]],0x908e86);}
   const town=floor.mesh(materials.far);town.matrixAutoUpdate=false;scene.add(town);
@@ -394,10 +395,10 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
         c.group.visible=d<nearRange+30;
         for(const m of c.group.children)if(m.name==='detail')m.visible=d<detailRange+CELL*.6;else if(m.name==='lit')m.visible=dark>.1;
       }
-      // On a phone the fronts share one allowance, and the small things on them another: where
+      // The fronts near the car share one allowance, and the small things on them another: where
       // the streets are densest, the cells farthest ahead show the plain town behind them.
-      if(touch){
-        let room=60000;const ahead=[],size=m=>m.geometry.index?m.geometry.index.count/3:m.geometry.attributes.position.count/3;
+      {
+        const least=touch?20000:80000;let room=touch?60000:150000;const ahead=[],size=m=>m.geometry.index?m.geometry.index.count/3:m.geometry.attributes.position.count/3;
         for(const c of cells.values()){
           if(!c.group.visible)continue;
           // Wholly behind the camera, but still inside its generous bounds: no small things there.
@@ -405,8 +406,8 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
           if(back){for(const m of c.group.children)if(m.name==='detail')m.visible=false;}else ahead.push([Math.hypot(x,z),c]);
         }
         ahead.sort((a,b)=>a[0]-b[0]);
-        for(const [d,c] of ahead)for(const m of c.group.children)if(m.name==='solid'){room-=size(m);if(room<20000&&d>CELL*1.3){c.group.visible=false;room+=size(m);}}
-        room=Math.min(26000,room);
+        for(const [d,c] of ahead)for(const m of c.group.children)if(m.name==='solid'){room-=size(m);if(room<least&&d>CELL*1.3){c.group.visible=false;room+=size(m);}}
+        room=Math.min(touch?26000:90000,room);
         for(const [d,c] of ahead)for(const m of c.group.children)if(m.name==='detail'&&m.visible){room-=size(m);if(room<0&&d>CELL*.45)m.visible=false;}
       }
       const r=Math.ceil(farRange/TILE),ci=Math.floor(p.x/TILE),cj=Math.floor(p.z/TILE);let made=0;

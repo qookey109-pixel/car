@@ -19,12 +19,14 @@ export const wiperPace=w=>w.drops[0]<1000?{stroke:1.25,every:3,rate:.42}:w.drops
 export const wiperAt=(t,stroke)=>t>=stroke?0:.5-.5*Math.cos(2*PI*t/stroke);
 // covered: 0 open sky .. 1 under a bridge. Rain falls on the glass only in the open.
 export function makeWet(){
-  const s={clock:0,last:3,dry:1e3,open:0,wet:0,pace:WIPE_IDLE,running:false};
+  const s={clock:0,last:3,dry:1e3,open:0,wet:0,falling:0,pace:WIPE_IDLE,running:false};
   return Object.assign(s,{
     update(dt,w,covered=0){
       const rain=w.drops[0]>0,falling=rain&&covered<.5;
       if(falling){s.pace=wiperPace(w);if(s.dry>0){s.open=0;s.dry=0;}s.open+=dt;}else s.dry+=dt;
       s.wet+=((rain?1:s.dry>4?0:s.wet)-s.wet)*ease(rain?1.6:.5,dt);if(s.wet<.004&&!rain)s.wet=0;
+      // On a visor the wind clears what is no longer replaced.
+      s.falling+=((falling?1:0)-s.falling)*ease(falling?1.6:.7,dt);
       // The blades finish their stroke, then rest once nothing falls any more.
       s.running=falling||s.dry<3&&s.wet>0;s.clock+=dt;
       if(s.clock>=s.pace.every&&s.running){s.last=s.clock;s.clock=0;}
@@ -36,7 +38,7 @@ const WIPE_IDLE={stroke:1.25,every:3,rate:.42};
 
 const GLASS_VERTEX=`attribute vec3 pane;varying vec3 vPane;void main(){vPane=pane;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 // pane.xy: metres along and up the glass; pane.z: 0 side window, 1 windscreen, 2 visor.
-const GLASS_FRAGMENT=`uniform float uTime,uWet,uRate,uDry,uOpen,uClock,uLast,uStroke,uNight,uHaze;uniform vec4 uBlade;uniform vec2 uHalf;uniform vec3 uSky,uRoad;varying vec3 vPane;
+const GLASS_FRAGMENT=`uniform float uTime,uWet,uRate,uDry,uOpen,uClock,uLast,uStroke,uNight,uHaze,uFalling;uniform vec4 uBlade;uniform vec2 uHalf;uniform vec3 uSky,uRoad;varying vec3 vPane;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float since(vec2 p){
   float s=1e3;
@@ -65,8 +67,8 @@ vec4 runner(vec2 p){
   vec4 b=bead(d,.9*uWet);if(b.a>0.)return b;float trail=smoothstep(.0026,.0008,abs(fract(x)-cx)*cell)*step(.055,fy)*smoothstep(.3,.05,fy);return vec4(uSky*.9,trail*.3*uWet);
 }
 vec4 visor(vec2 p){
-  float cell=.021;vec2 g=p/cell,id=floor(g);float k=h(id+1.3),t=uTime/(4.+5.*k)+k*9.,n=floor(t),age=fract(t),q=h(id+n*.73),edge=length(p/uHalf);
-  if(q>.42*uWet*mix(.3,1.,smoothstep(.25,.9,edge)))return vec4(0.);
+  float cell=.021;vec2 g=p/cell,id=floor(g);float k=h(id+1.3),t=uTime/(4.+5.*k)+k*9.,n=floor(t),age=fract(t),q=h(id+n*.73),edge=length((id+.5)*cell/uHalf);
+  if(q>.42*uFalling*mix(.3,1.,smoothstep(.25,.9,edge)))return vec4(0.);
   vec2 at=vec2(.34+.32*h(id+n),.34+.32*h(id-n)),d=(g-id-at)/mix(.09,.2,h(id+n*1.9));
   return bead(d,.62*smoothstep(0.,.03,age)*(1.-smoothstep(.82,1.,age)));
 }
@@ -90,7 +92,7 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.04}),paintwork=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.05}),rubber=new THREE.MeshBasicMaterial({color:0x0c0e10}),needle=new THREE.MeshBasicMaterial({color:0xff5a2a});
   // What is behind, small and only as far as it matters.
   const REAR=touch?{w:384,h:128,far:75,every:3}:{w:896,h:299,far:150,every:1},back=new THREE.PerspectiveCamera(27,REAR.w/REAR.h,.2,REAR.far),picture=new THREE.WebGLRenderTarget(REAR.w,REAR.h,{samples:touch?0:4,colorSpace:THREE.SRGBColorSpace}),mirror=new THREE.MeshBasicMaterial({map:picture.texture,color:0xe4ebee});
-  const u={uTime:{value:0},uWet:{value:0},uRate:{value:1},uDry:{value:0},uOpen:{value:0},uClock:{value:0},uLast:{value:3},uStroke:{value:1},uNight:{value:0},uHaze:{value:0},uBlade:{value:new THREE.Vector4()},uHalf:{value:new THREE.Vector2(.3,.17)},uSky:{value:new THREE.Color()},uRoad:{value:new THREE.Color()}};
+  const u={uTime:{value:0},uWet:{value:0},uRate:{value:1},uDry:{value:0},uOpen:{value:0},uClock:{value:0},uLast:{value:3},uStroke:{value:1},uNight:{value:0},uHaze:{value:0},uFalling:{value:0},uBlade:{value:new THREE.Vector4()},uHalf:{value:new THREE.Vector2(.3,.17)},uSky:{value:new THREE.Color()},uRoad:{value:new THREE.Color()}};
   const glass=new THREE.ShaderMaterial({uniforms:u,vertexShader:GLASS_VERTEX,fragmentShader:GLASS_FRAGMENT,defines:touch?{}:{FINE:1},transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
   const wet=makeWet(),cabins=new Map(),still=o=>{o.matrixAutoUpdate=false;o.updateMatrix();return o;};
   const load={calls:0,triangles:0};let lights=null,frame=0,active=null,speed=0,surge=0,steer=0,roll=0,look=0,side=0,height=null,rpm=.1,head=null;
@@ -231,7 +233,7 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
       const closed=!c.spec.column.bars;hemi.color.copy(lights.hemi.color);hemi.groundColor.copy(lights.hemi.groundColor);hemi.intensity=lights.hemi.intensity*(closed?.62:.9);sun.color.copy(lights.sun.color);sun.intensity=lights.sun.intensity*(closed?.42:.85)*(1-covered*.8);
       sun.position.copy(lights.sun.position).normalize().applyAxisAngle(UP,-p.yaw).multiplyScalar(5);
       c.face.color.setScalar(mix(.82,1.12,dark));needle.color.setHex(0xff5a2a).multiplyScalar(mix(.85,1.25,dark));mirror.color.setScalar(mix(.93,.8,dark));
-      const pace=wet.pace;u.uTime.value=(u.uTime.value+dt)%900;u.uWet.value=wet.wet;u.uRate.value=pace.rate;u.uDry.value=wet.dry;u.uOpen.value=wet.open;u.uClock.value=wet.clock;u.uLast.value=wet.last;u.uStroke.value=pace.stroke;u.uNight.value=dark;u.uHaze.value=.05+.035*pace.rate;
+      const pace=wet.pace;u.uTime.value=(u.uTime.value+dt)%900;u.uWet.value=wet.wet;u.uFalling.value=wet.falling<.02?0:wet.falling;u.uRate.value=pace.rate;u.uDry.value=wet.dry;u.uOpen.value=wet.open;u.uClock.value=wet.clock;u.uLast.value=wet.last;u.uStroke.value=pace.stroke;u.uNight.value=dark;u.uHaze.value=.05+.035*pace.rate;
       tone.copy(scene.fog.color);u.uSky.value.copy(tone).multiplyScalar(1.12);u.uSky.value.lerp(LAMPS,dark*.16);u.uRoad.value.copy(tone).multiplyScalar(mix(.2,.7,dark));
       const swing=wiperAt(wet.clock,pace.stroke);for(const b of c.blades)b.rotation.z=WIPE.rest-.02+swing*WIPE.arc;if(c.blade)u.uBlade.value.fromArray(c.blade);
       for(const o of c.group.children)if(o.material===glass)o.visible=wet.wet>0;

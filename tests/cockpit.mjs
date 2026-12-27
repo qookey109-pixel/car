@@ -18,7 +18,7 @@ const run=(wet,seconds,w,covered=0)=>{let strokes=0,was=wet.clock;for(let i=0;i<
   const wet=makeWet();assert.equal(run(wet,20,WEATHER.晴),0);assert.equal(wet.wet,0,'dry glass on a fair day');
   assert(run(wet,20,WEATHER.豪雨)>=20&&wet.wet>.99&&wet.dry===0&&wet.open>19);
   // Under a bridge: no new rain, one last wipe or two, then the blades rest; out again they go on.
-  const under=run(wet,12,WEATHER.豪雨,1);assert(under>=2&&under<=5,'strokes under a bridge '+under);assert(wet.dry>11&&!wet.running&&wiperAt(wet.clock,wet.pace.stroke)===0);
+  const under=run(wet,12,WEATHER.豪雨,1);assert(under>=2&&under<=5,'strokes under a bridge '+under);assert(wet.dry>11&&wet.falling<.01&&!wet.running&&wiperAt(wet.clock,wet.pace.stroke)===0);
   assert(run(wet,5,WEATHER.豪雨)>=5&&wet.dry===0&&wet.open<5.1);
   run(wet,30,WEATHER.多雲);assert(wet.wet===0&&!wet.running,'the glass dries after the rain');
 }

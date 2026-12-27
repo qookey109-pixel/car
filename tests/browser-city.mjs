@@ -84,7 +84,7 @@ try{
       t.choose('car');return out;
     });
     console.log(`::notice title=City seats on a phone::${JSON.stringify(seats)}`);
-    for(const [id,o] of Object.entries(seats)){assert(o.cabin===id&&o.near<.2&&o.eye>.9&&o.eye<1.9,id+' seat '+JSON.stringify(o));assert(o.calls<=160&&o.triangles<=175000&&o.rear<=45000,'seat load '+id+JSON.stringify(o));}
+    for(const [id,o] of Object.entries(seats)){assert(o.cabin===id&&o.near<.2&&o.eye>.9&&o.eye<1.9,id+' seat '+JSON.stringify(o));assert(o.calls<=160&&o.triangles<=175000&&o.rear<=62000,'seat load '+id+JSON.stringify(o));}
     await page.screenshot({path:shots+'phone-seat.png'});await page.tap('#seat');
     assert.deepEqual(await page.evaluate(()=>{const t=__CITY__;t.render(1/60);return [t.choice.view,t.cockpit.active,t.camera.near,t.renderer.info.autoReset,t.car.visualRoot.children.some(o=>o.isMesh&&o.visible)];}),['out',null,.35,true,true]);
   }

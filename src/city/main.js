@@ -64,7 +64,7 @@ const choice={time:pick(params.get('time')??saved.cityTime,['morning','evening',
 await breathe();
 // The real buildings come as a file of their own; without it the town falls back to made-up rows.
 const parcel=()=>import('./hits.js'),fetched=parcel().catch(()=>new Promise(r=>setTimeout(r,900)).then(parcel));
-const real=await import('../../data/sanlu/real-places.json').then(m=>readPlaces(m.default)).catch(()=>null);
+const [real,grounds]=await Promise.all([import('../../data/sanlu/real-places.json').then(m=>readPlaces(m.default)).catch(()=>null),import('./campus.js').catch(()=>null)]);
 const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪三重和蘆洲的街道…');await breathe();
 const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
 // What is solid: walls join the physics world only while the car is close to them, utility
@@ -72,7 +72,7 @@ const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正
 const {wall,live,stream:streamWalls,near:wallsNear}=makeWalls(physics),posts=makeIndex(48);
 let hits;try{hits=await fetched;}catch(error){say('遊戲沒有載入完整，請重新整理頁面');throw error;}
 const life=buildTown(layout,{hits:hits.makeKnocks,world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?24:44,people:touch?32:72,buses:touch?2:4,reach:range,stream:true});
-const signals=[],city=buildCityScene(scene,network,layout,{touch,loose:hits.makeLoose(CELL)}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
+const signals=[],city=buildCityScene(scene,network,layout,{touch,grounds,loose:hits.makeLoose(CELL)}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
 street.setPlaces(layout);
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});
 const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics);

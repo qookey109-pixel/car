@@ -95,7 +95,15 @@ try{
   const trip=await tab.evaluate(()=>{const t=__CITY__;t.freeze();t.choice.traffic='off';t.life.restart({x:t.car.position.x,z:t.car.position.z,vx:0,vz:0,fx:0,fz:-1},0);const far=t.guide.total,r=pilot(()=>t.guide,{seconds:400,every:90,until:()=>!t.nav});return {far,...r,arrived:!t.nav,stamps:t.stamps.list};});
   console.log(`::notice title=City navigation::${JSON.stringify(trip)}`);assert(trip.arrived&&trip.far>1000&&trip.stamps.includes('湧蓮寺')&&trip.resets===0);
   assert(trip.calls<=190&&trip.triangles<=260000,'desktop render load '+JSON.stringify(trip));
-  await tab.evaluate(()=>{for(let i=0;i<40&&!__CITY__.city.ready(__CITY__.car.position);i++)__CITY__.render(1/60);});
+  // Whichever way the camera looks, a street is never drawn over by the grass far below it.
+  const green=await tab.evaluate(()=>{
+    const t=__CITY__,g=t.renderer.getContext(),px=new Uint8Array(4),{x,z}=t.car.position,h=t.renderer.domElement.height,w=t.renderer.domElement.width,at=t.camera.position.clone(),turn=t.camera.quaternion.clone(),n=t.network.nodes.reduce((a,b)=>Math.hypot(a.x-x,a.z-z)<Math.hypot(b.x-x,b.z-z)?a:b);let bad=0;t.car.visualRoot.visible=false;
+    for(let a=0;a<48;a++){const y=a/48*Math.PI*2;t.camera.position.set(n.x,3.2,n.z);t.camera.lookAt(n.x+Math.sin(y)*20,1,n.z+Math.cos(y)*20);t.camera.updateMatrixWorld();t.renderer.render(t.scene,t.camera);g.readPixels(w>>1,h*.04|0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);if(px[1]>px[0]+12&&px[1]>px[2]+20)bad++;}
+    t.car.visualRoot.visible=true;t.camera.position.copy(at);t.camera.quaternion.copy(turn);t.camera.updateMatrixWorld();return bad;
+  });
+  console.log(`::notice title=City ground::${green} of 48 views see grass on the street`);assert(green<4,'grass over the street '+green);
+  // The trip ran far faster than the clock, so the streets get a few seconds of frames to catch up; a slow machine builds less in each.
+  const frames=await tab.evaluate(()=>{let i=0;for(;i<240&&!__CITY__.city.ready(__CITY__.car.position);i++)__CITY__.render(1/60);return i;});console.log(`::notice title=City arrival::${frames} frames to build the streets around the temple`);
   assert(await tab.evaluate(()=>__CITY__.city.ready(__CITY__.car.position)&&__CITY__.memory.cells>3),'the streets around the temple are there');
   await shot({path:shots+'temple.png'});
   const work=await tab.evaluate(()=>{
@@ -175,15 +183,16 @@ try{
   // a row of parked scooters each give way as they should, and the street sorts itself out.
   const hits=await tab.evaluate(()=>{
     const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:false},out={},q=t.places.find(p=>p.id==='real-lanes');t.chooseWeather('晴');t.choice.traffic='full';
-    const near=(list,ok)=>list.filter(o=>o.on&&ok(o)).sort((a,b)=>Math.hypot(a.x-q.x,a.z-q.z)-Math.hypot(b.x-q.x,b.z-q.z))[0],fresh=()=>{t.place(q,0);t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1},1);for(let i=0;i<60;i++)t.step(idle);};
+    const near=(list,ok)=>list.filter(o=>o.on&&ok(o)).sort((a,b)=>Math.hypot(a.x-q.x,a.z-q.z)-Math.hypot(b.x-q.x,b.z-q.z))[0],fresh=(at=q)=>{t.place(at,0);t.life.restart({x:at.x,z:at.z,vx:0,vz:0,fx:0,fz:-1},1);for(let i=0;i<60;i++)t.step(idle);};
     const send=(o,fx,fz,speed,gap,side=0)=>{t.place({x:o.x-fx*gap-fz*side,z:o.z-fz*gap+fx*side},Math.atan2(-fx,-fz));t.car.velocity.x=fx*speed;t.car.velocity.z=fz*speed;};
     const watch=(o,down,n=90)=>{for(let i=0;i<n&&!down();i++)t.step(idle);const hit=Boolean(down()),after=Math.hypot(t.car.velocity.x,t.car.velocity.z);for(let i=0;i<60;i++)t.step({...idle,brakeOnly:true});t.render(1/60);return {hit,after:+after.toFixed(1)};};
     for(const kind of ['car','scooter']){fresh();const v=near(t.life.cars,v=>v.kind===kind&&!v.link&&v.s>14&&v.lane.path.length-v.s>18);v.stun=99;const at={x:v.x,z:v.z};send(v,v.fx,v.fz,13,v.length/2+5);out[kind]={...watch(v,()=>v.knock),moved:+Math.hypot(v.x-at.x,v.z-at.z).toFixed(1),down:v.knock?.down};}
     fresh();const w=near(t.life.walkers,w=>w.mode==='walk'&&w.path.look!=='main'&&w.path.length>20&&w.s>8&&w.s<w.path.length-8),[a,b]=w.path.line.points,l=Math.hypot(b.x-a.x,b.z-a.z);w.alert=99;send(w,(b.x-a.x)/l,(b.z-a.z)/l,12,5,-w.path.side*.75);out.person={...watch(w,()=>w.fall),stage:w.fall?.stage};
     for(let i=0;i<600;i++)t.step({...idle,brakeOnly:true});out.person.up=!w.fall;
-    fresh();const p=t.layout.poles.filter(p=>p.next&&p.span>7).sort((a,b)=>Math.hypot(a.x-q.x,a.z-q.z)-Math.hypot(b.x-q.x,b.z-q.z))[0],m=Math.hypot(p.next.x-p.x,p.next.z-p.z),ux=(p.next.x-p.x)/m,uz=(p.next.z-p.z)/m;send(p,(ux+p.nx*.22)/1.024,(uz+p.nz*.22)/1.024,24,6);out.pole={...watch(p,()=>t.city.loose.bent.get(p)),lean:+Math.hypot(t.city.loose.bent.get(p)?.tx,t.city.loose.bent.get(p)?.tz).toFixed(2)};
+    // On a wide road: in the lanes the poles stand flush with the houses, with no room for a run-up.
+    const wide=t.places.find(p=>p.id==='real-south');fresh(wide);for(let i=0;i<40;i++)t.render(1/60);const p=t.layout.poles.filter(p=>p.next&&p.span>7).sort((a,b)=>Math.hypot(a.x-wide.x,a.z-wide.z)-Math.hypot(b.x-wide.x,b.z-wide.z))[0],m=Math.hypot(p.next.x-p.x,p.next.z-p.z),ux=(p.next.x-p.x)/m,uz=(p.next.z-p.z)/m;send(p,(ux+p.nx*.22)/1.024,(uz+p.nz*.22)/1.024,24,6);out.pole={...watch(p,()=>t.city.loose.bent.get(p)),lean:+Math.hypot(t.city.loose.bent.get(p)?.tx,t.city.loose.bent.get(p)?.tz).toFixed(2)};
     const row=[...t.city.loose.cells.values()].flatMap(c=>c.scooters)[0],n=t.city.loose.brush({x:row.x,z:row.z,yaw:0,hw:.4,hl:.4},3,0);for(let i=0;i<90;i++)t.city.loose.update(1/60,{x:row.x,z:row.z,fx:0,fz:1});out.row={n,down:t.city.loose.stats.down};drained();const r=t.renderer.info.render;out.calls=r.calls;out.triangles=r.triangles;
-    for(let i=0;i<60*36;i++)t.life.step(1/60,{x:q.x,z:q.z,vx:0,vz:0,fx:0,fz:-1,yaw:0});out.left=t.life.cars.filter(v=>v.on&&v.knock).length+t.life.walkers.filter(w=>w.on&&w.fall).length+t.life.riders.length;return out;
+    for(let i=0;i<60*36;i++)t.life.step(1/60,{x:wide.x,z:wide.z,vx:0,vz:0,fx:0,fz:-1,yaw:0});out.left=t.life.cars.filter(v=>v.on&&v.knock).length+t.life.walkers.filter(w=>w.on&&w.fall).length+t.life.riders.length;return out;
   });
   console.log(`::notice title=City hits::${JSON.stringify(hits)}`);
   assert(hits.car.hit&&hits.car.moved>1&&hits.scooter.hit&&hits.scooter.down&&hits.person.hit&&hits.person.stage&&hits.person.up,JSON.stringify(hits));

@@ -23,13 +23,12 @@ import {ghostAt,makeRace,makeRecorder,readGhosts,readProgress,saveGhost,saveProg
 import {buildNetwork} from './network.js';
 import {BLOCK,buildCityLayout,insideOutline,makeIndex} from './layout.js';
 import {makeWalls} from './walls.js';
-import {buildCityScene} from './CityScene.js';
+import {CELL,buildCityScene} from './CityScene.js';
 import {buildMaps,ICONS} from './map.js';
 import {START_AT,buildActivities,clockText,makeAreas,makeStamps,partOfDay} from './activities.js';
 import {TURNS,WEATHER,gustAt,leanOf,makeStorm,weatherAt,weatherOf,wetDrive} from './weather.js';
 import {makeCountdowns} from './effects.js';
 import {buildUI} from './ui.js';
-import {makeCollider} from './collide.js';
 import {RIDES,SPILL,makeRides,recordId,rideOf,spillAt} from './rides.js';
 import {gearState,gearStep} from './gears.js';
 import {GLIDE,makeTricks,ranInto,rideTricks} from './tricks.js';
@@ -64,14 +63,16 @@ const choice={time:pick(params.get('time')??saved.cityTime,['morning','evening',
 // ---- The city.
 await breathe();
 // The real buildings come as a file of their own; without it the town falls back to made-up rows.
+const parcel=()=>import('./hits.js'),fetched=parcel().catch(()=>new Promise(r=>setTimeout(r,900)).then(parcel));
 const real=await import('../../data/sanlu/real-places.json').then(m=>readPlaces(m.default)).catch(()=>null);
 const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪三重和蘆洲的街道…');await breathe();
 const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
 // What is solid: walls join the physics world only while the car is close to them, utility
 // poles are left to the street's own collisions (street/knock.js).
 const {wall,live,stream:streamWalls,near:wallsNear}=makeWalls(physics),posts=makeIndex(48);
-const life=buildTown(layout,{world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?24:44,people:touch?32:72,buses:touch?2:4,reach:range,stream:true});
-const signals=[],city=buildCityScene(scene,network,layout,{touch}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
+let hits;try{hits=await fetched;}catch(error){say('遊戲沒有載入完整，請重新整理頁面');throw error;}
+const life=buildTown(layout,{hits:hits.makeKnocks,world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?24:44,people:touch?32:72,buses:touch?2:4,reach:range,stream:true});
+const signals=[],city=buildCityScene(scene,network,layout,{touch,loose:hits.makeLoose(CELL)}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
 street.setPlaces(layout);
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});
 const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics);
@@ -205,7 +206,7 @@ function tumble(nx,nz){
   // It goes down on the side away from the blow.
   spill=SPILL;spillSide=nx*player.fz-nz*player.fx>0?1:-1;audio.impact(.8);
 }
-const collider=makeCollider(car,life),{me}=collider;
+const collider=hits.makeCollider(car,life),{me}=collider;
 function collide(from){
   const v=car.velocity;readPlayer();
   let loud=0,crash=false;

@@ -97,9 +97,9 @@ try{
   assert(trip.calls<=190&&trip.triangles<=260000,'desktop render load '+JSON.stringify(trip));
   // Whichever way the camera looks, a street is never drawn over by the grass far below it.
   const green=await tab.evaluate(()=>{
-    const t=__CITY__,g=t.renderer.getContext(),px=new Uint8Array(4),{x,z}=t.car.position,h=t.renderer.domElement.height,w=t.renderer.domElement.width,at=t.camera.position.clone(),turn=t.camera.quaternion.clone(),n=t.network.nodes.reduce((a,b)=>Math.hypot(a.x-x,a.z-z)<Math.hypot(b.x-x,b.z-z)?a:b);let bad=0;t.car.mesh.visible=false;
+    const t=__CITY__,g=t.renderer.getContext(),px=new Uint8Array(4),{x,z}=t.car.position,h=t.renderer.domElement.height,w=t.renderer.domElement.width,at=t.camera.position.clone(),turn=t.camera.quaternion.clone(),n=t.network.nodes.reduce((a,b)=>Math.hypot(a.x-x,a.z-z)<Math.hypot(b.x-x,b.z-z)?a:b);let bad=0;t.car.visualRoot.visible=false;
     for(let a=0;a<48;a++){const y=a/48*Math.PI*2;t.camera.position.set(n.x,3.2,n.z);t.camera.lookAt(n.x+Math.sin(y)*20,1,n.z+Math.cos(y)*20);t.camera.updateMatrixWorld();t.renderer.render(t.scene,t.camera);g.readPixels(w>>1,h*.04|0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);if(px[1]>px[0]+12&&px[1]>px[2]+20)bad++;}
-    t.car.mesh.visible=true;t.camera.position.copy(at);t.camera.quaternion.copy(turn);t.camera.updateMatrixWorld();return bad;
+    t.car.visualRoot.visible=true;t.camera.position.copy(at);t.camera.quaternion.copy(turn);t.camera.updateMatrixWorld();return bad;
   });
   console.log(`::notice title=City ground::${green} of 48 views see grass on the street`);assert(green<4,'grass over the street '+green);
   await tab.evaluate(()=>{for(let i=0;i<40&&!__CITY__.city.ready(__CITY__.car.position);i++)__CITY__.render(1/60);});

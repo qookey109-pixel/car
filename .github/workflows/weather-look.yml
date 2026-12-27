@@ -1,0 +1,29 @@
+name: Weather look (scratch)
+on:
+  push:
+    branches: ['scratch/weather-look']
+permissions:
+  contents: read
+concurrency:
+  group: weather-look
+  cancel-in-progress: true
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        look: ['under,edge','under-typhoon,moto','scooter,traffic']
+    env:
+      LOOK: ${{ matrix.look }}
+      BASE_URL: https://qookey109-pixel.github.io/car/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium && sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji >/dev/null
+      - name: Pictures
+        run: |
+          node tests/weather-look.mjs

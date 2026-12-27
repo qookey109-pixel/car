@@ -177,7 +177,7 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
       const st=clamp(car.drive.steer??0,-1,1);steer+=(st-steer)*(first?1:ease(14,dt));
       // Glance into the bend, and toward where a slide is taking the ride.
       const slide=along>6?Math.atan2(-v.x*p.fz+v.z*p.fx,along):0;look+=((calm?0:st*.055*Math.min(1,fast/6))-clamp(slide,-.8,.8)*.28-look)*(first?1:ease(5,dt));
-      const c=id==='skate'?null:build(id);if(c)c.group.visible=true;const two=id!=='car'&&id!=='van',lean=id==='car'?car.drive.roll??0:id==='skate'?0:rides.lean,k=calm?.25:1;roll+=(lean*(two?.42:1)*k-roll)*(first?1:ease(12,dt));
+      const c=id==='skate'?null:build(id);if(c)c.group.visible=true;const two=id!=='car'&&id!=='van',lean=id==='car'?car.drive.roll??0:id==='skate'?0:rides.lean,k=calm?.25:1,fell=two?rides.spill??0:0;roll+=((lean*(two?.42:1)+fell*1.05)*k-roll)*(first?1:ease(12,dt));
       const y=Math.max(0,pos.y-.72);height=height===null?y:height+(y-height)*ease(9,dt);
       camera.rotation.order='YXZ';let tip;
       if(id==='skate'){
@@ -185,8 +185,9 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
         // The arms that keep the balance come into the picture in the air and on a rail.
         camera.position.set(from.x+p.fx*.03,from.y+.05,from.z+p.fz*.03);tip=-.33-side;
       }else{
-        const [ex,ey,ez]=c.spec.eye,shift=two?-Math.sin(rides.lean)*.24*k:0,s=Math.sin(p.yaw),n=Math.cos(p.yaw),x=ex+shift;
-        camera.position.set(pos.x+x*n+ez*s,height+ey-(two?(1-Math.cos(rides.lean))*.45*k:0),pos.z-x*s+ez*n);tip=c.spec.pitch;
+        // Thrown over by a hard crash, the rider lies beside the bike for a moment.
+        const [ex,ey,ez]=c.spec.eye,shift=two?-Math.sin(rides.lean)*.24*k-fell*.35*k:0,s=Math.sin(p.yaw),n=Math.cos(p.yaw),x=ex+shift;
+        camera.position.set(pos.x+x*n+ez*s,height+ey-(two?(1-Math.cos(rides.lean))*.45*k+Math.abs(fell)*(ey-.62)*k:0),pos.z-x*s+ez*n);tip=c.spec.pitch;
       }
       const nod=k*clamp(surge*.0021,-.03,.018);
       camera.rotation.set(tip+nod*(id==='skate'?0:1),p.yaw+look,roll);
@@ -197,7 +198,7 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
       eye.position.set(k*clamp(car.drive.yawRate?-car.drive.yawRate*fast*.0011:0,-.02,.02),0,k*clamp(surge*.0016,-.03,.02));
       // Bars, hands and needles.
       const {spec}=c;
-      if(spec.column.bars){c.turn.rotation.y=steer*spec.column.turn*Math.max(.14,1-Math.abs(along)/22);c.column.rotation.z=(rides.lean*k-roll)*.32;}else c.turn.rotation.z=steer*spec.column.turn;
+      if(spec.column.bars){c.turn.rotation.y=steer*spec.column.turn*Math.max(.14,1-Math.abs(along)/22);c.column.rotation.z=(rides.lean*k-roll)*.32*(1-Math.abs(fell));}else c.turn.rotation.z=steer*spec.column.turn;
       c.group.updateMatrixWorld(true);
       for(const a of c.arms){
         from.set(0,.01,.082).applyMatrix4(a.hand.matrixWorld);to.copy(a.elbow);axis.copy(to).sub(from);const l=axis.length();q.setFromUnitVectors(UP,axis.divideScalar(l));a.arm.matrix.compose(from,q,size.set(1,l,1));a.arm.matrixWorldNeedsUpdate=true;
@@ -219,7 +220,7 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
         // back too: the plain houses behind them stay.
         const kept=hidden.length,[,ry,rz]=c.spec.rear,fog=scene.fog,near=fog.near,far=fog.far;back.position.set(car.position.x-p.fx*rz,ry,car.position.z-p.fz*rz);
         for(const o of scene.children)if(o.isGroup&&o.visible){
-          for(const m of o.children)if(m.name==='detail')hide(m);
+          for(const m of o.children)if(m.name==='detail'||m.name==='rooms')hide(m);
           const b=touch&&o.children.find(m=>m.name==='solid')?.geometry;if(b){b.boundingSphere??b.computeBoundingSphere();const q=b.boundingSphere.center,x=q.x-back.position.x,z=q.z-back.position.z;if(Math.hypot(x,z)>58||x*p.fx+z*p.fz>45)hide(o);}
         }
         back.rotation.order='YXZ';back.rotation.set(-.035,p.yaw+PI,0);

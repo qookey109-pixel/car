@@ -211,6 +211,27 @@ try{
   assert(seat.run.done&&seat.run.resets===0&&seat.run.wiped>10&&seat.run.calls<=200&&seat.run.triangles<=340000,'race from the seat '+JSON.stringify(seat.run));
   assert(seat.dry===1&&seat.under.dry>3&&!seat.under.running&&seat.after===0&&seat.eye[0]<1&&seat.eye[1]>1&&seat.eye[1]<1.4,'glass '+JSON.stringify(seat));
   await tab.evaluate(()=>{for(let i=0;i<3;i++)__CITY__.render(1/60);});await shot({path:shots+'seat.png'});await tab.keyboard.press('KeyC');assert.equal(await tab.evaluate(()=>{__CITY__.render(1/60);return __CITY__.cockpit.active;}),null);
+  // Running into things in the real page: a car, a scooter, someone on foot, a utility pole and
+  // a row of parked scooters each give way as they should, and the street sorts itself out.
+  const hits=await tab.evaluate(()=>{
+    const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:false},out={},q=t.places.find(p=>p.id==='real-lanes');t.chooseWeather('晴');t.choice.traffic='full';
+    const near=(list,ok)=>list.filter(o=>o.on&&ok(o)).sort((a,b)=>Math.hypot(a.x-q.x,a.z-q.z)-Math.hypot(b.x-q.x,b.z-q.z))[0],fresh=(at=q)=>{t.place(at,0);t.life.restart({x:at.x,z:at.z,vx:0,vz:0,fx:0,fz:-1},1);for(let i=0;i<60;i++)t.step(idle);};
+    const send=(o,fx,fz,speed,gap,side=0)=>{t.place({x:o.x-fx*gap-fz*side,z:o.z-fz*gap+fx*side},Math.atan2(-fx,-fz));t.car.velocity.x=fx*speed;t.car.velocity.z=fz*speed;};
+    const watch=(o,down,n=90)=>{for(let i=0;i<n&&!down();i++)t.step(idle);const hit=Boolean(down()),after=Math.hypot(t.car.velocity.x,t.car.velocity.z);for(let i=0;i<60;i++)t.step({...idle,brakeOnly:true});t.render(1/60);return {hit,after:+after.toFixed(1)};};
+    for(const kind of ['car','scooter']){fresh();const v=near(t.life.cars,v=>v.kind===kind&&!v.link&&v.s>14&&v.lane.path.length-v.s>18);v.stun=99;const at={x:v.x,z:v.z};send(v,v.fx,v.fz,13,v.length/2+5);out[kind]={...watch(v,()=>v.knock),moved:+Math.hypot(v.x-at.x,v.z-at.z).toFixed(1),down:v.knock?.down};}
+    fresh();const w=near(t.life.walkers,w=>w.mode==='walk'&&w.path.look!=='main'&&w.path.length>20&&w.s>8&&w.s<w.path.length-8),[a,b]=w.path.line.points,l=Math.hypot(b.x-a.x,b.z-a.z);w.alert=99;send(w,(b.x-a.x)/l,(b.z-a.z)/l,12,5,-w.path.side*.75);out.person={...watch(w,()=>w.fall),stage:w.fall?.stage};
+    for(let i=0;i<600;i++)t.step({...idle,brakeOnly:true});out.person.up=!w.fall;
+    // On a wide road: in the lanes the poles stand flush with the houses, with no room for a run-up.
+    const wide=t.places.find(p=>p.id==='real-south');fresh(wide);for(let i=0;i<40;i++)t.render(1/60);const p=t.layout.poles.filter(p=>p.next&&p.span>7).sort((a,b)=>Math.hypot(a.x-wide.x,a.z-wide.z)-Math.hypot(b.x-wide.x,b.z-wide.z))[0],m=Math.hypot(p.next.x-p.x,p.next.z-p.z),ux=(p.next.x-p.x)/m,uz=(p.next.z-p.z)/m;send(p,(ux+p.nx*.22)/1.024,(uz+p.nz*.22)/1.024,24,6);out.pole={...watch(p,()=>t.city.loose.bent.get(p)),lean:+Math.hypot(t.city.loose.bent.get(p)?.tx,t.city.loose.bent.get(p)?.tz).toFixed(2)};
+    // The same pole on a 檔車, seen by the rider: down on the road with the bike, then up again.
+    {t.setSeat('in');t.choose('moto');send(p,(ux+p.nx*.22)/1.024,(uz+p.nz*.22)/1.024,24,6);let i=0;for(;i<90&&!(t.spill>0);i++)t.step(idle);const o=out.rider={down:t.spill>0,low:9,roll:0};for(i=0;i<60;i++){t.step(idle);if(i%6===0){t.render(.1);drained();o.low=Math.min(o.low,+t.camera.position.y.toFixed(2));o.roll=Math.max(o.roll,+Math.abs(t.camera.rotation.z).toFixed(2));}}for(i=0;i<90;i++)t.step(idle);for(i=0;i<12;i++)t.render(.1);o.up=+t.camera.position.y.toFixed(2);t.choose('car');t.setSeat('out');t.render(1/60);drained();}
+    const row=[...t.city.loose.cells.values()].flatMap(c=>c.scooters)[0],n=t.city.loose.brush({x:row.x,z:row.z,yaw:0,hw:.4,hl:.4},3,0);for(let i=0;i<90;i++)t.city.loose.update(1/60,{x:row.x,z:row.z,fx:0,fz:1});out.row={n,down:t.city.loose.stats.down};drained();const r=t.renderer.info.render;out.calls=r.calls;out.triangles=r.triangles;
+    for(let i=0;i<60*36;i++)t.life.step(1/60,{x:wide.x,z:wide.z,vx:0,vz:0,fx:0,fz:-1,yaw:0});out.left=t.life.cars.filter(v=>v.on&&v.knock).length+t.life.walkers.filter(w=>w.on&&w.fall).length+t.life.riders.length;return out;
+  });
+  console.log(`::notice title=City hits::${JSON.stringify(hits)}`);
+  assert(hits.car.hit&&hits.car.moved>1&&hits.scooter.hit&&hits.scooter.down&&hits.person.hit&&hits.person.stage&&hits.person.up,JSON.stringify(hits));
+  assert(hits.pole.hit&&hits.pole.after<4&&hits.pole.lean>.4&&hits.row.n>0&&hits.row.down>0&&hits.left===0&&hits.calls<=190&&hits.triangles<=260000,JSON.stringify(hits));
+  assert(hits.rider.down&&hits.rider.low>.35&&hits.rider.low<1&&hits.rider.roll>.7&&hits.rider.up>1.2,'crash from the saddle '+JSON.stringify(hits.rider));
   // Off the map on purpose, 60 m west of its westernmost corner, and in the canal: the car is
   // put back on a street.
   assert.deepEqual(await tab.evaluate(()=>{

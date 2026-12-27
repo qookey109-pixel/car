@@ -32,6 +32,7 @@ export function paintAtlas(words){
 }
 
 export function scooter(buffer,at,x,z,paint,along){
+  const from=buffer.position.length/3;
   // Real scooter size (about 1.75 m long), so the streets read at 1:1. Front is +z.
   const p=along?(a,y,c)=>at(x+c,y,z-a):(a,y,c)=>at(x+a,y,z+c);
   // A closed side profile (z, y; counter-clockwise from +x) with a width at each point.
@@ -48,6 +49,8 @@ export function scooter(buffer,at,x,z,paint,along){
   buffer.quad([p(.1,.76,.79),p(.1,.9,.72),p(-.1,.9,.72),p(-.1,.76,.79)],0xf1ead2);
   buffer.quad([p(-.1,.6,-.86),p(-.1,.7,-.88),p(.1,.7,-.88),p(.1,.6,-.86)],0xb8261f);
   for(const c of [-.6,.68])for(const side of [-1,1])wheelFace(buffer,(a,b)=>p(side*.07,.255+b,c+a),.27,0x17181a,side>0);
+  // Noted so that this one can be tipped over later (city/loose.js).
+  const o=p(0,0,0),f=p(0,0,1);(buffer.scooters??=[]).push({from,to:buffer.position.length/3,x:o[0],z:o[2],fx:f[0]-o[0],fz:f[2]-o[2]});
 }
 export const SCOOTERS=[0xc23b32,0x2f6fb3,0x2c2f33,0xe8e4da,0x4f9a6a,0x8a8f96];
 

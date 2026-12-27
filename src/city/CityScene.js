@@ -276,23 +276,25 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
   if(rail.station)put(rail.station,'deck',{station:rail.station});
   const BACK={main:2.3,market:1.6,arcade:2.7,street:.15};
   function drawTile(k){
-    const f=far.get(k),solid=new Buffer(),group=new THREE.Group();solid.lite=touch;
+    // Four quarters of a tile are four meshes, so the ones off screen cost nothing.
+    const f=far.get(k),group=new THREE.Group(),[bi,bj]=k.split(':').map(Number),quarters=Array.from({length:4},()=>{const q=new Buffer();q.lite=touch;return q;});
+    let solid=quarters[0];const at4=q=>solid=quarters[(q.x>(bi+.5)*TILE?1:0)+(q.z>(bj+.5)*TILE?2:0)];
     for(const b of f.houses){
-      if(b.kind==='school'){campus.classrooms?.(solid,b);continue;}if(b.kind==='shrine')continue;
+      at4(b);if(b.kind==='school'){campus.classrooms?.(solid,b);continue;}if(b.kind==='shrine')continue;
       solid.surf=b.use==='works'?SURF.sheet:b.modern?SURF.modern:SURF.facade;
       const back=BACK[b.look]??.1,inset=.12,h=(b.look==='market'?3.6:GROUND)+(b.floors-1)*3-.05,at=frame(b);
       box(solid,at,0,h/2,-back/2,b.w-inset*2,h,b.d-back-inset,b.wall);
     }
-    solid.surf=SURF.plain;
-    for(const g of f.grounds)if(g.kind==='tracks')campus.drawTracks?.(solid,g.line);else campus.drawGround?.(solid,g);for(const x of f.fences)campus.drawFence?.(solid,x);
-    for(const t of f.trees){const at=frame({...t,yaw:0});if(t.fir){fir(solid,at,0,0,t.size);continue;}box(solid,at,0,1.4*t.size,0,.24,2.8*t.size,.24,0x6b5540,{top:false});blob(solid,at,0,3.9*t.size,0,1.7*t.size,3*t.size,0x3f7f43,touch?4:5,!touch);}
-    for(const w of f.walls){
+    for(const q of quarters)q.surf=SURF.plain;
+    for(const g of f.grounds){at4(g.kind==='tracks'?g.line[0]:g);if(g.kind==='tracks')campus.drawTracks?.(solid,g.line);else campus.drawGround?.(solid,g);}for(const x of f.fences)campus.drawFence?.(at4(x),x);
+    for(const t of f.trees){at4(t);const at=frame({...t,yaw:0});if(t.fir){fir(solid,at,0,0,t.size);continue;}box(solid,at,0,1.4*t.size,0,.24,2.8*t.size,.24,0x6b5540,{top:false});blob(solid,at,0,3.9*t.size,0,1.7*t.size,3*t.size,0x3f7f43,touch?4:5,!touch);}
+    for(const w of f.walls){at4(w);
       const at=frame(w);solid.surf=SURF.rib;box(solid,at,0,2.1,0,w.w,4.2,w.d,0xb9b7ae);solid.surf=SURF.plain;box(solid,at,0,4.3,0,w.w,.25,w.d+.3,0xd6d3c8);
       front(solid,at,-w.w/2,w.w/2,.35,.75,w.d/2+.02,0xd9b23a);
       // Grass bank on the river side.
       if(w.bank!==false)solid.quad([at(w.w/2,3.4,-w.d/2),at(-w.w/2,3.4,-w.d/2),at(-w.w/2,-.05,-w.d/2-9),at(w.w/2,-.05,-w.d/2-9)],0x5f8a4b);
     }
-    for(const d of f.deck){
+    for(const d of f.deck){at4(d.column??d.station??d.a);
       if(d.column){
         const c=d.column,at=frame(c),h=d.high??8.2;box(solid,at,0,h/2,0,c.w,h,c.d,0xb4b2aa,{top:false});
         if(d.high)box(solid,at,0,h+.3,0,8.4,1.6,2.4,0xa9a79f,{bottom:true});
@@ -323,16 +325,15 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null}={
     }
     // Paving in small squares: one floor drawn as a few kilometre-long triangles
     // shows seams of grass close to the car. The rim keeps the big floor underneath.
-    const [bi,bj]=k.split(':').map(Number),STEP=TILE/5;solid.surf=SURF.cement;
-    for(let u=0;u<5;u++)for(let v=0;v<5;v++){
+    const STEP=TILE/6;for(const q of quarters)q.surf=SURF.cement;
+    for(let u=0;u<6;u++)for(let v=0;v<6;v++){
       const x0=bi*TILE+u*STEP,z0=bj*TILE+v*STEP,c=[[x0,z0+STEP],[x0+STEP,z0+STEP],[x0+STEP,z0],[x0,z0]];
-      if(c.every(([x,z])=>insideOutline({x,z},layout.outline))&&!layout.outline.some(q=>q.x>x0&&q.x<x0+STEP&&q.z>z0&&q.z<z0+STEP))solid.quad(c.map(([x,z])=>[x,-.05,z]),0x908e86);
+      if(c.every(([x,z])=>insideOutline({x,z},layout.outline))&&!layout.outline.some(q=>q.x>x0&&q.x<x0+STEP&&q.z>z0&&q.z<z0+STEP))at4({x:x0+1,z:z0+1}).quad(c.map(([x,z])=>[x,-.05,z]),0x908e86);
     }
-    solid.surf=SURF.plain;
-    const mesh=solid.mesh(materials.far);if(mesh)group.add(mesh);
+    for(const q of quarters){const mesh=q.mesh(materials.far);if(mesh)group.add(mesh);}
     if(f.roads.length)group.add(roadSurface(f.roads).mesh(materials.road));
-    scene.add(group);const [i,j]=k.split(':').map(Number);
-    return {group,x:(i+.5)*TILE,z:(j+.5)*TILE};
+    scene.add(group);
+    return {group,x:(bi+.5)*TILE,z:(bj+.5)*TILE};
   }
 
   // ---- Ground: town floor, grass beyond the wall and the river to the north and east.

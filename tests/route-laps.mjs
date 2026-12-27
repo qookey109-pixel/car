@@ -12,6 +12,9 @@ import {buildActivities} from '../src/city/activities.js';
 import {buildCityLayout} from '../src/city/layout.js';
 import {buildNetwork} from '../src/city/network.js';
 import {readPlaces} from '../src/city/places.js';
+import {makeIndex} from '../src/city/layout.js';
+import {makeCollider} from '../src/city/collide.js';
+import {buildTown} from '../src/street/town.js';
 
 const real=JSON.parse(fs.readFileSync(new URL('../data/sanlu/real-places.json',import.meta.url)));
 const net=buildNetwork(JSON.parse(fs.readFileSync(new URL('../data/sanlu/open-map.json',import.meta.url)))),routes=buildActivities(net,makeRouter(net.roads)).routes.filter(r=>r.circuit.length<1800);
@@ -28,6 +31,9 @@ for(const {id,circuit} of routes){
     body.quaternion.setFromEuler(0,w.yaw,0);env.physics.addBody(body);
   }
   const car=await makeCar(env,{x:circuit.start.x,z:circuit.start.z,yaw:circuit.yaw});
+  // Utility poles do not give way.
+  const posts=makeIndex(48);for(const p of layout.poles)posts.add(p,p.x,p.z,p.x,p.z);
+  const life=buildTown(layout,{vehicles:0,people:0,world:{near:()=>[],poles:(x,z,r)=>posts.near(x,z,r)}}),collider=makeCollider(car,life);let poles=0;
   for(let i=0;i<90;i++)step(env,[car]);
   const tracker=makeLapTracker(circuit.gates),path=circuit.path;
   let index=0,lapped=false,ticks=0,wallTicks=0,worst=0,slow=0,top=0;
@@ -44,7 +50,7 @@ for(const {id,circuit} of routes){
     }
     const target=bend>1.2?7:bend>.5?11:20;
     car.setInput({throttle:speed<target?Math.min(1,(target-speed)*.4):0,steer:Math.max(-1,Math.min(1,error*2.4)),brakeOnly:speed>target+1.5});
-    step(env,[car]);
+    const from={x:p.x,z:p.z};step(env,[car]);poles+=collider.step(from,{half:[.93,.34,1.9],mass:1200},heading(car),1/60).length;
     assert(upY(car)>.6&&p.y>-.5&&p.y<3,`${id}: car left the road surface at ${p.x},${p.z}`);
     worst=Math.max(worst,distance(p,path[index]));
     if(env.physics.contacts.some(c=>{const other=c.bi===car.chassisBody?c.bj:c.bj===car.chassisBody?c.bi:null;return other&&Math.abs(c.ni.y)<.6;}))wallTicks++;
@@ -54,8 +60,9 @@ for(const {id,circuit} of routes){
     lapped=tracker.update(p);
   }
   assert(lapped,`${id}: lap not finished, gate ${tracker.next}/${tracker.total}`);
+  assert(poles<3,`${id}: ${poles} times into a pole`);
   assert(wallTicks<120,`${id}: ${wallTicks} steps against walls`);
-  console.log(`Route lap ${id} PASS · ${(ticks/60).toFixed(1)} s · top ${(top*3.6).toFixed(0)} km/h · ${wallTicks} wall steps · ${worst.toFixed(1)} m max off line`);
+  console.log(`Route lap ${id} PASS · ${(ticks/60).toFixed(1)} s · top ${(top*3.6).toFixed(0)} km/h · ${wallTicks} wall steps · ${poles} poles · ${worst.toFixed(1)} m max off line`);
 }
 
 // Braking from speed: what the S key and the on-screen button send.

@@ -7,18 +7,21 @@ import {MASS,knockDown,reach,strike,touch} from '../src/street/knock.js';
 import {buildTown} from '../src/street/town.js';
 import {routes,town} from './lib/city.mjs';
 
+// 'basic' or one of the drives by number runs only that part, so that parts can run side by side.
+const only=process.argv[2],part=n=>only===undefined||only===String(n);
+
 const DT=1/60,box=(o={})=>({x:0,z:0,yaw:0,hw:.9,hl:2,mass:1200,vx:0,vz:0,spin:0,...o});
 // Half width, half length and weight of what can be driven, as in rides.js.
 const RIDE={car:[.93,1.9,1200],van:[.86,2.1,2400],moto:[.36,1.02,260],scooter:[.36,.92,190],skate:[.36,.62,75]};
 
-{// Two boxes.
+if(part('basic')){// Two boxes.
   assert.equal(touch(box(),box({x:1.81})),null);assert(Math.abs(touch(box(),box({x:1.7})).depth-.1)<1e-9);
   const t=touch(box(),box({z:-3.9}));assert(t.nz===-1&&Math.abs(t.nx)<1e-9&&t.z<-1.8);
   const a=box({vz:-14}),b=box({z:-3.9,x:.7,mass:1350});const s=strike(a,b,touch(a,b));
   assert(Math.abs(s-14)<1e-9&&Math.abs(a.vz*1200+b.vz*1350+14*1200)<1e-6,'momentum');assert(b.vz<-6&&Math.abs(b.spin)>.3,'an off-centre hit turns the car');
   assert(!reach(box(),2,0,1)&&reach(box(),1.7,0,1).nx>.99);
 }
-{// A lone street: how far each thing is thrown by each ride at 50 km/h.
+if(part('basic')){// A lone street: how far each thing is thrown by each ride at 50 km/h.
   const road={a:{x:0,z:400},b:{x:0,z:-400},half:9,look:'main',name:'x'},layout={roads:[road]},out={};
   const crash=(ride,kind,speed)=>{
     const life=buildTown(layout,{vehicles:0,people:0,reach:300}),[hw,hl,mass]=RIDE[ride];life.restart({x:0,z:300,vx:0,vz:0,fx:0,fz:-1});
@@ -37,7 +40,7 @@ const RIDE={car:[.93,1.9,1200],van:[.86,2.1,2400],moto:[.36,1.02,260],scooter:[.
   assert(out['car>bus'].far<.5&&out['car>scooter'].far>4&&out['car>truck'].far<out['car>car'].far);
   assert(crash('car','car',2).far<out['car>car'].far*.2);
 }
-{// People: a nudge moves them, a light hit sits them down, a hard one throws them.
+if(part('basic')){// People: a nudge moves them, a light hit sits them down, a hard one throws them.
   const seen={};
   for(const [name,s] of [['light',2.4],['hard',9]]){
     const w={x:0,z:0,yaw:Math.PI/2};knockDown(w,s,1,0,()=>.5);assert.equal(w.fall.thrown,name==='hard');
@@ -54,7 +57,8 @@ const RIDE={car:[.93,1.9,1200],van:[.86,2.1,2400],moto:[.36,1.02,260],scooter:[.
 }
 {// Rampage: every ride rams its way round real streets for minutes.
   const DRIVES=[['real-south','car',16],['real-temple','van',12],['real-zhongxiao','moto',15],['real-lanes','scooter',11],['real-south','skate',9]];
-  for(const [id,ride,top] of DRIVES){
+  for(const [i,[id,ride,top]] of DRIVES.entries()){
+    if(!part(i))continue;
     const {circuit}=routes.find(r=>r.id===id),{path}=circuit,{layout,world}=town(path.filter((_,i)=>i%60===0),180),[hw,hl,mass]=RIDE[ride];
     const life=buildTown(layout,{vehicles:44,people:72,buses:4,reach:165,stream:true,world}),me={x:path[0].x,z:path[0].z,yaw:0,vx:0,vz:0,spin:0,hw,hl,mass},p={x:me.x,z:me.z,vx:0,vz:0,fx:0,fz:-1,yaw:0,width:hw*2};life.restart(p,1);
     const count={fall:0,bump:0,pole:0,moved:0},longest=new Map();let index=0,held=0,resets=0,worstMs=0,spent=0;const N=60*150;

@@ -29,6 +29,7 @@ import {START_AT,buildActivities,clockText,makeAreas,makeStamps,partOfDay} from 
 import {TURNS,WEATHER,gustAt,leanOf,makeStorm,weatherAt,weatherOf,wetDrive} from './weather.js';
 import {makeCountdowns} from './effects.js';
 import {buildUI} from './ui.js';
+import {makeCollider} from './collide.js';
 import {RIDES,SPILL,makeRides,recordId,rideOf,spillAt} from './rides.js';
 import {gearState,gearStep} from './gears.js';
 import {GLIDE,makeTricks,ranInto,rideTricks} from './tricks.js';
@@ -49,7 +50,7 @@ physics.defaultContactMaterial.friction=.28;physics.defaultContactMaterial.resti
 const car=new VehicleController(scene,physics),input=new Input(),audio=new AudioManager().attachVehicle(car),street=new StreetSounds(audio),wheels=new SkateSounds(audio);
 try{await car.ready;}catch(error){say('車子沒有載入成功，請重新整理頁面');throw error;}
 fitStreetCar(car);
-const swing=new CANNON.Quaternion(),UP=new CANNON.Vec3(0,1,0),me={};let kick=0,spill=0,spillSide=1;
+let spill=0,spillSide=1;
 const brakeLights=addBrakeLights(car),brakeDrift=makeBrakeDriftKey(),rides=makeRides(scene,car);let gears=gearState(),shift=0;
 
 // ---- Settings, shared with the other pages where the meaning is the same.
@@ -118,7 +119,7 @@ const crowd=()=>LEVELS[choice.traffic]*WEATHER[sky].crowd,refill=()=>{life.resta
 function place(position,yaw){
   layout.work(position,touch?330:460);car.reset({x:position.x,y:1.2,z:position.z},yaw);streamWalls(position);
   for(let i=0;i<50;i++)physics.step(FIXED_DT);
-  car.velocity.setZero();chase.aim(yaw);flipped=0;kick=0;spill=0;dropTricks();city.settle(position);
+  car.velocity.setZero();chase.aim(yaw);flipped=0;collider.reset();spill=0;dropTricks();city.settle(position);
 }
 // ---- Skateboard tricks: tricks.js keeps the rules, this passes them on to the box, the screen
 // and the ear.
@@ -204,17 +205,14 @@ function tumble(nx,nz){
   // It goes down on the side away from the blow.
   spill=SPILL;spillSide=nx*player.fz-nz*player.fx>0?1:-1;audio.impact(.8);
 }
+const collider=makeCollider(car,life),{me}=collider;
 function collide(from){
-  const p=car.position,v=car.velocity,[hw,,hl]=rides.spec.half;readPlayer();
-  Object.assign(me,{x:p.x,z:p.z,px:from.x,pz:from.z,yaw:player.yaw,vx:v.x,vz:v.z,spin:0,hw,hl,mass:rides.spec.mass,over:skating()?tricks.height:0});
+  const v=car.velocity;readPlayer();
   let loud=0,crash=false;
-  for(const e of life.impact(me)){
+  for(const e of collider.step(from,rides.spec,player.yaw,FIXED_DT,skating()?tricks.height:0)){
     if(e.type==='pole'){city.loose.bend(e.pole,e.force,e.nx,e.nz);loud=Math.max(loud,e.force/12);crash=true;}
     else if(e.type==='bump'){loud=Math.max(loud,e.force/13);crash||=e.force>1.5;}else if(e.type==='fall')loud=Math.max(loud,.16+Math.min(.2,e.force/50));
   }
-  p.x=me.x;p.z=me.z;v.x=me.vx;v.z=me.vz;if(me.jolt>1)kick=Math.max(-2.4,Math.min(2.4,kick+me.spin));
-  // The nose is knocked round a little, on top of what the wheel does.
-  if(Math.abs(kick)>.02){swing.setFromAxisAngle(UP,kick*FIXED_DT);swing.mult(car.quaternion,car.quaternion);car.quaternion.normalize();kick*=Math.exp(-7*FIXED_DT);}else kick=0;
   if(me.jolt>5.5||me.hard&&me.jolt>4)tumble(me.vx,me.vz);if(skating()&&me.jolt>2.2)told(tricks.knock());
   // Parked scooters stand in front of the walls, so whatever scrapes along there tips them over.
   if(tick%2===0){let n=city.loose.brush(me,v.x,v.z);for(const o of life.cars)if(o.on&&o.knock?.stage==='slide')n+=city.loose.brush({x:o.x,z:o.z,yaw:o.knock.yaw,hw:o.width/2,hl:o.length/2},o.knock.vx,o.knock.vz);if(n)loud=Math.max(loud,.34);}
@@ -421,7 +419,7 @@ toast(touch?'隨便開，想比賽按「比賽」':'隨便開，按 B 挑路線�
 if(params.has('race')){const q=routeNamed(places,params.get('race'));if(q)startJob(q);else openRaces();}
 // Test-only hook, available with ?qa.
 if(qa)await loadAir();
-if(qa)window.__CITY__={car,renderer,scene,camera,network,layout,router,life,signals,agents,counts,city,activities,stamps,places,choice,maps,audio,sounds:street,stats,
+if(qa)window.__CITY__={car,renderer,scene,camera,network,layout,router,life,signals,agents,counts,city,activities,stamps,places,choice,maps,me,get spill(){return spill;},audio,sounds:street,stats,
   get dry(){return dry;},weatherNow:()=>WEATHER[sky],storm,get air(){return air;},get skySounds(){return skySounds;},strike:()=>strike(storm.strike()),chooseWeather,openWeather,openRaces,closeRaces,
   step,render,recover,startJob,endJob,setNav,openMap,closeMap,setSky,
   get job(){return job;},get nav(){return nav;},get guide(){return guide;},get view(){return view;},get near(){return near;},get mode(){return mode;},get sky(){return sky;},get minute(){return minute;},set minute(v){minute=v;},

@@ -211,10 +211,16 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
     draw(dt,p,{sky,dark=0,covered=0,lite=false,wind=0}){
       const id=rides.id,c=id==='skate'?null:cabins.get(id),info=renderer.info;info.autoReset=false;info.reset();bare(id);
       wet.update(dt,sky,covered);
+      if(!c)load.calls=load.triangles=0;
       if(c&&frame++%(lite?REAR.every*2:REAR.every)===0){
-        // Small things on the house fronts, rain and the horizon are lost at this size.
-        const kept=hidden.length;for(const o of scene.children)if(o.isGroup)for(const m of o.children)if(m.name==='detail')hide(m);
-        const [,ry,rz]=c.spec.rear,fog=scene.fog,near=fog.near,far=fog.far;back.position.set(car.position.x-p.fx*rz,ry,car.position.z-p.fz*rz);back.rotation.order='YXZ';back.rotation.set(-.035,p.yaw+PI,0);
+        // Small things on the house fronts are lost at this size, and on a phone the shops farther
+        // back too: the plain houses behind them stay.
+        const kept=hidden.length,[,ry,rz]=c.spec.rear,fog=scene.fog,near=fog.near,far=fog.far;back.position.set(car.position.x-p.fx*rz,ry,car.position.z-p.fz*rz);
+        for(const o of scene.children)if(o.isGroup&&o.visible){
+          for(const m of o.children)if(m.name==='detail')hide(m);
+          const b=touch&&o.children.find(m=>m.name==='solid')?.geometry;if(b){b.boundingSphere??b.computeBoundingSphere();const q=b.boundingSphere.center,x=q.x-back.position.x,z=q.z-back.position.z;if(Math.hypot(x,z)>58||x*p.fx+z*p.fz>45)hide(o);}
+        }
+        back.rotation.order='YXZ';back.rotation.set(-.035,p.yaw+PI,0);
         fog.near=Math.min(near,REAR.far*.45);fog.far=Math.min(far,REAR.far);const ratio=renderer.getRenderTarget();renderer.setRenderTarget(picture);renderer.render(scene,back);renderer.setRenderTarget(ratio);load.calls=info.render.calls;load.triangles=info.render.triangles;fog.near=near;fog.far=far;
         while(hidden.length>kept)hidden.pop().visible=true;
       }

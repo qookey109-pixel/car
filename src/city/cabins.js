@@ -133,7 +133,7 @@ function van(){
   const [c,g]=sheet(1024,360);g.fillStyle='#14171a';g.fillRect(0,0,1024,360);dial(g,512,186,164,{max:140,step:20,unit:'km/h',ink:'#f2efe4',size:.18});dial(g,190,196,112,{max:4,step:1,every:9,unit:'油',ink:'#f2efe4',sub:1});dial(g,834,196,112,{max:4,step:1,every:9,unit:'水溫',ink:'#f2efe4',sub:1});lampRow(g,[[330,40,'#2b5f35'],[694,40,'#2b5f35']]);
   const out={
     eye:[-.42,1.66,-1.2],pitch:-.14,fov:62,body:k,low:-.8,high:-.28,
-    column:{at:[0,-.455,-.42],tilt:-1.0,kit:w,turn:.85,centre:true},
+    column:{at:[0,-.437,-.42],tilt:-.98,kit:w,turn:.85,centre:true},
     hands:[-1,1].map(s=>({at:[s*R*.95,.075,0],turn:[.45,0,-s*(PI/2-.3)],elbow:[s*.32,-.66,-.1]})),sleeve:0x6b7a52,
     panel:{at:[0,-.314,-.72],turn:-.3,size:[.336,.118],canvas:c,needles:[{x:512,y:186,r:164,read:'kmh',max:140},{x:190,y:196,r:112,fixed:.6},{x:834,y:196,r:112,fixed:.45}]},
     mirrors:[{at:[mid-1.03,-.004,-.79],turn:[0,.3,0],size:[.172,.29],view:[.74,.95]},{at:[mid+1.03,-.004,-.79],turn:[0,-.6,0],size:[.172,.29],view:[.05,.26]}],

@@ -1,0 +1,177 @@
+name: Car zhongshan-20261227 production publication
+on:
+  push:
+    branches: [release/car-zhongshan-20261227]
+    paths: [.github/workflows/car-zhongshan-20261227-release.yml]
+concurrency:
+  group: car-fixed-preview-publication
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+  pages: write
+  id-token: write
+jobs:
+  validate:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+      BASE_URL: http://127.0.0.1:4173/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a1206f872b7cfd0023adabc398fbc698d3deeedb
+          persist-credentials: false
+      - name: Verify pinned source
+        run: test "$(git rev-parse HEAD)" = a1206f872b7cfd0023adabc398fbc698d3deeedb
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: release-tools
+          sparse-checkout: tests/browser-zhongshan-release.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: cp release-tools/tests/browser-zhongshan-release.mjs tests/ && rm -rf release-tools
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Logic and production budget
+        run: |
+          npm test
+          node tests/vector-drive-smoke.mjs
+          node tests/studio-brake-smoke.mjs
+          node tests/studio-handling-smoke.mjs
+          node tests/driving-feel-measure.mjs
+          node tests/collision-smoke.mjs
+          node tests/route-laps.mjs
+          npm run build
+          node tests/asset-size-smoke.mjs
+          node -e "const b=require('./test-results/asset-size.json'); if(b.totalBytes>5000000) process.exit(1)"
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Start preview and validate playable game
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/car-pilot.log 2>&1 &
+          for n in {1..40}; do
+            curl -fsS "$BASE_URL" -o /dev/null && break
+            sleep 1
+          done
+          curl -fsS "$BASE_URL" -o /dev/null
+          npm run test:browser
+          node tests/browser-zhongshan-release.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: car-main-${{ matrix.browser }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: success() && matrix.browser == 'chromium'
+        with:
+          name: car-cross-bridge-tested-build
+          path: |
+            dist/
+            test-results/asset-size.json
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: v080-preview
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact accepted source run and prior deployment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:ds}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of ds){
+                if(d.sha===context.sha)continue;
+                const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                let s=ss.find(s=>s.state==='success');if(!s&&d.sha==='884b0a4ff5493a293b284ecd03c0353498fa6b31'){const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id:52041139923}),ok=n=>j.jobs.some(x=>x.steps?.some(t=>t.name===n&&t.conclusion==='success'));if(ok('Run actions/deploy-pages@v4')&&ok('Verify public bytes and root marker'))s=ss[0];}if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='884b0a4ff5493a293b284ecd03c0353498fa6b31'))throw Error('Published deployment changed; stop');
+            const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id:context.runId});
+            for(const browser of ['chromium','webkit'])if(!j.jobs.some(x=>x.name===`validate (${browser})`&&x.conclusion==='success'))throw Error('Pinned source validation not successful: '+browser);
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-cross-bridge-tested-build
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-shops-parks-20261227-release-rollback
+          run-id: 52041139923
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Preserve prior published files and assemble release
+        run: python3 scripts/publish-zhongshan-20261227-release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: car-zhongshan-20261227-release-rollback
+          path: |
+            rollback-site/
+            car-release-receipt.json
+          include-hidden-files: true
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Recheck prior deployment immediately before publish
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:ds}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of ds){
+                if(d.sha===context.sha)continue;
+                const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                let s=ss.find(s=>s.state==='success');if(!s&&d.sha==='884b0a4ff5493a293b284ecd03c0353498fa6b31'){const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id:52041139923}),ok=n=>j.jobs.some(x=>x.steps?.some(t=>t.name===n&&t.conclusion==='success'));if(ok('Run actions/deploy-pages@v4')&&ok('Verify public bytes and root marker'))s=ss[0];}if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='884b0a4ff5493a293b284ecd03c0353498fa6b31'))throw Error('Published deployment changed; stop');
+            const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id:context.runId});
+            for(const browser of ['chromium','webkit'])if(!j.jobs.some(x=>x.name===`validate (${browser})`&&x.conclusion==='success'))throw Error('Pinned source validation not successful: '+browser);
+      - uses: actions/deploy-pages@v4
+        id: deploy
+      - name: Verify public bytes and root marker
+        run: python3 scripts/publish-zhongshan-20261227-release.py --verify
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Public front page, route picker, races and old addresses
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium webkit || (sleep 20; npx playwright install --with-deps chromium webkit)
+          for browser in chromium webkit; do
+            BROWSER="$browser" BASE_URL=https://qookey109-pixel.github.io/car/ npm run test:browser
+            BROWSER="$browser" BASE_URL=https://qookey109-pixel.github.io/car/ node tests/browser-zhongshan-release.mjs
+            mv test-results/home "test-results/live-home-$browser"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: car-zhongshan-20261227-live-acceptance
+          path: test-results/
+          retention-days: 14

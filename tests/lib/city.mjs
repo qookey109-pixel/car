@@ -13,7 +13,7 @@ export const net=buildNetwork(read('open-map.json')),routes=buildActivities(net,
 export function town(points,reach=200){
   const layout=buildCityLayout(net,{places:readPlaces(read('real-places.json'))});for(const p of points)layout.work(p,reach);
   const walls=makeIndex(48),poles=makeIndex(48);
-  for(const b of [...layout.buildings.map(solidFootprint),...layout.landmarks,...layout.props,...layout.corners,...layout.walls,...layout.fences,...layout.barriers,...layout.freeway.columns])walls.addRect(b);
+  for(const b of [...layout.buildings.map(solidFootprint),...layout.landmarks,...layout.props,...layout.corners,...layout.walls,...layout.fences,...layout.barriers,...layout.freeway.columns,...(layout.junction?.walls??[])])walls.addRect(b);
   for(const p of layout.poles)poles.add(p,p.x,p.z,p.x,p.z);
   return {layout,world:{near:(x,z,r)=>walls.near(x,z,r),poles:(x,z,r)=>poles.near(x,z,r),inside:p=>insideOutline(p,layout.outline)}};
 }

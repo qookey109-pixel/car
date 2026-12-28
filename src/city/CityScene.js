@@ -2,6 +2,7 @@
 // full shop fronts, paint and signs and are built a few at a time as the car
 // approaches; far tiles hold plain house shapes, streets, the flood wall and the
 // freeway, so long roads stay long.
+import {drawForecourt} from './forecourt.js';
 import * as THREE from 'three';
 import {TIME_OF_DAY} from '../world/CityDaylight.js';
 import {distance,distanceToSegment,lerp} from '../sanchong/courses.js';
@@ -298,6 +299,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   for(const r of network.roads){const n=Math.ceil(distance(r.a,r.b)/90);for(let i=0;i<n;i++){const piece={half:r.half,a:i?lerp(r.a,r.b,i/n):r.a,b:i<n-1?lerp(r.a,r.b,(i+1)/n):r.b};put(lerp(piece.a,piece.b,.5),'roads',piece);}}
   for(const b of layout.barriers){const u={x:Math.sin(b.yaw),z:Math.cos(b.yaw)};put(b,'roads',{half:b.half,a:b.at,b:{x:b.at.x+u.x*24,z:b.at.z+u.z*24}});}
   for(const {at,piece} of deckPieces(layout))put(at,'deck',piece);
+  tileFor(cellOf(layout.junction.station,TILE)).junction=layout.junction;
   for(const c of layout.freeway.columns)put(c,'deck',{column:c});
   const rail=layout.rail;
   for(const c of rail.columns)put(c,'deck',{column:c,high:rail.y-1.7});
@@ -306,6 +308,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     // Four quarters of a tile are four meshes, so the ones off screen cost nothing.
     const f=far.get(k),group=new THREE.Group(),[bi,bj]=k.split(':').map(Number),quarters=Array.from({length:4},()=>{const q=new Buffer();q.lite=touch;return q;});
     let solid=quarters[0];const at4=q=>solid=quarters[(q.x>(bi+.5)*TILE?1:0)+(q.z>(bj+.5)*TILE?2:0)];
+    if(f.junction)drawForecourt(at4(f.junction.station),f.junction);
     for(const b of f.houses){
       at4(b);if(b.kind==='school'){campus.classrooms?.(solid,b);continue;}if(b.kind==='shrine')continue;
       solid.surf=b.use==='works'?SURF.sheet:b.modern?SURF.modern:SURF.facade;
@@ -324,6 +327,10 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     for(const d of f.deck){at4(d.column??d.station??d.a);
       if(d.column){
         const c=d.column,at=frame(c),h=d.high??8.2;box(solid,at,0,h/2,0,c.w,h,c.d,0xb4b2aa,{top:false});
+        if(!d.high&&distance(c,layout.junction.p)<80){
+          box(solid,at,0,7.25,0,2.7,1,9,0x969690,{bottom:true});
+          box(solid,at,0,.4,0,2.1,.8,2.7,0x858680);
+        }
         if(d.high)box(solid,at,0,h+.3,0,8.4,1.6,2.4,0xa9a79f,{bottom:true});
         continue;
       }

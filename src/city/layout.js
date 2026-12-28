@@ -369,6 +369,9 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     for(const m of marks){const x=m.x-rect.x,z=m.z-rect.z;if(Math.abs(x)+Math.abs(z)>90)continue;const u=Math.abs(x*c-z*s)-rect.w/2,v=Math.abs(x*s+z*c)-rect.d/2;if(u<reach&&v<reach&&(!best||Math.max(u,v)<best.k))best={k:Math.max(u,v),m};}
     return best?.m??null;
   };
+  // The house a temple, church or office on record belongs to: the first one its spot falls on,
+  // or stands right in front of or behind.
+  const moveIn=(h,rect,m=nameOf({...rect,d:rect.d+9},.5))=>{if(m&&!m.used){m.used=true;h.mark=m;if(m.kind==='temple'){h.sign=h.sign2=h.blade=h.blade2=h.up=-1;h.shutter=false;h.curb=0;h.awning=-1;if(h.floors>6)h.floors=6;if(h.strip==='tree'||h.strip==='rail')h.strip='none';}}};
   const EVERYDAY=[1,2,3,3,3,4,6,7,9,12,13,14,15,17,19,21,22,25,30,30,31,34];
   // 巷, 弄 and unnamed lanes; a narrow 街 with a name of its own is a shopping street.
   const alley=road=>road.look==='lane'&&(!road.name||/[巷弄]/.test(road.name));
@@ -420,12 +423,12 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
   function dwell(b,out,back){
     if(b.ground||b.use==='school'){if(b.ground)b.ground.blocks=(b.ground.blocks??0)+1;back.push({...b,kind:'school',wall:0xd9d4c6});return;}
     const mark=b.use==='temple'||b.use==='public'||b.w*b.d>90?nameOf(b,b.use==='temple'?6:1):null,list=sides(b),base=rand(),tone=list[0]?.road.look==='main'?'main':'street';
-    if(b.use==='temple'&&list[0]&&b.w*b.d>28){const f=list[0];back.push({x:b.x,z:b.z,yaw:f.yaw,w:f.w,d:f.d,kind:'shrine',floors:1,wall:0xb0a58f,mark});return;}
+    if(b.use==='temple'&&mark?.kind!=='church'&&list[0]&&b.w*b.d>28){const f=list[0];if(mark)mark.used=true;back.push({x:b.x,z:b.z,yaw:f.yaw,w:f.w,d:f.d,kind:'shrine',floors:1,wall:0xb0a58f,mark});return;}
     const s0=list[0],big=b.floors>=7&&b.w*b.d>110||mark&&mark.kind!=='temple'||b.w>19&&b.d>19||b.use==='works'&&b.w*b.d>260;
     if(!s0||big){
       const f=s0??{yaw:b.yaw,w:b.w,d:b.d},rect={x:b.x,z:b.z,yaw:f.yaw,w:f.w,d:f.d};
       if(!s0&&!big||!s0){back.push({...rect,kind:'flats',use:b.use,floors:b.floors,wall:b.use==='works'?pick([0xb7bfc4,0xa9b4a8,0xc9c6bd]):pick(b.floors>6?TOWERS:WALLS.street),modern:b.floors>6});return;}
-      const list=shopsAt(rect,s0.road.look).sort((p,q)=>p.u-q.u);
+      if(mark)mark.used=true;const list=shopsAt(rect,s0.road.look).sort((p,q)=>p.u-q.u);
       out.push({...rect,id:b.id,real:true,look:'tower',use:b.use,floors:b.floors,wall:b.use==='works'?pick([0xb7bfc4,0xa9b4a8,0xc9c6bd]):pick(TOWERS),surf:0,modern:b.floors>6,mark,road:s0.road.look,side:list,shops:list,sign:list.length?signOf(list[0].trade,base):-1,signs:list.map(q=>signOf(q.trade,rand())),blade:-1,blade2:-1,shutter:!list.length,ends:[...sides(b)].slice(1).map(q=>q.yaw)});return;
     }
     // Two rows back to back where both long sides have a street of their own.
@@ -442,7 +445,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
           if(clear(strip,.12)&&free(strip)&&!groundOf(strip)){h.apron=apron;take({...strip,w:rect.w+.1,d:apron+.1});if(busy(strip))h.strip='none';}else{h.strip='none';if(look==='market'){h.look='arcade';bay=arcaded(h,rect);}}
         }
         if(bay)take(bay);
-        const m=nameOf({...rect,d:rect.d+6},.5);if(m&&!m.used){m.used=true;h.mark=m;}
+        moveIn(h,rect);
         out.push(h);standing.addRect(h);
       }
     }
@@ -456,7 +459,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     const add=(rect,s)=>{
       const roll=rand(),floors=look==='market'?(roll<.16?1:roll<.5?3:roll<.85?4:6):look==='main'?(rect.w>8.5?6+Math.floor(rand()*rand()*8):4+Math.floor(rand()*2)):look==='arcade'?3+Math.floor(rand()*3):4+Math.floor(rand()*2);
       const b=dress(rect,look,tone,floors,greenery,road.id*64+out.length%64,alley(road));if(look==='arcade')arcaded(b,rect);else if(busy(solidFootprint(b)))b.strip='none';
-      out.push(b);take(solidFootprint(b));standing.addRect(b);
+      moveIn(b,rect);out.push(b);take(solidFootprint(b));standing.addRect(b);
     };
     const fits=r=>![r,...corners(r)].some(p=>groundOf(p))&&!inGreen(r)&&dry(r)&&clear(r,.8)&&free(r)&&!underDeck(r)&&(!apron||clear(solidFootprint(r),.12)&&free(solidFootprint(r)));
     // A dead-end lane (無尾巷) stops at somebody's front door.
@@ -489,6 +492,14 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     const out=[],back=[];rand=random(seed+(i+512)*8191+j*127);
     let n=0;for(const b of boxesIn.get(k)??[]){dwell(b,out,back);if(++n%12===0)yield;}behind.set(k,back);
     for(const r of (inBlock.get(k)??[]).slice().sort((p,q)=>rank[p.look]-rank[q.look]||q.half-p.half||p.id-q.id))yield* front(r,out);
+    // A temple or church in the middle of the block shows itself at the nearest house on a street,
+    // rather one without a shop.
+    for(const m of marks)if(!m.used&&(m.kind==='temple'||m.kind==='church')&&keyOf(...blockAt(m))===k){
+      // Its own big building, here or next door, keeps the name.
+      let own=false;const look=(a,c)=>{for(const b of boxesIn.get(keyOf(a,c))??[])if(b.w*b.d>90&&distance(b,m)<60&&nameOf(b,1)===m&&sides(b).length)own=true;};look(i,j);near8(i,j,look);if(own)continue;
+      let best=null;for(const h of out){if(h.mark||h.look==='market'||h.look==='tower')continue;const d=distance(h,m)-h.d/2+(h.shops?.length?5:0);if(d<25&&(!best||d<best.d))best={d,h};}
+      if(best)moveIn(best.h,best.h,m);
+    }
     fronts.set(k,out);
   }
   const groundsIn=(i,j)=>grounds.filter(g=>['park','school','lawn','verge'].includes(g.kind)&&g.box[0]<(i+1)*BLOCK&&g.box[2]>i*BLOCK&&g.box[1]<(j+1)*BLOCK&&g.box[3]>j*BLOCK);

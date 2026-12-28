@@ -32,6 +32,8 @@ HALF = {'a': 7.4, 'b': 5.6, 'm': 4.1, 'c': 4.2, 'd': 3.2}
 SET_BACK = {'a': 2.75, 'b': 2.75, 'm': 2.35, 'c': .95, 'd': .95}
 
 
+CHURCH = '教會|教堂|天主堂|禮拜堂'
+
 def fetch(folder):
     import pyarrow.compute as pc, pyarrow.dataset as ds, pyarrow.fs as fs, pyarrow.parquet as pq
     more = {}
@@ -526,7 +528,7 @@ def build(folder):
     for b in found:
         c = b['shape'].centroid.coords[0]
         if b['name'] and b['class'] == 'temple':
-            mark('temple', b['name'], c)
+            mark('church' if re.search(CHURCH, b['name']) else 'temple', b['name'], c)
         elif b['name'] and re.search(PUBLIC, b['name']):
             mark('public', b['name'], c)
     holy = STRtree([b['shape'] for b in found if b['class'] == 'temple'])
@@ -538,7 +540,7 @@ def build(folder):
         p = tuple(fit.point(wkb.loads(r['geometry']).coords[0]))
         if TRADE.get(kind) == 'altar' and re.search(r'(宮|廟|寺|堂|壇|殿|祠|教會|教堂)(?=$|[\s（(\-])', name):
             i = holy.query_nearest(Point(p), max_distance=16)
-            church = re.search('教會|教堂', name)
+            church = re.search(CHURCH, name)
             if len(i):
                 p = tuple(holy.geometries[i[0]].centroid.coords[0])
             elif r['confidence'] < .9 and not church:

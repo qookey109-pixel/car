@@ -22,6 +22,7 @@ on:
       - 'tests/skate-edge.mjs'
       - 'src/audio/WeatherSounds.js'
       - 'tests/street-life.mjs'
+      - 'tests/people.mjs'
       - 'tests/knocks*.mjs'
       - 'vite.config.js'
       - '.github/workflows/sanchong-district-validation.yml'
@@ -53,6 +54,7 @@ jobs:
       - name: Map logic and laps at 60 Hz
         run: |
           node tests/street-life.mjs
+          node tests/people.mjs
           node tests/knocks.mjs
           node tests/knocks-drive.mjs
           node tests/street-modes.mjs

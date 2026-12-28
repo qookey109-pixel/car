@@ -11,9 +11,9 @@ const PI=Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=t=>{t=clamp(t,0,1
 // ---- The arithmetic. x stays, y and z turn: forward (down goes to -z, -z goes up).
 const fwd=(v,a,py=0,pz=0)=>{const c=Math.cos(a),s=Math.sin(a),y=v[1]-py,z=v[2]-pz;v[1]=py+y*c-z*s;v[2]=pz+z*c+y*s;},about=(v,a,px=0,pz=0)=>{const c=Math.cos(a),s=Math.sin(a),x=v[0]-px,z=v[2]-pz;v[0]=px+x*c+z*s;v[2]=pz+z*c-x*s;};
 export function place(p,joint,q){
-  const v=[...p],J=JOINT,left=joint===J.legL||joint===J.armL||joint===J.handL;let upper=joint===J.upper||joint===J.head||joint===J.wet?1:0;
+  const v=[...p],J=JOINT,left=joint===J.legL||joint===J.armL||joint===J.handL||joint===J.phoneL,arm=joint>=J.armL&&joint<=J.handR||joint>=J.phoneL;let upper=joint===J.upper||joint===J.head||joint===J.wet?1:0;
   if(joint===J.legL||joint===J.legR){if(v[1]<KNEE)fwd(v,-q[left?P.kneeL:P.kneeR],KNEE);fwd(v,q[left?P.legL:P.legR],HIP);}
-  else if(joint>=J.armL&&joint<=J.handR){
+  else if(arm){
     const k=left?P.swingL:P.swingR,side=left?-1:1,X=SHOULDER[0]*side;
     if(joint>=J.handL||v[1]<ELBOW){fwd(v,q[k+1],ELBOW);about(v,q[k+3]*side,X);}
     fwd(v,q[k],SHOULDER[1]);const c=Math.cos(q[k+2]*side),s=Math.sin(q[k+2]*side),x=v[0]-X,y=v[1]-SHOULDER[1];v[0]=X+x*c-y*s;v[1]=SHOULDER[1]+y*c+x*s;upper=1;
@@ -37,10 +37,10 @@ void about(inout vec3 v,inout vec3 n,float a,float px){float c=cos(a),s=sin(a),x
 void tip(inout vec3 v,inout vec3 n,float a,vec2 at){float c=cos(a),s=sin(a);vec2 p=v.xy-at;v.xy=at+vec2(p.x*c-p.y*s,p.y*c+p.x*s);n.xy=vec2(n.x*c-n.y*s,n.y*c+n.x*s);}
 void figure(inout vec3 v,inout vec3 n){
   vec4 at=row(0),a=row(1),b=row(2),legs=row(3),L=row(4),R=row(5),free=row(6);int j=int(person.y+.5);
-  float high=v.y,upper=(j==${JOINT.upper}||j==${JOINT.head}||j==${JOINT.wet}||j>=${JOINT.armL}&&j<=${JOINT.handR})?1.:0.;bool left=j==${JOINT.legL}||j==${JOINT.armL}||j==${JOINT.handL};
-  if(j==${JOINT.wet}&&free.w<.5||at.w>50.){v=vec3(0.,-9.,0.);return;}
+  bool arm=j>=${JOINT.armL}&&j<=${JOINT.handR}||j>=${JOINT.phoneL};float high=v.y,upper=(j==${JOINT.upper}||j==${JOINT.head}||j==${JOINT.wet}||arm)?1.:0.;bool left=j==${JOINT.legL}||j==${JOINT.armL}||j==${JOINT.handL}||j==${JOINT.phoneL};
+  if(j==${JOINT.wet}&&free.w<.5||j>=${JOINT.phoneL}&&row(7).a<.5){v=vec3(0.,-9.,0.);return;}
   if(j==${JOINT.legL}||j==${JOINT.legR}){if(v.y<${f(KNEE)})fwd(v,n,-(left?legs.z:legs.w),${f(KNEE)});fwd(v,n,left?legs.x:legs.y,${f(HIP)});}
-  else if(j>=${JOINT.armL}&&j<=${JOINT.handR}){vec4 k=left?L:R;float s=left?-1.:1.,X=${f(SHOULDER[0])}*s;if(j>=${JOINT.handL}||v.y<${f(ELBOW)}){fwd(v,n,k.y,${f(ELBOW)});about(v,n,k.w*s,X);}fwd(v,n,k.x,${f(SHOULDER[1])});tip(v,n,k.z*s,vec2(X,${f(SHOULDER[1])}));}
+  else if(arm){vec4 k=left?L:R;float s=left?-1.:1.,X=${f(SHOULDER[0])}*s;if(j>=${JOINT.handL}||v.y<${f(ELBOW)}){fwd(v,n,k.y,${f(ELBOW)});about(v,n,k.w*s,X);}fwd(v,n,k.x,${f(SHOULDER[1])});tip(v,n,k.z*s,vec2(X,${f(SHOULDER[1])}));}
   else if(j==${JOINT.head}){fwd(v,n,-b.z,${f(NECK)});about(v,n,b.y,0.);}
   else if(j==${JOINT.loose})v+=free.xyz;
   else if(j==${JOINT.body})upper=smoothstep(.86,1.08,high);

@@ -19,13 +19,13 @@ const JEANS=[0x34476b,0x26344f,0x5a7396,0x2b2d33,0x8a7f6c],TEES=[0xd9628a,0x3f6f
 export const KINDS=Object.freeze({
   passer:{women:.5,pace:1.2,look:(r,one,w)=>({hair:w?one(['bob','long','pony','bun']):one(['short','crop']),top:one(TEES),bottom:w&&r()<.35?one([0x3f4a5e,0xc9a88a,0x7d3b46]):one(JEANS),legs:w&&r()<.35?'skirt':r()<.25?'short':'long',hem:.42,shoe:one([0xe9e6df,0x2b2d33,0x8b5a3c]),untucked:r()<.6,glasses:r()<.25?0x2a2a2e:0,gear:r()<.3?[['stripes',0xf2f0ea]]:r()<.3?[['pack',one([0x3c4a5e,0x7a4a3a,0x2b2d33])]]:w?[['handbag',one([0x9a5b3c,0x2b2d33,0xd8b48a])]]:[]}),does:[['phone',9,0],['look',3,0]]},
   baseball:{women:.25,pace:1.35,still:.55,carry:'bat',idle:'bat',near:['park','school'],odds:{cheerful:3,hot:1.5,slow:.2},look:(r,one,w)=>{const c=one([0x1f4f9a,0xb5302c]);return {hair:w?'pony':'crop',top:0xf4f3ee,sleeves:c,bottom:0xf4f3ee,socks:c,sockTop:.42,shoe:0x1d1f23,hat:['cap',c,{badge:0xf4f3ee}],gear:[['pinstripes',c],['number',c,1+Math.floor(r()*68)],['belt',0x1d1f23],['bat',one([0xc89a5e,0x8b5a34])],['mitt',0x8a4f2c]]};},does:[['stretch',3,1]]},
-  student:{women:.5,pace:1.2,near:['school','mrt'],carry:'',odds:{dreamy:3,cheerful:3,hot:.5},look:(r,one,w)=>({hair:w?one(['pony','bob','long']):one(['crop','short']),top:0xf6f6f2,bottom:w?0x24365c:0x2f3a50,legs:w?'skirt':'long',hem:.5,flare:.21,socks:0xf4f4f0,sockTop:.27,shoe:0x1b1c20,glasses:r()<.45?0x22242a:0,gear:[['collar',0xf6f6f2],['chest',0x24365c],w?['tie',0x9c2f3a]:['buttons',0xd5d5cf],['pack',one([0x1f2a44,0x8c2f38,0x2f5f4a]),0xe0c25a],['phone']]}),does:[['phone',14,0],['laugh',2.4,1]]},
-  college:{women:.4,pace:1.1,near:['mrt','night'],carry:'pockets',odds:{dreamy:4,calm:2,hurried:.4},look:(r,one,w)=>{const c=one([0x6a7f58,0x8a6fa8,0xc96f4a,0x3d4654,0xc9c2b2]);return {hair:w?'long':'short',hairHex:one(DYED),top:c,sleeve:'long',loose:.014,untucked:1,bottom:one(JEANS),shoe:0xf0eee8,hat:['phones',one([0xe9e6df,0x2b2d33,0xc23b32])],gear:[['hood',c],['phone']]};},does:[['phone',12,0]]},
-  ol:{women:1,pace:1.45,near:['mrt'],carry:'handbag',odds:{hurried:3,hot:1.5,slow:.2},look:(r,one)=>({hair:one(['long','bun','bob']),hairHex:one(DYED),top:one([0xf3efe8,0xe3c9cf,0xcfdbe6]),sleeve:'long',bottom:one([0x2a2d36,0x4a3f4a,0x6b6f78]),legs:'skirt',hem:.55,flare:.165,tights:0xc99d80,shoe:one([0x1c1c20,0x9b2f38]),heels:1,tight:1,gear:[['collar',0xf3efe8],['lanyard',0x3f6fb0],['handbag',one([0x8b3a3f,0x22242a,0xc79a63])],['phone',0,1]]}),does:[['phone',6,0],['watch',1.8,1]]},
+  student:{women:.5,pace:1.2,near:['school','mrt'],carry:'',odds:{dreamy:3,cheerful:3,hot:.5},look:(r,one,w)=>({hair:w?one(['pony','bob','long']):one(['crop','short']),top:0xf6f6f2,bottom:w?0x24365c:0x2f3a50,legs:w?'skirt':'long',hem:.5,flare:.21,socks:0xf4f4f0,sockTop:.27,shoe:0x1b1c20,glasses:r()<.45?0x22242a:0,gear:[['collar',0xf6f6f2],['chest',0x24365c],w?['tie',0x9c2f3a]:['buttons',0xd5d5cf],['pack',one([0x1f2a44,0x8c2f38,0x2f5f4a]),0xe0c25a]]}),does:[['phone',14,0],['laugh',2.4,1]]},
+  college:{women:.4,pace:1.1,near:['mrt','night'],carry:'pockets',odds:{dreamy:4,calm:2,hurried:.4},look:(r,one,w)=>{const c=one([0x6a7f58,0x8a6fa8,0xc96f4a,0x3d4654,0xc9c2b2]);return {hair:w?'long':'short',hairHex:one(DYED),top:c,sleeve:'long',loose:.014,untucked:1,bottom:one(JEANS),shoe:0xf0eee8,hat:['phones',one([0xe9e6df,0x2b2d33,0xc23b32])],gear:[['hood',c]]};},does:[['phone',12,0]]},
+  ol:{women:1,pace:1.45,near:['mrt'],carry:'handbag',odds:{hurried:3,hot:1.5,slow:.2},look:(r,one)=>({hair:one(['long','bun','bob']),hairHex:one(DYED),top:one([0xf3efe8,0xe3c9cf,0xcfdbe6]),sleeve:'long',bottom:one([0x2a2d36,0x4a3f4a,0x6b6f78]),legs:'skirt',hem:.55,flare:.165,tights:0xc99d80,shoe:one([0x1c1c20,0x9b2f38]),heels:1,tight:1,gear:[['collar',0xf3efe8],['lanyard',0x3f6fb0],['handbag',one([0x8b3a3f,0x22242a,0xc79a63])]]}),does:[['phone',6,0],['watch',1.8,1]]},
   office:{women:0,pace:1.5,near:['mrt'],carry:'briefcase',odds:{hurried:4,calm:1.5,cheerful:.5},look:(r,one)=>{const c=one([0x2b3242,0x3b3e45,0x4a4038]);return {hair:'short',top:0xf2f3f2,sleeves:c,sleeve:'long',cuffs:0xf2f3f2,bottom:c,shoe:0x17181b,sole:0x17181b,glasses:r()<.5?0x22242a:0,gear:[['jacket',c],['collar',0xf2f3f2],['tie',one([0x9c2f3a,0x2f5c9a,0x3f7a5a])],['briefcase',one([0x5a3a26,0x22242a])]]};},does:[['watch',2,1],['phone',5,0]]},
   postie:{women:.3,pace:1.3,carry:'',odds:{calm:3,cheerful:2,dreamy:.2},look:(r,one,w)=>({hair:w?'bun':'crop',top:0xd98b2b,sleeve:'short',bottom:0x3a3f4a,shoe:0x1d1f23,hat:['cap',0x3a3f4a,{badge:0xf4efe0}],gear:[['collar',0xc27a22],['satchel',0x3a3f4a,0xf4efe0],['envelope'],['belt',0x1d1f23]]}),does:[['letter',4.5,1],['hello',1.6,0]]},
   teacher:{women:.6,pace:1.1,near:['school'],carry:'books',odds:{calm:4,nosy:2,hot:.8},look:(r,one,w)=>({hair:w?one(['bob','bun']):'short',top:0xf0ece0,sleeves:one([0x6d5a7a,0x4f6b58,0x8a5a4a]),sleeve:'long',bottom:w?0x59606b:0x6b6252,legs:w?'skirt':'long',hem:.36,flare:.2,shoe:0x3a2a22,glasses:0x3a2a22,gear:[['jacket',one([0x6d5a7a,0x4f6b58,0x8a5a4a])],['collar',0xf0ece0],['books',0x2f6f8a,0xc9543f,w?1:0]]}),does:[['look',2.5,1]]},
-  courier:{women:.2,pace:1.75,carry:'',odds:{hurried:6,hot:1.5,slow:0,dreamy:.3},look:(r,one,w)=>({hair:w?'pony':'short',top:0x2a2c33,sleeve:'long',bottom:0x2b2d33,legs:'long',shoe:0xe9e6df,hat:['helmet',0x7a3fb0],gear:[['vest',0x7a3fb0,0xd6f25a],['courierbox',0x7a3fb0,0xd6f25a],['phone']]}),does:[['phone',3,1],['look',1.6,1]]},
+  courier:{women:.2,pace:1.75,carry:'',odds:{hurried:6,hot:1.5,slow:0,dreamy:.3},look:(r,one,w)=>({hair:w?'pony':'short',top:0x2a2c33,sleeve:'long',bottom:0x2b2d33,legs:'long',shoe:0xe9e6df,hat:['helmet',0x7a3fb0],gear:[['vest',0x7a3fb0,0xd6f25a],['courierbox',0x7a3fb0,0xd6f25a]]}),does:[['phone',3,1],['look',1.6,1]]},
   granny:{women:1,pace:.8,near:['temple','night'],carry:'trolley',odds:{slow:5,nosy:3,cheerful:2,hurried:.2},tall:.9,stoop:.2,look:(r,one)=>{const c=one([0x8f4a6b,0x5a6fa0,0x4f7f74]);return {hair:'perm',hairHex:one(GREY),top:c,bottom:0x3a3a44,loose:.012,untucked:1,belly:.02,shoe:0x4a3a34,gear:[['flowers',0xf2d9c8,0xe8b04a],['trolley',one([0xb8323c,0x2f6f8a,0x3f7a4a])]]};},does:[['back',3,1],['look',2.5,1]]},
   uncle:{women:0,pace:.9,near:['park','temple'],carry:'behind',odds:{calm:4,slow:3,nosy:2,timid:.2},stoop:.06,look:(r,one)=>({hair:r()<.55?'bald':'crop',hairHex:one(GREY),top:0xf3f2ec,sleeve:'none',belly:.045,bottom:one([0x4f5a68,0x6b6252,0x3a4a5e]),legs:'short',shoe:0xf1f3f3,strap:0x2b62b8,sandals:1,gear:r()<.5?[['towel',0xf3f2ec]]:[]}),does:[['stretch',3.5,1],['peek',4,1]]},
   vendor:{women:.5,pace:1,still:1,spot:'market',idle:'hawk',rain:'none',odds:{cheerful:4,hot:2,timid:.1,dreamy:.2},look:(r,one,w)=>({hair:w?one(['bun','perm']):'crop',top:one([0xb0463b,0x4f7f74,0xd8a53a]),bottom:0x3a3f4a,belly:.02,shoe:0x2f5c9a,sole:0x2f5c9a,hat:r()<.6?['sun',0xe2cf9a,{}]:null,gear:[['apron',one([0x2f6f4a,0x274a86,0x9c2f3a]),0xe0c25a]]}),does:[]},
@@ -65,6 +65,10 @@ export const WORDS=Object.freeze({
   kind:{courier:{horn:['餐要涼了啦！','趕單中！'],near:['餐差點灑了！'],fall:['客人的湯！']},student:{near:['我還要考試欸！'],fall:['我的作業！'],horn:['等我傳完訊息']},baseball:{near:['安全上壘！'],fall:['觸身球！']},office:{horn:['開會要遲到了'],fall:['我的簡報！']},postie:{near:['掛號信差點飛了'],fall:['信都還在…']},teacher:{near:['同學，要遵守交通規則'],horn:['這位同學，不要急'],fall:['罰你寫一百遍！']},granny:{horn:['我老人家走不快啦'],near:['夭壽喔，開這麼快']},vendor:{horn:['要買什麼？'],see:['先來一碗壓壓驚']},runner:{near:['破紀錄了！'],fall:['我的配速！']},hooper:{near:['晃過去！'],fall:['犯規！罰兩球！']},guide:{horn:['慢！慢！','停車再開喔'],near:['紅單伺候喔']},tourist:{horn:['請問夜市怎麼走？'],near:['好刺激！']},nurse:{fall:['我自己會包紮'],see:['讓一讓，我看看']},cook:{horn:['水餃還要五分鐘'],near:['我的湯！']},taichi:{horn:['心靜，自然涼'],near:['四兩撥千斤'],fall:['下盤不夠穩…']},busker:{horn:['這個音不準喔'],near:['差點變絕唱']},angler:{horn:['噓，魚會跑掉'],near:['好險，竿子沒斷']},mover:{horn:['沒看到我在搬喔！'],fall:['箱子裡是碗盤…']},ol:{near:['我的高跟鞋！'],horn:['催什麼催']}}
 });
 
+// Which hand is free, 1 the right, -1 the left, 0 none, by how things are carried. Whoever has no
+// hand for it looks instead of filming.
+const FREE={briefcase:-1,toolbox:-1,trolley:-1,cup:-1,flag:-1,bat:0,bags:0,carton:0,broom:0,guitar:0,rod:0};
+const NOHAND={film:'point',phone:'look',hello:'nodding'};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // What a temperament does to the way someone walks: long or short steps, a spring in them,
 // arms close or wide, bent or upright, straight or wandering.
@@ -90,7 +94,7 @@ export function makeCast({landmarks=[],chance=Math.random,talk=true}={}){
     words.push({w,text,from:time,to:time+1.5+text.length*.13});m.spoke=time+7;quiet=time+.8;
   }
   // go: how fast on the way, 0 stops. face: somebody or something with x and z to turn to.
-  function act(w,name,len,{go=0,face=null,then=null}={}){const m=w.mind;m.act=name;m.t=0;m.len=len;m.face=face;m.then=then;w.go=go;}
+  function act(w,name,len,{go=0,face=null,then=null}={}){const m=w.mind;if(!m.hand)name=NOHAND[name]??name;m.act=name;m.t=0;m.len=len;m.face=face;m.then=then;w.go=go;}
   function done(w){const m=w.mind,next=m.then;m.act=null;m.face=null;m.then=null;w.go=m.dash>time?m.rush:1;w.face=undefined;if(next)next();}
   const part=w=>{const o=w.mind.chat;if(!o)return;w.mind.chat=null;o.mind.chat=null;w.mind.social=o.mind.social=time+22;for(const p of [w,o])if(p.mind.act)done(p);};
   const flee=w=>{const f=FLEE[w.mind.temper.name];if(f){w.mind.rush=f[0];w.mind.dash=time+f[1];w.go=f[0];}};
@@ -134,9 +138,10 @@ export function makeCast({landmarks=[],chance=Math.random,talk=true}={}){
       const r=dice(id),one=l=>l[Math.floor(r()*l.length)],kind=kindAt(id),k=KINDS[kind],woman=r()<k.women,temper=temperOf(id*7+3,k.odds),still=r()<(k.still??0),cover=k.rain??(['guide','cleaner','worker','courier','mover','runner'].includes(kind)?'poncho':'umbrella');
       const look={woman,skin:one(SKIN),hairHex:one(DARK),...k.look(r,one,woman)};look.gear=[...(look.gear??[])];
       if(cover==='umbrella')look.gear.push(['umbrella',one(BROLLY)]);else if(cover==='poncho')look.gear.push(['poncho',one(COATS)]);
+      const hand=FREE[k.carry]??(['guitar','broom'].includes(k.idle)?0:1);if(hand)look.gear.push(['phone',hand,woman?1:0]);
       const slow=k.jog?1:.76+temper.haste*.5;
       return {still,wears:look,tall:(woman?.925:.99)*(k.tall??1)*(.965+r()*.07),pace:k.pace*slow*(.94+r()*.12),lane:temper.name==='timid'?.9+r()*.1:.02+r()*.9,alert:.05+(1-temper.heed)*.5,wary:1+temper.heed*.35-.1,quick:.75+(1-temper.nerve)*.5+temper.haste*.2,go:1,
-        mind:{kind,temper,gait:gaitOf(temper,k,r),carry:k.carry??'',idle:still?k.idle??'':'',cover,prepared:cover==='none'||r()<.3+temper.heed*.75,off:r()*30,hands:Boolean(k.carry)}};
+        mind:{kind,temper,gait:gaitOf(temper,k,r),carry:k.carry??'',idle:still?k.idle??'':'',cover,prepared:cover==='none'||r()<.3+temper.heed*.75,off:r()*30,hands:Boolean(k.carry),hand}};
     },
     // Would this person stand or walk here? Asked again and again until a place suits.
     suits(w,path,p){
@@ -164,8 +169,8 @@ export function makeCast({landmarks=[],chance=Math.random,talk=true}={}){
         // Somebody fell over near here.
         const f=fallen.find(o=>o!==w&&Math.hypot(o.x-w.x,o.z-w.z)<14);
         if(f&&m.seen!==f.fall&&w.mode!=='cross'){m.seen=f.fall;if(m.act!=='startle'&&chance()<.35+t.heed*.6)react(w,SEE,'see',f,.35);}
-        if(!m.act){live(w,player,d,speed);if(!m.act&&n%2===0)meet(w,walkers);}
-        else if(m.chat&&m.t>1.6&&chance()<.13&&m.turn){const o=m.chat;m.turn=false;o.mind.turn=true;m.act=m.row?'arms':'listen';o.mind.act=m.row?'scold':chance()<.25?'laugh':'tell';say(o,m.row?'quarrel':'chat',.35);}
+        if(!m.act&&w.mode!=='return'){live(w,player,d,speed);if(!m.act&&n%2===0)meet(w,walkers);}
+        else if(m.act&&m.chat&&m.t>1.6&&chance()<.13&&m.turn){const o=m.chat;m.turn=false;o.mind.turn=true;m.act=m.row?'arms':'listen';o.mind.act=m.row?'scold':chance()<.25?'laugh':'tell';say(o,m.row?'quarrel':'chat',.35);}
       }
       if(m.face)w.face=Math.atan2(-(m.face.x-w.x),-(m.face.z-w.z));else if(w.still)w.face=m.home;
       // Heads turn after what is interesting: everybody's a little, some people's a lot.

@@ -416,7 +416,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
 
   const lanesNear=p=>lanes.filter(l=>touches(l.path.points,p,12));
   const knocks=(hits??PEACE)({cars,walkers,sample,world,lanesNear,leave,choose:chooseLink,rand:()=>chance(),
-    replace:(v,player)=>placeVehicle(v,player,false),replaceWalker:(w,player)=>placeWalker(w,player,false)});
+    replace:(v,player)=>placeVehicle(v,player,false),replaceWalker:(w,player)=>placeWalker(w,player,false),aside:cast&&pickSide});
 
   return {
     graph,paths,cars,walkers,knocks,riders:knocks.riders,

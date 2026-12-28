@@ -1,7 +1,7 @@
 // The bodies of the people on the street, built from tubes, balls and boxes, each person their
 // own: kind of work, clothes, hair, skin. Plain numbers only. A figure stands at the origin,
 // 1.74 m tall, facing -z; every corner knows which joint it hangs on (see bend in poses.js).
-export const JOINT=Object.freeze({body:0,legL:1,legR:2,armL:3,armR:4,handL:5,handR:6,head:7,upper:8,wet:9,loose:10});
+export const JOINT=Object.freeze({body:0,legL:1,legR:2,armL:3,armR:4,handL:5,handR:6,head:7,upper:8,wet:9,loose:10,phoneL:11,phoneR:12});
 export const HIP=.88,KNEE=.47,SHOULDER=[.19,1.37],ELBOW=1.12,WAIST=.95,NECK=1.47;
 const PI=Math.PI,TAU=PI*2;
 
@@ -138,7 +138,8 @@ export const GEAR={
   handbag(f,a,woman=1){const x=-X(woman)-.045;f.box(J.upper,[x,1.02,.02],[.075,.17,.25],a);if(f.fine)for(const z of [-.06,.1])f.rod(J.upper,[x,1.1,z],[x+.05,1.39,.02],.008,.008,shade(a,.75),{n:3});},
   briefcase(f,a,woman=0){const x=X(woman);f.box(J.handR,[x,.68,-.01],[.075,.25,.38],a);f.box(J.handR,[x,.815,-.01],[.022,.03,.11],shade(a,.6));},
   bags(f,a,b,woman=1){for(const [j,s,c] of [[J.handL,-1,a],[J.handR,1,b]]){const x=X(woman)*s+.02*s;f.tube(j,[[.52,.06,.1,x,0],[.7,.075,.12,x,0],[.8,.02,.05,x,0]],c,{n:6});if(f.fine)f.ball(j,[x,.735,-.03],[.045,.05,.07],s>0?0x5a9a4a:0xd9a14a,{n:6,m:3});}},
-  phone(f,a,woman=0){f.box(J.handR,[X(woman)-.005,.785,-.03],[.066,.13,.012],0x15181c);if(f.fine)f.box(J.handR,[X(woman)-.005,.785,-.022],[.056,.115,.006],0x9fd0ea);},
+  // Only in the hand while it is looked at.
+  phone(f,side,woman=0){const j=side<0?J.phoneL:J.phoneR,x=(X(woman)-.005)*side;f.box(j,[x,.785,-.03],[.07,.14,.012],0x15181c);if(f.fine)f.box(j,[x,.785,-.022],[.06,.125,.006],0x9fd0ea);},
   cup(f,a,woman=0){const x=X(woman);f.rod(J.handR,[x,.83,.05],[x,.83,-.1],.032,.042,a,{n:8});f.rod(J.handR,[x,.83,-.1],[x,.83,-.106],.044,.044,0xf4f1ea,{n:8});if(f.fine)f.rod(J.handR,[x,.83,-.1],[x,.835,-.17],.006,.006,0xd9486a,{n:4});},
   books(f,a,b,woman=1){const x=-X(woman);f.box(J.handL,[x+.03,.93,-.05],[.05,.27,.2],a);f.box(J.handL,[x+.066,.93,-.052],[.022,.25,.185],b);if(f.fine)f.box(J.handL,[x+.03,.93,-.146],[.04,.25,.01],0xf4f1e4);},
   board(f,a,woman=1){const x=-X(woman);f.box(J.handL,[x+.035,.9,-.05],[.014,.31,.23],a);f.box(J.handL,[x+.046,.9,-.05],[.006,.27,.2],0xf6f4ec);},

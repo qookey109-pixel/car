@@ -251,6 +251,14 @@ try{
   });
   console.log(`::notice title=City hits::${JSON.stringify(hits)}`);
   assert(hits.car.hit&&hits.car.moved>1&&hits.scooter.hit&&hits.scooter.down&&hits.person.hit&&hits.person.stage&&hits.person.up,JSON.stringify(hits));
+  // The people: all drawn in one go, each bent as they please, and they answer the horn.
+  const folk=await tab.evaluate(()=>{
+    const t=__CITY__,gl=t.renderer.getContext(),idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};t.chooseWeather('晴');t.place(t.layout.landmarks.find(l=>l.kind==='night').stop,0);for(let i=0;i<120;i++)t.step(idle);t.render(1/60);
+    const near=t.life.walkers.filter(w=>w.on&&Math.hypot(w.x-t.car.position.x,w.z-t.car.position.z)<60),out={kinds:new Set(near.map(w=>w.mind.kind)).size,tempers:new Set(near.map(w=>w.mind.temper.name)).size,shown:t.folk.shown,triangles:t.folk.mesh.geometry.drawRange.count/3,error:gl.getError()};
+    const a=near.filter(w=>w.mode==='walk'&&!w.run)[0];Object.assign(a,{hx:0,hz:0});t.cast.settle(a);t.life.hoot({x:a.x+1.5,z:a.z,vx:0,vz:0,fx:-1,fz:0});for(let i=0;i<12&&!a.mind.act;i++)t.life.hoot({x:a.x+1.5,z:a.z,vx:0,vz:0,fx:-1,fz:0});out.act=a.mind.act;
+    t.chooseWeather('豪雨');for(let i=0;i<300;i++)t.step(idle);t.render(1/60);out.wet=t.life.walkers.filter(w=>w.on&&w.mind.wet).length;t.chooseWeather('晴');for(let i=0;i<300;i++)t.step(idle);out.dry=t.life.walkers.filter(w=>w.on&&w.mind.wet).length;return out;
+  });
+  console.log(`::notice title=City people::${JSON.stringify(folk)}`);assert(folk.kinds>8&&folk.tempers>4&&folk.triangles<90000&&folk.error===0&&folk.act&&folk.wet>10&&folk.dry<folk.wet/3,'people '+JSON.stringify(folk));
   assert(hits.pole.hit&&hits.pole.after<4&&hits.pole.lean>.4&&hits.row.n>0&&hits.row.down>0&&hits.left===0&&hits.calls<=190&&hits.triangles<=260000,JSON.stringify(hits));
   assert(hits.rider.down&&hits.rider.low>.35&&hits.rider.low<1&&hits.rider.roll>.7&&hits.rider.up>1.2,'crash from the saddle '+JSON.stringify(hits.rider));
   // Off the map on purpose, 60 m west of its westernmost corner, and in the canal: the car is

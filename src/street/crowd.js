@@ -22,8 +22,9 @@ function material(uniforms){
 const RIDER={skin:0xdca680,hair:'none',hairHex:0x1d1816,top:0xffffff,tint:1,sleeve:'long',bottom:0x343a44,shoe:0x26282c,hat:['helmet',0xe9e6dc]},CALM={off:0,step:1};
 
 export function makeCrowd(scene,{walkers,riders,cast,touch=false}){
-  let mesh=null,built=null,ranges=[],table=null,data=null,list='',last=0;const uniforms={uFolk:{value:null}},paint=material(uniforms),want=new Float32Array(SIZE),forward=new THREE.Vector3(),tone=new THREE.Color();
-  // One mesh for the people there are now; made anew when their number changes.
+  let mesh=null,built=-1,ranges=[],table=null,data=null,list='',last=0;const uniforms={uFolk:{value:null}},paint=material(uniforms),want=new Float32Array(SIZE),forward=new THREE.Vector3(),tone=new THREE.Color();
+  // One mesh for the people there are now; made anew only when there are more: fewer are
+  // the first of the same people (person 7 is always person 7).
   function build(){
     built=walkers.length;const all=[...walkers.map(w=>w.wears),...Array(RIDERS).fill(RIDER)],pos=[],nor=[],col=[],who=[],index=[];let base=0,most=0;ranges=[];
     const add=(f,row)=>{const n=f.position.length/3,at=index.length;for(const v of f.position)pos.push(v);for(let i=0;i<n;i++){nor.push(f.normal[i*4],f.normal[i*4+1],f.normal[i*4+2],0);who.push(row,f.normal[i*4+3]);col.push(f.color[i*4],f.color[i*4+1],f.color[i*4+2],f.color[i*4+3]?255:0);}for(const i of f.index)index.push(i+base);base+=n;return [at,index.length-at];};
@@ -35,7 +36,7 @@ export function makeCrowd(scene,{walkers,riders,cast,touch=false}){
     data=new Float32Array(COLS*4*all.length);table=new THREE.Texture({data,width:COLS,height:all.length});table.isDataTexture=true;Object.assign(table,{format:THREE.RGBAFormat,type:THREE.FloatType,magFilter:THREE.NearestFilter,minFilter:THREE.NearestFilter,generateMipmaps:false,flipY:false,unpackAlignment:1});uniforms.uFolk.value=table;
     mesh=new THREE.Mesh(g,paint);mesh.frustumCulled=false;mesh.name='crowd';scene.add(mesh);list='';
   }
-  const write=(row,x,y,z,yaw,q,hex)=>{const o=row*COLS*4;data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=yaw;data.set(q,o+4);tone.setHex(hex);data[o+28]=tone.r;data[o+29]=tone.g;data[o+30]=tone.b;};
+  const write=(row,x,y,z,yaw,q,hex,phone=0)=>{data[row*COLS*4+31]=phone;const o=row*COLS*4;data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=yaw;data.set(q,o+4);tone.setHex(hex);data[o+28]=tone.r;data[o+29]=tone.g;data[o+30]=tone.b;};
   // How this person holds themselves right now.
   function pose(w,dt){
     const m=w.mind,g=m.gait,t=cast.time+m.off,q=m.pose??=new Float32Array(SIZE),moving=m.v>.12&&!w.fall;
@@ -44,7 +45,9 @@ export function makeCrowd(scene,{walkers,riders,cast,touch=false}){
     if(moving)walk(want,m.phase,m.v,g);else idle(want,t,g);
     if(m.carry&&!(m.act==='startle'))CARRY[m.carry]?.(want);
     if(m.idle&&!m.act&&w.mode==='walk'&&!w.run&&m.v<.3)ACTS[m.idle]?.(want,t);
-    if(m.act&&ACTS[m.act]){const legs=moving&&want.slice(P.legL,P.kneeR+1),lift=want[P.lift];ACTS[m.act](want,m.t,Math.min(1,m.t/m.len));if(legs){want.set(legs,P.legL);want[P.lift]=lift;}}
+    if(m.act&&ACTS[m.act]){const legs=moving&&want.slice(P.legL,P.kneeR+1),lift=want[P.lift],right=m.hand<0&&want.slice(P.swingR,P.turnR+1);ACTS[m.act](want,m.t,Math.min(1,m.t/m.len));
+      // The right hand is full: what it would do, the left one does.
+      if(right){want.copyWithin(P.swingL,P.swingR,P.turnR+1);want.set(right,P.swingR);}if(legs){want.set(legs,P.legL);want[P.lift]=lift;}}
     else if(cast.rain&&!m.prepared&&moving&&m.v>1.5)ACTS.cover(want);
     if(m.wet&&m.cover==='umbrella')CARRY.umbrella(want);
     want[P.look]+=m.gaze*(m.act==='phone'?.2:1);want[P.tall]=w.tall;
@@ -70,15 +73,15 @@ export function makeCrowd(scene,{walkers,riders,cast,touch=false}){
     setRain(on){cast.rain=on;},
     // camera: the eye itself; around: draw behind it too, for mirrors.
     update(camera,range,around=false){
-      if(built!==walkers.length)build();const at=camera.position,now=cast.time,dt=Math.min(.1,Math.max(0,now-last)),seen=[];last=now;
+      if(walkers.length>built)build();const at=camera.position,now=cast.time,dt=Math.min(.1,Math.max(0,now-last)),seen=[];last=now;
       camera.getWorldDirection(forward);const half=Math.atan(Math.tan((camera.fov??60)*Math.PI/360)*Math.max(1,camera.aspect??1))+.12,edge=Math.cos(Math.min(3,half)),fl=Math.hypot(forward.x,forward.z)||1;
       const inView=(x,z)=>{const dx=x-at.x,dz=z-at.z,d=Math.hypot(dx,dz);if(d>range)return 0;if(!around&&d>5&&(dx*forward.x+dz*forward.z)/fl<edge*d)return 0;return d<(touch?NEAR*.7:NEAR)?1:2;};
       for(let i=0;i<walkers.length;i++){
         const w=walkers[i];if(!w.on)continue;const k=inView(w.x,w.z);if(!k)continue;const q=pose(w,dt),f=w.fall;seen.push(i*2+k-1);
-        const back=f?.85*Math.sin(f.pose[0]):0;write(i,w.x-Math.sin(w.yaw)*back,.02+(f?f.pose[1]+f.y:0),w.z-Math.cos(w.yaw)*back,w.yaw,q,0xffffff);
+        const back=f?.85*Math.sin(f.pose[0]):0;write(i,w.x-Math.sin(w.yaw)*back,.02+(f?f.pose[1]+f.y:0),w.z-Math.cos(w.yaw)*back,w.yaw,q,0xffffff,!f&&(w.mind.act==='phone'||w.mind.act==='film')?1:0);
       }
       riders.slice(0,RIDERS).forEach((w,j)=>{
-        const k=inView(w.x,w.z),i=walkers.length+j;if(!k)return;loose.fill(0);const f=w.fall;
+        const k=inView(w.x,w.z),i=built+j;if(!k)return;loose.fill(0);const f=w.fall;
         if(f)fallen(loose,f.pose);else if(w.mode==='lift'){idle(loose,0,CALM);loose[P.bend]=.75;loose[P.swingL]=loose[P.swingR]=1;loose[P.kneeL]=loose[P.kneeR]=.5;loose[P.legL]=loose[P.legR]=.45;loose[P.lift]=-.08;}else walk(loose,w.phase,1.4,CALM);
         loose[P.tall]=w.tall;const back=f?.85*Math.sin(f.pose[0]):0;write(i,w.x-Math.sin(w.yaw)*back,.02+(f?f.pose[1]+f.y:0),w.z-Math.cos(w.yaw)*back,w.yaw,loose,w.tint);seen.push(i*2+k-1);
       });

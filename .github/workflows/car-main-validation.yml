@@ -1,7 +1,7 @@
 name: Car main — accepted source validation
 on:
   push:
-    branches: [main]
+    branches: [main, 'candidate/**']
 concurrency:
   group: car-main-validation-${{ github.ref }}
   cancel-in-progress: false
@@ -46,6 +46,7 @@ jobs:
           done
           curl -fsS "$BASE_URL" -o /dev/null
           npm run test:browser
+          node tests/browser-fuel-location.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

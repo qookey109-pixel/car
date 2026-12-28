@@ -193,9 +193,10 @@ export function signage(main,detail,at,b,{w,face,top}){
 
   let blade = b.blade;
   let blade2 = b.blade2;
-  if((blade==null || blade<0) && b.sign>=0) blade = b.sign;
+  // Busy streets hang a sign on every shop; a lane keeps to the few that are really there.
+  if((blade==null || blade<0) && b.sign>=0 && !b.lane) blade = b.sign;
   if((blade2==null || blade2<0) && b.sign2>=0) blade2 = b.sign2;
-  if((blade2==null || blade2<0) && b.look!=='lane' && b.sign>=0 && w>6.2 && (b.id%4===0)) blade2 = (b.sign+17)%BLADES;
+  if((blade2==null || blade2<0) && !b.lane && b.sign>=0 && w>6.2 && (b.id%4===0)) blade2 = (b.sign+17)%BLADES;
 
   for(const [id,x,lift,tall] of [[blade,-w/2+.4,.12,blade%3!==1],[blade2,w/2-.4,.9,blade2%4===0]]){
     if(id==null || id<0)continue;
@@ -206,7 +207,7 @@ export function signage(main,detail,at,b,{w,face,top}){
     signs.quad([at(x+t,y0,z1),at(x+t,y0,z0),at(x+t,y1,z0),at(x+t,y1,z1)],0xffffff,uv);signs.quad([at(x-t,y0,z0),at(x-t,y0,z1),at(x-t,y1,z1),at(x-t,y1,z0)],0xffffff,uv);
   }
   if(b.up>=0){const y=GROUND+3+(b.id%2)*3,l=Math.min(w-.8,6.4);front(signs,at,-l/2,l/2,y+2.3,y+2.3+l/8,face+.24,0xffffff,boardUV(b.up));}
-  else if(b.sign>=0 && w>6.8 && (b.id%6===2)){
+  else if(b.sign>=0 && !b.lane && w>6.8 && (b.id%6===2)){
     const y=GROUND+3+(b.id%2)*3,l=Math.min(w-.8,5.8);
     front(signs,at,-l/2,l/2,y+2.25,y+2.25+l/8,face+.22,0xffffff,boardUV(b.sign));
   }

@@ -72,8 +72,8 @@ const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正
 // poles are left to the street's own collisions (street/knock.js).
 const {wall,live,stream:streamWalls,near:wallsNear}=makeWalls(physics),posts=makeIndex(48);
 let hits;try{hits=await fetched;}catch(error){say('遊戲沒有載入完整，請重新整理頁面');throw error;}
-const life=buildTown(layout,{hits:hits.makeKnocks,world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?24:44,people:touch?32:72,buses:touch?2:4,reach:range,stream:true});
-const signals=[],city=buildCityScene(scene,network,layout,{touch,grounds,loose:hits.makeLoose(CELL)}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
+const cast=hits.makeCast({landmarks:layout.landmarks}),life=buildTown(layout,{cast,hits:hits.makeKnocks,world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?24:44,people:touch?44:100,buses:touch?2:4,reach:range,stream:true});
+const signals=[],city=buildCityScene(scene,network,layout,{touch,grounds,loose:hits.makeLoose(CELL)}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),folk=hits.makeCrowd(scene,{walkers:life.walkers,riders:life.riders,cast,touch}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
 street.setPlaces(layout);
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});
 const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -106,7 +106,7 @@ function setSky(force){
   const m=choice.time||partOfDay(minute%1440),w=choice.weather||(job&&sky?sky:weatherAt(minute%1440,Math.floor(minute/1440)*2)),was=sky;
   if(!force&&m===mode&&w===sky)return;
   mode=m;sky=w;const s=WEATHER[w];if(s.drops[0])loadAir();city.setTimeOfDay(m,s);agents.setNight(m==='night'?1:m==='evening'?.6:s.lamps>.4?s.lamps:0);car.headlight.intensity=m==='night'?34:m==='evening'||s.lamps?16:0;
-  if(w!==was){grip();const pour=s.drops[0]>0;rides.wear(pour);agents.setRain(pour);}if(!force&&w!==was&&TURNS[w]&&!choice.weather)toast(TURNS[w],2.4);
+  if(w!==was){grip();const pour=s.drops[0]>0;rides.wear(pour);agents.setRain(pour);folk.setRain(pour);}if(!force&&w!==was&&TURNS[w]&&!choice.weather)toast(TURNS[w],2.4);
 }
 // The ride's own numbers, less what a wet road takes.
 let dryPull=0;
@@ -322,7 +322,7 @@ function look(dt){
 }
 function render(dt){
   car._syncVisuals();rides.sync(view===null||manual?dt:0,{braking:stopping,trick:skating()?tricks.pose:null,push:kicking,spill:spillAt(SPILL-spill)*spillSide});city.loose.update(view==='pause'?0:dt,player);railScene.update(car.position,skating(),touch?95:130);look(dt);setSky(false);const rush=city.ready(car.position)?1:7;layout.work(car.position,city.reach,(touch?2:3)*rush);
-  city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera.position,range*1.1);counts.update(car.position);weather(dt);
+  city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera.position,range*1.1);folk.update(camera,range*.88,seated());counts.update(car.position);weather(dt);
   if(guide)guide.update(car.position);
   const t=goal();marker.visible=Boolean(t);if(t)marker.position.set(t.x,1.2,t.z);
   places.forEach((q,i)=>{const b=beacons[i];b.visible=!job&&q!==t&&distance(q,car.position)<range;if(b.visible)b.position.set(q.x,1.2,q.z);});
@@ -435,7 +435,7 @@ toast(touch?'隨便開，想比賽按「比賽」':'隨便開，按 B 挑路線�
 if(params.has('race')){const q=routeNamed(places,params.get('race'));if(q)startJob(q);else openRaces();}
 // Test-only hook, available with ?qa.
 if(qa)await loadAir();
-if(qa)window.__CITY__={car,renderer,scene,camera,network,layout,router,life,signals,agents,counts,city,activities,stamps,places,choice,maps,me,get spill(){return spill;},audio,sounds:street,stats,
+if(qa)window.__CITY__={car,renderer,scene,camera,network,layout,router,life,signals,agents,cast,folk,counts,city,activities,stamps,places,choice,maps,me,get spill(){return spill;},audio,sounds:street,stats,
   get dry(){return dry;},weatherNow:()=>WEATHER[sky],storm,get air(){return air;},get skySounds(){return skySounds;},strike:()=>strike(storm.strike()),chooseWeather,openWeather,openRaces,closeRaces,
   step,render,recover,startJob,endJob,setNav,openMap,closeMap,setSky,
   get job(){return job;},get nav(){return nav;},get guide(){return guide;},get view(){return view;},get near(){return near;},get mode(){return mode;},get sky(){return sky;},get minute(){return minute;},set minute(v){minute=v;},

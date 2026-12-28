@@ -1,0 +1,186 @@
+// Who is out on the street and what they are like: thirty-one kinds of people from 三重 and
+// 蘆洲, each person with clothes and a temperament of their own, and what they do about a horn,
+// a near miss, a fall, the rain and each other. Plain numbers only, so it runs under node;
+// town.js moves them, poses.js bends them, crowd.js draws them.
+// Uniforms, team and company colours are made up; nobody here is a real person.
+import {temperOf} from './temper.js';
+import {strideRate} from './poses.js';
+
+const SKIN=[0xf0c4a4,0xe8b693,0xdca983,0xf4d0b5,0xcf9a76],DARK=[0x1d1816,0x241c1a,0x2f221c,0x191a1f],DYED=[0x6b4228,0x8a5a33,0x4a2c3c,0x2f221c,0x1d1816],GREY=[0x9a9a98,0xc4c3bf,0x6f6d6b,0xdad8d2];
+const COATS=[0xf2c12b,0x27478f,0xe77fa6,0x2f8f63,0x7a5aa8,0xcf3b34,0xa9d4e6],BROLLY=[0x2b2f36,0x274a86,0xb8323c,0x3f8f7a,0xe5b53a,0x8d6bb0,0xe88fa8,0x5d6468];
+const dice=id=>{let a=Math.imul(id+7,0x6d2b79f5)>>>0;return ()=>{a=a+0x6d2b79f5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};};
+const JEANS=[0x34476b,0x26344f,0x5a7396,0x2b2d33,0x8a7f6c],TEES=[0xd9628a,0x3f6fb0,0xe8e2d5,0x4b4f57,0xd8a53a,0x5b9a8b,0xb0463b,0x8f7fb6,0xf0c9b8,0x6fa3c8,0x2b2d33,0xf2f0ea];
+
+// look(r, one, w) dresses them: r() is a die, one(list) picks, w says whether it is a woman.
+// women: share of them. pace in m/s. still: stands and does something. carry: how the arms are
+// held on the way. does: things done now and then, [act, seconds, stops for it].
+// near: landmarks they gather round; spot: 'market' keeps them to the market lanes.
+// rain: 'umbrella', 'poncho' or 'none' (they stand under a roof). odds: temperaments.
+export const KINDS=Object.freeze({
+  passer:{women:.5,pace:1.2,look:(r,one,w)=>({hair:w?one(['bob','long','pony','bun']):one(['short','crop']),top:one(TEES),bottom:w&&r()<.35?one([0x3f4a5e,0xc9a88a,0x7d3b46]):one(JEANS),legs:w&&r()<.35?'skirt':r()<.25?'short':'long',hem:.42,shoe:one([0xe9e6df,0x2b2d33,0x8b5a3c]),untucked:r()<.6,glasses:r()<.25?0x2a2a2e:0,gear:r()<.3?[['stripes',0xf2f0ea]]:r()<.3?[['pack',one([0x3c4a5e,0x7a4a3a,0x2b2d33])]]:w?[['handbag',one([0x9a5b3c,0x2b2d33,0xd8b48a])]]:[]}),does:[['phone',9,0],['look',3,0]]},
+  baseball:{women:.25,pace:1.35,still:.55,carry:'bat',idle:'bat',near:['park','school'],odds:{cheerful:3,hot:1.5,slow:.2},look:(r,one,w)=>{const c=one([0x1f4f9a,0xb5302c]);return {hair:w?'pony':'crop',top:0xf4f3ee,sleeves:c,bottom:0xf4f3ee,socks:c,sockTop:.42,shoe:0x1d1f23,hat:['cap',c,{badge:0xf4f3ee}],gear:[['pinstripes',c],['number',c,1+Math.floor(r()*68)],['belt',0x1d1f23],['bat',one([0xc89a5e,0x8b5a34])],['mitt',0x8a4f2c]]};},does:[['stretch',3,1]]},
+  student:{women:.5,pace:1.2,near:['school','mrt'],carry:'',odds:{dreamy:3,cheerful:3,hot:.5},look:(r,one,w)=>({hair:w?one(['pony','bob','long']):one(['crop','short']),top:0xf6f6f2,bottom:w?0x24365c:0x2f3a50,legs:w?'skirt':'long',hem:.5,flare:.21,socks:0xf4f4f0,sockTop:.27,shoe:0x1b1c20,glasses:r()<.45?0x22242a:0,gear:[['collar',0xf6f6f2],['chest',0x24365c],w?['tie',0x9c2f3a]:['buttons',0xd5d5cf],['pack',one([0x1f2a44,0x8c2f38,0x2f5f4a]),0xe0c25a],['phone']]}),does:[['phone',14,0],['laugh',2.4,1]]},
+  college:{women:.4,pace:1.1,near:['mrt','night'],carry:'pockets',odds:{dreamy:4,calm:2,hurried:.4},look:(r,one,w)=>{const c=one([0x6a7f58,0x8a6fa8,0xc96f4a,0x3d4654,0xc9c2b2]);return {hair:w?'long':'short',hairHex:one(DYED),top:c,sleeve:'long',loose:.014,untucked:1,bottom:one(JEANS),shoe:0xf0eee8,hat:['phones',one([0xe9e6df,0x2b2d33,0xc23b32])],gear:[['hood',c],['phone']]};},does:[['phone',12,0]]},
+  ol:{women:1,pace:1.45,near:['mrt'],carry:'handbag',odds:{hurried:3,hot:1.5,slow:.2},look:(r,one)=>({hair:one(['long','bun','bob']),hairHex:one(DYED),top:one([0xf3efe8,0xe3c9cf,0xcfdbe6]),sleeve:'long',bottom:one([0x2a2d36,0x4a3f4a,0x6b6f78]),legs:'skirt',hem:.55,flare:.165,tights:0xc99d80,shoe:one([0x1c1c20,0x9b2f38]),heels:1,tight:1,gear:[['collar',0xf3efe8],['lanyard',0x3f6fb0],['handbag',one([0x8b3a3f,0x22242a,0xc79a63])],['phone',0,1]]}),does:[['phone',6,0],['watch',1.8,1]]},
+  office:{women:0,pace:1.5,near:['mrt'],carry:'briefcase',odds:{hurried:4,calm:1.5,cheerful:.5},look:(r,one)=>{const c=one([0x2b3242,0x3b3e45,0x4a4038]);return {hair:'short',top:0xf2f3f2,sleeves:c,sleeve:'long',cuffs:0xf2f3f2,bottom:c,shoe:0x17181b,sole:0x17181b,glasses:r()<.5?0x22242a:0,gear:[['jacket',c],['collar',0xf2f3f2],['tie',one([0x9c2f3a,0x2f5c9a,0x3f7a5a])],['briefcase',one([0x5a3a26,0x22242a])]]};},does:[['watch',2,1],['phone',5,0]]},
+  postie:{women:.3,pace:1.3,carry:'',odds:{calm:3,cheerful:2,dreamy:.2},look:(r,one,w)=>({hair:w?'bun':'crop',top:0xd98b2b,sleeve:'short',bottom:0x3a3f4a,shoe:0x1d1f23,hat:['cap',0x3a3f4a,{badge:0xf4efe0}],gear:[['collar',0xc27a22],['satchel',0x3a3f4a,0xf4efe0],['envelope'],['belt',0x1d1f23]]}),does:[['letter',4.5,1],['hello',1.6,0]]},
+  teacher:{women:.6,pace:1.1,near:['school'],carry:'books',odds:{calm:4,nosy:2,hot:.8},look:(r,one,w)=>({hair:w?one(['bob','bun']):'short',top:0xf0ece0,sleeves:one([0x6d5a7a,0x4f6b58,0x8a5a4a]),sleeve:'long',bottom:w?0x59606b:0x6b6252,legs:w?'skirt':'long',hem:.36,flare:.2,shoe:0x3a2a22,glasses:0x3a2a22,gear:[['jacket',one([0x6d5a7a,0x4f6b58,0x8a5a4a])],['collar',0xf0ece0],['books',0x2f6f8a,0xc9543f,w?1:0]]}),does:[['look',2.5,1]]},
+  courier:{women:.2,pace:1.75,carry:'',odds:{hurried:6,hot:1.5,slow:0,dreamy:.3},look:(r,one,w)=>({hair:w?'pony':'short',top:0x2a2c33,sleeve:'long',bottom:0x2b2d33,legs:'long',shoe:0xe9e6df,hat:['helmet',0x7a3fb0],gear:[['vest',0x7a3fb0,0xd6f25a],['courierbox',0x7a3fb0,0xd6f25a],['phone']]}),does:[['phone',3,1],['look',1.6,1]]},
+  granny:{women:1,pace:.8,near:['temple','night'],carry:'trolley',odds:{slow:5,nosy:3,cheerful:2,hurried:.2},tall:.9,stoop:.2,look:(r,one)=>{const c=one([0x8f4a6b,0x5a6fa0,0x4f7f74]);return {hair:'perm',hairHex:one(GREY),top:c,bottom:0x3a3a44,loose:.012,untucked:1,belly:.02,shoe:0x4a3a34,gear:[['flowers',0xf2d9c8,0xe8b04a],['trolley',one([0xb8323c,0x2f6f8a,0x3f7a4a])]]};},does:[['back',3,1],['look',2.5,1]]},
+  uncle:{women:0,pace:.9,near:['park','temple'],carry:'behind',odds:{calm:4,slow:3,nosy:2,timid:.2},stoop:.06,look:(r,one)=>({hair:r()<.55?'bald':'crop',hairHex:one(GREY),top:0xf3f2ec,sleeve:'none',belly:.045,bottom:one([0x4f5a68,0x6b6252,0x3a4a5e]),legs:'short',shoe:0xf1f3f3,strap:0x2b62b8,sandals:1,gear:r()<.5?[['towel',0xf3f2ec]]:[]}),does:[['stretch',3.5,1],['peek',4,1]]},
+  vendor:{women:.5,pace:1,still:1,spot:'market',idle:'hawk',rain:'none',odds:{cheerful:4,hot:2,timid:.1,dreamy:.2},look:(r,one,w)=>({hair:w?one(['bun','perm']):'crop',top:one([0xb0463b,0x4f7f74,0xd8a53a]),bottom:0x3a3f4a,belly:.02,shoe:0x2f5c9a,sole:0x2f5c9a,hat:r()<.6?['sun',0xe2cf9a,{}]:null,gear:[['apron',one([0x2f6f4a,0x274a86,0x9c2f3a]),0xe0c25a]]}),does:[]},
+  cook:{women:.35,pace:1,still:1,spot:'market',idle:'stir',rain:'none',odds:{hot:3,calm:2},look:(r,one,w)=>({hair:w?'bun':'crop',top:0xf6f5f0,sleeve:'long',bottom:0x4a4f57,belly:.03,shoe:0x1d1f23,hat:['chef',0xfaf9f5],gear:[['apron',0xf0eee6,0xb0463b],['collar',0xb0463b],['buttons',0x2b2d33]]}),does:[['folded',5,1]]},
+  drinks:{women:.6,pace:1.15,still:.6,idle:'sip',carry:'cup',near:['mrt','night','school'],odds:{cheerful:4},look:(r,one,w)=>({hair:w?'pony':'short',hairHex:one(DYED),top:0xf2f0ea,bottom:0x2b2d33,shoe:0xe9e6df,hat:['visor',0x2f9a8a],gear:[['apron',0x2f9a8a,0xf2c65a],['cup',0xe9b7c4,w?1:0]]}),does:[['hello',2.2,1]]},
+  runner:{women:.45,pace:2.7,jog:1,near:['park'],carry:'',odds:{hurried:2,cheerful:3,slow:0,dreamy:.4},look:(r,one,w)=>{const c=one([0xe0553a,0x35b0a0,0xd6e04a,0xe06fa0]);return {hair:w?'pony':'crop',top:c,sleeve:'none',bottom:0x23262c,legs:'short',shoe:one([0xd6f25a,0xf27a4a,0x5ac8f2]),socks:0xf4f4f0,sockTop:.16,hat:['band',0xf4f4f0],gear:[]};},does:[['pant',4,1],['stretch',3,1]]},
+  worker:{women:.1,pace:1.1,carry:'toolbox',odds:{calm:2,hot:2,cheerful:1.5,timid:.2},look:(r,one,w)=>({hair:w?'pony':'crop',top:one([0x51657a,0x6b6252,0x4a4f57]),sleeve:'long',bottom:0x46505e,shoe:0x7a5230,sole:0x2a2320,gloves:0xd8c9a0,hat:['hard',one([0xf2c12b,0xf4f3ee,0xe8772e])],gear:[['vest',0xf2742c,0xe9edc0],['belt',0x5a3a26],['toolbox',0xc23b32]]}),does:[['stretch',3,1],['look',2.5,1]]},
+  nurse:{women:.7,pace:1.5,near:['hospital'],carry:'board',odds:{hurried:3,calm:3,hot:.4},look:(r,one,w)=>{const c=one([0x5fb0a8,0x6f9fd0,0xe3a3b3]);return {hair:w?'bun':'short',top:c,bottom:c,untucked:1,loose:.008,shoe:0xf4f4f0,mask:r()<.6?0xcfe6ee:0,gear:[...(r()<.45?[['coat',0xfafaf7]]:[]),['scope'],['board',0x8d9499,w?1:0]]};},does:[['watch',1.6,1]]},
+  guide:{women:.6,pace:1,still:1,corner:1,idle:'direct',near:['school','mrt'],rain:'poncho',odds:{calm:3,nosy:2,hot:1.2,timid:.1,dreamy:0},look:(r,one,w)=>({hair:w?'bob':'crop',hairHex:one([...GREY,...DARK]),top:0x3d5a80,sleeve:'long',bottom:0x2b3242,shoe:0x1d1f23,gloves:0xf6f6f2,hat:['cap',0xf2c12b],gear:[['vest',0xe9e04a,0xd9dde0],['whistle',0xd9486a],['flag',0xf2c12b,0xd8372f]]}),does:[]},
+  cleaner:{women:.5,pace:.9,still:.5,idle:'sweep',carry:'broom',rain:'poncho',odds:{calm:4,slow:2},look:(r,one,w)=>({hair:w?'bun':'crop',top:0x2f7a5a,sleeve:'long',bottom:0x2f3a40,shoe:0x3a3a3e,gloves:0xe88fa8,hat:['cone',0xd8b878],gear:[['vest',0xe8772e,0xe9edc0],['broom',0x4f8a3f]]}),does:[['sweep',8,1],['back',2.5,1]]},
+  tourist:{women:.5,pace:.95,near:['temple','night','palace','mrt'],carry:'',odds:{nosy:6,dreamy:3,cheerful:3,hot:.1,hurried:.2},look:(r,one,w)=>({hair:w?'long':'short',hairHex:one(DYED),top:one([0x5aa0c0,0xe0a03a,0xc96f8a]),bottom:0xc2ae88,legs:'short',shoe:0x7a5a3a,socks:0xe9e6df,sockTop:.22,hat:['sun',one([0xe9dcc0,0x8fa06a]),{}],gear:[...(r()<.5?[['flowers',0xf2f0ea,0xf2c65a]]:[]),['bigpack',one([0x3f7a6a,0xb8523c,0x4a5a8a]),0x8a7f6c],['camera']]}),does:[['photo',5,1],['look',3.5,1]]},
+  dancer:{women:.5,pace:1.25,still:.75,idle:'dance',near:['mrt','park','night'],odds:{cheerful:5,hot:1.5},look:(r,one,w)=>({hair:w?'long':'short',hairHex:one([0x8a5a33,0xc9a24a,0x9c3f5a,0x1d1816]),top:one([0xe0553a,0xf2f0ea,0x2b2d33,0xf2c12b]),loose:.024,untucked:1,bottom:one([0x4a5a3a,0x2b2d33,0x8a7f6c]),shoe:0xf4f4f0,hat:one([['beanie',0x2b2d33],['cap',0xb0463b,{flip:true}],['cap',0x2b2d33,{flip:true}]]),gear:[]}),does:[]},
+  hooper:{women:.2,pace:1.4,still:.8,idle:'dribble',near:['park','school'],odds:{cheerful:3,hot:2},look:(r,one,w)=>{const c=one([0xd9532f,0x3f6fb0,0x6a4fa0]);return {hair:w?'pony':'crop',top:c,sleeve:'none',untucked:1,loose:.012,bottom:c,legs:'short',shoe:0xf2f0ea,socks:0xf4f4f0,sockTop:.26,hat:['band',0xf4f4f0],gear:[['number',0xf6f3e8,1+Math.floor(r()*98)],['ball',0xd8742c]]};},does:[]},
+  taichi:{women:.5,pace:.85,still:1,idle:'taichi',near:['park','temple'],odds:{calm:6,slow:3,hot:.1,hurried:0},look:(r,one,w)=>({hair:w?'bob':'crop',hairHex:one(GREY),top:0xf6f5f0,sleeve:'long',loose:.02,untucked:1,bottom:0xf6f5f0,shoe:0x1d1f23,sole:0xf4f4f0,gear:[['buttons',0x2b2d33]]}),does:[]},
+  mechanic:{women:.1,pace:1.1,still:.7,idle:'fix',carry:'',odds:{hot:2,calm:2,cheerful:1.5},look:(r,one,w)=>({hair:w?'pony':'short',top:0x35567f,sleeve:'short',bottom:0x35567f,shoe:0x2a2320,gloves:0x3a3d42,gear:[['belt',0x22262a],['chest',0xf2c65a],['pouch',0x5a3a26],['wrench']]}),does:[['dust',2.4,1]]},
+  mover:{women:.1,pace:1.05,carry:'carton',odds:{hurried:2,hot:1.5,calm:1.5,timid:.3},look:(r,one,w)=>({hair:w?'pony':'crop',top:one([0x4f7f74,0x8a5a4a,0x4b5f8a]),bottom:0x4a4438,shoe:0x7a5230,gloves:0xe9e6df,gear:[['towel',0xf3f2ec],['belt',0x22262a],['carton',0xb98a55]]}),does:[]},
+  pilgrim:{women:.5,pace:1.05,near:['temple'],carry:'flag',odds:{calm:4,cheerful:3,hot:.1},look:(r,one,w)=>({hair:w?'bob':'crop',hairHex:one([...GREY,...DARK]),top:0xe8772e,sleeve:'long',untucked:1,bottom:0x2b2d33,shoe:0xf0eee8,hat:['cone',0xe0c287],gear:[['strap',0xb0302c],['satchel',0xe2b93c,0xb0302c],['towel',0xf6d9a0],['flag',0xb8302c,0xf2c12b]]}),does:[['bow',2.6,1]]},
+  busker:{women:.4,pace:1,still:1,idle:'strum',near:['mrt','night','park'],odds:{cheerful:3,dreamy:3},look:(r,one,w)=>({hair:w?'long':'bob',hairHex:one(DYED),top:one([0x7a3b3f,0x4f6b58,0xc9a24a]),sleeve:'long',untucked:1,bottom:one(JEANS),shoe:0x6b4428,beard:!w&&r()<.5?0x3a2a22:0,hat:r()<.5?['sun',0x6b5340,{band:0x2a1f1a}]:['beanie',0x8c3a3a],gear:[...(r()<.5?[['check',0xe6d9b8]]:[]),['guitar',0xc98a45]]}),does:[]},
+  guard:{women:.15,pace:.95,still:.55,idle:'patrol',carry:'',near:['hospital','mrt'],odds:{calm:4,nosy:3,timid:.1},look:(r,one,w)=>({hair:w?'bun':'crop',top:0x9fb6cc,sleeve:'short',bottom:0x1f2937,shoe:0x17181b,sole:0x17181b,hat:['cap',0x1f2937,{badge:0xd8b24a}],gear:[['tie',0x1f2937],['belt',0x17181b],['chest',0xd8b24a],['pouch',0x17181b],['baton',0xe0482f]]}),does:[['salute',1.8,1],['look',3,1]]},
+  shopper:{women:.8,pace:1.05,near:['night'],carry:'bags',odds:{nosy:4,cheerful:2,hurried:1.5},look:(r,one,w)=>({hair:w?one(['perm','bob','bun']):'crop',top:one([0xc96f4a,0x7f9a5a,0x9a6fa0,0xe0b04a]),untucked:1,belly:.018,bottom:one(JEANS),shoe:0x8b5a3c,gear:[...(r()<.6?[['flowers',0xf6ead8,0x7a3b46]]:[]),['bags',one([0xd8443c,0xf2f0ea]),one([0xf2f0ea,0x5a9ad0,0xe88fa8]),w?1:0]]}),does:[['look',3,1],['stretch',2.6,1]]},
+  stylist:{women:.7,pace:1.25,still:.4,idle:'comb',carry:'pockets',odds:{cheerful:3,nosy:3},look:(r,one,w)=>({hair:w?one(['bob','long']):'short',hairHex:one([0xb03a6a,0x3f7fb0,0xc9a24a,0x7a4fa0]),top:0x26272c,sleeve:'short',bottom:0x26272c,shoe:0xf2f0ea,tight:1,gear:[['apron',0x3a3b42,0x8a5a34],['pouch',0x8a5a34]]}),does:[['phone',5,1]]},
+  angler:{women:0,pace:.95,carry:'rod',odds:{calm:5,slow:3,hot:.3},look:(r,one)=>({hair:'crop',hairHex:one([...GREY,...DARK]),top:0x8a9468,sleeve:'long',bottom:0x59604a,shoe:0x3a4a3a,sole:0x3a4a3a,hat:['sun',0x6f7a50,{band:0x3a4030}],gear:[['vest',0xa39a6a,0x7f7850],['rod',0x2f3a46],['cooler',0x2f6fb3]]}),does:[['stretch',3,1],['skyward',3,1]]}
+});
+// In the order they join: whoever is on a phone's shorter list still meets every kind.
+const DECK='passer student granny ol office baseball courier uncle postie teacher vendor worker runner tourist guide shopper cleaner nurse passer student hooper cook drinks mechanic dancer mover pilgrim guard busker taichi stylist angler college passer ol courier student shopper office granny passer vendor uncle passer'.split(' ');
+export const kindAt=id=>DECK[id%DECK.length];
+
+// ---- What they say, a few words over their head. By what happened and how they are; a kind
+// can have words of its own.
+export const WORDS=Object.freeze({
+  horn:{calm:['好好好，讓你','慢慢來'],timid:['嚇我一跳！','對不起！'],hot:['叭什麼叭！','按夠了沒！','很急喔？'],hurried:['我也很急！','走了走了'],slow:['蛤？','少年仔，等一下'],dreamy:['咦？叫我？','…嗯？'],nosy:['什麼事什麼事？','誰在按喇叭？'],cheerful:['嗨！','你好～']},
+  near:{calm:['開慢一點喔','小心開車'],timid:['好可怕…','嗚哇！'],hot:['會不會開車啊！','看路啦！'],hurried:['差點遲到還差點被撞！','喂！'],slow:['夭壽喔','我的心臟…'],dreamy:['剛剛…發生什麼事？','咦？'],nosy:['有人看到嗎？','車號我記住了'],cheerful:['哇，好險！','差一點點！']},
+  fall:{calm:['沒事，我沒事','下次小心'],timid:['不要過來！','我要回家…'],hot:['你給我下車！','有沒有搞錯！'],hurried:['我沒時間跟你計較！','要遲到了啦！'],slow:['哎喲，我的腰','扶我一下好嗎'],dreamy:['我在哪裡？','星星好多…'],nosy:['剛剛誰有錄到？','我要看監視器'],cheerful:['沒事沒事！','我很耐摔的！']},
+  see:{calm:['還好嗎？'],timid:['我不敢看…'],hot:['怎麼開車的！'],hurried:['又塞住了…'],slow:['唉喲喂呀'],dreamy:['在拍片嗎？'],nosy:['來喔來喔，快看！','我錄到了！'],cheerful:['加油，站起來！']},
+  chat:['吃飽沒？','最近好嗎？','那家排好久','今天好熱','晚上去夜市？','真的假的！','改天一起吃飯','你要去哪？','聽說又要下雨'],
+  quarrel:['你講那什麼話！','不是我啦！','你才奇怪！'],
+  kind:{courier:{horn:['餐要涼了啦！','趕單中！'],near:['餐差點灑了！'],fall:['客人的湯！']},student:{near:['我還要考試欸！'],fall:['我的作業！'],horn:['等我傳完訊息']},baseball:{near:['安全上壘！'],fall:['觸身球！']},office:{horn:['開會要遲到了'],fall:['我的簡報！']},postie:{near:['掛號信差點飛了'],fall:['信都還在…']},teacher:{near:['同學，要遵守交通規則'],horn:['這位同學，不要急'],fall:['罰你寫一百遍！']},granny:{horn:['我老人家走不快啦'],near:['夭壽喔，開這麼快']},vendor:{horn:['要買什麼？'],see:['先來一碗壓壓驚']},runner:{near:['破紀錄了！'],fall:['我的配速！']},hooper:{near:['晃過去！'],fall:['犯規！罰兩球！']},guide:{horn:['慢！慢！','停車再開喔'],near:['紅單伺候喔']},tourist:{horn:['請問夜市怎麼走？'],near:['好刺激！']},nurse:{fall:['我自己會包紮'],see:['讓一讓，我看看']},cook:{horn:['水餃還要五分鐘'],near:['我的湯！']},taichi:{horn:['心靜，自然涼'],near:['四兩撥千斤'],fall:['下盤不夠穩…']},busker:{horn:['這個音不準喔'],near:['差點變絕唱']},angler:{horn:['噓，魚會跑掉'],near:['好險，竿子沒斷']},mover:{horn:['沒看到我在搬喔！'],fall:['箱子裡是碗盤…']},ol:{near:['我的高跟鞋！'],horn:['催什麼催']}}
+});
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+// What a temperament does to the way someone walks: long or short steps, a spring in them,
+// arms close or wide, bent or upright, straight or wandering.
+function gaitOf(t,kind,r){
+  const g={off:r()*9,step:.9+r()*.12+t.haste*.12,bounce:r()*.012,swing:.75+t.haste*.5,wide:0,stoop:kind.stoop??0,lean:t.haste*.07,sway:0,nod:0,swagger:1,elbow:0};
+  return Object.assign(g,{calm:{},timid:{step:.74,elbow:.75,stoop:g.stoop+.13,nod:.2,swing:.35},hot:{wide:.2,swagger:2.6,step:1.12,swing:1.35,lean:.05,sway:.02},hurried:{lean:.13,elbow:.55,step:1.08},slow:{step:.76,stoop:g.stoop+.1,swing:.5,sway:.035},dreamy:{sway:.03,nod:.22,swing:.45,step:.88},nosy:{step:.9},cheerful:{bounce:.045,swing:1.45,swagger:1.8,nod:-.07}}[t.name]);
+}
+const HORN={calm:['hello',1.5],timid:['cower',1.3],hot:['fist',2.8],hurried:['arms',.8],slow:['confused',2],dreamy:['startle',.8],nosy:['peek',2.6],cheerful:['hello',2.4]};
+const NEAR={calm:['headshake',2],timid:['cower',1.8],hot:['fist',3.6],hurried:['arms',1.1],slow:['chest',3],dreamy:['confused',2.6],nosy:['point',2.8],cheerful:['laugh',2.4]};
+const UP={calm:['dust',2.4],timid:['cower',1],hot:['scold',4.2],hurried:['watch',1.2],slow:['back',3.6],dreamy:['confused',3],nosy:['film',4],cheerful:['hello',2.6]};
+const SEE={calm:['look',2],timid:['gasp',2],hot:['scold',2.6],hurried:['watch',1.4],slow:['chest',2.4],dreamy:['confused',2],nosy:['film',7],cheerful:['hello',2]};
+const WAITING={calm:'folded',timid:'look',hot:'stamp',hurried:'watch',slow:'back',dreamy:'phone',nosy:'look',cheerful:'nodding'};
+const FLEE={timid:[2.3,5],hurried:[1.7,4]};
+
+// landmarks: [{x, z, kind}]. chance: the die for what happens (people on foot have their own,
+// so the traffic drives as it would without them).
+export function makeCast({landmarks=[],chance=Math.random,talk=true}={}){
+  const words=[];let rain=false,time=0,quiet=0,fallen=[];
+  const pick=l=>l[Math.floor(chance()*l.length)];
+  function say(w,what,odds=1){
+    const m=w.mind;if(!talk||quiet>time||m.spoke>time||chance()>odds)return;
+    const own=WORDS.kind[m.kind]?.[what],text=pick(own&&chance()<.55?own:Array.isArray(WORDS[what])?WORDS[what]:WORDS[what][m.temper.name]);
+    words.push({w,text,from:time,to:time+1.5+text.length*.13});m.spoke=time+7;quiet=time+.8;
+  }
+  // go: how fast on the way, 0 stops. face: somebody or something with x and z to turn to.
+  function act(w,name,len,{go=0,face=null,then=null}={}){const m=w.mind;m.act=name;m.t=0;m.len=len;m.face=face;m.then=then;w.go=go;}
+  function done(w){const m=w.mind,next=m.then;m.act=null;m.face=null;m.then=null;w.go=m.dash>time?m.rush:1;w.face=undefined;if(next)next();}
+  const part=w=>{const o=w.mind.chat;if(!o)return;w.mind.chat=null;o.mind.chat=null;w.mind.social=o.mind.social=time+22;for(const p of [w,o])if(p.mind.act)done(p);};
+  const flee=w=>{const f=FLEE[w.mind.temper.name];if(f){w.mind.rush=f[0];w.mind.dash=time+f[1];w.go=f[0];}};
+  function react(w,table,what,face,odds=1){
+    const m=w.mind;part(w);const [name,len]=table[m.temper.name];act(w,name,len*(.8+chance()*.4),{face,then:()=>flee(w)});say(w,what,odds);
+  }
+  // Everyday life between two events.
+  function live(w,player,d,speed){
+    const m=w.mind,t=m.temper,kind=KINDS[m.kind];
+    if(w.mode==='wait'){act(w,kind.jog?'jog':m.wet?'look':WAITING[t.name],2+chance()*3);return;}
+    if(w.mode==='cross'){
+      // A nod to a driver who waits.
+      if(!m.nodded&&d<13&&speed<1.5&&t.heat<.4&&t.heed>.3){m.nodded=true;act(w,t.name==='cheerful'?'hello':'thanks',1.3,{go:.8});}
+      return;
+    }
+    m.nodded=false;
+    if(d<7.5&&speed<2.5&&m.greet<time&&(t.name==='cheerful'||t.name==='nosy')){m.greet=time+25;act(w,t.name==='cheerful'?'hello':'peek',2.2,{face:player});return;}
+    if(m.next>time)return;m.next=time+(5+chance()*14)*(1.3-t.heed*.5);
+    if(rain&&!m.wet){if(t.name==='cheerful')act(w,'twirl',2.4,{go:.8});else if(t.name==='dreamy'||t.name==='slow')act(w,'skyward',2.2);return;}
+    const k=chance();
+    if(kind.does.length&&k<.5){const [name,len,stop]=pick(kind.does);if(!(m.wet&&(name==='photo'||name==='stretch')))act(w,name,len*(.7+chance()*.6),{go:stop?0:.75});return;}
+    if(w.still)return;
+    if(t.name==='dreamy')act(w,'phone',6+chance()*8,{go:.62});else if(t.name==='hurried'){act(w,'watch',1.2,{then:()=>{m.rush=1.55;m.dash=time+5;w.go=1.55;}});}
+    else if(t.name==='nosy')act(w,'look',2.5,{go:.45});else if(t.name==='slow')act(w,chance()<.5?'back':'stretch',2.8);else if(t.name==='timid')act(w,'look',1.6,{go:.8});else if(t.name==='hot')act(w,'arms',1.4,{go:1});else if(t.name==='cheerful'&&!m.hands)act(w,'nodding',3,{go:1.05});
+  }
+  // Two who meet stop for a word; two hotheads argue.
+  function meet(w,walkers){
+    const m=w.mind;if(m.act||m.chat||m.social>time||w.mode!=='walk'||m.dash>time||rain&&!m.wet)return;
+    for(const o of walkers){
+      const n=o.mind;if(o===w||!o.on||o.fall||n.chat||n.act||n.social>time||o.mode!=='walk'||o.run||w.still&&o.still)continue;
+      const d=Math.hypot(o.x-w.x,o.z-w.z);if(d<.75||d>1.7)continue;
+      const warm=p=>({cheerful:.95,nosy:.9,slow:.7,calm:.5,dreamy:.25,hot:.5,timid:.12,hurried:.08})[p.mind.temper.name];
+      if(chance()>warm(w)*warm(o)*1.5){m.social=time+4;continue;}
+      const len=5+chance()*7;m.chat=o;n.chat=w;m.row=n.row=m.temper.name==='hot'&&n.temper.name==='hot';m.turn=true;n.turn=false;act(w,m.row?'scold':'tell',len,{face:o});act(o,m.row?'arms':'listen',len,{face:w});say(w,m.row?'quarrel':'chat',.8);return;
+    }
+  }
+  return {
+    words,get time(){return time;},get rain(){return rain;},set rain(on){rain=on;},say,act,react,
+    // Everything about person number id that never changes.
+    make(id){
+      const r=dice(id),one=l=>l[Math.floor(r()*l.length)],kind=kindAt(id),k=KINDS[kind],woman=r()<k.women,temper=temperOf(id*7+3,k.odds),still=r()<(k.still??0),cover=k.rain??(['guide','cleaner','worker','courier','mover','runner'].includes(kind)?'poncho':'umbrella');
+      const look={woman,skin:one(SKIN),hairHex:one(DARK),...k.look(r,one,woman)};look.gear=[...(look.gear??[])];
+      if(cover==='umbrella')look.gear.push(['umbrella',one(BROLLY)]);else if(cover==='poncho')look.gear.push(['poncho',one(COATS)]);
+      const slow=k.jog?1:.76+temper.haste*.5;
+      return {still,wears:look,tall:(woman?.925:.99)*(k.tall??1)*(.965+r()*.07),pace:k.pace*slow*(.94+r()*.12),lane:temper.name==='timid'?.9+r()*.1:.02+r()*.9,alert:.05+(1-temper.heed)*.5,wary:1+temper.heed*.35-.1,quick:.75+(1-temper.nerve)*.5+temper.haste*.2,go:1,
+        mind:{kind,temper,gait:gaitOf(temper,k,r),carry:k.carry??'',idle:still?k.idle??'':'',cover,prepared:cover==='none'||r()<.3+temper.heed*.75,off:r()*30,hands:Boolean(k.carry)}};
+    },
+    // Would this person stand or walk here? Asked again and again until a place suits.
+    suits(w,path,p){
+      const k=KINDS[w.mind.kind];if(k.spot==='market'&&path.look!=='market')return chance()<.04;if(w.still&&k.spot!=='market'&&(path.look==='market'?chance()<.75:path.look==='main'&&chance()<.35))return false;
+      if(!k.near)return true;return chance()<.3||landmarks.some(l=>k.near.includes(l.kind)&&Math.hypot(l.x-p.x,l.z-p.z)<170);
+    },
+    corner:w=>KINDS[w.mind.kind].corner,
+    settle(w){part(w);Object.assign(w.mind,{act:null,then:null,face:null,chat:null,row:false,t:0,len:0,x:w.x,z:w.z,v:0,phase:w.mind.off,ran:false,fell:false,spoke:0,social:time+chance()*12,next:time+chance()*8,greet:0,dash:0,rush:1,wet:rain&&w.mind.prepared,wetAt:0,seen:null,home:w.yaw,gaze:0});w.go=1;w.face=undefined;},
+    // Once a step, before anyone moves.
+    begin(dt,walkers,riders){time+=dt;fallen=[...walkers,...riders].filter(w=>w.on&&w.fall);while(words.length&&(words[0].to<time||!words[0].w.on))words.shift();},
+    step(w,dt,player,walkers,n){
+      const m=w.mind,t=m.temper,speed=Math.hypot(player.vx,player.vz),d=Math.hypot(w.x-player.x,w.z-player.z);
+      const far=Math.hypot(w.x-m.x,w.z-m.z)/dt;m.x=w.x;m.z=w.z;m.v+=((far<6?far:0)-m.v)*Math.min(1,dt*12);m.phase+=strideRate(m.v,m.gait)*dt;
+      if(w.fall){if(!m.fell){part(w);m.act=null;m.then=null;w.go=1;w.face=undefined;m.fell=true;}return;}
+      if(m.fell){m.fell=false;m.ran=false;react(w,UP,'fall',player);}
+      m.t+=dt;if(m.act&&(m.t>=m.len||m.chat&&!m.chat.on)){if(m.chat)part(w);else done(w);}
+      if(!m.act&&m.dash&&m.dash<time){m.dash=0;w.go=1;}
+      // Out of the way first, the rest afterwards.
+      if(w.run){if(!m.ran){m.ran=true;part(w);act(w,'startle',.7,{go:1});}return;}
+      if(m.ran){m.ran=false;if(speed>2)react(w,NEAR,'near',player,.75);}
+      // An umbrella goes up a moment after the first drops, if there is one.
+      if(rain!==m.wet&&(m.prepared||!rain)){m.wetAt||=time+.4+chance()*3;if(time>m.wetAt){m.wet=rain;m.wetAt=0;}}else m.wetAt=0;
+      if(rain&&!m.prepared&&!w.still&&!m.act&&(t.haste>.4||t.name==='timid'))w.go=m.soaked=1.7;else if(m.soaked&&!rain){m.soaked=0;w.go=1;}
+      if((n+Math.floor(time*60))%12===0){
+        // Somebody fell over near here.
+        const f=fallen.find(o=>o!==w&&Math.hypot(o.x-w.x,o.z-w.z)<14);
+        if(f&&m.seen!==f.fall&&w.mode!=='cross'){m.seen=f.fall;if(m.act!=='startle'&&chance()<.35+t.heed*.6)react(w,SEE,'see',f,.35);}
+        if(!m.act){live(w,player,d,speed);if(!m.act&&n%2===0)meet(w,walkers);}
+        else if(m.chat&&m.t>1.6&&chance()<.13&&m.turn){const o=m.chat;m.turn=false;o.mind.turn=true;m.act=m.row?'arms':'listen';o.mind.act=m.row?'scold':chance()<.25?'laugh':'tell';say(o,m.row?'quarrel':'chat',.35);}
+      }
+      if(m.face)w.face=Math.atan2(-(m.face.x-w.x),-(m.face.z-w.z));else if(w.still)w.face=m.home;
+      // Heads turn after what is interesting: everybody's a little, some people's a lot.
+      let to=0;if(d<16&&(t.name==='nosy'||speed>5&&t.heed>.45||speed<3&&d<6&&t.heed>.3)){const a=wrap(Math.atan2(-(player.x-w.x),-(player.z-w.z))-w.yaw);if(Math.abs(a)<1.9)to=clamp(a,-1.15,1.15);}m.gaze+=(to-m.gaze)*Math.min(1,dt*5);
+    },
+    // The horn: heard by those close by, first of all by whoever is in front.
+    hoot(w,player){
+      const m=w.mind,dx=w.x-player.x,dz=w.z-player.z,d=Math.hypot(dx,dz);if(w.fall||w.run||d>17||m.act&&m.act!=='phone'&&!m.chat&&d>6)return;
+      const ahead=(dx*player.fx+dz*player.fz)/(d||1)>.4;if(!ahead&&d>7||chance()<(ahead?.12:.45))return;
+      if(w.mode==='cross'){
+        // Most hurry on; a hothead stops in the middle to make a point.
+        if(m.temper.name==='hot'){react(w,HORN,'horn',player);m.len=1.7;}else{act(w,m.temper.name==='slow'?'back':'startle',.8,{go:1});w.cross+=m.temper.name==='slow'?.1:.6;say(w,'horn',.6);}
+        return;
+      }
+      react(w,HORN,'horn',player,ahead?.9:.4);
+    }
+  };
+}

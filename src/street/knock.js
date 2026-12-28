@@ -234,7 +234,7 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
       return true;
     }
     if(w.mode!=='return')return false;
-    const p=sample(w.path.line,w.s,{});w.wait+=dt;
+    const p=sample(w.path.line,w.s,{});if(w.go===0&&w.wait<9){w.wait+=dt;if(w.face!==undefined)w.yaw+=wrap(w.face-w.yaw)*Math.min(1,dt*6);return true;}w.wait+=dt;
     if(walkTo(w,p.x,p.z,dt)<.12){w.mode='walk';w.x=p.x;w.z=p.z;if(w.still)w.yaw=Math.atan2(p.fz*w.path.side,-p.fx*w.path.side);return false;}
     if(w.wait>6&&hidden(w,player)||w.wait>20){w.mode='walk';replaceWalker(w,player);}
     return true;

@@ -173,7 +173,7 @@ export function signalState(cluster,group,time){
 const PEACE=()=>({riders:[],hazards:[],clear(){},survey(){},stepPerson:()=>false,stepRiders(){},impact:me=>me,drain:()=>[]});
 
 // hits: makeKnocks of knock.js, world: the walls and poles it needs.
-export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null}={}){
+export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null,cast=null}={}){
   const graph=buildGraph(layout.roads,{quiet:stream}),{lanes,clusters}=graph;
   let rand=random(seed),chance=random(seed+1),time=0;
   const gapOf=layout.walkOffset??(()=>-.45);
@@ -229,14 +229,15 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
     v.on=false;return false;
   }
   function placeWalker(w,player,opening){
-    for(let n=0;n<30;n++){
+    for(let n=0;n<(cast?60:30);n++){
       const path=walks[Math.floor(rand()*walks.length)];
-      if(w.still?path.look!=='market'&&rand()<.9:path.look==='market'&&rand()<.25)continue;
-      const s=rand()*path.length,p=sample(path.line,s,{}),d=distance(p,player);
+      if(!cast&&(w.still?path.look!=='market'&&rand()<.9:path.look==='market'&&rand()<.25))continue;
+      const s=cast?.corner(w)?rand()<.5?.7:path.length-.7:rand()*path.length,p=sample(path.line,s,{}),d=distance(p,player);
       const ahead=d&&((p.x-player.x)*player.fx+(p.z-player.z)*player.fz)/d;
-      if(d>reach*.8||!opening&&d<(ahead>.5?reach*.6:reach*.3))continue;
+      if(d>reach*.8||!opening&&d<(ahead>.5?reach*.6:reach*.3)||cast&&n<26&&!cast.suits(w,path,p))continue;
+      if(cast){w.path=path;w.beside=pickSide(w,s);if(w.beside===null)continue;p.x-=p.fz*path.side*w.beside;p.z+=p.fx*path.side*w.beside;if(walkers.some(o=>o!==w&&o.on&&distance(o,p)<.9))continue;}
       Object.assign(w,{on:true,path,s,dir:rand()<.5?1:-1,x:p.x,z:p.z,side:0,push:0,mode:'walk',wait:0,run:false,hx:0,hz:0,fall:null,notice:0});
-      w.yaw=w.still?Math.atan2(p.fz*path.side,-p.fx*path.side)+(rand()-.5)*1.4:0;
+      w.yaw=w.still?Math.atan2(p.fz*path.side,-p.fx*path.side)+(rand()-.5)*1.4:0;if(cast){w.push=w.beside;w.look=0;cast.settle(w);}
       return true;
     }
     w.on=false;return false;
@@ -252,7 +253,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
       cars.push({id:i,kind,...KINDS[kind],top:KINDS[kind].speed*(.85+rand()*.3),paint,taxi:paint===0xf2c21c,on:false,x:0,z:0,fx:0,fz:-1});
     }
     for(let i=0;i<Math.round(buses*amount);i++)cars.push({id:vehicles+i,kind:'bus',...KINDS.bus,top:KINDS.bus.speed*(.9+rand()*.2),paint:palette.bus[i%3],taxi:false,on:false,x:0,z:0,fx:0,fz:-1});
-    for(let i=0;i<Math.round(people*amount);i++)walkers.push({id:i,on:false,still:i%5<2,alert:.1+(i*37%11)/11*.45,pace:.95+rand()*.55,phase:rand()*6.28,tint:shirts[Math.floor(rand()*shirts.length)],tall:.9+rand()*.18,x:0,z:0,yaw:0});
+    for(let i=0;i<Math.round(people*amount);i++)walkers.push({id:i,on:false,still:i%5<2,alert:.1+(i*37%11)/11*.45,pace:.95+rand()*.55,phase:rand()*6.28,tint:shirts[Math.floor(rand()*shirts.length)],tall:.9+rand()*.18,x:0,z:0,yaw:0,...cast?.make(i)});
   }
 
   // Free road ahead of a vehicle: the distance to stop within and that thing's speed.
@@ -337,6 +338,18 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
     if(side){v.x-=v.fz*side;v.z+=v.fx*side;}
   }
 
+  // Is there room on this footpath at s, so far to the side? Fronts of houses, posts and bins are not
+  // where the map has the pavement, so people look a step ahead and walk round them.
+  function roomy(path,s,side){
+    const p=sample(path.line,s,spot),x=p.x-p.fz*path.side*side,z=p.z+p.fx*path.side*side;
+    if(world?.poles?.(x,z,.3)?.some(o=>Math.hypot(o.x-x,o.z-z)<.35))return false;
+    return !world?.near(x,z,.4).some(b=>{const c=Math.cos(b.yaw??0),n=Math.sin(b.yaw??0),dx=x-b.x,dz=z-b.z;return Math.abs(dx*c-dz*n)<(b.hw??b.w/2)+.24&&Math.abs(dx*n+dz*c)<(b.hl??b.d/2)+.24;});
+  }
+  function pickSide(w,s){
+    const paved=w.path.room<.5,like=paved?w.lane*1.05-.8:w.lane*.6;
+    for(const o of paved?[0,-.5,.4,-1,-1.5,-2,-2.6,-3.2]:[0,-.3,.3,-.7])if(roomy(w.path,s,like+o))return like+o;
+    return null;
+  }
   function stepWalker(w,dt,player){
     const path=w.path,speed=Math.hypot(player.vx,player.vz);
     // People see a fast car coming and hop back off the road.
@@ -344,16 +357,20 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
     let danger=false;
     if(d<16&&speed>2.5){
       const ux=player.vx/speed,uz=player.vz/speed,along=dx*ux+dz*uz,across=Math.abs(-dx*uz+dz*ux);
-      danger=along>-1.5&&along<speed*.9+3&&across<2.1;
+      danger=along>-1.5&&along<(speed*.9+3)*(w.wary??1)&&across<2.1;
     }
     if(d<1.7)danger=true;
     // It takes a moment to notice, longer for some.
     w.notice=danger?w.notice+dt:0;if(w.notice<w.alert)danger=false;
     w.run=danger;
     if(w.mode==='walk'){
-      w.push+=Math.max(-3.2*dt,Math.min(3.2*dt,((danger?path.room:0)-w.push)*Math.min(1,dt*(danger?14:1.6))));
+      const q=3.2*(w.quick??1)*dt;w.push+=Math.max(-q,Math.min(q,((danger?path.room:w.beside??0)-w.push)*Math.min(1,dt*(danger?14:1.6))));
       if(!w.still){
-        w.s+=w.dir*w.pace*(danger?1.8:1)*dt;w.phase+=w.pace*dt*5.2;
+        w.s+=w.dir*w.pace*(danger?1.8:w.go??1)*dt;w.phase+=w.pace*dt*5.2;
+        if(cast&&(w.look+=dt)>.3){
+          w.look=0;const s=Math.max(0,Math.min(path.length,w.s+w.dir*(.5+w.pace*.5)));
+          if(!roomy(path,s,w.beside)){const side=pickSide(w,s);if(side===null)w.dir*=-1;else w.beside=side;}
+        }
         const end=w.s<=0?0:w.s>=path.length?1:-1;
         if(end>=0){
           w.s=end?path.length:0;
@@ -363,19 +380,20 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
         }
       }
       const p=sample(path.line,w.s,spot);w.x=p.x-p.fz*path.side*w.push;w.z=p.z+p.fx*path.side*w.push;
-      if(!w.still){const t=w.dir>0?Math.atan2(-p.fx,-p.fz):Math.atan2(p.fx,p.fz);w.yaw+=wrapAngle(t-w.yaw)*Math.min(1,dt*8);}
+      if(w.face!==undefined)w.yaw+=wrapAngle(w.face-w.yaw)*Math.min(1,dt*6);else if(!w.still){const t=w.dir>0?Math.atan2(-p.fx,-p.fz):Math.atan2(p.fx,p.fz);w.yaw+=wrapAngle(t-w.yaw)*Math.min(1,dt*8);}
     }else if(w.mode==='wait'){
       w.wait+=dt;const p=tip(path,w.end);w.x=p.x;w.z=p.z;
       const width=distance(tip(path,w.end),tip(path.twin,w.end)),{light,left}=signalState(w.c,w.arm.group,time);
       // Cross only while this street's own traffic is held, with time to finish.
-      if(light==='red'&&left>width/1.35+1&&left<CYCLE-PHASE.green-PHASE.yellow-PHASE.clear*.6&&!danger){w.mode='cross';w.cross=0;}
+      const v=w.mind?Math.max(1.1,Math.min(2.6,w.pace)):1.45;
+      if(light==='red'&&left>width/(v-.1)+1&&left<CYCLE-PHASE.green-PHASE.yellow-PHASE.clear*.6&&!danger){w.mode='cross';w.cross=0;}
       if(w.wait>40){w.mode='walk';w.dir*=-1;}
     }else{
       const from=tip(path,w.end),to=tip(path.twin,w.end),width=distance(from,to);
-      w.cross+=(danger?3.4:1.45)*dt;w.phase+=dt*(danger?14:8);
+      w.cross+=(danger?3.4:w.mind?Math.max(1.1,Math.min(2.6,w.pace))*w.go:1.45)*dt;w.phase+=dt*(danger?14:8);
       const t=Math.min(1,w.cross/width),p=lerp(from,to,t);w.x=p.x;w.z=p.z;
-      w.yaw+=wrapAngle(Math.atan2(-(to.x-from.x),-(to.z-from.z))-w.yaw)*Math.min(1,dt*10);
-      if(t>=1){w.path=path.twin;w.s=w.end?path.twin.length:0;w.dir=w.end?-1:1;w.mode='walk';w.push=0;}
+      w.yaw+=wrapAngle((w.face??Math.atan2(-(to.x-from.x),-(to.z-from.z)))-w.yaw)*Math.min(1,dt*10);
+      if(t>=1){w.path=path.twin;w.s=w.end?path.twin.length:0;w.dir=w.end?-1:1;w.mode='walk';w.push=0;if(cast)w.beside=pickSide(w,w.s)??0;}
     }
   }
 
@@ -421,16 +439,17 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
           if(Math.abs(along)<1.2&&across>-.05&&across<1&&rel>7){v.missed=6;events.push({type:'miss',x:v.x,z:v.z,gap:across});}
         }
       }
+      cast?.begin(dt,walkers,knocks.riders);
       for(const w of walkers){
         if(!w.on||distance(w,player)>reach*.92){if((Math.floor(time*60)+w.id)%20===0)placeWalker(w,player,false);if(!w.on)continue;}
-        if(knocks.stepPerson(w,dt,player))continue;
+        cast?.step(w,dt,player,walkers,w.id);if(knocks.stepPerson(w,dt,player))continue;
         stepWalker(w,dt,player);stepAside(w,dt,player,.32);
       }
       knocks.stepRiders(dt);events.push(...knocks.drain());return events;
     },
     // The player's horn: people crossing nearby hurry on.
     hoot(player){
-      for(const w of walkers)if(w.on&&w.mode==='cross'&&distance(w,player)<22)w.cross+=.6;
+      for(const w of walkers)if(w.on){if(cast)cast.hoot(w,player);else if(w.mode==='cross'&&distance(w,player)<22)w.cross+=.6;}
     },
     // The driven box after it has moved: see impact() in knock.js.
     impact(me){knocks.impact(me);return knocks.drain();},

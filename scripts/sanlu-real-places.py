@@ -216,6 +216,9 @@ GROUPS = {
 }
 TRADE = {c: k for k, v in GROUPS.items() for c in v.split()}
 
+# What really opens in a back lane; offices, agents and schools there are upstairs or just an address.
+LANE = {'conv', 'drink', 'breakfast', 'food', 'hotpot', 'coffee', 'bakery', 'grocer', 'pharmacy', 'hair', 'laundry', 'moto', 'car', 'hardware', 'altar', 'nursery'}
+
 
 def trade(place):
     """(trade, chain number or -1), or None when the record is no street-front shop."""
@@ -254,6 +257,8 @@ def build(folder):
     kerbs = [LineString(l).buffer(HALF[c]+SET_BACK[c], cap_style='flat' if c == 'a' else 'round') for c, l in fit.lines if len(l) > 1 and np.ptp(l, 0).max() > .1]
     kerb_tree = STRtree(kerbs)
     streets = [(c, LineString(l)) for c, l in fit.lines if len(l) > 1 and np.ptp(l, 0).max() > .1]
+    # 巷, 弄 and the lanes whose name is not known; a narrow 街 with a name of its own is a shopping street.
+    alley = [c == 'd' and bool(re.search('巷|弄|^$', city['names'][r[1]])) for (c, l), r in zip(fit.lines, city['roads']) if len(l) > 1 and np.ptp(l, 0).max() > .1]
     street_tree = STRtree([s for _, s in streets])
     deck = LineString([((x-ox)*k, (z-oz)*k) for x, z in city['freeway']]).buffer(15)
     inside = prep(town)
@@ -333,7 +338,7 @@ def build(folder):
     print(len(out), 'boxes,', round(sum(o['w']*o['d'] for o in out)/1e4, 1), 'hectares')
     # Shops: every spot moves to a place of its own along the nearest kerb, on its own
     # side of the street; doubles of one shop are dropped.
-    shops, seen, slots = [], collections.defaultdict(list), {}
+    shops, seen, slots, quiet = [], collections.defaultdict(list), {}, 0
     ground_tree = STRtree([g['shape'] for g in campus])
     for r in sorted(read('place'), key=lambda r: -(r['confidence'] or 0)):
         if (r['confidence'] or 0) < .4 or r['operating_status'] in ('permanently_closed', 'temporarily_closed'):
@@ -344,9 +349,17 @@ def build(folder):
         p = fit.point(wkb.loads(r['geometry']).coords[0])
         if not inside.contains(Point(p)):
             continue
-        near = min(((streets[i][1].distance(Point(p))-HALF[streets[i][0]], i) for i in street_tree.query(Point(p).buffer(45))), default=None)
+        ways = sorted((streets[i][1].distance(Point(p))-HALF[streets[i][0]], i) for i in street_tree.query(Point(p).buffer(45)))
+        near = ways[0] if ways else None
         if near is None or near[0] > 34:
             continue
+        # A shop near a corner or in a narrow block faces the bigger street, not the lane
+        # behind it. A lane only keeps the everyday shops that surely stand in it.
+        if alley[near[1]]:
+            near = next((q for q in ways if not alley[q[1]] and q[0] < min(30, near[0]+14)), near)
+            if alley[near[1]] and (near[0] > 9 or r['confidence'] < .6 or t[1] < 0 and t[0] not in LANE):
+                quiet += 1
+                continue
         key = t[1] if t[1] >= 0 else t[0]
         if any(math.dist(p, q) < (45 if t[1] >= 0 else 7) for q in seen[key]):
             continue
@@ -366,8 +379,9 @@ def build(folder):
                 continue
             slots.setdefault((near[1], side), []).append(s1)
             seen[key].append(p)
-            shops.append((spot[0], spot[1], KINDS.index(t[0]) if t[1] < 0 else len(KINDS)+t[1]))
+            shops.append((spot[0], spot[1], KINDS.index(t[0]) if t[1] < 0 else len(KINDS)+t[1], alley[near[1]]))
             break
+    print(quiet, 'left out of the lanes;', sum(s[3] for s in shops), 'kept there')
     print(len(shops), 'shop fronts;', collections.Counter(KINDS[s[2]] if s[2] < len(KINDS) else 'chain' for s in shops).most_common(40))
 
     # Grounds: cut back from the streets, with a gate for every school.
@@ -443,7 +457,7 @@ def build(folder):
         pack += struct.pack('<hhH', round(o['x']*10), round(o['z']*10), angle | kind << 12)
         size = min(1023, int(o['w']*5)) | min(255, int(o['d']*5)) << 10 | min(63, o['floors']) << 18
         pack += size.to_bytes(3, 'little')
-    spots_ = b''.join(struct.pack('<hhB', round(x*10), round(z*10), t) for x, z, t in shops)
+    spots_ = b''.join(struct.pack('<hhB', round(x*10), round(z*10), t) for x, z, t, _ in shops)
     OUT.write_text(json.dumps({
         'source': f'Overture Maps {RELEASE}. Buildings and grounds: OpenStreetMap contributors (ODbL 1.0) and Shi et al., East Asian buildings, Zenodo 8174931 (CC BY 4.0). Shop spots and trades: Overture places (CDLA-Permissive 2.0, Apache 2.0, CC0 1.0). Cut and simplified for the game; heights are partly estimated; names of shops are not kept.',
         'kinds': KINDS, 'chains': len(CHAINS), 'boxes': base64.b64encode(pack).decode(), 'shops': base64.b64encode(spots_).decode(), 'grounds': keep, 'marks': marks}, ensure_ascii=False, separators=(',', ':')))

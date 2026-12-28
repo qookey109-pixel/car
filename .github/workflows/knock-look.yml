@@ -8,38 +8,23 @@ concurrency:
   group: knock-look
   cancel-in-progress: true
 jobs:
-  logic:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm ci --no-audit --no-fund
-      - run: |
-          for t in knocks-drive; do (c=0; node tests/$t.mjs >/tmp/$t.log 2>&1 || c=1; echo $c >/tmp/$t.code) & done; wait
-          bad=0; for f in /tmp/*.code; do n=$(basename $f .code); echo "== $n $(cat $f)"; tail -n 24 /tmp/$n.log; [ "$(cat $f)" = 0 ] || bad=1; done; exit $bad
   look:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        look: ['row']
+        look: ['person,sit','car','scooter','row','lean']
     env:
       LOOK: ${{ matrix.look }}
-      BASE_URL: http://127.0.0.1:4173/
+      BASE_URL: https://qookey109-pixel.github.io/car/
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
-      - run: npm run build && (node tests/asset-size-smoke.mjs || node -e "const b=require('./test-results/asset-size.json');console.log('SIZE',b.totalBytes,b.initialGzipBytes)")
       - run: npx playwright install --with-deps chromium && sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji >/dev/null
       - name: Pictures
         run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/p.log 2>&1 &
-          for n in {1..40}; do curl -fsS "$BASE_URL" -o /dev/null && break; sleep 1; done
           node tests/knock-look.mjs

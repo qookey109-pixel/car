@@ -60,7 +60,24 @@ for old_page in ("sanchong","luzhou"):
 js=[f.read_bytes() for f in (dist/"assets").glob("*.js")]
 for name,token in (("brake","煞車／甩尾"),("weather","颱風天"),("route picker","挑路線比賽")):
     assert any(token.encode() in b for b in js),name+" missing"
-assert any(b"PopUps" in f.read_bytes() for f in (dist/"assets").glob("CarBody-*.js")),"new car missing"
+# The shape of the car is a file of its own since the view from the seat uses it too.
+shape=[f for f in (dist/"assets").glob("carShape-*.js") if b"PopUps" in f.read_bytes()]
+assert shape and any(shape[0].name.encode() in f.read_bytes() for f in (dist/"assets").glob("CarBody-*.js")),"new car missing"
+assert any("按兩下 翻板".encode() in b for b in js),"trick key missing"
+budget=json.loads(Path("test-results/asset-size.json").read_text())
+assert budget["totalBytes"]<=2000000
+new=inventory(dist)
+assert set(new)=={r["path"] for r in budget["initialFiles"]+budget["optionalFiles"]}
+for p,h in new.items():
+    if p in old and old[p]!=h and p not in ALLOWED:raise RuntimeError("Unexpected overwrite: "+p)
+    dest=site/p;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(dist/p,dest)
+(site/"RELEASE_SHA.txt").write_text(ROOT+"\n")
+after=inventory(site)
+assert all(after[p]==h for p,h in old.items() if p not in ALLOWED)
+assert all(after[p]==h for p,h in new.items())
+assert all(p in new for p in after.keys()-old.keys())
+receipt.write_text(json.dumps({"prior":old,"published":after,"root_source":ROOT,"prior_root":PRIOR_ROOT,"budget":budget},indent=2)+"\n")
+print("Preserved",len(set(old)-ALLOWED),"prior files; added",len(after.keys()-old.keys()),"new files")
 
 budget=json.loads(Path("test-results/asset-size.json").read_text())
 assert budget["totalBytes"]<=2000000

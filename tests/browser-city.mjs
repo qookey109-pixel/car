@@ -71,8 +71,9 @@ try{
   // flip the board, a thumb kept on it spins it; the brake button brakes and never drifts.
   await page.evaluate(()=>{const t=__CITY__;t.endJob();t.choose('skate');t.freeze();t.choice.traffic='off';t.life.restart({x:t.car.position.x,z:t.car.position.z,vx:0,vz:0,fx:0,fz:-1},0);});await fits(page,['#tricks button[data-control="jump"]'],844,390);assert.equal(await page.locator('#tricks button').count(),1);
   {const boxes=await page.evaluate(()=>['#tricks','#dash','#seat','#controls button[data-control="gas"]','#menu'].map(q=>{const b=document.querySelector(q).getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];}));for(const b of boxes.slice(1))assert(b[0]>=boxes[0][2]||b[2]<=boxes[0][0]||b[1]>=boxes[0][3]||b[3]<=boxes[0][1],'trick button covers something '+JSON.stringify(boxes));}
+  // Rolling from the start: standing still by a landmark would set off its race.
   {
-    const key='#tricks button[data-control="jump"]',place=()=>page.evaluate(()=>{const t=__CITY__;t.place(t.places[0],0);}),finger=(q,type)=>page.evaluate(([q,type])=>document.querySelector(q).dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch'})),[q,type]);
+    const key='#tricks button[data-control="jump"]',place=()=>page.evaluate(()=>{const t=__CITY__;t.place(t.places[0],0);t.car.velocity.z=-4;}),finger=(q,type)=>page.evaluate(([q,type])=>document.querySelector(q).dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch'})),[q,type]);
     await place();await page.tap(key);const one=await page.evaluate(STEPS,62);assert(one.first==='air'&&one.names.join()==='跳','one tap '+JSON.stringify(one));
     await place();await page.tap(key);await page.evaluate(STEPS,9);await page.tap(key);const two=await page.evaluate(STEPS,60);assert(two.names.join()==='翻板','two taps '+JSON.stringify(two));
     await place();await finger(key,'pointerdown');const long=await page.evaluate(STEPS,62);assert(long.names.join()==='轉板','a long press '+JSON.stringify(long));await page.evaluate(STEPS,60);await finger(key,'pointerup');assert.equal(await page.evaluate(()=>__CITY__.tricks.mode),'roll');
@@ -206,7 +207,7 @@ try{
   assert(board.total>600&&board.best===board.total&&board.score===board.total.toLocaleString('en-US')&&board.charges>.3,'score '+JSON.stringify(board));await shot({path:shots+'skate.png'});
   // The space bar itself, with a button of the page focused: it does the trick and presses nothing.
   {
-    const place=()=>tab.evaluate(()=>{const t=__CITY__;t.place(t.places[0],0);document.getElementById('openMap').focus();}),seen=async()=>assert.equal(await tab.evaluate(()=>__CITY__.view),null,'space pressed a button');
+    const place=()=>tab.evaluate(()=>{const t=__CITY__;t.place(t.places[0],0);t.car.velocity.z=-4;document.getElementById('openMap').focus();}),seen=async()=>assert.equal(await tab.evaluate(()=>__CITY__.view),null,'space pressed a button');
     await place();await tab.keyboard.press('Space');const one=await tab.evaluate(STEPS,62);await seen();
     await place();await tab.keyboard.press('Space');await tab.evaluate(STEPS,9);await tab.keyboard.press('Space');const two=await tab.evaluate(STEPS,60);await seen();
     await place();await tab.keyboard.down('Space');const long=await tab.evaluate(STEPS,62);await tab.keyboard.up('Space');await seen();

@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import '../street/page.css';
 import './city.css';
-import MAP from '../../data/sanlu/open-map.json';
 import {readPlaces} from './places.js';
 import {VehicleController} from '../vehicle/VehicleController.js';
 import {Input} from '../core/Input.js';
@@ -64,8 +63,9 @@ const choice={time:pick(params.get('time')??saved.cityTime,['morning','evening',
 // ---- The city.
 await breathe();
 // The real buildings come as a file of their own; without it the town falls back to made-up rows.
-const parcel=()=>import('./hits.js'),fetched=parcel().catch(()=>new Promise(r=>setTimeout(r,900)).then(parcel));
-const [real,grounds]=await Promise.all([import('../../data/sanlu/real-places.json').then(m=>readPlaces(m.default)).catch(()=>null),import('./campus.js').catch(()=>null)]);
+// The street map and what a hit does have no stand-in, so they get a second try.
+const twice=get=>get().catch(()=>new Promise(r=>setTimeout(r,900)).then(get)),fetched=twice(()=>import('./hits.js'));
+const [MAP,real,grounds]=await Promise.all([twice(()=>import('../../data/sanlu/open-map.json').then(m=>m.default)).catch(error=>{say('遊戲沒有載入完整，請重新整理頁面');throw error;}),import('../../data/sanlu/real-places.json').then(m=>readPlaces(m.default)).catch(()=>null),import('./campus.js').catch(()=>null)]);
 const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪三重和蘆洲的街道…');await breathe();
 const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
 // What is solid: walls join the physics world only while the car is close to them, utility
@@ -81,7 +81,7 @@ line.visible=false;
 
 const ground=new CANNON.Body({mass:0,material:new CANNON.Material('asphalt'),shape:new CANNON.Box(new CANNON.Vec3(4000,.1,4000)),position:new CANNON.Vec3(0,-.1,0)});physics.addBody(ground);
 for(const b of layout.landmarks)wall(b,6);
-for(const b of layout.junction.walls)wall(b,b.h);
+for(const s of layout.stations)for(const b of s.walls)wall(b,b.h);
 for(const b of layout.walls)wall(b,5);for(const b of layout.fences)wall(b,b.h);for(const g of layout.grounds)for(const t of g.plan?.things??[]){const [w,d]=SOLID[t.thing]??[];if(w)wall({...t,w,d},2);}for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
 // Houses, lamps and signals of a block join once the car comes near it.
 const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(c.p.x/BLOCK)+':'+Math.floor(c.p.z/BLOCK);if(!signalsIn.has(k))signalsIn.set(k,[]);signalsIn.get(k).push(c);}

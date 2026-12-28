@@ -19,5 +19,6 @@ export function readPlaces(data){
     return {kind,name,line,x:cx/area/3,z:cz/area/3,area:Math.abs(area/2),box:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)],
       gate:gate&&{x:gate[0]/10,z:gate[1]/10,yaw:Math.atan2(gate[2],gate[3])}};
   });
-  return {boxes,shops,grounds,tracks:lines,marks:data.marks.map(([kind,name,x,z])=>({kind,name,x:x/10,z:z/10}))};
+  const deck=data.freeway&&Object.fromEntries(Object.entries(data.freeway).map(([k,l])=>[k,ring(l)]));
+  return {boxes,shops,grounds,tracks:lines,fuel:(data.fuel??[]).map(([x,z,chain])=>({x:x/10,z:z/10,chain})),freeway:deck,marks:data.marks.map(([kind,name,x,z])=>({kind,name,x:x/10,z:z/10}))};
 }

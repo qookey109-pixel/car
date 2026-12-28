@@ -105,3 +105,11 @@
 ## 測試
 
 `node tests/open-city.mjs`（資料和規則）、`node tests/knocks.mjs`（碰撞的規則，還有五種車在真的街道上亂撞，最後每樣東西都要恢復）、`node tests/knocks-drive.mjs`（真的車撞汽車、公車、機車和電線桿）、`node tests/rides.mjs`（五種車的速度、迴轉半徑和檔位）、`node tests/tricks.mjs`（滑板的招式、分數和欄杆位置）、`node tests/skate-edge.mjs`（真的物理：滑板邊跳邊衝堤防、橋頭、堤防邊的欄杆，五種車衝房子）、`node tests/weather.mjs`（各種天氣的煞車距離、側滑、風和閃電間隔）、`node tests/route-laps.mjs`（五條短路線真的用車子的物理跑一圈，不撞牆不卡住）、`node tests/browser-smoke.mjs`（首頁、挑路線、舊網址）、`node tests/browser-city.mjs`（瀏覽器，自動駕駛跑完十條路線、五種車各跑一趟巷子、導航、時間和天氣）。真手機、真 Safari 和手感沒有驗證。
+
+## Filling stations and the freeway
+
+- `real-places.json` holds `fuel` (11 filling stations from Overture places, confidence 0.6 and up) and `freeway` (the main deck of 國道 1 and the 汐五 viaduct on either side of it, from Overture transportation). Both are made by `scripts/sanlu-real-places.py`.
+- `src/city/fuel.js` gives each station the free place for a whole forecourt nearest its real spot, open to a street, before any house is put there. Ten of the eleven find one; the eleventh point (自強路四段) lies among houses far from its street and is left out rather than guessed. Names and colours are made up.
+- 中山二路／永安南路 (`src/city/zhongshan.js`) follows the owner's street pictures: two stations at their own spots, a third next to them, the planted steps, and no made-up houses in the open forks. Pictures were looked at, not copied into the game.
+- The viaducts stand at 14.4 m and the main deck at 8.6 m; heights are estimated. `cover.js` keeps the ground below all three dry.
+- The street map loads next to the building data, after the first screen.

@@ -9,6 +9,7 @@ import {makeIndex} from './layout.js';
 export function deckPieces(layout){
   const out=[],add=(at,piece)=>out.push({at,piece}),{freeway,rail}=layout;
   for(let i=1;i<freeway.path.length;i++){const p=freeway.path[i-1],q=freeway.path[i],n=Math.ceil(distance(p,q)/30);for(let k=0;k<n;k++){const a=lerp(p,q,k/n),b=lerp(p,q,(k+1)/n);add(lerp(a,b,.5),{a,b});}}
+  for(const {path,half,y} of freeway.decks??[])for(let i=1;i<path.length;i++){const p=path[i-1],q=path[i],n=Math.ceil(distance(p,q)/30);for(let k=0;k<n;k++){const a=lerp(p,q,k/n),b=lerp(p,q,(k+1)/n);add(lerp(a,b,.5),{a,b,half,y0:y,y1:y,high:true});}}
   for(const b of layout.barriers){
     if(b.gate)continue;
     const u={x:Math.sin(b.yaw),z:Math.cos(b.yaw)},p=s=>({x:b.x+u.x*s,z:b.z+u.z*s});
@@ -38,7 +39,7 @@ const holds=(r,x,z)=>{const dx=x-r.x,dz=z-r.z,s=Math.sin(r.yaw),c=Math.cos(r.yaw
 
 export function makeCover(layout){
   const roofs=makeIndex(48);
-  if(layout.junction)roofs.addRect({...layout.junction.station,h:4.73});
+  for(const s of layout.stations??[])roofs.addRect({...s.station,h:4.73});
   for(const {piece} of deckPieces(layout)){const r=under(layout,piece);if(r)roofs.addRect(r);}
   const covered=(x,z,y)=>{let h=0;for(const r of roofs.near(x,z))if(r.h>y&&r.h>h&&holds(r,x,z))h=r.h;return h;};
   return {

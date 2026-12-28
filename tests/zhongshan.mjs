@@ -3,7 +3,7 @@ import map from '../data/sanlu/open-map.json' with {type:'json'};
 import data from '../data/sanlu/real-places.json' with {type:'json'};
 import {buildNetwork,namePosts} from '../src/city/network.js';
 import {readPlaces} from '../src/city/places.js';
-import {buildCityLayout} from '../src/city/layout.js';
+import {buildCityLayout,insideOutline} from '../src/city/layout.js';
 import {makeCover} from '../src/city/cover.js';
 import {overlaps,corners} from '../src/sanchong/layout.js';
 import {distance,distanceToSegment} from '../src/sanchong/courses.js';
@@ -79,3 +79,20 @@ assert.equal(mesh.surf,SURF.rib,'surface state restored');
 assert(mesh.color.some((v,i)=>i%4===3&&v===SURF.cement));
 assert(mesh.color.some((v,i)=>i%4===3&&v===SURF.sheet));
 console.log('Zhongshan six approaches, setbacks, roofs and aisles passed.',mesh.position.length/9,'triangles');
+{
+  // Both circled stations stand, and no made-up house stands in the open forks between them.
+  const {near,open}=site;assert(near.walls.length>6);
+  for(const lot of [...near.lots,...near.walls]){for(const c of [lot,...corners(lot)])assert(!city.roadNear(c,.3)&&!city.inPool(c),'near station on a road');for(const b of nearby)assert(!overlaps(lot,b),'house on the near station');}
+  const made=city.buildings.filter(b=>!b.real&&open.some(ring=>insideOutline(b,ring)));assert.equal(made.length,0,'made-up houses in the forks');
+  // Every station of the data stands within reach of its real spot, clear of streets and houses.
+  const {fuel}=readPlaces(data);assert.equal(fuel.length,11);assert(city.stations.length>=10);
+  city.all();
+  for(const s of city.stations){
+    if(s.spot)assert(distance(s.spot,s.station)<45,s.look.name);
+    const by=[...city.buildings,...city.fences,...city.freeway.columns].filter(b=>distance(b,s.station)<50);
+    for(const w of s.walls){assert(![w,...corners(w)].some(c=>city.roadNear(c,.3)),'pump on a road');for(const b of by)assert(!overlaps(w,b),s.look.name+' overlaps a house');}
+    const m=new Buffer();drawForecourt(m,s);assert(m.position.every(Number.isFinite)&&m.position.length/9<2800);
+    assert(cover.over(s.station.x,s.station.z)>4.7,'dry under the canopy');
+  }
+  console.log('Filling stations PASS ·',city.stations.map(s=>s.look.name).join('、'));
+}

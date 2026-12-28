@@ -160,6 +160,7 @@ let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
 for(let i=0;i<60;i++){const a=net.nodes[Math.floor(rnd()*net.nodes.length)],b=net.nodes[Math.floor(rnd()*net.nodes.length)];if(a===b)continue;const g=makeGuide(smooth(router.route(a,b)));assert(g.total>=distance(a,b)*.95&&g.total<distance(a,b)*3+400);}
 // Traffic follows the car across town instead of staying behind.
 const life=buildTown(layout,{vehicles:44,people:72,reach:165,stream:true}),t0=performance.now();
+{const lit=life.graph.signals,known=lit.filter(c=>c.known).length;assert(lit.length>200&&lit.length<330&&known/lit.length>.8,`${known} of ${lit.length} lights on record`);}
 let steps=0;
 for(const at of [[806,356],[640,245],[520,200],[923,431],[812,537]]){
   const c=router.snap(net.at(at)).at,player={...c,vx:0,vz:0,fx:0,fz:-1};if(!steps)life.restart(player,1);
@@ -215,11 +216,14 @@ for(const b of layout.buildings)assert([b.sign,b.sign2??-1,b.up??-1].every(i=>i<
   // Nobody builds a house in a school yard or a park.
   for(const b of layout.buildings)assert(b.real||!layout.groundOf(b),'made-up house on real grounds');
   // Shops: known trades only, chains under made-up names, no company's name in the game or its data.
-  assert.equal(raw.kinds.join(),TRADES.join());assert.equal(raw.chains,CHAINS);assert(fresh().shops.length>9000&&fresh().shops.every(q=>q.trade<trades));
+  assert.equal(raw.kinds.join(),TRADES.join());assert.equal(raw.chains,CHAINS);assert(fresh().shops.length>8400&&fresh().shops.every(q=>q.trade<trades));
   for(const n of ['小五郎','他家','9-12'])assert(SHOPS.some(q=>q[0]===n),n);
   const brands=/全家|7-?11|統一超商|萊爾富|五十嵐|50嵐|清心福全|麥當勞|肯德基|摩斯|必勝客|達美樂|八方雲集|星巴克|路易莎|全聯|家樂福|屈臣氏|康是美|國泰世華|中國信託|永慶|信義房屋|遠傳|中華電信|燦坤/;
   assert(!brands.test(JSON.stringify(SHOPS))&&!brands.test(JSON.stringify([raw.source,...raw.grounds.map(g=>g[1]),...raw.marks.map(m=>m[1])])),'a real company name is in the game');
-  const known=layout.buildings.filter(b=>b.shops?.some(q=>!q.guess)).length;assert(known>6500,known+' fronts with a known shop');
+  const known=layout.buildings.filter(b=>b.shops?.some(q=>!q.guess)).length;assert(known>6200,known+' fronts with a known shop');
+  // A back lane is a row of homes: a sign only where a shop is on record, never a made-up one.
+  const lane=layout.buildings.filter(b=>b.lane),signed=lane.filter(b=>b.sign>=0);assert(lane.length>15000&&signed.length>300&&signed.length/lane.length<.06,`${signed.length} signs on ${lane.length} lane houses`);assert(signed.every(b=>b.shops.length&&!b.shops.some(q=>q.guess))&&lane.every(b=>b.sign2<0&&b.blade2<0));
+  const busy=layout.buildings.filter(b=>b.look==='main');assert(busy.filter(b=>b.sign>=0).length/busy.length>.4,'main streets keep their signs');
 }
 const stamps=makeStamps(layout.landmarks,['湧蓮寺']);assert.equal(stamps.total,layout.landmarks.length);assert.equal(stamps.count,1);
 for(const l of layout.landmarks){stamps.update(l.stop);assert(router.snap(l.stop).d<1);}assert.equal(stamps.count,new Set(layout.landmarks.map(l=>l.name)).size,'every landmark can be visited from the street');

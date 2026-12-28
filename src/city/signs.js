@@ -1,12 +1,27 @@
 // Shop signs and street plates of the open city. Street, station, temple, school and
 // market names are the real ones; what shops are called is made up (shops.js).
 // Ordinary type, no logos, no copied artwork.
+// Enhanced for denser, more local Taiwanese storefront feel.
 import * as THREE from 'three';
 import {SHOPS} from './shops.js';
 
 const FONT='"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif',W=2048,H=2048;
 export const BOARDS=SHOPS.length,BLADES=SHOPS.length;
-const SCHEMES={green:['#0f7a43','#ffffff','#ffe35a'],sky:['#f7fafc','#0b57a4','#d2322a'],amber:['#ffd21f','#c3161c','#1b1b1b'],red:['#cf1f1f','#fff7e0','#ffd93b'],leaf:['#fdfdf4','#1d7f3c','#e8731a'],navy:['#123f8c','#ffffff','#ffd93b'],plum:['#7c1f63','#fff2f7','#ffc7dd'],white:['#ffffff','#c3161c','#134a9a']};
+const SCHEMES={
+  green:['#0f7a43','#ffffff','#ffe35a'],
+  sky:['#f7fafc','#0b57a4','#d2322a'],
+  amber:['#ffd21f','#c3161c','#1b1b1b'],
+  red:['#cf1f1f','#fff7e0','#ffd93b'],
+  leaf:['#fdfdf4','#1d7f3c','#e8731a'],
+  navy:['#123f8c','#ffffff','#ffd93b'],
+  plum:['#7c1f63','#fff2f7','#ffc7dd'],
+  white:['#ffffff','#c3161c','#134a9a'],
+  // extra local-feeling schemes
+  orange:['#ff8c1a','#1b1b1b','#fff3e0'],
+  teal:['#0d7377','#ffffff','#ffd166'],
+  wine:['#6b1e3a','#fff5f5','#f4c95f'],
+  slate:['#2c3e50','#ecf0f1','#e74c3c']
+};
 
 // Boards six to a row at two thirds of their drawing size, upright blades below them.
 const BW=W/6,BH=BW/8,BLADE_Y=Math.ceil(BOARDS/6)*BH+4,VW=48,VH=240,VN=Math.floor(W/VW);
@@ -17,28 +32,137 @@ export const bladeUV=i=>uv((i%VN)*VW+1.5,BLADE_Y+Math.floor(i/VN)*VH+1.5,VW-3,VH
 export function citySigns(){
   const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
   const g=canvas.getContext('2d');g.textAlign='center';g.textBaseline='middle';
-  const roundel=(x,y,r,ch,fill,ink)=>{g.fillStyle=fill;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();g.fillStyle=ink;g.font=`900 ${r*1.35}px ${FONT}`;g.fillText(ch,x,y+r*.08);};
+  const roundel=(x,y,r,ch,fill,ink)=>{
+    g.fillStyle=fill;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+    g.fillStyle=ink;g.font=`900 ${r*1.35}px ${FONT}`;g.fillText(ch,x,y+r*.08);
+  };
+
+  // Horizontal board above the shop front – more layout variety.
   const board=(x,y,[name,ch,sub,scheme],i)=>{
-    const [paper,ink,pop]=SCHEMES[scheme],kind=!sub&&i%4===2?0:i%4;g.fillStyle=paper;g.fillRect(x,y,512,64);
-    if(kind===1){g.fillStyle=pop;g.fillRect(x,y,512,7);g.fillRect(x,y+57,512,7);}
-    if(kind===2){g.fillStyle=ink;g.fillRect(x+372,y,140,64);}
-    if(kind===3){g.strokeStyle=ink;g.lineWidth=5;g.strokeRect(x+4,y+4,504,56);}
-    roundel(x+36,y+32,24,ch,kind===2?pop:ink,paper);
-    g.font=`900 ${name.length>5?40:47}px ${FONT}`;g.fillStyle=ink;g.fillText(name,x+(sub?216:286),y+35,sub?290:420);
-    if(sub){const [a,b]=[sub.slice(0,Math.ceil(sub.length/2)),sub.slice(Math.ceil(sub.length/2))],parts=sub.length>6?[a,b].map(t=>t.replace(/^．|．$/g,'')):[sub];g.fillStyle=kind===2?paper:pop;if(kind!==2&&scheme==='amber')g.fillStyle='#1b1b1b';g.font=`bold ${parts.length>1?23:27}px ${FONT}`;parts.forEach((t,k)=>g.fillText(t,x+440,y+(parts.length>1?20+k*26:34),126));}
+    const schemes=Object.keys(SCHEMES);
+    const sch=SCHEMES[scheme]||SCHEMES[schemes[i%schemes.length]];
+    const [paper,ink,pop]=sch;
+    const kind=i%6; // more variants
+    g.fillStyle=paper;g.fillRect(x,y,512,64);
+
+    // accent bars / side blocks / frames
+    if(kind===0){ // top+bottom thin accent
+      g.fillStyle=pop;g.fillRect(x,y,512,6);g.fillRect(x,y+58,512,6);
+    }else if(kind===1){ // left colour block
+      g.fillStyle=ink;g.fillRect(x,y,72,64);
+      g.fillStyle=pop;g.fillRect(x+72,y,8,64);
+    }else if(kind===2){ // right colour block for sub
+      g.fillStyle=ink;g.fillRect(x+360,y,152,64);
+    }else if(kind===3){ // full border
+      g.strokeStyle=ink;g.lineWidth=5;g.strokeRect(x+3,y+3,506,58);
+    }else if(kind===4){ // top thick bar + side stripe
+      g.fillStyle=pop;g.fillRect(x,y,512,10);
+      g.fillStyle=ink;g.fillRect(x,y,10,64);
+    }else{ // double side frames
+      g.fillStyle=ink;g.fillRect(x,y,12,64);g.fillRect(x+500,y,12,64);
+      g.fillStyle=pop;g.fillRect(x+12,y,6,64);g.fillRect(x+494,y,6,64);
+    }
+
+    // roundel / logo circle
+    const roundelX = (kind===1)?36:36;
+    const roundelFill = (kind===1||kind===2)?pop:ink;
+    const roundelInk  = (kind===1||kind===2)?paper:paper;
+    roundel(x+roundelX,y+32,22,ch,roundelFill,roundelInk);
+
+    // main name
+    const nameMax = sub ? 280 : 400;
+    const nameX   = sub ? 210 : 280;
+    g.font=`900 ${name.length>6?36:name.length>4?42:48}px ${FONT}`;
+    g.fillStyle = (kind===1)?ink:ink;
+    if(kind===1) g.fillStyle=paper; // on dark block we already handled roundel
+    g.fillStyle=ink;
+    g.fillText(name,x+nameX,y+34,nameMax);
+
+    // subtitle / secondary line
+    if(sub){
+      const parts = sub.length>7
+        ? [sub.slice(0,Math.ceil(sub.length/2)),sub.slice(Math.ceil(sub.length/2))].map(t=>t.replace(/^．|．$/g,''))
+        : [sub];
+      g.fillStyle = (kind===2)?paper:pop;
+      if(scheme==='amber'||scheme==='orange') g.fillStyle='#1b1b1b';
+      g.font=`bold ${parts.length>1?20:24}px ${FONT}`;
+      parts.forEach((t,k)=>g.fillText(t,x+440,y+(parts.length>1?18+k*24:32),120));
+    }
   };
+
+  // Vertical hanging blade – denser, more authentic Taiwanese vertical signs.
   const blade=(x,y,h,[name,ch,sub,scheme],i)=>{
-    const [paper,ink,pop]=SCHEMES[scheme],kind=i%4;g.fillStyle=paper;g.fillRect(x,y,64,h);
-    let top=8,end=h-8;
-    if(kind!==1){if(kind===2){g.fillStyle=ink;g.fillRect(x,y,64,64);roundel(x+32,y+32,25,ch,paper,ink);}else roundel(x+32,y+34,26,ch,ink,paper);top=70;}
-    if(sub&&kind!==3){g.fillStyle=kind===0?pop:ink;g.fillRect(x,y+h-46,64,46);g.fillStyle=kind===0&&(scheme==='green'||scheme==='red'||scheme==='navy'||scheme==='plum')?ink==='#ffffff'||scheme==='red'||scheme==='plum'?'#1b1b1b':paper:paper;g.font=`bold 19px ${FONT}`;const t=sub.split('．');t.slice(0,2).forEach((s,k)=>g.fillText(s,x+32,y+h-(t.length>1?33-k*21:23),60));end=h-50;}
-    if(kind===1||kind===3){g.strokeStyle=pop;g.lineWidth=5;g.strokeRect(x+3,y+3,58,h-6);}
-    const chars=[...name],step=Math.min(78,(end-top)/chars.length),from=top+((end-top)-step*chars.length)/2;g.fillStyle=ink;g.font=`900 ${Math.min(56,step*.86)}px ${FONT}`;
-    chars.forEach((c,k)=>g.fillText(c,x+32,y+from+step*(k+.52),58));
+    const schemes=Object.keys(SCHEMES);
+    const sch=SCHEMES[scheme]||SCHEMES[schemes[i%schemes.length]];
+    const [paper,ink,pop]=sch;
+    const kind=i%5;
+    g.fillStyle=paper;g.fillRect(x,y,64,h);
+
+    let top=6, end=h-6;
+
+    // top roundel / header block
+    if(kind===0){ // classic roundel on paper
+      roundel(x+32,y+30,24,ch,ink,paper);
+      top=68;
+    }else if(kind===1){ // dark header block + white roundel
+      g.fillStyle=ink;g.fillRect(x,y,64,62);
+      roundel(x+32,y+31,23,ch,paper,ink);
+      top=70;
+    }else if(kind===2){ // pop colour header
+      g.fillStyle=pop;g.fillRect(x,y,64,58);
+      g.fillStyle=ink;g.font=`900 28px ${FONT}`;g.fillText(ch,x+32,y+32);
+      top=64;
+    }else if(kind===3){ // thin top bar only, no roundel
+      g.fillStyle=pop;g.fillRect(x,y,64,8);
+      top=14;
+    }else{ // full border, roundel inside
+      g.strokeStyle=pop;g.lineWidth=4;g.strokeRect(x+2,y+2,60,h-4);
+      roundel(x+32,y+32,22,ch,ink,paper);
+      top=66;
+    }
+
+    // bottom subtitle block
+    if(sub && kind!==3){
+      const blockH=48;
+      g.fillStyle=(kind===0||kind===4)?pop:ink;
+      g.fillRect(x,y+h-blockH,64,blockH);
+      g.fillStyle=(kind===0||kind===4)
+        ? ((scheme==='green'||scheme==='red'||scheme==='navy'||scheme==='plum'||scheme==='wine')?'#1b1b1b':paper)
+        : paper;
+      g.font=`bold 17px ${FONT}`;
+      const t=sub.split('．');
+      t.slice(0,2).forEach((s,k)=>g.fillText(s,x+32,y+h-(t.length>1?34-k*18:24),58));
+      end=h-blockH-4;
+    }
+
+    // border for some styles
+    if(kind===1||kind===3){
+      g.strokeStyle=pop;g.lineWidth=3;g.strokeRect(x+2,y+2,60,h-4);
+    }
+
+    // vertical name – tighter, more natural spacing
+    const chars=[...name];
+    const avail=end-top;
+    const step=Math.min(72, avail/Math.max(chars.length,1));
+    const from=top+(avail-step*chars.length)/2;
+    g.fillStyle=ink;
+    g.font=`900 ${Math.min(52,step*0.82)}px ${FONT}`;
+    chars.forEach((c,k)=>g.fillText(c,x+32,y+from+step*(k+0.5),58));
   };
-  SHOPS.forEach((s,i)=>{g.setTransform(BW/512,0,0,BH/64,(i%6)*BW,Math.floor(i/6)*BH);board(0,0,s,i>>1);});
-  SHOPS.forEach((s,i)=>{g.setTransform(.75,0,0,.75,(i%VN)*VW,BLADE_Y+Math.floor(i/VN)*VH);blade(0,0,320,s,i);});
-  const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
+
+  SHOPS.forEach((s,i)=>{
+    g.setTransform(BW/512,0,0,BH/64,(i%6)*BW,Math.floor(i/6)*BH);
+    board(0,0,s,i>>1);
+  });
+  SHOPS.forEach((s,i)=>{
+    g.setTransform(0.75,0,0,0.75,(i%VN)*VW,BLADE_Y+Math.floor(i/VN)*VH);
+    blade(0,0,320,s,i);
+  });
+
+  const t=new THREE.CanvasTexture(canvas);
+  t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=4;
+  return t;
 }
 
 // English line of a street plate, in the spelling the city uses.

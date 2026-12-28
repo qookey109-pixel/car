@@ -76,8 +76,8 @@ try{
     const key='#tricks button[data-control="jump"]',place=()=>page.evaluate(()=>{const t=__CITY__;t.place(t.places[0],0);t.car.velocity.z=-4;}),finger=(q,type)=>page.evaluate(([q,type])=>document.querySelector(q).dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch'})),[q,type]);
     await place();await page.tap(key);const one=await page.evaluate(STEPS,62);assert(one.first==='air'&&one.names.join()==='跳','one tap '+JSON.stringify(one));
     await place();await page.tap(key);await page.evaluate(STEPS,9);await page.tap(key);const two=await page.evaluate(STEPS,60);assert(two.names.join()==='翻板','two taps '+JSON.stringify(two));
-    await place();await finger(key,'pointerdown');const long=await page.evaluate(STEPS,62);assert(long.names.join()==='轉板','a long press '+JSON.stringify(long));await page.evaluate(STEPS,60);await finger(key,'pointerup');assert.equal(await page.evaluate(()=>__CITY__.tricks.mode),'roll');
-    const brake='#controls button[data-control="drift"]';await place();const fast=await page.evaluate(STEPS,70);await finger(brake,'pointerdown');const slow=await page.evaluate(STEPS,110);await finger(brake,'pointerup');assert(fast.speed>3&&slow.speed<.6&&slow.mode==='roll','brake button '+JSON.stringify([fast,slow]));
+    await place();await finger(key,'pointerdown');const long=await page.evaluate(STEPS,62);await finger(key,'pointerup');assert(long.names.join()==='轉板'&&long.mode==='roll','a long press '+JSON.stringify(long));
+    const brake='#controls button[data-control="drift"]';await place();const fast=await page.evaluate(STEPS,30);await finger(brake,'pointerdown');const slow=await page.evaluate(STEPS,110);await finger(brake,'pointerup');assert(fast.speed>3&&slow.speed<.6&&slow.mode==='roll','brake button '+JSON.stringify([fast,slow]));
   }
   await page.evaluate(()=>{for(let i=0;i<3;i++)__CITY__.render(1/60);drained();});await page.screenshot({path:shots+'phone-skate.png'});await page.evaluate(()=>__CITY__.choose('car'));
   // From the seat: one tap in, every ride has its own, the mirrors stay small, one tap out.

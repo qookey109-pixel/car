@@ -1,0 +1,35 @@
+name: Inside look (scratch)
+on:
+  push:
+    branches: ['scratch/inside-look']
+permissions:
+  contents: read
+concurrency:
+  group: inside-look
+  cancel-in-progress: true
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shots:
+          - 'phone3,moto,morning,晴,go,phone fall3,moto,morning,晴,fall'
+    env:
+      BASE_URL: https://qookey109-pixel.github.io/car/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --only-shell chromium && sudo apt-get install -y --no-install-recommends fonts-noto-cjk >/dev/null
+      - name: Pictures
+        env:
+          SHOTS: ${{ matrix.shots }}
+        run: |
+          curl -fsS "${BASE_URL}RELEASE_SHA.txt"
+          node tests/inside-look.mjs
+      - if: strategy.job-index == 0
+        run: node tests/inside-live.mjs

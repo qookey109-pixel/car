@@ -517,7 +517,11 @@ def build(folder):
     # Temples, markets and public buildings carry their real names, each at its own spot.
     marks = []
     def mark(kind, name, p):
+        whole_name = name.replace(' ', '')
         name = re.sub(r'^(新北市立|新北市|台北縣|臺北縣)?(政府)?(警察局|消防局)?(三重區|蘆洲區|三重市|蘆洲市|三重|蘆洲)?(?=.{3})', '', re.split(r'[（(\-－_|｜/,，‧·]', name.replace(' ', ''))[0]) if kind != 'temple' else re.split(r'[（(\-－_|｜/,，]', name.replace(' ', ''))[0]
+        if kind == 'public':  # Not cut in the middle of a word: 三重分局…, 市立圖書館.
+            district = re.search('(三重|蘆洲)(?=分局)', whole_name)
+            name = (district.group(1) if district and name.startswith('分局') else '市' if name.startswith('立') else '')+name
         if not re.fullmatch(r'[\u4e00-\u9fff]{3,9}', name) or any(m[1] == name and math.dist((m[2]/10, m[3]/10), p) < 400 for m in marks) or not inside.contains(Point(p)):
             return
         if len(name) < 4 and kind != 'temple' and '分局' not in name or re.fullmatch(r'(市民)?(活動中心|圖書館|體育館)|.*(國小|國中|高中).*|運動中心|福德宮', name) or len(campus_tree.query(Point(p), 'intersects')):

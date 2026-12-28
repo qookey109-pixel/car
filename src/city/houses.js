@@ -232,8 +232,20 @@ function templeFront(main,detail,at,{w,face,inner,deep}){
   const {surf}=solid;sweepRoof(solid,at,0,4,face+.3,w-1.1,1.2,.5,.4);solid.surf=surf;
   const bz=deep?inner+deep*.62:face+.75;box(d,at,0,.3,bz,.5,.6,.4,0x6f746e);blob(d,at,0,.86,bz,.34,.6,0x9a7430,8);for(const s of [-.08,0,.08])box(d,at,s,1.25,bz,.02,.34,.02,0xc4442f,{back:false});
 }
+// A public office in a row house: stone front, glass doors and a notice board; a red lamp for
+// the police, red roller doors for the fire brigade.
+function officeFront(main,detail,at,{w,inner},name){
+  const {solid,lit}=main,d=detail.solid,x1=w/2-.12,z=inner+.02,police=/派出所|分局/.test(name),fire=!police&&/消防|分隊|救護/.test(name);
+  front(solid,at,-x1,x1,0,3,z,police?0xd5dade:0xcac6bb);front(solid,at,-x1,x1,2.62,2.9,z+.015,fire?0xb3261e:police?0x24527f:0x4b6b62);
+  if(fire){
+    const n=Math.max(1,Math.round(w/4)),step=(x1*2-.4)/n;for(let i=0;i<n;i++){const x=-x1+.2+step*(i+.5);solid.surf=SURF.shutter;front(solid,at,x-step/2+.15,x+step/2-.15,0,2.55,z+.02,0xb3261e);solid.surf=SURF.plain;}return;
+  }
+  const m=Math.min(1.5,w*.28);front(lit,at,-m,m,.08,2.3,z+.02,0xe9f2ee);for(const x of [-m,0,m])front(solid,at,x-.05,x+.05,.05,2.4,z+.035,0x8b9396);front(solid,at,-m,m,2.3,2.4,z+.035,0x8b9396);
+  for(const s of [-1,1]){const x=s*(x1+m)/2,h=(x1-m)/2-.15;if(h<.2)continue;if(s<0){front(solid,at,x-h,x+h,.9,2.2,z+.02,0x5f7480);front(solid,at,x-.03,x+.03,.9,2.2,z+.03,0x8b9396);}else{front(d,at,x-h,x+h,.95,2,z+.02,0x3f5f52);for(let i=0;i<3;i++)front(d,at,x-h*.75+i*h*.52,x-h*.75+i*h*.52+h*.42,1.2,1.75,z+.03,[0xf1ead6,0xe5d58a,0xdfe6ea][i]);}}
+  if(police){box(d,at,x1-.35,2.35,z+.22,.06,.06,.4,0x55585a,{back:false});blob(lit,at,x1-.35,2.12,z+.42,.17,.34,0xff4a36,8);}
+}
 function house(main,detail,b,index,{deep}){
-  const {solid,lit}=main,at=frame(b),rand=random(index*89+b.floors*7+3),w=b.w-.05,d=b.d,face=d/2,floors=b.floors-1,top=GROUND+floors*3,temple=b.mark?.kind==='temple',rim=top+.9,inner=face-deep,back=shade(b.wall,.86);
+  const {solid,lit}=main,at=frame(b),rand=random(index*89+b.floors*7+3),w=b.w-.05,d=b.d,face=d/2,floors=b.floors-1,top=GROUND+floors*3,temple=b.mark?.kind==='temple',office=b.mark?.kind==='public',rim=top+.9,inner=face-deep,back=shade(b.wall,.86);
   const iron=pick([0x8d9492,0x8d9492,0xc9cbc4,0x2f5a48,0x4a4f50],rand),frameHex=pick([0xb4b9b7,0xb4b9b7,0x8a7a62,0x5f6a6c],rand);
   if(floors){
     solid.surf=b.surf;front(solid,at,-w/2,w/2,GROUND,rim,face,b.wall);solid.surf=SURF.side;
@@ -248,14 +260,14 @@ function house(main,detail,b,index,{deep}){
     solid.quad([at(-w/2,GROUND-.02,inner),at(w/2,GROUND-.02,inner),at(w/2,GROUND-.02,face),at(-w/2,GROUND-.02,face)],0x8f8a80);
     box(detail.lit,at,0,GROUND-.12,face-deep*.55,Math.min(1.3,w*.3),.06,.1,0xf2f6ea,{bottom:true,top:false});
   }
-  if(temple)templeFront(main,detail,at,{w,face,inner,deep});
-  const gate=!temple&&(!b.sign||b.sign<0||w>7.4),shops=Math.max(1,Math.round((w-(gate?1.2:0))/4.4)),left=-w/2+(deep?.12:.22),right=w/2-(deep?.12:.22)-(gate?1.15:0),step=(right-left)/shops;
-  if(!temple)for(let i=0;i<shops;i++)shopFront(main,detail,at,b,{x0:left+step*i+.1,x1:left+step*(i+1)-.1,z:inner+.02,rand,room:deep,sign:i&&b.sign2>=0?b.sign2:b.sign,open:b.sign>=0&&!(b.shutter&&i%2===0)&&rand()<.88});
+  if(temple)templeFront(main,detail,at,{w,face,inner,deep});else if(office)officeFront(main,detail,at,{w,inner},b.mark.name);
+  const gate=!temple&&!office&&(!b.sign||b.sign<0||w>7.4),shops=Math.max(1,Math.round((w-(gate?1.2:0))/4.4)),left=-w/2+(deep?.12:.22),right=w/2-(deep?.12:.22)-(gate?1.15:0),step=(right-left)/shops;
+  if(!temple&&!office)for(let i=0;i<shops;i++)shopFront(main,detail,at,b,{x0:left+step*i+.1,x1:left+step*(i+1)-.1,z:inner+.02,rand,room:deep,sign:i&&b.sign2>=0?b.sign2:b.sign,open:b.sign>=0&&!(b.shutter&&i%2===0)&&rand()<.88});
   if(gate){
     const x=w/2-(deep?.12:.22)-.55;front(solid,at,x-.46,x+.46,0,2.15,inner+.02,pick(DOORS,rand));front(solid,at,x-.52,x+.52,2.15,2.7,inner+.025,0x55605f);
     for(let i=0;i<3;i++)front(detail.solid,at,x-.42+i*.29,x-.18+i*.29,2.25,2.55,inner+.035,0xb4b9b7);
   }
-  if(!deep&&!temple){
+  if(!deep&&!temple&&!office){
     const hood=pick(HOODS,rand);solid.surf=SURF.sheet;solid.quad([at(-w/2+.08,2.62,face+.85),at(w/2-.08,2.62,face+.85),at(w/2-.08,2.95,face),at(-w/2+.08,2.95,face)],hood);solid.quad([at(-w/2+.08,2.93,face),at(w/2-.08,2.93,face),at(w/2-.08,2.6,face+.85),at(-w/2+.08,2.6,face+.85)],shade(hood,.55));solid.surf=SURF.plain;
     for(let i=0;i<(detail.solid.lite?1:4);i++)if(rand()<.7){const x=-w/2+.5+rand()*(w-1);box(detail.solid,at,x,.16,face+.24,.3,.32,.3,pick([0xa85a3a,0x5f6a6c,0xb7b2a2],rand),{back:false});blob(detail.solid,at,x,.6,face+.24,.27,.55,0x4c8a4a,5,false);}
   }
@@ -265,7 +277,7 @@ function house(main,detail,b,index,{deep}){
   const drawn=tower?3:floors;
   for(let f=0;f<drawn;f++){
     const y=GROUND+f*3;if(f)front(solid,at,-w/2,w/2,y-.09,y+.06,face+.012,shade(b.wall,.78));
-    for(let c=0;c<n;c++)bay(main,detail,at,b,{cx:-w/2+span*(c+.5),w:span,y,face,kind:!f&&temple?'plain':!f&&b.sign>=0&&kinds[c]==='balcony'?'plain':kinds[c],low:!f&&(b.sign>=0||temple),rand,iron,frameHex,floor:f,last:f===floors-1});
+    for(let c=0;c<n;c++)bay(main,detail,at,b,{cx:-w/2+span*(c+.5),w:span,y,face,kind:!f&&(temple||office)?'plain':!f&&b.sign>=0&&kinds[c]==='balcony'?'plain':kinds[c],low:!f&&(b.sign>=0||temple||office),rand,iron,frameHex,floor:f,last:f===floors-1});
   }
   if(tower)for(let f=3;f<floors;f++){
     const y=GROUND+f*3;solid.surf=f%3===1?SURF.caged:SURF.window;solid.columns=n*2;front(solid,at,-w/2+.35,w/2-.35,y+.9,y+2.3,face+.02,f%3===1?iron:frameHex);solid.columns=1;solid.surf=SURF.plain;

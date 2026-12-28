@@ -22,4 +22,9 @@ for(const [m,list] of homes){
   const own=build(h),plain=build({...h,mark:null});assert.deepEqual(own.plates,[m.name]);assert(own.lit.position.length>plain.lit.position.length&&own.solid.position.length>300,'no altar in '+m.name);
 }
 assert(drawn>120);
-console.log(`Temples PASS · ${homes.size} of ${holy.length} on the map, ${drawn} on the ground floor of a house`);
+// Police stations, fire stations, libraries and activity centres keep their name and lose the shop.
+const offices=layout.marks.filter(m=>m.kind==='public');for(const m of offices)layout.work(m,175);
+assert(!offices.some(m=>/^(分局|立)/.test(m.name)),'a name cut in half');
+const at=offices.map(m=>layout.buildings.find(b=>b.mark===m)).filter(Boolean);assert(at.length>45,`only ${at.length} public offices`);
+for(const h of at)if(make[h.look]){assert(h.sign<0&&h.blade<0,h.mark.name+' has a shop below');assert.deepEqual(build(h).plates,[h.mark.name]);}
+console.log(`Temples PASS · ${homes.size} of ${holy.length} on the map, ${drawn} on the ground floor of a house · ${at.length} of ${offices.length} public offices`);

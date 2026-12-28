@@ -372,7 +372,8 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
   };
   // The house a temple, church or office on record belongs to: the first one its spot falls on,
   // or stands right in front of or behind.
-  const moveIn=(h,rect,m=nameOf({...rect,d:rect.d+9},.5))=>{if(m&&!m.used){m.used=true;h.mark=m;if(m.kind==='temple'){h.sign=h.sign2=h.blade=h.blade2=h.up=-1;h.shutter=false;h.curb=0;h.awning=-1;if(h.floors>6)h.floors=6;if(h.strip==='tree'||h.strip==='rail')h.strip='none';}}};
+  const OFFICE=/派出所|分局|分隊|消防隊|圖書館|閱覽室|活動中心|事務所|稽徵處/;
+  const moveIn=(h,rect,m=nameOf({...rect,d:rect.d+9},.5))=>{if(m&&!m.used){m.used=true;h.mark=m;if(m.kind==='temple'||m.kind==='public'){h.sign=h.sign2=h.blade=h.blade2=h.up=-1;h.shutter=false;h.curb=0;h.awning=-1;if(h.floors>6)h.floors=6;if(h.strip==='tree'||h.strip==='rail')h.strip='none';}}};
   const EVERYDAY=[1,2,3,3,3,4,6,7,9,12,13,14,15,17,19,21,22,25,30,30,31,34];
   // 巷, 弄 and unnamed lanes; a narrow 街 with a name of its own is a shopping street.
   const alley=road=>road.look==='lane'&&(!road.name||/[巷弄]/.test(road.name));
@@ -493,9 +494,9 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     const out=[],back=[];rand=random(seed+(i+512)*8191+j*127);
     let n=0;for(const b of boxesIn.get(k)??[]){dwell(b,out,back);if(++n%12===0)yield;}behind.set(k,back);
     for(const r of (inBlock.get(k)??[]).slice().sort((p,q)=>rank[p.look]-rank[q.look]||q.half-p.half||p.id-q.id))yield* front(r,out);
-    // A temple or church in the middle of the block shows itself at the nearest house on a street,
+    // A temple, church or public office in the middle of the block shows itself at the nearest house on a street,
     // rather one without a shop.
-    for(const m of marks)if(!m.used&&(m.kind==='temple'||m.kind==='church')&&keyOf(...blockAt(m))===k){
+    for(const m of marks)if(!m.used&&(m.kind==='temple'||m.kind==='church'||m.kind==='public'&&OFFICE.test(m.name))&&keyOf(...blockAt(m))===k){
       // Its own big building, here or next door, keeps the name.
       let own=false;const look=(a,c)=>{for(const b of boxesIn.get(keyOf(a,c))??[])if(b.w*b.d>90&&distance(b,m)<60&&nameOf(b,1)===m&&sides(b).length)own=true;};look(i,j);near8(i,j,look);if(own)continue;
       let best=null;for(const h of out){if(h.mark||h.look==='market'||h.look==='tower')continue;const d=distance(h,m)-h.d/2+(h.shops?.length?5:0);if(d<25&&(!best||d<best.d))best={d,h};}

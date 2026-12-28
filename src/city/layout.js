@@ -76,6 +76,7 @@ export function strips(line,yaw,step,use,from=.5){
   }
 }
 export const longest=line=>{let best=0,yaw=0;line.forEach((p,i)=>{const q=line[(i+1)%line.length],l=distance(p,q);if(l>best){best=l;yaw=Math.atan2(q.x-p.x,q.z-p.z);}});return yaw;};
+const PAINT=[0xe9ebea,0xd9dcdd,0xb9bfc3,0x4a4f55,0x23272b,0x7c2f2a,0x2d4a70,0xe9ebea];
 // Bays on both sides of every aisle of a car park.
 export function baysOf(g){
   g.yaw??=longest(g.line);const out=[];let n=0;
@@ -546,7 +547,11 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     if(boxes.length)yield* behindRows(block);
     for(const g of grounds)if(g.kind==='parking'&&Math.floor(g.x/BLOCK)===i&&Math.floor(g.z/BLOCK)===j)for(const p of baysOf(g)){
       const roll=rand(),hue=rand(),turn=rand()<.7?Math.PI:0,c={x:p.x,z:p.z,yaw:p.yaw+turn,w:1.8,d:4.6};if(roll<.34||!free(c))continue;
-      block.cars.push({...c,long:roll>.93,hex:[0xe9ebea,0xd9dcdd,0xb9bfc3,0x4a4f55,0x23272b,0x7c2f2a,0x2d4a70,0xe9ebea][Math.floor(hue*8)]});
+      block.cars.push({...c,long:roll>.93,hex:PAINT[Math.floor(hue*8)]});
+    }
+    for(const p of shade.bays)if(Math.floor(p.x/BLOCK)===i&&Math.floor(p.z/BLOCK)===j){
+      const roll=rand(),hue=rand(),c={x:p.x,z:p.z,yaw:p.yaw+(rand()<.7?Math.PI:0),w:1.8,d:4.6};if(roll<.4||!free(c))continue;
+      block.cars.push({...c,long:roll>.93,hex:PAINT[Math.floor(hue*8)]});
     }
     // Trees of the parks and along the inside of the school walls.
     for(const g of groundsIn(i,j)){
@@ -607,8 +612,20 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     const d=distance(b.at,b.out)||1,ux=(b.out.x-b.at.x)/d,uz=(b.out.z-b.at.z)/d,half=6.4,s=ways[i].end;
     return {name:b.name,gate:b.gate,x:b.at.x+ux*s,z:b.at.z+uz*s,yaw:Math.atan2(ux,uz),w:half*2+1.9,d:.8,half,at:b.at};
   });
+  // Below the freeway nothing grows: it is paved, and much of it a car park (which stretches is
+  // a guess). Planted beds run along both sides where the light gets in.
+  const shade={beds:[],bays:[]};
+  {
+    const STEP=6,BEDS=[[-20,4.4],[20,4.4]];let run=0;
+    for(let i=1;i<freeway.path.length;i++){
+      const a=freeway.path[i-1],b=freeway.path[i],len=distance(a,b),ux=(b.x-a.x)/len,uz=(b.z-a.z)/len,yaw=Math.atan2(ux,uz),at=(s,o)=>({x:a.x+ux*s-uz*o,z:a.z+uz*s+ux*o});
+      const verge=(s,o,w,d,room)=>[[-1,-1],[1,-1],[1,1],[-1,1],[0,0]].every(([p,q])=>{const c=at(s+q*d/2,o+p*w/2);return groundOf(c)?.kind==='verge'&&!roadNear(c,room);});
+      for(const [o,w] of BEDS){let from=null;for(let s=0;s<=len+STEP;s+=STEP){const ok=s+STEP<=len&&verge(s+STEP/2,o,w,STEP,1)&&free({...at(s+STEP/2,o),yaw,w,d:STEP});if(ok&&from===null)from=s;if(!ok&&from!==null){shade.beds.push({...at((from+s)/2,o),yaw,w,d:s-from-.8});from=null;}}}
+      for(let s=2;s<len-2;s+=2.6,run+=2.6){if(Math.floor(run/90)%3===2)continue;for(const side of [-1,1]){const p=at(s,side*5.7);if(verge(s,side*5.7,4.8,2.6,2.5)&&verge(s,0,5,2.6,1))shade.bays.push({...p,yaw:yaw+side*Math.PI/2,n:shade.bays.length});}}
+    }
+  }
   const surfaces=roads.filter(r=>STRIP[r.look].apron).map(r=>({a:r.a,b:r.b,inner:r.half,outer:r.half+STRIP[r.look].gap,look:r.look,skip:rim.get(r)}));
-  return {junction,stations,stops,lights:places?.lights??null,roads,buildings,landmarks,props,corners:beds,poles,trees,barriers,walls,freeway,rail,surfaces,blocks:[],parked:[],landmark:null,outline,greens:network.greens,pools:network.pools,inPool,lost,grounds,tracks:places?.tracks??[],fences,marks,groundOf,streets,roadNear,
+  return {junction,shade,stations,stops,lights:places?.lights??null,roads,buildings,landmarks,props,corners:beds,poles,trees,barriers,walls,freeway,rail,surfaces,blocks:[],parked:[],landmark:null,outline,greens:network.greens,pools:network.pools,inPool,lost,grounds,tracks:places?.tracks??[],fences,marks,groundOf,streets,roadNear,
     // Blocks: work() fills them near a point, all() everywhere, onBlock() hears of each.
     work,all,onBlock(f){listeners.push(f);},filled:(i,j)=>!onMap(i,j)||filled.has(keyOf(i,j)),
     stands:(p,grow=0)=>standing.near(p.x,p.z,grow+.1).some(b=>inside(b,p,grow)),

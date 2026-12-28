@@ -27,9 +27,9 @@ export const styleOf=g=>KNOWN[g.name]??STYLES[g.id%STYLES.length];
 
 const fill=(buffer,line,y,hex)=>{for(const [a,b,c] of fillPolygon(line)){const p=[c,b,a].map(q=>[q.x,y,q.z]);buffer.quad([...p,p[2]],hex);}};
 // Yards, lawns, running tracks and courts, drawn once with the distant town.
-const OPEN={lawn:0x7a9a5a,verge:0x6d8f57,farm:0x85714f,works:0x9c8d70,lot:0x97957a,depot:0x8b8780,parking:0x6e7072,ball:0x6f9b57,water:0x5f8ea3};
+const OPEN={lawn:0x7a9a5a,verge:0x8f8d86,farm:0x85714f,works:0x9c8d70,lot:0x97957a,depot:0x8b8780,parking:0x6e7072,ball:0x6f9b57,water:0x5f8ea3};
 function openLand(solid,g){
-  if(g.kind==='works'||g.kind==='depot'||g.kind==='parking')solid.surf=SURF.cement;fill(solid,g.line,.01,OPEN[g.kind]);solid.surf=SURF.plain;
+  if(g.kind==='works'||g.kind==='depot'||g.kind==='parking'||g.kind==='verge')solid.surf=SURF.cement;fill(solid,g.line,.01,OPEN[g.kind]);solid.surf=SURF.plain;
   const strip=(at,a,b,w,y,hex)=>{const m=at((a+b)/2);flat(solid,m.x,m.z,g.yaw,w,b-a,y,hex);};
   g.yaw??=longest(g.line);
   if(g.kind==='farm')strips(g.line,g.yaw,solid.lite?4.6:2.6,(at,a,b,n)=>b-a>3&&strip(at,a+1,b-1,1.3,.02,[0x5f8f45,0x7fa552,0x4f7f3f,0xa3a45c][(n>>3)%4]));
@@ -62,6 +62,12 @@ export function parkedCar(solid,c){
 export function drawTracks(solid,l){
   for(let i=1;i<l.length;i++){const p=l[i-1],q=l[i],m={x:(p.x+q.x)/2,z:(p.z+q.z)/2},yaw=Math.atan2(q.x-p.x,q.z-p.z),d=distance(p,q),c=Math.cos(yaw),s=Math.sin(yaw);
     flat(solid,m.x,m.z,yaw,2.4,d,.022,0x716a60);for(const e of [-.72,.72])flat(solid,m.x+c*e,m.z-s*e,yaw,.14,d,.045,0xb9bcbd);}
+}
+// Under the freeway: white lines between the bays, and beds of shrubs behind a kerb.
+export function drawShade(solid,{bed,bay}){
+  if(bed){const at=frame(bed);box(solid,at,0,.1,0,bed.w,.2,bed.d,0xb9b6ab);flat(solid,bed.x,bed.z,bed.yaw,bed.w-.4,bed.d-.4,.22,0x6d8f57);
+    const n=Math.floor(bed.d/(solid.lite?5:2.6));for(let i=0;i<n;i++)blob(solid,at,(i*7%5-2)*.5,.2,-bed.d/2+(i+.5)*bed.d/n,.75+i%3*.2,.7+i%2*.25,[0x4c8a4a,0x5a8f45,0x457d4c][i%3],5,false);return;}
+  const c=Math.cos(bay.yaw),s=Math.sin(bay.yaw);flat(solid,bay.x+c*1.3,bay.z-s*1.3,bay.yaw,.1,4.8,.034,0xdcdcd4);
 }
 export function drawGround(solid,g){
   if(g.kind==='industry')return;if(OPEN[g.kind])return openLand(solid,g);

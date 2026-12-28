@@ -47,7 +47,7 @@ function trimLine(points,s,e){
 }
 
 // quiet: corners where only back lanes meet get no signal.
-export function buildGraph(roads,{quiet=false}={}){
+export function buildGraph(roads,{quiet=false,lights=null}={}){
   const nodes=new Map();
   for(const road of roads)for(const [p,q] of [[road.a,road.b],[road.b,road.a]]){
     const k=key(p),n=nodes.get(k)??{p,links:[],arms:[]};
@@ -91,11 +91,15 @@ export function buildGraph(roads,{quiet=false}={}){
     c.p={x:c.nodes.reduce((s,n)=>s+n.p.x,0)/c.nodes.length,z:c.nodes.reduce((s,n)=>s+n.p.z,0)/c.nodes.length};
     c.junction=c.arms.length>=3;c.half=Math.max(...c.arms.map(a=>a.run.half),3.5);
   }
-  // Signals: every junction on a wide road first, then the busiest corners, kept apart.
-  const wanted=clusters.filter(c=>c.junction&&(!quiet||c.arms.some(a=>a.run.look!=='lane'))).map(c=>({c,score:Math.max(...c.arms.map(a=>a.run.half))*2+c.arms.length+(new Set(c.arms.map(a=>a.run.name).filter(Boolean)).size>1?4:0)})).sort((p,q)=>q.score-p.score||p.c.id-q.c.id);
+  // Signals: junctions with lights on record first; then every junction on a wide road and the
+  // busiest corners, kept apart. The record has gaps, so with one a made-up light still stands
+  // where two big streets cross and no known light is near.
+  const known=c=>Boolean(lights?.length)&&lights.some(q=>distance(q,c.p)<20+c.half),big=c=>new Set(c.arms.filter(a=>a.run.half>=5.5).map(a=>a.run.name||a.run)).size>1;
+  if(lights?.length)for(const c of clusters)c.known=c.junction&&known(c);
+  const wanted=clusters.filter(c=>c.junction&&(!quiet||c.arms.some(a=>a.run.look!=='lane'))).map(c=>({c,score:Math.max(...c.arms.map(a=>a.run.half))*2+c.arms.length+(new Set(c.arms.map(a=>a.run.name).filter(Boolean)).size>1?4:0)})).filter(({c})=>!lights?.length||c.known||big(c)).sort((p,q)=>Number(Boolean(q.c.known))-Number(Boolean(p.c.known))||q.score-p.score||p.c.id-q.c.id);
   const signals=[];
   for(const {c} of wanted){
-    if(signals.some(s=>distance(s.p,c.p)<66))continue;
+    if(signals.some(s=>distance(s.p,c.p)<(c.known?34:s.known?100:66)))continue;
     c.signal=true;c.offset=signals.length*4.1;signals.push(c);
     const base=angleOf(c.arms[0].p,c.arms[0].q);
     for(const arm of c.arms){const d=Math.abs(wrapAngle(angleOf(arm.p,arm.q)-base));arm.group=d<Math.PI/4||d>Math.PI*3/4?0:1;}
@@ -175,7 +179,7 @@ const PEACE=()=>({riders:[],hazards:[],clear(){},survey(){},stepPerson:()=>false
 
 // traffic: makeTraffic of traffic.js, hits: makeKnocks of knock.js, world: the walls and poles it needs.
 export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null,traffic=null}={}){
-  const graph=buildGraph(layout.roads,{quiet:stream}),{lanes,clusters}=graph;
+  const graph=buildGraph(layout.roads,{quiet:stream,lights:layout.lights}),{lanes,clusters}=graph;
   let rand=random(seed),chance=random(seed+1),time=0;
   const gapOf=layout.walkOffset??(()=>-.45);
   // Footpaths on both sides of every street, with a crossing at each signal.

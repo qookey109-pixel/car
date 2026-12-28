@@ -118,3 +118,13 @@
 ## 測試
 
 `node tests/open-city.mjs`（資料和規則）、`node tests/knocks.mjs`（碰撞的規則，還有五種車在真的街道上亂撞，最後每樣東西都要恢復）、`node tests/knocks-drive.mjs`（真的車撞汽車、公車、機車和電線桿）、`node tests/rides.mjs`（五種車的速度、迴轉半徑和檔位）、`node tests/tricks.mjs`（滑板的招式、分數和欄杆位置）、`node tests/skate-edge.mjs`（真的物理：滑板邊跳邊衝堤防、橋頭、堤防邊的欄杆，五種車衝房子）、`node tests/weather.mjs`（各種天氣的煞車距離、側滑、風和閃電間隔）、`node tests/route-laps.mjs`（五條短路線真的用車子的物理跑一圈，不撞牆不卡住）、`node tests/browser-smoke.mjs`（首頁、挑路線、舊網址）、`node tests/browser-city.mjs`（瀏覽器，自動駕駛跑完十條路線、五種車各跑一趟巷子、導航、時間和天氣）。真手機、真 Safari 和手感沒有驗證。
+
+## 加油站和高速公路
+
+- `real-places.json` 多了 `fuel`（Overture 地點資料裡可信度 0.6 以上的 11 家加油站）和 `freeway`（國道 1 號主線和兩旁的汐五高架，來自 Overture 道路資料），都由 `scripts/sanlu-real-places.py` 產生。
+- `src/city/fuel.js`：在蓋房子之前，先替每一家找離真實位置最近、面向馬路、放得下整個加油區的空地。11 家放得下 10 家；自強路四段那一點落在離馬路很遠的房子中間，位置不可靠，所以不放。站名和配色都是自己取的。
+- `src/city/zhongshan.js`：中山二路和永安南路口照專案擁有者給的街景圖比對：兩家加油站各在自己的位置，旁邊還有第三家，有花台和階梯，岔路口的空地不編房子。圖只拿來看，沒有放進遊戲。
+- 主線橋面 8.6 公尺、兩旁高架 14.4 公尺，高度是估的；`cover.js` 讓三座橋下都淋不到雨。
+- 街道圖跟真實建築資料一起在第一個畫面之後才載入。
+- 紅綠燈：`real-places.json` 的 `signals` 是 301 個有紀錄的號誌路口（OpenStreetMap，經 Overture）。`town.js` 先放有紀錄的，沒有紀錄但兩條大路交會、附近一百公尺也沒有燈的路口才補一個。
+- 巷、弄和沒有名字的小巷只有住家；資料裡真的有店的才掛一塊招牌。

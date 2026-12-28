@@ -4,6 +4,7 @@
 // The street plan, the outlines of the buildings, the school grounds, the parks and the spots
 // of the shops follow the real place; fronts and shop names are invented, heights partly guessed.
 import {zhongshan} from './zhongshan.js';
+import {planStations,styleOf} from './fuel.js';
 import {distance,distanceToSegment} from '../sanchong/courses.js';
 import {corners,inside,overlaps,random,solidFootprint} from '../sanchong/layout.js';
 import {STRIP} from '../luzhou/layout.js';
@@ -210,17 +211,19 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     }
   });
   // Freeway columns stand clear of the streets under the deck.
-  const freeway={path:network.freeway,half:13,columns:[]};
-  const way=network.freeway;
-  const underDeck=p=>way.some((q,i)=>i&&distanceToSegment(p,way[i-1],q)<freeway.half+3.5);
-  for(let i=1;i<way.length;i++){
-    const a=way[i-1],b=way[i],len=distance(a,b),ux=(b.x-a.x)/len,uz=(b.z-a.z)/len;
-    for(let s=14;s<len;s+=30)for(const off of [-7,7]){
-      const c={x:a.x+ux*s-uz*off,z:a.z+uz*s+ux*off,yaw:Math.atan2(ux,uz),w:2,d:2.6};
+  // The real one is a wide main deck with a narrow viaduct, higher up, on either side.
+  const real=places?.freeway,freeway={path:real?.main??network.freeway,half:real?16.5:13,columns:[],decks:real?[real.north,real.south].map(path=>({path,half:5.6,y:14.4})):[]};
+  const strips_=[freeway,...freeway.decks].flatMap(({path,half})=>path.slice(1).map((b,i)=>({a:path[i],b,half})));
+  const underDeck=p=>strips_.some(q=>distanceToSegment(p,q.a,q.b)<q.half+3.5);
+  for(const {path:way,half,y} of [freeway,...freeway.decks]){let carry=14;for(let i=1;i<way.length;i++){
+    const a=way[i-1],b=way[i],len=distance(a,b),ux=(b.x-a.x)/len,uz=(b.z-a.z)/len;let s=carry;
+    for(;s<len;s+=30)for(const off of y?[0]:half>15?[-10.5,10.5]:[-7,7]){
+      const c={x:a.x+ux*s-uz*off,z:a.z+uz*s+ux*off,yaw:Math.atan2(ux,uz),w:y?2.3:2,d:y?2.3:2.6,...(y&&{deck:y})};
       if(!clear(c,1.6)||!dry(c)||!insideOutline(c,outline)&&!insideOutline({x:c.x+30,z:c.z},outline)&&!insideOutline({x:c.x-30,z:c.z},outline))continue;
       freeway.columns.push(c);take(c);
     }
-  }
+    carry=s-len;
+  }}
 
   // The elevated airport line, all of it on the river side of the wall.
   const rail={path:network.rail,half:4.7,y:13.6,columns:[],stop:0};
@@ -290,12 +293,19 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
   const junction=zhongshan(network);
   for(const lot of junction.lots)take(lot);
   for(const b of junction.walls)standing.addRect(b);
+  // Filling stations at their real spots, so no row of houses can grow there.
+  const known=[{...junction,look:styleOf(0)},junction.near];for(const l of junction.near.lots)take(l);
+  const stations=[...known,...planStations((places?.fuel??[]).filter(f=>!known.some(s=>s.chain===f.chain&&distance(f,s.station)<45)),{streets,clear,free:r=>free(r),reserve:take,
+    open:r=>[r,...corners(r)].every(p=>insideOutline(p,outline)&&!underDeck(p)&&!inPool(p)&&!groundOf(p,['school','water','yard']))})];
+  for(const s of stations.slice(1))for(const b of s.walls)standing.addRect(b);
   // Real buildings, each kept if the wall, the freeway and the landmarks leave it room.
   const boxesIn=new Map(),standsReal=makeIndex();
   for(const b of boxes){
     const mid=i=>Math.floor(i/BLOCK);if(!insideOutline(b,outline)||underDeck(b)||!free(b)||!clear(b,.3))continue;
     b.ground=groundOf(b,['school'])??null;if(b.ground)(b.ground.boxes??=[]).push(b);take(b);standsReal.addRect(b);const k=mid(b.x)+':'+mid(b.z);if(!boxesIn.has(k))boxesIn.set(k,[]);boxesIn.get(k).push(b);
   }
+  // Ground known to be open stays open.
+  for(const ring of junction.open)for(let x=Math.min(...ring.map(q=>q.x))+3;x<Math.max(...ring.map(q=>q.x));x+=6)for(let z=Math.min(...ring.map(q=>q.z))+3;z<Math.max(...ring.map(q=>q.z));z+=6)if(insideOutline({x,z},ring))take({x,z,yaw:0,w:6,d:6});
   if(boxes.length)for(const m of waiting)if(!['palace','hospital'].includes(m.kind))settleMark(m);
   // Paths, benches and play things of the parks, clear of courts, houses, water and streets.
   for(const g of grounds)if(g.kind==='park')g.plan=planPark(g,{inside:p=>insideOutline(p,g.line),free:(p,room)=>!groundOf(p,['pitch','track','water'])&&!inPool(p)&&!roadNear(p,room)&&!underDeck(p)&&!taken.near(p.x,p.z,room+1).some(o=>inside(o,p,room))});
@@ -582,7 +592,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     return {name:b.name,gate:b.gate,x:b.at.x+ux*s,z:b.at.z+uz*s,yaw:Math.atan2(ux,uz),w:half*2+1.9,d:.8,half,at:b.at};
   });
   const surfaces=roads.filter(r=>STRIP[r.look].apron).map(r=>({a:r.a,b:r.b,inner:r.half,outer:r.half+STRIP[r.look].gap,look:r.look,skip:rim.get(r)}));
-  return {junction,roads,buildings,landmarks,props,corners:beds,poles,trees,barriers,walls,freeway,rail,surfaces,blocks:[],parked:[],landmark:null,outline,greens:network.greens,pools:network.pools,inPool,lost,grounds,tracks:places?.tracks??[],fences,marks,groundOf,streets,roadNear,
+  return {junction,stations,lights:places?.lights??null,roads,buildings,landmarks,props,corners:beds,poles,trees,barriers,walls,freeway,rail,surfaces,blocks:[],parked:[],landmark:null,outline,greens:network.greens,pools:network.pools,inPool,lost,grounds,tracks:places?.tracks??[],fences,marks,groundOf,streets,roadNear,
     // Blocks: work() fills them near a point, all() everywhere, onBlock() hears of each.
     work,all,onBlock(f){listeners.push(f);},filled:(i,j)=>!onMap(i,j)||filled.has(keyOf(i,j)),
     stands:(p,grow=0)=>standing.near(p.x,p.z,grow+.1).some(b=>inside(b,p,grow)),

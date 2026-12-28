@@ -239,6 +239,82 @@ def trade(place):
     return kind, -1
 
 
+# Filling stations by the chain they belong to, best known first; the names over the
+# forecourts are ours (src/city/fuel.js), in this order.
+FUEL = ['中油|中國石油|重陽加油站|三民路加油站', '全國', '北基', '台塑', '台亞', '']
+
+
+def stations(rows, fit, inside):
+    """Every filling station once: [x, z, chain] in tenths of a game metre."""
+    from shapely import wkb
+    from shapely.geometry import Point
+    out = []
+    for r in sorted(rows, key=lambda r: -(r['confidence'] or 0)):
+        name = (r['names'] or {}).get('primary') or ''
+        kind = (r['taxonomy'] or {}).get('primary')
+        if (r['confidence'] or 0) < .6 or r['operating_status'] in ('permanently_closed', 'temporarily_closed'):
+            continue
+        if not ('加油' in name or kind in ('gas_station', 'fueling_station')) or re.search('瓦斯|煤氣|油行', name):
+            continue
+        p = fit.point(wkb.loads(r['geometry']).coords[0])
+        chain = next(i for i, words in enumerate(FUEL) if re.search(words, name))
+        if not inside.contains(Point(p)) or any(math.dist(p, q[:2]) < (70 if q[2] == chain else 24) for q in out):
+            continue
+        out.append((p[0], p[1], chain, name))
+    print(len(out), 'filling stations', [(o[3], round(o[0]), round(o[1])) for o in out])
+    return [[round(o[0]*10), round(o[1]*10), o[2]] for o in out]
+
+
+def signals(rows, fit, inside):
+    """Traffic lights on record, one point for the lights of one junction."""
+    from shapely import wkb
+    from shapely.geometry import Point
+    groups = []
+    for r in rows:
+        if r['class'] != 'traffic_signals':
+            continue
+        c = wkb.loads(r['geometry']).centroid
+        p = fit.point([(c.x, c.y)])
+        if not inside.contains(Point(p)):
+            continue
+        near = next((g for g in groups if math.dist(g[0], p) < 26), None)
+        near.append(p) if near else groups.append([p])
+    print(len(groups), 'junctions with lights on record')
+    return [round(float(v)*10) for g in groups for v in np.mean(g, 0)]
+
+
+def freeway(rows, fit, city):
+    """The main deck and the narrow viaduct on either side of it, as they really run."""
+    from shapely import wkb
+    from shapely.geometry import LineString
+    (ox, oz), m, lines = city['origin'], city['metresPerPixel'], []
+    for r in rows:
+        name, line = (r['names'] or {}).get('primary') or '', wkb.loads(r['geometry'])
+        if r['class'] == 'motorway' and line.geom_type == 'LineString' and re.search('中山高速公路|淡水河橋|汐止五股', name):
+            lines.append(('汐止' in name, LineString([fit.rough(metres([c]))[0] for c in line.coords])))
+    old = LineString([((x-ox)*m, (z-oz)*m) for x, z in city['freeway']])
+    tracks = {'north': [], 'main': [], 'south': []}
+    for s in np.arange(5, old.length-5, 40):
+        a, b = (np.array(old.interpolate(s+e).coords[0]) for e in (-1, 1))
+        u = (b-a)/math.dist(a, b)
+        n = np.array([-u[1], u[0]])
+        cut = LineString([a-n*75, a+n*75])
+        hit = {True: [], False: []}
+        for high, line in lines:
+            x = cut.intersection(line)
+            for q in getattr(x, 'geoms', [x]):
+                if q.geom_type == 'Point':
+                    hit[high].append(float((np.array(q.coords[0])-a)@n))
+        if len(hit[False]) < 2 or len(hit[True]) < 2:
+            continue
+        mid = (min(hit[False])+max(hit[False]))/2
+        for key, off in (('main', mid), ('north', min(hit[True])), ('south', max(hit[True]))):
+            tracks[key].append(a+n*off)
+    out = {k: LineString(v).simplify(1.2) for k, v in tracks.items()}
+    print('freeway', {k: (round(v.length), len(v.coords)) for k, v in out.items()})
+    return {k: [round(c*10) for p in v.coords for c in p] for k, v in out.items()}
+
+
 def build(folder):
     import pyarrow.parquet as pq
     from shapely import wkb, STRtree, Point, Polygon, LineString, box as span, unary_union
@@ -450,6 +526,9 @@ def build(folder):
             mark('market' if '市場' in name else 'public', name, p)
     print(collections.Counter(m[0] for m in marks), [m[1] for m in marks])
 
+    fuel, decks = stations(read('place'), fit, inside), freeway(read('segment'), fit, city)
+    lights = signals(read('infrastructure'), fit, inside)
+
     pack = bytearray()
     for o in sorted(out, key=lambda o: (o['x']//240, o['z']//240)):
         kind = 1 if o['campus'] >= 0 else {'temple': 2, 'industrial': 3, 'warehouse': 3, 'commercial': 4, 'retail': 4, 'office': 4, 'public': 5, 'library': 5}.get(o['class'], 0)
@@ -460,7 +539,7 @@ def build(folder):
     spots_ = b''.join(struct.pack('<hhB', round(x*10), round(z*10), t) for x, z, t, _ in shops)
     OUT.write_text(json.dumps({
         'source': f'Overture Maps {RELEASE}. Buildings and grounds: OpenStreetMap contributors (ODbL 1.0) and Shi et al., East Asian buildings, Zenodo 8174931 (CC BY 4.0). Shop spots and trades: Overture places (CDLA-Permissive 2.0, Apache 2.0, CC0 1.0). Cut and simplified for the game; heights are partly estimated; names of shops are not kept.',
-        'kinds': KINDS, 'chains': len(CHAINS), 'boxes': base64.b64encode(pack).decode(), 'shops': base64.b64encode(spots_).decode(), 'grounds': keep, 'marks': marks}, ensure_ascii=False, separators=(',', ':')))
+        'kinds': KINDS, 'chains': len(CHAINS), 'boxes': base64.b64encode(pack).decode(), 'shops': base64.b64encode(spots_).decode(), 'grounds': keep, 'marks': marks, 'fuel': fuel, 'freeway': decks, 'signals': lights}, ensure_ascii=False, separators=(',', ':')))
     print(OUT.stat().st_size, 'bytes')
     return fit, city, found, out, shops, keep, campus, streets, town
 

@@ -1,6 +1,8 @@
 name: 三蘆 map validation
 
 on:
+  push:
+    branches: ['candidate/**']
   pull_request:
     paths:
       - 'src/sanchong/**'

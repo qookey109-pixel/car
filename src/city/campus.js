@@ -4,6 +4,7 @@
 import {SURF,blob,box,flat,frame,front} from '../sanchong/meshKit.js';
 import {baysOf,fillPolygon,insideOutline as inside,longest,strips} from './layout.js';
 import {distance} from '../sanchong/courses.js';
+export {drawForecourt} from './forecourt.js';
 
 const shade=(hex,k)=>[16,8,0].reduce((s,b)=>s|Math.min(255,Math.round((hex>>b&255)*k))<<b,0);
 // wall, band under the windows, upright strips, gate posts, low wall.

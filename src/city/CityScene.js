@@ -2,7 +2,6 @@
 // full shop fronts, paint and signs and are built a few at a time as the car
 // approaches; far tiles hold plain house shapes, streets, the flood wall and the
 // freeway, so long roads stay long.
-import {drawForecourt} from './forecourt.js';
 import * as THREE from 'three';
 import {TIME_OF_DAY} from '../world/CityDaylight.js';
 import {distance,distanceToSegment,lerp} from '../sanchong/courses.js';
@@ -308,7 +307,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     // Four quarters of a tile are four meshes, so the ones off screen cost nothing.
     const f=far.get(k),group=new THREE.Group(),[bi,bj]=k.split(':').map(Number),quarters=Array.from({length:4},()=>{const q=new Buffer();q.lite=touch;return q;});
     let solid=quarters[0];const at4=q=>solid=quarters[(q.x>(bi+.5)*TILE?1:0)+(q.z>(bj+.5)*TILE?2:0)];
-    if(f.junction)drawForecourt(at4(f.junction.station),f.junction);
+    if(f.junction)campus.drawForecourt?.(at4(f.junction.station),f.junction);
     for(const b of f.houses){
       at4(b);if(b.kind==='school'){campus.classrooms?.(solid,b);continue;}if(b.kind==='shrine')continue;
       solid.surf=b.use==='works'?SURF.sheet:b.modern?SURF.modern:SURF.facade;

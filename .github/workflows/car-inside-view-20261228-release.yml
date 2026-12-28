@@ -1,3 +1,4 @@
+# Second try: the first stopped before publishing, its check looked for the car's shape in the wrong file.
 name: Car inside-view-20261228 production publication
 on:
   push:

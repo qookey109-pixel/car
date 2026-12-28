@@ -58,9 +58,11 @@ for gone in ("城市賽道","跨橋","startGame"):
 for old_page in ("sanchong","luzhou"):
     assert b"../sanlu/" in (dist/old_page/"index.html").read_bytes(),old_page
 js=[f.read_bytes() for f in (dist/"assets").glob("*.js")]
-for name,token in (("brake","煞車／甩尾"),("weather","颱風天"),("route picker","挑路線比賽")):
+for name,token in (("brake","煞車／甩尾"),("weather","颱風天"),("route picker","挑路線比賽"),("view from the seat","cityView")):
     assert any(token.encode() in b for b in js),name+" missing"
-assert any(b"PopUps" in f.read_bytes() for f in (dist/"assets").glob("CarBody-*.js")),"new car missing"
+# The shape of the car is a file of its own since the view from the seat uses it too.
+shape=[f for f in (dist/"assets").glob("carShape-*.js") if b"PopUps" in f.read_bytes()]
+assert shape and any(shape[0].name.encode() in f.read_bytes() for f in (dist/"assets").glob("CarBody-*.js")),"new car missing"
 
 budget=json.loads(Path("test-results/asset-size.json").read_text())
 assert budget["totalBytes"]<=2000000

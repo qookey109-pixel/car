@@ -103,7 +103,7 @@ function taxi(){
 }
 function hatch(){
   const b=car({secs:[[-1.86,.64,.32,.62,.7],[-1.74,.78,.24,.74,.8],[-1.2,.84,.22,.84,.94],[-.6,.85,.22,.9,.98],[.5,.85,.22,.92,.98],[1.4,.84,.24,.94,1],[1.78,.76,.3,.92,1],[1.86,.7,.36,.86,.94]],cab:[-1.0,-.35,1.25,1.72],y0:.95,y1:.99,roof:1.52,wide:.77,narrow:.6,posts:[[null,.2],[.28,null]],wheels:[-1.16,1.18],r:.29});
-  b.doors([-.6,.24]);b.surf=HEAD;for(const s of [-1,1])blob(b,at,s*.52,.68,-1.76,.15,.24,0xfff3cf,7);b.surf=0;return finish(b,{f:-1.88,e:1.86,x:.0,w:.02,h:.02,xb:.6,yb:.86,wb:.2,hb:.24,grille:[.5,.1,.5],bx:.74});
+  b.doors([-.6,.24]);b.surf=HEAD;for(const s of [-1,1])disc2(b,s*.46,.56,-1.875,.115,0xfff3cf,10);b.surf=0;return finish(b,{f:-1.88,e:1.86,x:.0,w:.02,h:.02,xb:.6,yb:.86,wb:.2,hb:.24,grille:[.5,.1,.5],bx:.74});
 }
 function suv(){
   const b=car({secs:[[-2.26,.72,.42,.78,.88],[-2.14,.86,.34,.88,.98],[-1.5,.92,.32,.98,1.08],[-.7,.93,.32,1.02,1.1],[.5,.93,.32,1.04,1.1],[1.6,.92,.32,1.06,1.12],[2.16,.88,.36,1.04,1.12],[2.28,.8,.44,.98,1.06]],cab:[-1.02,-.42,1.75,2.16],y0:1.07,y1:1.12,roof:1.72,wide:.84,narrow:.68,posts:[[null,.12],[.2,1.08],[1.18,null]],wheels:[-1.42,1.42],r:.37});
@@ -145,7 +145,7 @@ function classic(){
   // Upright and narrow, round eyes, chrome bumpers, a boot like a shelf.
   const b=car({secs:[[-2.02,.6,.36,.72,.78],[-1.95,.72,.32,.78,.84],[-1.4,.78,.3,.82,.88],[-.8,.79,.3,.86,.9],[.6,.79,.3,.86,.9],[1.3,.78,.3,.84,.88],[1.9,.74,.32,.8,.84],[2.02,.66,.36,.74,.79]],cab:[-.86,-.5,.86,1.2],y0:.89,roof:1.42,wide:.7,narrow:.6,posts:[[null,.12],[.2,null]],wheels:[-1.28,1.22],r:.29,rim:0xe2e4e2,glass:0x2c3a42});
   b.doors([-.46,.16,.8]);for(const z of [-2.06,2.06])box(b,at,0,.42,z,1.5,.1,.09,CHROME,{bottom:true});band(b,.79,-1.8,1.8,.68,.705,CHROME);
-  b.surf=HEAD;for(const s of [-1,1])blob(b,at,s*.48,.64,-1.98,.13,.24,0xfff3cf,8);b.surf=0;return finish(b,{f:-2.03,e:2.03,x:0,w:.02,h:.02,yb:.66,xb:.56,wb:.13,hb:.22,py:.56,grille:[.5,.18,.62],bx:.66});
+  b.surf=HEAD;for(const s of [-1,1])disc2(b,s*.45,.6,-2.035,.12,0xfff3cf,10);b.surf=0;return finish(b,{f:-2.03,e:2.03,x:0,w:.02,h:.02,yb:.66,xb:.56,wb:.13,hb:.22,py:.56,grille:[.5,.18,.62],bx:.66});
 }
 function police(){
   const b=car({...SALOON,wheels:[-1.38,1.38]});b.doors([-.62,.34,1.2]);band(b,.89,-1.9,1.9,.5,.66,0x2a4d9c);band(b,.89,-1.9,1.9,.68,.71,0xd8262a);
@@ -282,7 +282,7 @@ function escooter(){
 }
 function courier(){
   // A big insulated box for dinners, in a colour no delivery firm here uses.
-  const b=scooterBody(new Buffer());box(b,at,0,1.12,.74,.52,.5,.48,0x2f7f93);box(b,at,0,1.39,.74,.54,.05,.5,0x205c6b);box(b,at,0,1.12,.985,.54,.05,.01,0xe6eef0);b.surf=STRIPE;b.surf=0;blob(b,at,0,1.13,.99,.11,.2,0xf6f2e4,8);return rider(b);
+  const b=scooterBody(new Buffer());box(b,at,0,1.12,.74,.52,.5,.48,0x2f7f93);box(b,at,0,1.39,.74,.54,.05,.5,0x205c6b);box(b,at,0,1.12,.985,.54,.05,.01,0xe6eef0);box(b,at,0,1.12,.99,.17,.17,.02,0xf6f2e4);return rider(b);
 }
 function gasman(){
   // Two gas bottles hung over the back.

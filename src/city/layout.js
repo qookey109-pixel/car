@@ -462,7 +462,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     // A dead-end lane (無尾巷) stops at somebody's front door.
     for(const [p,q] of [[road.a,road.b],[road.b,road.a]])if(arms.get(p).length===1){
       const ux=(p.x-q.x)/len,uz=(p.z-q.z)/len;
-      for(const [w,d] of [[road.half*2+1.4,8],[road.half*2-.4,6],[4.6,5.4]]){const off=road.half+gap+d/2,r={x:p.x+ux*off,z:p.z+uz*off,yaw:Math.atan2(-ux,-uz),w,d,apron};if(fits(r)){add(r);break;}}
+      for(const [w,d] of [[road.half*2+1.4,8],[road.half*2-.4,6],[4.6,5.4]]){const off=road.half+gap+d/2,r={x:p.x+ux*off,z:p.z+uz*off,yaw:Math.atan2(-ux,-uz),w,d,apron};if(fits(r)&&!busy(r)){add(r);break;}}
     }
     for(const side of [1,-1]){
       if(rim.get(road)===side)continue;
@@ -470,7 +470,8 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
       while(s<len-2){
         const wide=look==='main'&&rand()<(road.wide?.55:.3),w=wide?9.5+rand()*5:look==='market'?4.2+rand()*2.2:look==='main'?6+rand()*2.4:5+rand()*2.4,depth=look==='main'?9+rand()*3:look==='arcade'?8+rand()*2:7+rand()*2;
         let rect=null;
-        for(const [a,b] of [[w,depth],[Math.min(w,4.8),5.4]]){const r={...lot(road,side,s,a,b,gap),apron};if(fits(r)){rect=r;break;}}
+        // Beside a stop the house steps back to leave it the pavement.
+        for(const [a,b,back] of [[w,depth,0],[Math.min(w,4.8),5.4,0],[w,depth-1.2,1.6],[Math.min(w,4.8),5.4,1.6]]){const r={...lot(road,side,s,a,b,gap+back),apron};if(back&&!busy({...lot(road,side,s,a,b,gap),d:b+1}))break;if(fits(r)&&!busy(r)){rect=r;break;}}
         if(!rect){s+=2.4;continue;}
         add(rect);s+=rect.w+(rand()<.07?1.7+rand()*1.2:.04);
       }

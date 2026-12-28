@@ -20,5 +20,5 @@ export function readPlaces(data){
       gate:gate&&{x:gate[0]/10,z:gate[1]/10,yaw:Math.atan2(gate[2],gate[3])}};
   });
   const deck=data.freeway&&Object.fromEntries(Object.entries(data.freeway).map(([k,l])=>[k,ring(l)]));
-  return {boxes,shops,grounds,tracks:lines,fuel:(data.fuel??[]).map(([x,z,chain])=>({x:x/10,z:z/10,chain})),freeway:deck,lights:ring(data.signals??[]),marks:data.marks.map(([kind,name,x,z])=>({kind,name,x:x/10,z:z/10}))};
+  return {boxes,shops,grounds,tracks:lines,fuel:(data.fuel??[]).map(([x,z,chain])=>({x:x/10,z:z/10,chain})),freeway:deck,lights:ring(data.signals??[]),stops:(data.stops??[]).map(([x,z,name])=>({x:x/10,z:z/10,name})),bikes:ring(data.bikes??[]),marks:data.marks.map(([kind,name,x,z])=>({kind,name,x:x/10,z:z/10}))};
 }

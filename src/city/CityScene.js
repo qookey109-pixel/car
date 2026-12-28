@@ -27,8 +27,9 @@ const SHEET=2048,PLATE=256;
 // Places every plate on the sheet: bigger streets and places at full size, the many lanes small.
 function nameSheet(names,small){
   let x=0,y=0,row=0;const spots=[];
-  for(const lane of [false,true])names.forEach((n,i)=>{
-    if(Boolean(n.lane)!==lane)return;const w=lane?small:PLATE,h=w/4;if(x+w>SHEET||row&&row!==h){x=0;y+=row;}row=h;spots[i]={x,y,w,h};x+=w;
+  const size=n=>n.stop?SHEET/20|0:n.lane?small:PLATE;
+  for(const wide of new Set([PLATE,small,SHEET/20|0]))names.forEach((n,i)=>{
+    const w=size(n);if(w!==wide)return;const h=w/4;if(x+w>SHEET||row&&row!==h){x=0;y+=row;}row=h;spots[i]={x,y,w,h};x+=w;
   });
   return {spots,height:Math.ceil((y+row)/64)*64};
 }
@@ -129,8 +130,11 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   for(const l of layout.landmarks)if(l.kind==='school'){const s=campus.styleOf?.(l.ground??{id:0})??{wall:0xe2dccd};l.wallId=names.length;names.push({text:full(l.name),bare:true,color:'#'+(s.panel??s.wall).toString(16).padStart(6,'0'),ink:s.panel?'#7d5f14':'#6b3a22'});}
   for(const m of layout.marks){m.nameId=names.length;names.push({text:m.name,lane:true,color:{temple:'#8f1512',church:'#4a4f78',market:'#a5551f'}[m.kind]??'#1f4f7a'});}
   for(const s of layout.stations){s.nameId=names.length;names.push({text:s.look.name,lane:true,color:'#'+s.look.roof.toString(16).padStart(6,'0')});}
+  {const seen=new Map();for(const s of layout.stops)if(s.name){if(!seen.has(s.name)){seen.set(s.name,names.length);names.push({text:s.name,stop:true,color:'#1f6f78'});}s.nameId=seen.get(s.name);}}
   for(const b of layout.barriers){b.nameId=names.length;names.push({text:b.name+' 封閉',color:'#8a1c18'});}
-  sheet=nameSheet(names,touch?128:SHEET/14|0);if(sheet.height>4096)throw new Error('Name plates do not fit');
+  // As big as fits: the more names a map has, the smaller the plates of its lanes.
+  for(const row of touch?[16,18]:[14,15,16,18]){sheet=nameSheet(names,SHEET/row|0);if(sheet.height<=4096)break;}
+  if(sheet.height>4096)throw new Error('Name plates do not fit');
   const plateOf=new Map(names.slice(0,streetNames).map((n,i)=>[n.text,i]));
   const words=['慢','scooter','減速慢行','當心兒童'];
   const materials={
@@ -142,9 +146,10 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   };
 
   // What stands in each cell, sorted once; nothing is drawn yet.
-  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],fuel:[],poles:[],trees:[],cars:[],things:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
+  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],fuel:[],stops:[],poles:[],trees:[],cars:[],things:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
   for(const kind of ['landmarks','barriers'])for(const x of layout[kind])take(x,kind,x);
   for(const s of layout.stations)take(s.station,'fuel',s);
+  for(const s of layout.stops)take(s,'stops',s);
   for(const g of layout.grounds)for(const t of g.plan?.things??[])take(t,'things',t);
   for(const g of layout.grounds)if(g.kind==='pitch')take(g,'things',{...g,thing:'hoops'});
   const along=(r,set)=>{const n=Math.ceil(distance(r.a,r.b)/20);for(let i=0;i<=n;i++){const p=lerp(r.a,r.b,i/n);for(const dx of [-9,9])for(const dz of [-9,9])stock.get(cellOf({x:p.x+dx,z:p.z+dz},CELL))?.[set].add(r);}};
@@ -215,6 +220,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     for(const t of s.trees)(t.fir?fir:tree)(main.solid,frame({...t,yaw:0}),0,0,t.size);
     for(const l of s.landmarks){LOTS[l.kind](main,l,l.nameId);yield;}
     for(const f of s.fuel)campus.fuelStop?.(main,detail,f);
+    for(const b of s.stops)campus.drawStop?.(main,detail,b,main.plate);
     for(const b of s.barriers){
       // A gantry over the closed bridge names it.
       const at=frame({...b,yaw:b.yaw+Math.PI});barrier(main,b);

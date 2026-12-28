@@ -283,6 +283,28 @@ def signals(rows, fit, inside):
     return [round(float(v)*10) for g in groups for v in np.mean(g, 0)]
 
 
+def waiting(rows, fit, inside):
+    """Bus stops with their names, and where the shared bicycles stand."""
+    from shapely import wkb
+    from shapely.geometry import Point
+    stops, bikes = [], []
+    for r in rows:
+        if r['class'] not in ('bus_stop', 'bicycle_rental'):
+            continue
+        c = wkb.loads(r['geometry']).centroid
+        p = fit.point([(c.x, c.y)])
+        if not inside.contains(Point(p)):
+            continue
+        name = re.split(r'[(（]', (r['names'] or {}).get('primary') or '')[0].strip()
+        if r['class'] == 'bicycle_rental':
+            if all(math.dist(p, q) > 25 for q in bikes):
+                bikes.append(p)
+        elif name and len(name) < 11 and all(q[2] != name or math.dist(p, q[:2]) > 9 for q in stops):
+            stops.append((*p, name))
+    print(len(stops), 'bus stops,', len({s[2] for s in stops}), 'names;', len(bikes), 'bicycle stands')
+    return [[round(x*10), round(z*10), n] for x, z, n in stops], [round(float(v)*10) for p in bikes for v in p]
+
+
 def freeway(rows, fit, city):
     """The main deck and the narrow viaduct on either side of it, as they really run."""
     from shapely import wkb
@@ -528,6 +550,7 @@ def build(folder):
 
     fuel, decks = stations(read('place'), fit, inside), freeway(read('segment'), fit, city)
     lights = signals(read('infrastructure'), fit, inside)
+    stops, bikes = waiting(read('infrastructure'), fit, inside)
 
     pack = bytearray()
     for o in sorted(out, key=lambda o: (o['x']//240, o['z']//240)):
@@ -539,7 +562,7 @@ def build(folder):
     spots_ = b''.join(struct.pack('<hhB', round(x*10), round(z*10), t) for x, z, t, _ in shops)
     OUT.write_text(json.dumps({
         'source': f'Overture Maps {RELEASE}. Buildings and grounds: OpenStreetMap contributors (ODbL 1.0) and Shi et al., East Asian buildings, Zenodo 8174931 (CC BY 4.0). Shop spots and trades: Overture places (CDLA-Permissive 2.0, Apache 2.0, CC0 1.0). Cut and simplified for the game; heights are partly estimated; names of shops are not kept.',
-        'kinds': KINDS, 'chains': len(CHAINS), 'boxes': base64.b64encode(pack).decode(), 'shops': base64.b64encode(spots_).decode(), 'grounds': keep, 'marks': marks, 'fuel': fuel, 'freeway': decks, 'signals': lights}, ensure_ascii=False, separators=(',', ':')))
+        'kinds': KINDS, 'chains': len(CHAINS), 'boxes': base64.b64encode(pack).decode(), 'shops': base64.b64encode(spots_).decode(), 'grounds': keep, 'marks': marks, 'fuel': fuel, 'freeway': decks, 'signals': lights, 'stops': stops, 'bikes': bikes}, ensure_ascii=False, separators=(',', ':')))
     print(OUT.stat().st_size, 'bytes')
     return fit, city, found, out, shops, keep, campus, streets, town
 

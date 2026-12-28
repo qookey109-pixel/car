@@ -8,3 +8,9 @@
 - **路燈**：每隔一根電線桿伸出一盞。
 - **聲音（`src/audio/StreetSounds.js`）**：遠處車聲、市場人聲（離攤位越近越大）、最近三台車的引擎聲（分左右）、喇叭、晚上的蟲鳴、廟口的鐘聲。暫停時全部安靜，音量跟著選單的滑桿。
 - **畫面太慢時**：平均每秒低於 42 張，就把畫面解析度降一級，最低 0.7 倍，只降不升，避免忽大忽小。
+
+## Vehicles and drivers in traffic
+
+- `src/street/models.js`: every model as numbers (size, weight, colours, how common, who drives it). A new model needs a line there and a shape of the same name in `src/street/vehicles.js`; `tests/traffic.mjs` checks that they fit.
+- `src/street/temper.js`: eight temperaments shared with the people on foot. `wayOf` in `src/street/traffic.js` turns one into following distance, speed, horn, lane changes, reaction at green.
+- All shapes are our own, with no maker's design, name or badge.

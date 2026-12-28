@@ -55,7 +55,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   const span=v=>{
     if(!v.link)return room(v,v.lane);const {from,to,turn}=v.link,[a,b]=room(v,wide(to)?from:to);
     // Not over the corner of the pavement when turning right.
-    return turn<-.4?[a,Math.min(b,.5)]:[a,b];
+    return turn<-.12?[a,Math.min(b,.5)]:[a,b];
   };
   // Where they like to be when nothing is in the way.
   function home(v,[a,b],lane=v.lane){
@@ -196,7 +196,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
       if(behind||v.yields>0){v.goal=limits[1];push=Math.min(push,behind&&distance(behind,v)<26?.3:.55);if(way.signals)v.signal=2;}
       else if(v.link||narrow)v.goal=clamp(narrow&&v.solid?0:v.goal,...(narrow?room(v,v.plan.to).map((q,i)=>i?Math.min(q,limits[1]):Math.max(q,limits[0])):limits));
       else if(wide(v.lane)){
-        const inner=v.plan.turn>.6,outer=v.plan.turn<-.6&&v.kind!=='bus',near=left<34,obstacle=who==='player'?{lat:v.lat+v.other,width:player.width??1.86,v:lead}:who&&who.lat!==undefined?who:null;
+        const inner=v.plan.turn>.6,outer=v.plan.turn<-.12,near=left<34,obstacle=who==='player'?{lat:v.lat+v.other,width:player.width??1.86,v:lead}:who&&who.lat!==undefined?who:null;
         const slow=obstacle&&gap<9+v.v*1.4&&lead<v.top*(.55+way.haste*.35)&&!obstacle.waits;
         v.bored=slow?v.bored+dt*(lead<.4||obstacle.thing||obstacle.halt?2.5:1):Math.max(0,v.bored-dt);
         if(slow&&v.bored>way.bored*(v.kind==='scooter'?.35:1)&&left>(v.kind==='scooter'?5:18)){const q=around(v,obstacle.lat,obstacle.width,limits);if(q!==null){v.goal=q;v.bored=0;v.hold=2.5;}}

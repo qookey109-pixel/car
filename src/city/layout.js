@@ -356,12 +356,18 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     return best?.m??null;
   };
   const EVERYDAY=[1,2,3,3,3,4,6,7,9,12,13,14,15,17,19,21,22,25,30,30,31,34];
+  // 巷, 弄 and unnamed lanes; a narrow 街 with a name of its own is a shopping street.
+  const alley=road=>road.look==='lane'&&(!road.name||/[巷弄]/.test(road.name));
+  const home=(rect,id,look,floors,tone,greenery)=>({...rect,id,look,lane:true,floors,gable:false,...facade(tone),sign2:-1,blade:-1,blade2:-1,up:-1,canopy:Math.floor(rand()*7),stall:Math.floor(rand()*5),
+    shutter:rand()<.35,grille:rand()<.8,balcony:rand()<.42,shed:rand()<.5,tank:rand()<.6,strip:greenery&&rand()<.45?'tree':'scooters'});
   // What every house needs besides its place: colours, fittings and the signs it hangs out.
-  const dress=(rect,look,tone,floors,greenery,id)=>{
+  const dress=(rect,look,tone,floors,greenery,id,lane=false)=>{
     const list=shopsAt(rect,look);
     // No record of a shop here: on busy streets some fronts still get an everyday one.
-    if(!list.length&&rand()<({main:.42,market:.6,arcade:.14}[look]??.05))list.push({u:0,trade:pick(EVERYDAY),guess:true});
+    // A back lane without a shop is a row of homes.
+    if(!list.length&&!lane&&rand()<({main:.42,market:.6,arcade:.14}[look]??.05))list.push({u:0,trade:pick(EVERYDAY),guess:true});
     const hang=i=>list[i]?signOf(list[i].trade,rand()):-1,first=hang(0),second=hang(1),third=hang(2);
+    if(lane)return {...home(rect,id,look,floors,tone,greenery),shops:list,sign:first,blade:first>=0&&id%4===0?first:-1};
     return {...rect,id,look,floors,gable:look==='market'&&floors===1,...facade(tone),shops:list,
       sign:first,sign2:rect.w>8.4?second:-1,blade:second>=0&&rect.w<=8.4?second:first>=0&&rand()<(look==='street'?.35:.85)?first:-1,blade2:third,up:list.length>1&&look==='main'&&floors>3?hang(list.length-1):-1,
       canopy:Math.floor(rand()*7),stall:Math.floor(rand()*5),shutter:first<0&&rand()<.6,grille:rand()<.7,balcony:rand()<.3,shed:rand()<.4,tank:rand()<.5,
@@ -415,7 +421,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
       const n=Math.max(1,Math.round(f.w/(look==='main'?5.8:4.9))),w=f.w/n,s=Math.sin(f.yaw),c=Math.cos(f.yaw),off=(f.d-d)/2;
       for(let i=0;i<n;i++){
         const u=-f.w/2+w*(i+.5),rect={x:b.x+c*u+s*off,z:b.z-s*u+c*off,yaw:f.yaw,w:w-.02,d:d-.02},floors=b.floors>2&&b.floors<7&&rand()<.16?Math.max(2,b.floors+(rand()<.5?-1:1)):b.floors;
-        const h=dress(rect,look,tone,floors,greenery,b.id*8+i);h.real=true;if(!i)h.mark=null;
+        const h=dress(rect,look,tone,floors,greenery,b.id*8+i,alley(f.road));h.real=true;if(!i)h.mark=null;
         let bay=look==='arcade'?arcaded(h,rect):null;
         if(look!=='street'&&look!=='arcade'){// The pavement strip needs its own room before the front.
           const {apron}=STRIP[look0],strip={x:rect.x+s*(rect.d/2+apron/2+.04),z:rect.z+c*(rect.d/2+apron/2+.04),yaw:rect.yaw,w:rect.w-.1,d:apron};
@@ -435,7 +441,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     const {gap,apron}=look==='arcade'?{gap:ARCADE_GAP,apron:0}:STRIP[road.look],greenery=rand()<.4;
     const add=(rect,s)=>{
       const roll=rand(),floors=look==='market'?(roll<.16?1:roll<.5?3:roll<.85?4:6):look==='main'?(rect.w>8.5?6+Math.floor(rand()*rand()*8):4+Math.floor(rand()*2)):look==='arcade'?3+Math.floor(rand()*3):4+Math.floor(rand()*2);
-      const b=dress(rect,look,tone,floors,greenery,road.id*64+out.length%64);if(look==='arcade')arcaded(b,rect);
+      const b=dress(rect,look,tone,floors,greenery,road.id*64+out.length%64,alley(road));if(look==='arcade')arcaded(b,rect);
       out.push(b);take(solidFootprint(b));standing.addRect(b);
     };
     const fits=r=>![r,...corners(r)].some(p=>groundOf(p))&&!inGreen(r)&&dry(r)&&clear(r,.8)&&free(r)&&!underDeck(r)&&(!apron||clear(solidFootprint(r),.12)&&free(solidFootprint(r)));

@@ -12,7 +12,6 @@ export const KINDS=Object.freeze({
   scooter:{length:1.9,width:.75,speed:9,accel:3.2,solid:false},
   bus:{length:9.8,width:2.36,speed:7.4,accel:1.5,solid:true}
 });
-const APPEAL={car:{main:5,market:.5,street:1.2,lane:.3},truck:{main:4,market:.7,street:1.2,lane:.3},scooter:{main:3,market:2.2,street:1.6,lane:1},bus:{main:5,market:.001,street:.02,lane:.001}};
 const lookOf=r=>r.look??(r.cls==='main'?'main':'street');
 const key=p=>p.x.toFixed(1)+':'+p.z.toFixed(1);
 const angleOf=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
@@ -169,11 +168,13 @@ export function signalState(cluster,group,time){
   return {light:'red',left:CYCLE-t};
 }
 
+// Without traffic.js nobody drives.
+const EMPTY=()=>({clear(){},step(){},place(){},add(){},leave(){},choose(){},hoot(){}});
 // Without knock.js nothing can be run into; everybody just goes about their business.
 const PEACE=()=>({riders:[],hazards:[],clear(){},survey(){},stepPerson:()=>false,stepRiders(){},impact:me=>me,drain:()=>[]});
 
-// hits: makeKnocks of knock.js, world: the walls and poles it needs.
-export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null}={}){
+// traffic: makeTraffic of traffic.js, hits: makeKnocks of knock.js, world: the walls and poles it needs.
+export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null,traffic=null}={}){
   const graph=buildGraph(layout.roads,{quiet:stream}),{lanes,clusters}=graph;
   let rand=random(seed),chance=random(seed+1),time=0;
   const gapOf=layout.walkOffset??(()=>-.45);
@@ -200,34 +201,6 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
     poolAt={x:p.x,z:p.z};pool=lanes.filter(l=>touches(l.path.points,p,reach));walks=paths.filter(w=>touches(w.line.points,p,reach*.8));
     if(!pool.length)pool=lanes;if(!walks.length)walks=paths;
   }
-  const laneFor=kind=>{
-    let total=0;const weights=pool.map(l=>{const w=l.path.length<(l.to.signal?20:9)?0:APPEAL[kind][l.look]*l.path.length*(l.dead||l.from.arms.length===1?.25:1);total+=w;return w;});
-    let pick=rand()*total;
-    for(let i=0;i<pool.length;i++){pick-=weights[i];if(pick<=0)return pool[i];}
-    return pool[0];
-  };
-  const chooseLink=(lane,kind)=>{
-    const big=kind==='bus'&&lane.next.some(l=>l.to.look==='main');
-    let total=0;const w=lane.next.map(l=>{const k=(big&&l.to.look!=='main'?0:APPEAL[kind][l.to.look])*(Math.abs(l.turn)<.5?kind==='bus'?9:2.2:1)*(l.to.dead?.12:1);total+=k;return k;});
-    let pick=rand()*total;
-    for(let i=0;i<w.length;i++){pick-=w[i];if(pick<=0)return lane.next[i];}
-    return lane.next[0];
-  };
-  const leave=v=>{if(v.link){v.link.from.to.inside.delete(v);v.link=null;}};
-  // Put a vehicle somewhere the player will not see it appear.
-  function placeVehicle(v,player,opening){
-    leave(v);
-    for(let n=0;n<40;n++){
-      const lane=laneFor(v.kind),s=2+rand()*Math.max(0,lane.path.length-(lane.to.signal?16:4)),p=sample(lane.path,s,{}),dx=p.x-player.x,dz=p.z-player.z,d=Math.hypot(dx,dz);
-      const ahead=d&&(dx*player.fx+dz*player.fz)/d;
-      if(d>reach)continue;
-      if(opening?(d<16||ahead>.8&&d<48):d<(ahead>.55?reach*.86:reach*.42))continue;
-      if(cars.some(o=>o!==v&&o.on&&distance(o,p)<(o.length+v.length)/2+3.8))continue;
-      Object.assign(v,p,{on:true,lane,link:null,plan:chooseLink(lane,v.kind),s,v:v.top*.7,stun:0,dodge:0,blocked:0,brake:false,missed:0,shift:0,hx:0,hz:0,passing:false,patience:0,knock:null});
-      return true;
-    }
-    v.on=false;return false;
-  }
   function placeWalker(w,player,opening){
     for(let n=0;n<30;n++){
       const path=walks[Math.floor(rand()*walks.length)];
@@ -242,99 +215,12 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
     w.on=false;return false;
   }
 
-  const palette={car:[0xe9e8e3,0xb9bec3,0x2d3238,0xf2c21c,0xf2c21c,0x7d1f24,0x3a5f8a,0xe9e8e3],truck:[0x2f62a8,0x2f62a8,0xe7e4da,0x3b7f6a],scooter:[0xc23b32,0x2f6fb3,0x2c2f33,0xe8e4da,0x4f9a6a,0xd98a2b],bus:[0x2f8f6b,0x2f6fb3,0xc9563a]};
   const shirts=[0xd9628a,0x3f6fb0,0xe8e2d5,0x4b4f57,0xd8a53a,0x5b9a8b,0xb0463b,0x8f7fb6,0xf0c9b8,0x6fa3c8];
   function populate(amount){
-    for(const v of cars)leave(v);
-    cars.length=walkers.length=0;
-    for(let i=0;i<Math.round(vehicles*amount);i++){
-      const kind=i%5===4?'truck':i%5<2?'car':'scooter',list=palette[kind],paint=list[Math.floor(rand()*list.length)];
-      cars.push({id:i,kind,...KINDS[kind],top:KINDS[kind].speed*(.85+rand()*.3),paint,taxi:paint===0xf2c21c,on:false,x:0,z:0,fx:0,fz:-1});
-    }
-    for(let i=0;i<Math.round(buses*amount);i++)cars.push({id:vehicles+i,kind:'bus',...KINDS.bus,top:KINDS.bus.speed*(.9+rand()*.2),paint:palette.bus[i%3],taxi:false,on:false,x:0,z:0,fx:0,fz:-1});
+    drivers.clear();walkers.length=0;
+    for(let i=0;i<Math.round(vehicles*amount);i++){const kind=i%5===4?'truck':i%5<2?'car':'scooter';drivers.add(kind,KINDS[kind],i);}
+    for(let i=0;i<Math.round(buses*amount);i++)drivers.add('bus',KINDS.bus,vehicles+i);
     for(let i=0;i<Math.round(people*amount);i++)walkers.push({id:i,on:false,still:i%5<2,alert:.1+(i*37%11)/11*.45,pace:.95+rand()*.55,phase:rand()*6.28,tint:shirts[Math.floor(rand()*shirts.length)],tall:.9+rand()*.18,x:0,z:0,yaw:0});
-  }
-
-  // Free road ahead of a vehicle: the distance to stop within and that thing's speed.
-  function ahead(v,player){
-    let gap=60,lead=0;
-    const see=(g,speed)=>{if(g<gap){gap=g;lead=speed;}};
-    const path=v.link?v.link.path:v.lane.path,left=path.length-v.s;
-    for(const o of cars){
-      if(o===v||!o.on||o.knock&&o.knock.stage!=='back')continue;
-      if(!v.link){
-        if(!o.link&&o.lane===v.lane&&o.s>v.s)see(o.s-v.s-(o.length+v.length)/2,o.v);
-        else if(o.link&&o.link.from===v.lane)see(left+o.s-(o.length+v.length)/2,o.v);
-        else if(!o.link&&o.lane===v.plan.to)see(left+v.plan.path.length+o.s-(o.length+v.length)/2,o.v);
-      }else if(o.link===v.link&&o.s>v.s)see(o.s-v.s-(o.length+v.length)/2,o.v);
-      else if(!o.link&&o.lane===v.link.to)see(left+o.s-(o.length+v.length)/2,o.v);
-    }
-    // The player's car, seen in this vehicle's own frame.
-    const dx=player.x-v.x,dz=player.z-v.z,along=dx*v.fx+dz*v.fz,across=Math.abs(-dx*v.fz+dz*v.fx);
-    v.held=false;
-    if(along>0&&along<22&&across<v.width/2+1.15&&v.shift<.6){const g=along-v.length/2-2.3;if(g<gap)v.held=true;see(g,Math.max(0,player.vx*v.fx+player.vz*v.fz));}
-    // Whatever lies or slides on the road.
-    for(const h of knocks.hazards){
-      const hx=h.x-v.x,hz=h.z-v.z,a=hx*v.fx+hz*v.fz;if(a<=0||a>26)continue;
-      if(Math.abs(-hx*v.fz+hz*v.fx)<v.width/2+(h.lane?Math.max(h.width/2,h.length*.3):.55)+.2)see(a-v.length/2-(h.lane?h.length/2:.9)-1,0);
-    }
-    for(const w of walkers)if(w.on&&w.mode==='cross'&&!v.link){
-      const wx=w.x-v.x,wz=w.z-v.z,a=wx*v.fx+wz*v.fz;
-      if(a>0&&a<14&&Math.abs(-wx*v.fz+wz*v.fx)<2.2)see(a-v.length/2-1.2,0);
-    }
-    if(!v.link&&v.lane.to.junction){
-      const c=v.lane.to,line=left-(v.kind==='scooter'?.2:c.signal?2.9:.6)-v.length/2+.9;
-      let stop=false;
-      if(c.signal){const {light}=signalState(c,v.lane.arm.group,time);stop=light==='red'||light==='yellow'&&line>v.v*v.v/7;}
-      if(!stop&&line<9){
-        for(const o of c.inside)if(v.plan.clash.has(o.link))stop=true;
-        // Left turns give way to traffic still coming the other way.
-        if(!stop&&c.signal&&v.plan.turn>.6)stop=cars.some(o=>o.on&&!o.link&&o!==v&&o.lane.to===c&&o.lane.arm.group===v.lane.arm.group&&v.plan.clash.has(o.plan)&&o.v>2&&o.lane.path.length-o.s<16);
-        // Never enter a junction without room to clear it.
-        if(!stop&&cars.some(o=>o.on&&!o.link&&o.lane===v.plan.to&&o.v<1&&o.s-o.length/2<v.length+1))stop=true;
-      }
-      if(stop&&line>-1.2)see(Math.max(0,line),0);
-    }
-    return {gap,lead};
-  }
-
-  function stepVehicle(v,dt,player,events){
-    if(v.stun>0){v.stun-=dt;v.v=0;v.brake=true;return;}
-    const {gap,lead}=ahead(v,player),top=v.top*(v.link?.62:v.lane.look==='market'?.62:v.lane.look==='main'?1.25:.85);
-    const room=Math.max(.05,gap),want=1.6+v.v*1.05+v.v*(v.v-lead)/(2*Math.sqrt(v.accel*4));
-    let a=v.accel*(1-Math.pow(v.v/top,4)-Math.pow(Math.max(0,want)/room,2));
-    a=Math.max(-9,a);
-    // Pull round a parked player once the other lane is clear.
-    if(v.held&&v.v<.5&&!v.link&&Math.hypot(player.vx,player.vz)<1.5){
-      v.patience+=dt;
-      if(v.patience>3.5&&!cars.some(o=>o.on&&o!==v&&o.lane===v.lane.reverse&&!o.link&&distance(o,v)<26))v.passing=true;
-    }else if(!v.passing)v.patience=0;
-    if(v.passing&&(player.x-v.x)*v.fx+(player.z-v.z)*v.fz<-v.length){v.passing=false;v.patience=0;}
-    v.shift+=((v.passing?1:0)-v.shift)*Math.min(1,dt*1.8);
-    v.brake=a<-.8||v.v<.3;v.v=Math.max(0,v.v+a*dt);
-    if(v.held&&v.v<.5){v.blocked+=dt;if(v.blocked>1.6){v.blocked=-3;events.push({type:'honk',x:v.x,z:v.z});}}else if(v.blocked>0)v.blocked=0;
-    v.s+=v.v*dt;
-    let path=v.link?v.link.path:v.lane.path;
-    if(v.s>=path.length){
-      const over=v.s-path.length;
-      if(v.link){const l=v.link;l.from.to.inside.delete(v);v.lane=l.to;v.link=null;v.plan=chooseLink(v.lane,v.kind);}
-      else{v.link=v.plan;v.lane.to.inside.add(v);}
-      v.s=over;path=v.link?v.link.path:v.lane.path;
-    }
-    const x=v.fx,z=v.fz;sample(path,v.s,v);
-    // Headings turn smoothly where two straight pieces meet.
-    const k=Math.min(1,dt*9);v.fx=x+(v.fx-x)*k;v.fz=z+(v.fz-z)*k;const l=Math.hypot(v.fx,v.fz)||1;v.fx/=l;v.fz/=l;
-    let side=-v.shift*v.lane.road.half*.95;
-    // Scooters swerve to the kerb when a fast car bears down on them.
-    if(!v.solid){
-      const dx=v.x-player.x,dz=v.z-player.z,sp=Math.hypot(player.vx,player.vz),d=Math.hypot(dx,dz);
-      const ux=sp>1?player.vx/sp:player.fx,uz=sp>1?player.vz/sp:player.fz,along=dx*ux+dz*uz,across=-dx*uz+dz*ux;
-      const close=d<18&&along>-2.5&&along<sp*.8+2.5&&Math.abs(across)<1.9&&sp>1.6||d<2.2;
-      const kerb=across*(v.fx*ux+v.fz*uz)>=-.6?1:-1;
-      // Quick, but no quicker than a scooter can.
-      v.dodge+=Math.max(-3.4*dt,Math.min(3.4*dt,((close?kerb*1.35:0)-v.dodge)*Math.min(1,dt*(close?11:1.5))));side+=v.dodge;
-    }
-    if(side){v.x-=v.fz*side;v.z+=v.fx*side;}
   }
 
   function stepWalker(w,dt,player){
@@ -393,8 +279,9 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
   }
 
   const lanesNear=p=>lanes.filter(l=>touches(l.path.points,p,12));
-  const knocks=(hits??PEACE)({cars,walkers,sample,world,lanesNear,leave,choose:chooseLink,rand:()=>chance(),
-    replace:(v,player)=>placeVehicle(v,player,false),replaceWalker:(w,player)=>placeWalker(w,player,false)});
+  const drivers=(traffic??EMPTY)({cars,walkers,lanes,sample,signalState,rand:()=>rand(),reach,time:()=>time,pool:()=>pool,hazards:()=>knocks.hazards,stepAside});
+  const knocks=(hits??PEACE)({cars,walkers,sample,world,lanesNear,leave:drivers.leave,choose:drivers.choose,rand:()=>chance(),
+    replace:(v,player)=>drivers.place(v,player,false),replaceWalker:(w,player)=>placeWalker(w,player,false)});
 
   return {
     graph,paths,cars,walkers,knocks,riders:knocks.riders,
@@ -402,25 +289,13 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
     // amount 0..1 scales how many vehicles and people there are.
     restart(player,amount=1){
       rand=random(seed);chance=random(seed+1);time=0;knocks.clear();populate(amount);poolAt=null;gather(player);
-      for(const v of cars)placeVehicle(v,player,true);
+      for(const v of cars)drivers.place(v,player,true);
       for(const w of walkers)placeWalker(w,player,true);
     },
     // player: {x,z,vx,vz,fx,fz}. Returns events for sound and scoring.
     step(dt,player){
       const events=[];time+=dt;gather(player);knocks.survey();
-      for(const v of cars){
-        if(!v.on||distance(v,player)>reach*1.12){if((Math.floor(time*60)+v.id)%12===0||!v.on&&time<.1){if(v.knock)knocks.forget(v,player);else placeVehicle(v,player,false);}if(!v.on)continue;}
-        if(v.knock){knocks.stepVehicle(v,dt,player);continue;}
-        stepVehicle(v,dt,player,events);
-        if(!v.solid)stepAside(v,dt,player,.45);
-        if(v.missed>0)v.missed-=dt;
-        // Passing close at speed without touching.
-        const dx=v.x-player.x,dz=v.z-player.z,sp=Math.hypot(player.vx,player.vz);
-        if(sp>11&&!(v.missed>0)&&Math.abs(dx)+Math.abs(dz)<9){
-          const along=dx*player.fx+dz*player.fz,across=Math.abs(-dx*player.fz+dz*player.fx)-(v.width+(player.width??1.86))/2,rel=Math.hypot(player.vx-v.v*v.fx,player.vz-v.v*v.fz);
-          if(Math.abs(along)<1.2&&across>-.05&&across<1&&rel>7){v.missed=6;events.push({type:'miss',x:v.x,z:v.z,gap:across});}
-        }
-      }
+      drivers.step(dt,player,events,knocks);
       for(const w of walkers){
         if(!w.on||distance(w,player)>reach*.92){if((Math.floor(time*60)+w.id)%20===0)placeWalker(w,player,false);if(!w.on)continue;}
         if(knocks.stepPerson(w,dt,player))continue;
@@ -431,6 +306,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
     // The player's horn: people crossing nearby hurry on.
     hoot(player){
       for(const w of walkers)if(w.on&&w.mode==='cross'&&distance(w,player)<22)w.cross+=.6;
+      drivers.hoot(player);
     },
     // The driven box after it has moved: see impact() in knock.js.
     impact(me){knocks.impact(me);return knocks.drain();},

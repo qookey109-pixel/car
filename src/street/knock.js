@@ -8,6 +8,8 @@ import {distance} from '../sanchong/courses.js';
 export const MASS=Object.freeze({car:1350,truck:1900,bus:12000,scooter:190,person:68});
 // Speeds in m/s that part a touch from a fall, and a fall from being thrown.
 export const FALL=Object.freeze({sit:1.3,thrown:3.6,most:9.5,scooter:1.2,shove:.55});
+// Every model of vehicle has its own weight (models.js).
+const weight=v=>v.mass??MASS[v.kind];
 const BOUNCE=.24,RUB=.25,GRAVITY=9.8,SKID={along:5.6,across:8.2,scooter:5,person:6.6,spin:2.6};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),ease=t=>t*t*(3-2*t),mix=(a,b,t)=>a+(b-a)*t;
 
@@ -107,10 +109,10 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
   function loosen(v){
     if(v.knock&&v.knock.stage==='slide'){v.knock.calm=0;return v.knock;}
     leave(v);const old=v.knock,yaw=old?old.yaw:yawOf(v);
-    v.knock={stage:'slide',t:0,since:old?.since??0,calm:0,yaw,vx:v.fx*v.v,vz:v.fz*v.v,spin:0,mass:MASS[v.kind],roll:old?.roll??0,down:old?.down??0,rider:old?.rider??null,wedged:0};
+    v.knock={stage:'slide',t:0,since:old?.since??0,calm:0,yaw,vx:v.fx*v.v,vz:v.fz*v.v,spin:0,mass:weight(v),roll:old?.roll??0,down:old?.down??0,rider:old?.rider??null,wedged:0};
     v.v=0;v.stun=0;v.dodge=0;v.shift=0;v.passing=false;v.hx=v.hz=0;v.missed=6;v.brake=true;return v.knock;
   }
-  const bodyOf=v=>Object.assign(boxOf(v),{mass:MASS[v.kind],vx:v.knock?v.knock.vx:v.fx*v.v,vz:v.knock?v.knock.vz:v.fz*v.v,spin:v.knock?.spin??0});
+  const bodyOf=v=>Object.assign(boxOf(v),{mass:weight(v),vx:v.knock?v.knock.vx:v.fx*v.v,vz:v.knock?v.knock.vz:v.fz*v.v,spin:v.knock?.spin??0});
   // A scooter that is struck hard enough lies down, away from the blow, and its rider comes off.
   function tip(v,k,nx,nz,s){
     if(k.down)return;
@@ -204,7 +206,7 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
         if(k.stage==='wait'&&w&&!w.fall&&distance(w,v)<1.05){k.stage='lift';k.t=0;w.yaw=Math.atan2(-(v.x-w.x),-(v.z-w.z));w.mode='lift';}
       }else{k.roll=flat*(1-ease(clamp(k.t/1.1,0,1)));if(k.t>1.35){dismiss(k);k.down=0;k.roll=0;k.mass=MASS.scooter;k.stage='wait';k.t=.6;}}
     }
-    if(k.stage==='wait'&&!k.down&&k.t>1.3&&(Math.floor(k.t*60)%20===0)){const way=wayBack(v,player);if(way){k.way=way;k.stage='back';k.t=0;k.v=0;v.lane=way.lane;v.s=way.s;v.link=null;v.plan=choose(way.lane,v.kind);}}
+    if(k.stage==='wait'&&!k.down&&k.t>1.3&&(Math.floor(k.t*60)%20===0)){const way=wayBack(v,player);if(way){k.way=way;k.stage='back';k.t=0;k.v=0;v.lane=way.lane;v.s=way.s;v.link=null;v.plan=choose(way.lane,v);}}
     if(k.stage==='back'){
       const w=k.way,q=along(w,w.u),fx=-Math.sin(q.yaw),fz=-Math.cos(q.yaw),blocked=(x,z,r)=>{const dx=x-q.x,dz=z-q.z,a=dx*fx+dz*fz;return a>0&&a<v.length/2+r+1.2&&Math.abs(-dx*fz+dz*fx)<v.width/2+r;};
       const hold=blocked(player.x,player.z,1.6)||cars.some(o=>o!==v&&o.on&&Math.abs(o.x-v.x)+Math.abs(o.z-v.z)<14&&blocked(o.x,o.z,o.length*.35))||hazards.some(h=>h!==v&&!h.lane&&blocked(h.x,h.z,.6));
@@ -279,11 +281,11 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
           const light=v.kind==='scooter',vx=me.vx,vz=me.vz,a=Object.assign({},me,{x:at.x,z:at.z}),jam=v.knock?.wedged>0,s=blow(strike(a,b,t,{fixed:jam,bounce:light?.1:BOUNCE}),vx,vz);
           me.vx=a.vx;me.vz=a.vz;me.spin=a.spin;blow(0,vx,vz);if(!light)leaning=true;
           // Shoving something along with the engine is slow work.
-          if(!light&&s<1.5){const k=1-.045*Math.min(1,MASS[v.kind]/me.mass);me.vx*=k;me.vz*=k;}
+          if(!light&&s<1.5){const k=1-.045*Math.min(1,weight(v)/me.mass);me.vx*=k;me.vz*=k;}
           if(!jam&&s>0&&shove(v,b,t,s)||v.knock)v.knock.since=Math.min(v.knock.since,4);
-          if(s>.8&&!felled.has(v))events.push({type:'bump',kind:v.kind,x:t.x,z:t.z,force:s*Math.min(1,MASS[v.kind]/600)});if(s>6&&!light)me.hard=true;
+          if(s>.8&&!felled.has(v))events.push({type:'bump',kind:v.kind,x:t.x,z:t.z,force:s*Math.min(1,weight(v)/600)});if(s>6&&!light)me.hard=true;
           // Both give way, the lighter one more; what cannot leaves it to the player.
-          const mine=!v.knock||jam?light&&!v.knock?0:1:MASS[v.kind]/(MASS[v.kind]+me.mass),d=t.depth+.006;if(!light||jam){me.x=at.x-t.nx*d*mine;me.z=at.z-t.nz*d*mine;stop=true;}
+          const mine=!v.knock||jam?light&&!v.knock?0:1:weight(v)/(weight(v)+me.mass),d=t.depth+.006;if(!light||jam){me.x=at.x-t.nx*d*mine;me.z=at.z-t.nz*d*mine;stop=true;}
           if(v.knock&&!jam){const ox=v.x,oz=v.z,m=light?1:1-mine;v.x+=t.nx*d*m;v.z+=t.nz*d*m;if(!fits(v)){v.x=ox;v.z=oz;v.knock.wedged=.2;}}
           felled.add(v);
         }

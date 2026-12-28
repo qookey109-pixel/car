@@ -72,8 +72,8 @@ const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正
 // poles are left to the street's own collisions (street/knock.js).
 const {wall,live,stream:streamWalls,near:wallsNear}=makeWalls(physics),posts=makeIndex(48);
 let hits;try{hits=await fetched;}catch(error){say('遊戲沒有載入完整，請重新整理頁面');throw error;}
-const life=buildTown(layout,{hits:hits.makeKnocks,world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?24:44,people:touch?32:72,buses:touch?2:4,reach:range,stream:true});
-const signals=[],city=buildCityScene(scene,network,layout,{touch,grounds,loose:hits.makeLoose(CELL)}),agents=buildAgents(scene,{life,signals,buses:true,growing:true}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
+const life=buildTown(layout,{hits:hits.makeKnocks,traffic:hits.makeTraffic,world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?24:44,people:touch?32:72,buses:touch?2:4,reach:range,stream:true});
+const signals=[],city=buildCityScene(scene,network,layout,{touch,grounds,loose:hits.makeLoose(CELL)}),agents=buildAgents(scene,{life,signals,vehicles:hits.VEHICLES,growing:true}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
 street.setPlaces(layout);
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});
 const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -239,7 +239,7 @@ function step(intent){
   }
   if(skating())intent=boardKeys(intent);
   intent=brakeDrift(intent,Math.hypot(car.velocity.x,car.velocity.z)*3.6);
-  for(const e of life.step(FIXED_DT,readPlayer())){if(e.type==='miss')nearMiss();else if(e.type==='honk')street.horn();else heard(e);}
+  for(const e of life.step(FIXED_DT,readPlayer())){if(e.type==='miss')nearMiss();else if(e.type==='honk')street.horn({...e,d:Math.hypot(e.x-player.x,e.z-player.z)});else heard(e);}
   const windy=WEATHER[sky].wind;
   if(windy&&countdown===0){
     // Gusts lean on a moving ride; the tall van and the two-wheelers feel them most.

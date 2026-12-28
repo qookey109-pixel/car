@@ -384,3 +384,6 @@ export function streetMaterial({light,detail,...options}={}){
   material.userData.street=uniforms;
   return material;
 }
+// What a vertex of the street's vehicles and people is, carried in its colour's alpha
+// (agents.js draws them, vehicles.js builds with them).
+export const PART=Object.freeze({PAINT:20,HEAD:21,TAIL:22,LEFT:23,RIGHT:24,ARM_L:25,ARM_R:26,TAXI:27,COAT:28,CAPE:29,STRIPE:19,HELMET:30,RIDER:31,JACKET:32,BLINK_L:33,BLINK_R:34,LAMP_A:35,LAMP_B:36});

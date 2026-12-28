@@ -8,6 +8,7 @@ import {buildCityLayout} from '../src/city/layout.js';
 import {buildNetwork} from '../src/city/network.js';
 import {distance} from '../src/sanchong/courses.js';
 import {makeRouter} from '../src/street/nav.js';
+import {makeTraffic} from '../src/street/traffic.js';
 import {buildTown,signalState} from '../src/street/town.js';
 
 const net=buildNetwork(JSON.parse(fs.readFileSync(new URL('../data/sanlu/open-map.json',import.meta.url)))),routes=buildActivities(net,makeRouter(net.roads)).routes;
@@ -18,7 +19,7 @@ const DT=1/60;
 const crossed={};
 for(const [name,id,seed] of [['luzhou','real-temple',88],['sanchong','real-south',88],['sanchong','real-zhongxiao',88]]){
   const layout=buildCityLayout(net),{path,start}=routes.find(r=>r.id===id).circuit;layout.work(start,900);
-  const town=buildTown(layout,{vehicles:34,people:64,reach:150,stream:true,seed});
+  const town=buildTown(layout,{traffic:makeTraffic,vehicles:34,people:64,reach:150,stream:true,seed});
   assert(town.graph.signals.length>=5,`${name}: signals`);
   // Both directions at a junction are never green together, and each gets a turn.
   for(const c of town.graph.signals){
@@ -29,7 +30,7 @@ for(const [name,id,seed] of [['luzhou','real-temple',88],['sanchong','real-south
   const player={x:path[0].x,z:path[0].z,vx:0,vz:0,fx:0,fz:-1};
   town.restart(player);
   let moving=0,samples=0,crossings=0,closest=9,touching=0,i=0;
-  const waits=new Map(),links=new Map(),modes=new Map();
+  const waits=new Map(),lines=new Map(),modes=new Map();
   for(let n=0;n<60*150;n++){
     // A steady 50 km/h drive down the racing line.
     i+=14*DT;let k=Math.floor(i/1.5)%(path.length-4);
@@ -38,11 +39,11 @@ for(const [name,id,seed] of [['luzhou','real-temple',88],['sanchong','real-south
     town.step(DT,player);
     for(const v of town.cars){
       if(!v.on)continue;
+      // Nobody passes a stop line on red but an ambulance or patrol car with its lights going.
       // A stub between two junctions is shorter than a car, so there is no line to stop at.
-      if(v.link&&links.get(v)!==v.link&&v.link.from.to.signal&&v.link.from.path.length>9){
-        assert(signalState(v.link.from.to,v.link.from.arm.group,town.time-DT*2).light!=='red',`${name}: ${v.kind} ran a red light at ${v.x.toFixed(1)},${v.z.toFixed(1)} t ${town.time.toFixed(1)} v ${v.v.toFixed(1)} lane ${v.link.from.path.length.toFixed(1)}`);
-      }
-      links.set(v,v.link);
+      const c=v.lane.to,front=v.lane.path.length-v.s-v.length/2-(v.kind==='scooter'?.2:2.9)+.9,was=lines.get(v);
+      if(!v.link&&!v.siren&&c.signal&&v.lane.path.length>20&&was?.lane===v.lane&&was.front>0&&front<=0)assert(signalState(c,v.lane.arm.group,town.time-DT*2).light!=='red',`${name}: ${v.model} ran a red light at ${v.x.toFixed(1)},${v.z.toFixed(1)} t ${town.time.toFixed(1)} v ${v.v.toFixed(1)}`);
+      lines.set(v,{lane:v.link?null:v.lane,front});
     }
     for(const w of town.walkers){
       if(!w.on)continue;
@@ -66,7 +67,7 @@ for(const [name,id,seed] of [['luzhou','real-temple',88],['sanchong','real-south
   crossed[name]=(crossed[name]??0)+crossings;
   assert(touching/samples<.01,`${name}: vehicles overlap`);
   // The same seed gives the same street, so runs stay comparable.
-  const again=buildTown(layout,{vehicles:34,people:64,reach:150,stream:true,seed}),still={x:path[0].x,z:path[0].z,vx:0,vz:0,fx:0,fz:-1};
+  const again=buildTown(layout,{traffic:makeTraffic,vehicles:34,people:64,reach:150,stream:true,seed}),still={x:path[0].x,z:path[0].z,vx:0,vz:0,fx:0,fz:-1};
   town.restart(still);again.restart(still);
   for(let n=0;n<300;n++){town.step(DT,still);again.step(DT,still);}
   assert.deepEqual(town.cars.map(v=>[v.x,v.z]),again.cars.map(v=>[v.x,v.z]));

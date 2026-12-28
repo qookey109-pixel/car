@@ -1,0 +1,302 @@
+// Everybody at the wheel or the handlebar in town.js: which vehicle they have, what they are
+// like, and how that shows on the road. The rules of the road are the same for all (signals,
+// giving way, never into one another); a temperament only bends what is left to the driver:
+// how fast, how close, how soon they honk, whether they change lanes, wake up at a green light,
+// or remember to signal. No rendering and no page here, so it runs under node.
+import {distance} from '../sanchong/courses.js';
+import {temperOf} from './temper.js';
+import {MODELS} from './models.js';
+
+const APPEAL={car:{main:5,market:.5,street:1.2,lane:.3},truck:{main:4,market:.7,street:1.2,lane:.3},scooter:{main:3,market:2.2,street:1.6,lane:1},bus:{main:5,market:.001,street:.02,lane:.001}};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,k)=>a+(b-a)*k;
+// Signs of life while standing at the kerb: seconds between two errands, and how long one takes.
+const ERRANDS={fare:[24,60,4,8],drop:[45,110,5,10],stop:[22,44,5,8],bins:[16,30,6,10]};
+
+// A temperament read as a way of driving.
+export function wayOf(t){
+  return {
+    name:t.name,heat:t.heat,nerve:t.nerve,heed:t.heed,haste:t.haste,
+    speed:mix(.78,1.24,t.haste),pull:.78+t.haste*.45+t.heat*.25,brake:2+t.heat*2.4,
+    // Seconds and metres kept to whoever is in front.
+    headway:clamp(1.65-t.haste*.55-t.heat*.35,.7,1.65),space:mix(2.4,1.2,t.heat*.6+t.haste*.4),
+    // Seconds before the horn, before going round a slow one, and before waking up at green.
+    patience:mix(6.5,.9,t.heat),bored:mix(7,.7,t.haste),lag:clamp((.75-t.heed)*2.6,0,1.9),
+    signals:t.heed>.3,sway:Math.max(0,t.haste+t.heat-1.05)*.42,drift:t.heed<.2?.2:0
+  };
+}
+const CALM=wayOf(temperOf(1,{calm:1,timid:0,hot:0,hurried:0,slow:0,dreamy:0,nosy:0,cheerful:0}));
+
+export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,time,pool,hazards,stepAside}){
+  // ---- Who comes by next. Each kind has a shuffled pile of its models, so the rare ones do
+  // turn up; whoever leaves the neighbourhood comes back as somebody else.
+  let serial=0,seed=1,piles={},horn=0,sirens=[];
+  const own=()=>{seed=Math.imul(seed^seed>>>15,0x2c1b3c6d)+0x9e3779b9|0;const h=Math.imul(seed^seed>>>13,0x297a2d39);return ((h^h>>>16)>>>0)/4294967296;};
+  function draw(kind){
+    const pile=piles[kind]??=[];
+    if(!pile.length){for(const [id,m] of Object.entries(MODELS))if(m.kind===kind)for(let i=0;i<m.share;i++)pile.push(id);for(let i=pile.length-1;i>0;i--){const j=Math.floor(own()*(i+1));[pile[i],pile[j]]=[pile[j],pile[i]];}}
+    return pile.pop();
+  }
+  function cast(v){
+    const id=draw(v.kind),m=MODELS[id],way=wayOf(temperOf(++serial,m.odds)),base=v.base;
+    Object.assign(v,{model:id,length:m.length,width:m.width,mass:m.mass,paint:m.paints[Math.floor(own()*m.paints.length)],way,siren:Boolean(m.siren&&own()<m.siren),quiet:Boolean(m.quiet),
+      top:base.speed*m.top*way.speed*(.95+own()*.1),accel:base.accel*way.pull,errand:m.errand?ERRANDS[m.errand][0]*own()+3:Infinity,side:own(),beat:own()*6.28});
+    if(v.siren)v.top=base.speed*1.45;
+  }
+  function add(kind,base,id){cars.push({id,kind,base,...base,on:false,x:0,z:0,fx:0,fz:-1});}
+
+  // ---- Room across the lane. lat is how far right of the lane's middle a vehicle drives.
+  // Only wide streets have room for two abreast in one direction.
+  const offOf=r=>r.half*(r.look==='main'?.44:.5),wide=l=>l.look==='main';
+  function room(v,lane){
+    const r=lane.road,off=offOf(r),w=v.width/2;
+    if(wide(lane))return [-off+w+.3,r.half-off-w-.3];
+    return v.solid?[-.12,.12]:[-.2,Math.max(0,r.half-off-w-1)];
+  }
+  const span=v=>{
+    if(!v.link)return room(v,v.lane);const {from,to,turn}=v.link,[a,b]=room(v,wide(to)?from:to);
+    // Not over the corner of the pavement when turning right.
+    return turn<-.4?[a,Math.min(b,.5)]:[a,b];
+  };
+  // Where they like to be when nothing is in the way.
+  function home(v,[a,b],lane=v.lane){
+    if(!wide(lane))return v.solid?0:clamp(.35*v.side,a,b);
+    if(v.kind==='scooter')return v.way.heat>.7&&v.way.haste>.6?mix(a,b,.55):b-.2-v.side*.5;
+    const slow=v.kind!=='car'||v.way.haste<.35||v.side>.72;return slow?Math.min(b,1.5):Math.max(a,-1.2+v.side*.3);
+  }
+  const apart=(v,o,lat=v.lat)=>Math.min(Math.abs(lat-o.lat),Math.abs(lat-(o.goal??o.lat)))>(v.width+o.width)/2+.22;
+  const still=o=>o.knock&&o.knock.stage!=='back';
+  // Distance along the road between two vehicles, bumper to bumper; null when not in the way.
+  function between(v,o,left){
+    const l=(o.length+v.length)/2;
+    if(!v.link){
+      if(!o.link&&o.lane===v.lane&&o.s>v.s)return o.s-v.s-l;
+      if(o.link&&o.link.from===v.lane)return left+o.s-l;
+      if(!o.link&&o.lane===v.plan.to)return left+v.plan.path.length+o.s-l;
+    }else if(o.link===v.link&&o.s>v.s)return o.s-v.s-l;
+    else if(!o.link&&o.lane===v.link.to)return left+o.s-l;
+    return null;
+  }
+  // Is there room at another place across the lane, a bit behind and a bit ahead?
+  function open(v,lat,back,front){
+    const path=v.link?v.link.path:v.lane.path;
+    for(const o of cars){
+      if(o===v||!o.on||still(o)||(o.link??o.lane)!==(v.link??v.lane)||Math.abs(lat-o.lat)>(v.width+o.width)/2+.22&&Math.abs(lat-(o.goal??o.lat))>(v.width+o.width)/2+.22)continue;
+      const d=o.s-v.s,l=(o.length+v.length)/2;if(d>=0?d-l<front&&o.v<v.v+1.5:-d-l<back+Math.max(0,o.v-v.v)*1.6)return false;
+    }
+    return path.length>0;
+  }
+  // The nearest place that clears something at `lat`, or null.
+  function around(v,lat,width,[a,b]){
+    const d=(v.width+width)/2+.36,list=[lat-d,lat+d].filter(q=>q>=a-.05&&q<=b+.05).sort((p,q)=>Math.abs(p-v.lat)-Math.abs(q-v.lat));
+    for(const q of list)if(open(v,q,3,7))return clamp(q,a,b);
+    return null;
+  }
+
+  // ---- Coming and going.
+  const leave=v=>{if(v.link){v.link.from.to.inside.delete(v);v.link=null;}};
+  const likes=(v,look)=>MODELS[v.model]?.at[look]??APPEAL[v.kind][look];
+  const laneFor=v=>{
+    let total=0;const list=pool(),weights=list.map(l=>{const w=l.path.length<(l.to.signal?20:9)?0:likes(v,l.look)*l.path.length*(l.dead||l.from.arms.length===1?.25:1);total+=w;return w;});
+    let pick=rand()*total;for(let i=0;i<list.length;i++){pick-=weights[i];if(pick<=0)return list[i];}
+    return list[0];
+  };
+  const chooseLink=(lane,v)=>{
+    const kind=v.kind??v,big=kind==='bus'&&lane.next.some(l=>l.to.look==='main');
+    let total=0;const w=lane.next.map(l=>{const k=(big&&l.to.look!=='main'?0:v.kind?likes(v,l.to.look):APPEAL[kind][l.to.look])*(Math.abs(l.turn)<.5?kind==='bus'?9:2.2:1)*(l.to.dead?.12:1);total+=k;return k;});
+    let pick=rand()*total;for(let i=0;i<w.length;i++){pick-=w[i];if(pick<=0)return lane.next[i];}
+    return lane.next[0];
+  };
+  // Put a vehicle somewhere the player will not see it appear.
+  function place(v,player,opening){
+    leave(v);if(v.base&&(v.on||!v.model))cast(v);
+    for(let n=0;n<40;n++){
+      const lane=laneFor(v),s=2+rand()*Math.max(0,lane.path.length-(lane.to.signal?16:4)),p=sample(lane.path,s,{}),dx=p.x-player.x,dz=p.z-player.z,d=Math.hypot(dx,dz);
+      const front=d&&(dx*player.fx+dz*player.fz)/d;
+      if(d>reach)continue;
+      if(opening?(d<16||front>.8&&d<48):d<(front>.55?reach*.86:reach*.42))continue;
+      if(cars.some(o=>o!==v&&o.on&&distance(o,p)<(o.length+v.length)/2+3.8))continue;
+      Object.assign(v,p,{on:true,lane,link:null,plan:chooseLink(lane,v),s,v:v.top*.7,stun:0,dodge:0,blocked:0,brake:false,missed:0,shift:0,hx:0,hz:0,passing:false,patience:0,knock:null,
+        latV:0,bored:0,lag:0,waits:false,halt:null,mood:null,signal:0,nod:0,yields:0,hushed:0,struck:false});
+      v.lat=v.goal=home(v,room(v,lane));v.x-=v.fz*v.lat;v.z+=v.fx*v.lat;
+      return true;
+    }
+    v.on=false;return false;
+  }
+
+  // ---- What is in front: the distance to stop within, that thing's speed, and what it is.
+  function ahead(v,player){
+    let gap=60,lead=0,who=null;
+    const way=v.way??CALM,see=(g,speed,o=null)=>{if(g<gap){gap=g;lead=speed;who=o;}},path=v.link?v.link.path:v.lane.path,left=path.length-v.s;
+    for(const o of cars){
+      if(o===v||!o.on||still(o))continue;const g=between(v,o,left);if(g===null||g>gap||apart(v,o))continue;see(g,o.v,o);
+    }
+    // The player's car, seen in this vehicle's own frame.
+    const dx=player.x-v.x,dz=player.z-v.z,along=dx*v.fx+dz*v.fz,aside=-dx*v.fz+dz*v.fx,across=Math.abs(aside);
+    v.held=false;
+    if(along>0&&along<22&&across<v.width/2+1.15&&v.shift<.6){const g=along-v.length/2-2.3;if(g<gap)v.held=true;see(g,Math.max(0,player.vx*v.fx+player.vz*v.fz),'player');v.other=aside;}
+    // Whatever lies or slides on the road.
+    for(const h of hazards()){
+      const hx=h.x-v.x,hz=h.z-v.z,a=hx*v.fx+hz*v.fz;if(a<=0||a>26)continue;const s=-hx*v.fz+hz*v.fx,w=h.lane?Math.max(h.width/2,h.length*.3):.55;
+      if(Math.abs(s)<v.width/2+w+.2)see(a-v.length/2-(h.lane?h.length/2:.9)-1,0,{lat:v.lat+s,width:w*2,v:0,thing:true});
+    }
+    for(const w of walkers)if(w.on&&w.mode==='cross'){
+      const wx=w.x-v.x,wz=w.z-v.z,a=wx*v.fx+wz*v.fz;
+      if(a>0&&a<(v.link?7+v.length/2:14)&&Math.abs(-wx*v.fz+wz*v.fx)<(v.link?1.5:2.2))see(a-v.length/2-1.2,0,w);
+    }
+    v.waits=false;
+    if(!v.link&&v.lane.to.junction){
+      const c=v.lane.to,line=left-(v.kind==='scooter'?.2:c.signal?2.9:.6)-v.length/2+.9;let stop=false,red=false;
+      if(c.signal){
+        const {light,left:sec}=signalState(c,v.lane.arm.group,time());
+        // The hurried still go when they can just make it; nobody goes on red.
+        red=light==='red'||light==='yellow'&&line>Math.max(v.v*v.v/7,way.haste>.7?v.v*sec*.62:0);stop=red&&!v.siren;if(red&&v.siren&&line<20)v.careful=true;
+        if(red&&!v.siren&&v.v<.4&&line<9){v.waits=true;v.lag=way.lag;}
+      }
+      if(!stop&&v.lag>0&&line<9)stop=true;
+      if(!stop&&line<9){
+        for(const o of c.inside)if(v.plan.clash.has(o.link))stop=true;
+        // Left turns give way to traffic still coming the other way.
+        if(!stop&&c.signal&&(v.plan.turn>.6||red))stop=cars.some(o=>o.on&&!o.link&&o!==v&&o.lane.to===c&&(red?o.lane!==v.lane:o.lane.arm.group===v.lane.arm.group)&&v.plan.clash.has(o.plan)&&o.v>2&&o.lane.path.length-o.s<16);
+        // Never enter a junction without room to clear it.
+        if(!stop&&cars.some(o=>o.on&&!o.link&&o.lane===v.plan.to&&o.v<1&&o.s-o.length/2<v.length+1&&!(wide(o.lane)&&apart(v,o))))stop=true;
+      }
+      if(stop&&line>-1.2)see(Math.max(0,line),0,red?'light':'corner');
+    }
+    return {gap,lead,who,left};
+  }
+  const honk=(v,events,long=false)=>{if(horn>0)return false;horn=.45;events.push({type:'honk',x:v.x,z:v.z,big:v.kind==='bus'||v.mass>3000,small:v.kind==='scooter',long});return true;};
+
+  // ---- Stopping at the kerb: a fare for the taxi, a parcel, a bus stop, the bins. Only on
+  // streets wide enough for the rest to get by.
+  function errand(v,dt,left,[,b]){
+    const h=v.halt;
+    if(!h){
+      v.errand-=dt;if(v.errand>0||v.link||!wide(v.lane)||v.s<9||left<34+v.length||v.mood||v.yields>0||v.siren)return 1;
+      const [p,q,r,s]=ERRANDS[MODELS[v.model].errand];v.halt={stage:'in',t:0,stay:mix(r,s,own())};v.errand=mix(p,q,own());return 1;
+    }
+    h.t+=dt;
+    if(h.stage==='in'){
+      v.goal=b;v.signal=2;if(v.link||left<12||h.t>9){v.halt=null;return 1;}
+      if(Math.abs(v.lat-b)<.16){h.stage='stand';h.t=0;}return .42;
+    }
+    if(h.stage==='stand'){v.goal=b;v.signal=3;if(h.t>h.stay){h.stage='out';h.t=0;}return 0;}
+    v.signal=1;const to=home(v,room(v,v.lane));if(open(v,to,7,4)||h.t>7){v.halt=null;v.goal=to;}return h.t>.8&&v.halt===null?1:0;
+  }
+
+  function drive(v,dt,player,events){
+    if(v.stun>0){v.stun-=dt;v.v=0;v.brake=true;return;}
+    const way=v.way??=CALM;v.side??=.5;v.lat??=0;v.goal??=v.lat;v.careful=false;v.signal=0;
+    if(v.hushed>0)v.hushed-=dt;if(v.yields>0)v.yields-=dt;if(v.mood&&(v.mood.t-=dt)<=0)v.mood=null;
+    const {gap,lead,who,left}=ahead(v,player),mood=v.mood?.name,limits=span(v),narrow=!v.link&&!wide(v.plan.to)&&left<38;
+    let push=v.halt||Number.isFinite(v.errand)?errand(v,dt,left,limits):1;
+    // ---- Where across the lane.
+    if(!v.halt){
+      // Out of the way of blue lights, or of a horn that frightens.
+      const behind=!v.siren&&sirens.find(s=>s!==v&&(s.lane===v.lane&&!s.link&&!v.link&&s.s<v.s||s.plan?.to===v.lane||s.link?.to===v.lane)&&distance(s,v)<42);
+      if(behind||v.yields>0){v.goal=limits[1];push=Math.min(push,behind&&distance(behind,v)<26?.3:.55);if(way.signals)v.signal=2;}
+      else if(v.link||narrow)v.goal=clamp(narrow&&v.solid?0:v.goal,...(narrow?room(v,v.plan.to).map((q,i)=>i?Math.min(q,limits[1]):Math.max(q,limits[0])):limits));
+      else if(wide(v.lane)){
+        const inner=v.plan.turn>.6,outer=v.plan.turn<-.6&&v.kind!=='bus',near=left<34,obstacle=who==='player'?{lat:v.lat+v.other,width:player.width??1.86,v:lead}:who&&who.lat!==undefined?who:null;
+        const slow=obstacle&&gap<9+v.v*1.4&&lead<v.top*(.55+way.haste*.35)&&!obstacle.waits;
+        v.bored=slow?v.bored+dt*(lead<.4||obstacle.thing||obstacle.halt?2.5:1):Math.max(0,v.bored-dt);
+        if(slow&&v.bored>way.bored*(v.kind==='scooter'?.35:1)&&left>(v.kind==='scooter'?5:18)){const q=around(v,obstacle.lat,obstacle.width,limits);if(q!==null){v.goal=q;v.bored=0;v.hold=2.5;}}
+        else if(v.hold>0)v.hold-=dt;
+        else{
+          const to=near&&v.solid&&inner?Math.max(limits[0],-1.2):near&&outer?Math.min(limits[1],.7):home(v,limits);
+          if(Math.abs(to-v.goal)>.1&&open(v,to,5,18))v.goal=to;
+        }
+      }else v.goal=home(v,limits);
+    }
+    v.goal=clamp(v.goal,...limits);
+    // Beside somebody: wait until there is room to move over.
+    const want=v.goal-v.lat;let blocked=false,ease=1;
+    if(Math.abs(want)>.05)for(const o of cars){
+      if(o===v||!o.on||still(o)||(o.link??o.lane)!==(v.link??v.lane))continue;const d=o.s-v.s;if(Math.abs(d)>(o.length+v.length)/2+.5)continue;
+      const g=o.lat-v.lat;if(g*want>0&&Math.abs(g)-(v.width+o.width)/2<Math.min(.3,Math.abs(want))){blocked=true;if(d>0)ease=.6;}
+    }
+    const quick=(v.link||!wide(v.lane)?2.4:v.kind==='scooter'?1.9:1.15+way.haste*.5)*Math.min(1,v.v/3.2),to=blocked?0:clamp(want*1.8,-quick,quick);
+    v.latV+=(to-v.latV)*Math.min(1,dt*5);v.lat+=v.latV*dt;
+    if(!v.halt&&!v.link&&Math.abs(want)>.7&&!blocked&&way.signals&&v.signal===0&&wide(v.lane))v.signal=want>0?2:1;
+    if(v.signal===0&&way.signals&&(v.link??v.plan)&&(v.link||left<26)){const t=(v.link??v.plan).turn;v.signal=t>.6?1:t<-.6?2:0;}
+    if(mood==='shaken')v.signal=3;
+
+    // ---- How fast.
+    const top=v.top*(v.link?.62:v.lane.look==='market'?.62:v.lane.look==='main'?1.25:.85)*(mood==='angry'?1.22:mood==='shaken'?.55:1)*(v.careful?.4:1)*ease*Math.max(push,.2);
+    const headway=way.headway*(mood==='angry'?.65:mood==='shaken'?1.5:1),wish=way.space+v.v*headway+v.v*(v.v-lead)/(2*Math.sqrt(v.accel*(way.brake+1.2)));
+    let a=v.accel*(1-Math.pow(v.v/top,4)-Math.pow(Math.max(0,wish)/Math.max(.05,gap),2));
+    if(push===0)a=Math.min(a,-3.2);a=Math.max(-9,a);
+    // Green again: some are off at once, some are still looking at something else.
+    if(v.lag>0&&!v.waits)v.lag-=dt;
+    // Pull round a parked player over the other lane once it is clear, where there is no room beside.
+    if(v.held&&v.v<.5&&!v.link&&Math.hypot(player.vx,player.vz)<1.5){
+      v.patience+=dt;
+      if(v.patience>2+way.bored*.4&&!cars.some(o=>o.on&&o!==v&&o.lane===v.lane.reverse&&!o.link&&distance(o,v)<26))v.passing=true;
+    }else if(!v.passing)v.patience=0;
+    if(v.passing&&(player.x-v.x)*v.fx+(player.z-v.z)*v.fz<-v.length){v.passing=false;v.patience=0;}
+    v.shift+=((v.passing?1:0)-v.shift)*Math.min(1,dt*1.8);
+    // The horn: cut up, stuck behind the player, or behind someone asleep at a green light.
+    if(v.held&&a<-6&&v.v>4&&way.heat>.45&&v.hushed<=0&&honk(v,events,way.heat>.8))v.hushed=7;
+    if(v.answer&&v.hushed<=0){v.answer=false;if(honk(v,events))v.hushed=4;}
+    const asleep=who&&who.lat!==undefined&&!who.waits&&!who.thing&&who.v<.3&&who.lag>0;
+    if(v.v<.5&&(v.held||asleep||who?.halt)){v.blocked+=dt;if(v.blocked>(asleep?way.patience*.25:way.patience)&&v.hushed<=0&&honk(v,events)){v.hushed=2.4+way.patience;v.blocked=0;if(asleep)who.lag=Math.min(who.lag,.25);}}else v.blocked=0;
+
+    v.brake=a<-.8||v.v<.3;v.nod=(v.nod??0)+((v.v>.2||a>0?a:0)-(v.nod??0))*Math.min(1,dt*7);v.v=Math.max(0,v.v+a*dt);v.s+=v.v*dt;
+    let path=v.link?v.link.path:v.lane.path;
+    if(v.s>=path.length){
+      const over=v.s-path.length;
+      if(v.link){const l=v.link;l.from.to.inside.delete(v);v.lane=l.to;v.link=null;v.plan=chooseLink(v.lane,v);}
+      else{v.link=v.plan;v.lane.to.inside.add(v);v.lag=0;}
+      v.s=over;path=v.link?v.link.path:v.lane.path;
+    }
+    const x=v.fx,z=v.fz;sample(path,v.s,v);
+    // Headings turn smoothly where two straight pieces meet.
+    const k=Math.min(1,dt*9);v.fx=x+(v.fx-x)*k;v.fz=z+(v.fz-z)*k;const l=Math.hypot(v.fx,v.fz)||1;v.fx/=l;v.fz/=l;
+    // Restless riders weave, the absent-minded wander a little.
+    const swing=(v.kind==='scooter'?way.sway:0)||way.drift,sway=swing?Math.sin(time()*(way.drift?.7:1.7)+(v.beat??0))*swing*Math.min(1,v.v/5)*(v.link?.3:1):0;
+    let side=v.lat+sway-v.shift*v.lane.road.half*.95;
+    // Scooters swerve to the kerb when a fast car bears down on them.
+    if(!v.solid){
+      const dx=v.x-player.x,dz=v.z-player.z,sp=Math.hypot(player.vx,player.vz),d=Math.hypot(dx,dz);
+      const ux=sp>1?player.vx/sp:player.fx,uz=sp>1?player.vz/sp:player.fz,along=dx*ux+dz*uz,across=-dx*uz+dz*ux;
+      const close=d<18&&along>-2.5&&along<sp*(1.1-way.nerve*.5)+2.5&&Math.abs(across)<1.9&&sp>1.6||d<2.2,kerb=across*(v.fx*ux+v.fz*uz)>=-.6?1:-1;
+      // Quick, but no quicker than a scooter can.
+      v.dodge+=clamp(((close?kerb*1.35:0)-v.dodge)*Math.min(1,dt*(close?11:1.5)),-3.4*dt,3.4*dt);side+=v.dodge;
+    }
+    if(side){v.x-=v.fz*side;v.z+=v.fx*side;}
+  }
+  // Back on the road after a knock: some fume, some creep on with the hazard lights going.
+  function settle(v,events){
+    v.struck=false;v.lat=v.goal=0;v.latV=0;const way=v.way??CALM;v.halt=null;
+    if(way.heat>.55){v.mood={name:'angry',t:12};if(honk(v,events,true))v.hushed=3;}else if(way.nerve<.45)v.mood={name:'shaken',t:14};
+  }
+
+  return {
+    add,leave,choose:chooseLink,place,cast,
+    clear(){for(const v of cars)leave(v);cars.length=0;serial=0;seed=1;piles={};horn=0;sirens=[];},
+    step(dt,player,events,knocks){
+      horn-=dt;sirens=cars.filter(v=>v.on&&v.siren&&!v.knock);const now=time();
+      for(const v of cars){
+        if(!v.on||distance(v,player)>reach*1.12){if((Math.floor(now*60)+v.id)%12===0||!v.on&&now<.1){if(v.knock)knocks.forget(v,player);else place(v,player,false);}if(!v.on)continue;}
+        if(v.knock){v.struck=true;v.latV=0;v.lat=v.goal=0;v.nod=0;v.signal=v.knock.stage==='wait'?3:0;knocks.stepVehicle(v,dt,player);continue;}
+        if(v.struck)settle(v,events);
+        drive(v,dt,player,events);
+        if(!v.solid)stepAside(v,dt,player,.45);
+        if(v.missed>0)v.missed-=dt;
+        // Passing close at speed without touching.
+        const dx=v.x-player.x,dz=v.z-player.z,sp=Math.hypot(player.vx,player.vz);
+        if(sp>11&&!(v.missed>0)&&Math.abs(dx)+Math.abs(dz)<9){
+          const along=dx*player.fx+dz*player.fz,across=Math.abs(-dx*player.fz+dz*player.fx)-(v.width+(player.width??1.86))/2,rel=Math.hypot(player.vx-v.v*v.fx,player.vz-v.v*v.fz);
+          if(Math.abs(along)<1.2&&across>-.05&&across<1&&rel>7){v.missed=6;events.push({type:'miss',x:v.x,z:v.z,gap:across});}
+        }
+      }
+    },
+    // The player's horn: the timid move over, the asleep wake up, the hot-headed answer.
+    hoot(player){
+      for(const v of cars){
+        if(!v.on||v.knock||!v.way)continue;const dx=v.x-player.x,dz=v.z-player.z,d=Math.hypot(dx,dz);if(d>24)continue;const front=dx*player.fx+dz*player.fz>d*.6;
+        if(front){v.lag=Math.min(v.lag,.2);if(v.way.nerve<.5&&v.way.heat<.6)v.yields=5;}
+        if(v.way.heat>.7&&v.hushed<=.5){v.hushed=.7;v.answer=true;}
+      }
+    }
+  };
+}

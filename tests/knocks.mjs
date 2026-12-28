@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {distance} from '../src/sanchong/courses.js';
 import {MASS,knockDown,makeKnocks,reach,strike,touch} from '../src/street/knock.js';
+import {makeTraffic} from '../src/street/traffic.js';
 import {buildTown} from '../src/street/town.js';
 import {routes,town} from './lib/city.mjs';
 
@@ -24,7 +25,7 @@ if(part('basic')){// Two boxes.
 if(part('basic')){// A lone street: how far each thing is thrown by each ride at 50 km/h.
   const road={a:{x:0,z:400},b:{x:0,z:-400},half:9,look:'main',name:'x'},layout={roads:[road]},out={};
   const crash=(ride,kind,speed)=>{
-    const life=buildTown(layout,{hits:makeKnocks,vehicles:0,people:0,reach:300}),[hw,hl,mass]=RIDE[ride];life.restart({x:0,z:300,vx:0,vz:0,fx:0,fz:-1});
+    const life=buildTown(layout,{traffic:makeTraffic,hits:makeKnocks,vehicles:0,people:0,reach:300}),[hw,hl,mass]=RIDE[ride];life.restart({x:0,z:300,vx:0,vz:0,fx:0,fz:-1});
     const lane=life.graph.lanes.find(l=>l.out.z<0),v={id:0,kind,width:{car:1.74,truck:1.72,bus:2.36,scooter:.75}[kind],length:{car:4.2,truck:4.6,bus:9.8,scooter:1.9}[kind],top:8,accel:2,solid:kind!=='scooter',paint:0,on:true,lane,plan:lane.next[0],s:lane.path.points[0].z-100,v:0,stun:0,dodge:0,shift:0,blocked:0,patience:0,missed:0,hx:0,hz:0,knock:null,x:lane.path.points[0].x,z:100,fx:0,fz:-1};
     life.cars.push(v);const me={x:v.x+.2,z:100+v.length/2+hl+1,yaw:0,vx:0,vz:-speed,spin:0,hw,hl,mass},from={x:v.x,z:v.z};let jolt=0,far=0,done=0;
     for(let i=0;i<60*40;i++){
@@ -48,7 +49,7 @@ if(part('basic')){// People: a nudge moves them, a light hit sits them down, a h
   }
   const road={a:{x:0,z:400},b:{x:0,z:-400},half:9,look:'main',name:'x'};
   for(const [speed,kind] of [[1,'step'],[2.2,'sit'],[6,'throw'],[16,'throw']]){
-    const life=buildTown({roads:[road]},{hits:makeKnocks,vehicles:0,people:1,reach:300});life.restart({x:0,z:300,vx:0,vz:0,fx:0,fz:-1});
+    const life=buildTown({roads:[road]},{traffic:makeTraffic,hits:makeKnocks,vehicles:0,people:1,reach:300});life.restart({x:0,z:300,vx:0,vz:0,fx:0,fz:-1});
     const w=life.walkers[0],from={x:w.x,z:w.z},[hw,hl,mass]=RIDE.car,me={x:w.x+.3,z:w.z+hl+.5,yaw:0,vx:0,vz:-speed,spin:0,hw,hl,mass};let fell=false,thrown=false,high=0,up=0;
     for(let i=0;i<60*20;i++){me.px=me.x;me.pz=me.z;me.z+=me.vz*DT;me.spin=0;life.impact(me);if(fell||i>60)me.vz*=.95;if(w.fall){fell=true;thrown||=w.fall.thrown;high=Math.max(high,w.fall.y);up=i;}life.step(DT,{x:200,z:200,vx:0,vz:0,fx:0,fz:-1});}
     assert.equal(fell,kind!=='step',speed+'');assert.equal(thrown,kind==='throw');assert(!w.fall&&w.mode!=='return','stands and walks on');
@@ -60,7 +61,7 @@ if(part('basic')){// People: a nudge moves them, a light hit sits them down, a h
   for(const [i,[id,ride,top]] of DRIVES.entries()){
     if(!part(i))continue;
     const {circuit}=routes.find(r=>r.id===id),{path}=circuit,{layout,world}=town(path.filter((_,i)=>i%60===0),180),[hw,hl,mass]=RIDE[ride];
-    const life=buildTown(layout,{hits:makeKnocks,vehicles:44,people:72,buses:4,reach:165,stream:true,world}),me={x:path[0].x,z:path[0].z,yaw:0,vx:0,vz:0,spin:0,hw,hl,mass},p={x:me.x,z:me.z,vx:0,vz:0,fx:0,fz:-1,yaw:0,width:hw*2};life.restart(p,1);
+    const life=buildTown(layout,{traffic:makeTraffic,hits:makeKnocks,vehicles:44,people:72,buses:4,reach:165,stream:true,world}),me={x:path[0].x,z:path[0].z,yaw:0,vx:0,vz:0,spin:0,hw,hl,mass},p={x:me.x,z:me.z,vx:0,vz:0,fx:0,fz:-1,yaw:0,width:hw*2};life.restart(p,1);
     const count={fall:0,bump:0,pole:0,moved:0},longest=new Map();let index=0,held=0,resets=0,worstMs=0,spent=0;const N=60*150;
     for(let i=0;i<N;i++){
       // Aims at whatever is close and ahead, otherwise follows the route.
@@ -76,7 +77,9 @@ if(part('basic')){// People: a nudge moves them, a light hit sits them down, a h
       held=distance(me,{x:me.px,z:me.pz})<.01?held+1:0;if(held>90||distance(me,path[index%path.length])>25){const q=path[index%path.length];me.x=me.px=q.x;me.z=me.pz=q.z;me.vx=me.vz=0;held=0;resets++;}
       assert(Number.isFinite(me.x+me.z+me.vx),'lost the player');
       for(const v of life.cars){
-        if(!v.on||!v.knock){longest.delete(v);continue;}count.moved++;longest.set(v,(longest.get(v)??0)+1);assert(longest.get(v)<60*45,`${v.kind} never cleared, ${v.knock.stage}`);
+        if(!v.on||!v.knock){longest.delete(v);continue;}count.moved++;
+        // Time only runs while the driver leaves it alone; a bus that is rammed again and again stays put.
+        longest.set(v,distance(me,v)<v.length/2+hl+1?0:(longest.get(v)??0)+1);assert(longest.get(v)<60*45,`${v.kind} never cleared, ${v.knock.stage}`);
         assert(Number.isFinite(v.x+v.z+v.knock.yaw));assert(world.inside(v),`${v.kind} left the town`);
         if(v.knock.stage==='slide'||v.knock.stage==='wait'){const b={x:v.x,z:v.z,yaw:v.knock.yaw,hw:v.width/2-.1,hl:v.length/2-.1};for(const w of world.near(v.x,v.z,6)){const t=touch(b,{x:w.x,z:w.z,yaw:w.yaw??0,hw:w.w/2,hl:w.d/2});assert(!t||t.depth<.12,`${id}: ${v.kind} is ${t?.depth.toFixed(2)} m inside a wall`);}}
       }

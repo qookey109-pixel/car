@@ -8,6 +8,7 @@ import {readPlaces} from '../src/city/places.js';
 import {CHAINS,SHOPS,TRADES,kindOf,roomOf,trades} from '../src/city/shops.js';
 import {buildActivities,clockText,makeAreas,makeStamps,partOfDay} from '../src/city/activities.js';
 import {makeGuide,makeRouter,smooth} from '../src/street/nav.js';
+import {makeTraffic} from '../src/street/traffic.js';
 import {buildTown} from '../src/street/town.js';
 import {BLADES,BOARDS,bladeUV,boardUV,english} from '../src/city/signs.js';
 import {TOWNS,kilometres,routeNamed} from '../src/city/races.js';
@@ -159,7 +160,7 @@ for(const p of act.routes)assert(router.snap(p).d<.5&&!gone(p));
 let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
 for(let i=0;i<60;i++){const a=net.nodes[Math.floor(rnd()*net.nodes.length)],b=net.nodes[Math.floor(rnd()*net.nodes.length)];if(a===b)continue;const g=makeGuide(smooth(router.route(a,b)));assert(g.total>=distance(a,b)*.95&&g.total<distance(a,b)*3+400);}
 // Traffic follows the car across town instead of staying behind.
-const life=buildTown(layout,{vehicles:44,people:72,reach:165,stream:true}),t0=performance.now();
+const life=buildTown(layout,{traffic:makeTraffic,vehicles:44,people:72,reach:165,stream:true}),t0=performance.now();
 let steps=0;
 for(const at of [[806,356],[640,245],[520,200],[923,431],[812,537]]){
   const c=router.snap(net.at(at)).at,player={...c,vx:0,vz:0,fx:0,fz:-1};if(!steps)life.restart(player,1);
@@ -172,7 +173,7 @@ assert(life.graph.signals.length>90,'signals '+life.graph.signals.length);
 
 {
   // Buses keep to the big streets, keep moving and never stand inside a house or another car.
-  const lines=buildTown(layout,{vehicles:44,people:30,buses:4,reach:165,stream:true}),c=router.snap(net.at([850,456])).at,player={...c,vx:0,vz:0,fx:0,fz:-1};lines.restart(player,1);
+  const lines=buildTown(layout,{traffic:makeTraffic,vehicles:44,people:30,buses:4,reach:165,stream:true}),c=router.snap(net.at([850,456])).at,player={...c,vx:0,vz:0,fx:0,fz:-1};lines.restart(player,1);
   const houses=makeIndex();for(const b of layout.buildings)houses.addRect(solidFootprint(b));let seen=0,main=0,moved=0,wedged=0,touching=0;
   for(let i=0;i<60*240;i++){
     lines.step(1/60,player);if(i%30)continue;

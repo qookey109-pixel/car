@@ -27,6 +27,8 @@ export class StreetSounds{
       o.type='sawtooth';f.type='lowpass';f.frequency.value=500;g.gain.value=0;o.connect(f);f.connect(g);if(pan){g.connect(pan);pan.connect(a.master);}else g.connect(a.master);o.start();
       return {o,f,g,pan};
     });
+    // Two notes in turn, for an ambulance or a patrol car in a hurry.
+    this.siren=c.createOscillator();this.siren.type='triangle';this.sirenGain=c.createGain();this.sirenGain.gain.value=0;this.siren.connect(this.sirenGain);this.sirenGain.connect(a.master);this.siren.start();
   }
 
   // player: {x,z,fx,fz}; quiet while paused. Call once per frame.
@@ -52,11 +54,13 @@ export class StreetSounds{
     this.voices.forEach((voice,i)=>{
       const e=close[i];
       if(!e||quiet)return set(voice.g.gain,0,.12);
-      const small=e.v.kind==='scooter',side=((e.v.x-player.x)*-player.fz+(e.v.z-player.z)*player.fx)/Math.max(3,e.d),gain=.05/(1+e.d*e.d/50);
+      const small=e.v.kind==='scooter',side=((e.v.x-player.x)*-player.fz+(e.v.z-player.z)*player.fx)/Math.max(3,e.d),gain=(e.v.quiet?.012:.05)/(1+e.d*e.d/50);
       l.passing=Math.max(l.passing,gain);
       set(voice.o.frequency,small?74+e.v.v*9:44+e.v.v*4.5,.08);set(voice.f.frequency,small?900:420,.1);set(voice.g.gain,gain*(small?.8:1),.1);
       if(voice.pan)set(voice.pan.pan,Math.max(-.85,Math.min(.85,side)),.1);
     });
+    let wail=1e9;for(const v of cars)if(v.on&&v.siren&&!v.knock)wail=Math.min(wail,Math.hypot(v.x-player.x,v.z-player.z));
+    l.siren=quiet?0:.022*near(wail,8,110)**2;set(this.sirenGain.gain,l.siren,.15);if(l.siren)set(this.siren.frequency,t%1.3<.65?770:960,.01);
     const temple=this.places.temple;
     if(!quiet&&temple){
       this.bellAt-=dt;
@@ -72,10 +76,11 @@ export class StreetSounds{
     }
   }
 
-  horn(){
-    const c=this.audio.ctx;if(!c||!this.audio.enabled)return;
-    const t=c.currentTime,f=c.createBiquadFilter(),g=c.createGain();f.type='lowpass';f.frequency.value=1700;
-    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.03,t+.02);g.gain.setValueAtTime(.03,t+.24);g.gain.exponentialRampToValueAtTime(.0001,t+.32);f.connect(g);g.connect(this.audio.master);
-    for(const hz of [392,494]){const o=c.createOscillator();o.type='sawtooth';o.frequency.value=hz;o.connect(f);o.start(t);o.stop(t+.34);}
+  // e: whose it is and how far; without it the player's own.
+  horn({d=0,big=false,small=false,long=false}={}){
+    const c=this.audio.ctx,k=.03/(1+d*d/160);if(!c||!this.audio.enabled||k<.001)return;
+    const t=c.currentTime,f=c.createBiquadFilter(),g=c.createGain(),stay=long?.7:.24;f.type='lowpass';f.frequency.value=1700;
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(k,t+.02);g.gain.setValueAtTime(k,t+stay);g.gain.exponentialRampToValueAtTime(.0001,t+stay+.08);f.connect(g);g.connect(this.audio.master);
+    for(const hz of big?[196,247]:small?[523,554]:[392,494]){const o=c.createOscillator();o.type='sawtooth';o.frequency.value=hz;o.connect(f);o.start(t);o.stop(t+stay+.1);}
   }
 }

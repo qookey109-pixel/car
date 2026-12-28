@@ -2,9 +2,10 @@
 // buildings are real; fronts are our own drawing, after the look of the place where we
 // know it (五華國小 follows a street picture the owner sent) and typical elsewhere.
 import {SURF,blob,box,flat,frame,front} from '../sanchong/meshKit.js';
+// The gas station goes in this file too: its pump is drawn point by point and need not hold up the start.
+export {drawForecourt} from './forecourt.js';
 import {baysOf,fillPolygon,insideOutline as inside,longest,strips} from './layout.js';
 import {distance} from '../sanchong/courses.js';
-export {drawForecourt} from './forecourt.js';
 
 const shade=(hex,k)=>[16,8,0].reduce((s,b)=>s|Math.min(255,Math.round((hex>>b&255)*k))<<b,0);
 // wall, band under the windows, upright strips, gate posts, low wall.

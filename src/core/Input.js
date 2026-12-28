@@ -1,10 +1,11 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 export class Input{
-  constructor(){this.keys=new Set();this.touch={left:false,right:false,gas:false,brake:false,drift:false,nitro:false};this.taps={jump:false,flip:false};this.camera={x:0,y:0};this.touchSteer=0;this.lastSampleAt=performance.now();this._bind()}
+  constructor(){this.keys=new Set();this.touch={left:false,right:false,gas:false,brake:false,drift:false,nitro:false};this.taps={jump:false};this.camera={x:0,y:0};this.touchSteer=0;this.lastSampleAt=performance.now();this._bind()}
   _bind(){
-    addEventListener('keydown',e=>{if(e.target?.matches?.('input,textarea,select,[contenteditable=true]'))return;if(!e.repeat){if(e.code==='KeyJ')this.taps.jump=true;if(e.code==='KeyK')this.taps.flip=true;}this.keys.add(e.code);if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()},{passive:false});
-    addEventListener('keyup',e=>this.keys.delete(e.code));
+    addEventListener('keydown',e=>{if(e.target?.matches?.('input,textarea,select,[contenteditable=true]'))return;if(!e.repeat&&e.code==='Space')this.taps.jump=true;this.keys.add(e.code);if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()},{passive:false});
+    // Space is ours from press to release: it never presses a button that happens to have the focus.
+    addEventListener('keyup',e=>{if(e.code==='Space'&&this.keys.has('Space'))e.preventDefault();this.keys.delete(e.code);});
     const clear=()=>this.clear();addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
     document.querySelectorAll('[data-control]').forEach(btn=>{
       const key=btn.dataset.control;
@@ -13,7 +14,7 @@ export class Input{
       ['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(type=>btn.addEventListener(type,e=>{e.preventDefault();set(false)}));
     });
   }
-  clear(){this.keys.clear();this.taps.jump=this.taps.flip=false;for(const k in this.touch)this.touch[k]=false;this.touchSteer=0;document.querySelectorAll('[data-control].active').forEach(el=>el.classList.remove('active'))}
+  clear(){this.keys.clear();this.taps.jump=false;for(const k in this.touch)this.touch[k]=false;this.touchSteer=0;document.querySelectorAll('[data-control].active').forEach(el=>el.classList.remove('active'))}
   sample(){
     const gasPressed=this.keys.has('KeyW')||this.keys.has('ArrowUp')||this.touch.gas;
     const brakePressed=this.keys.has('KeyS')||this.keys.has('ArrowDown')||this.touch.brake;
@@ -26,7 +27,7 @@ export class Input{
     // Raw touch intent; VectorDrive owns the only steering ramp at 60 Hz.
     this.touchSteer=touchTarget;
     let steer=keySteer||touchTarget;
-    let handbrake=this.keys.has('Space')||this.touch.drift,nitro=this.keys.has('ShiftLeft')||this.keys.has('ShiftRight')||this.touch.nitro;
+    let stop=this.touch.drift,nitro=this.keys.has('ShiftLeft')||this.keys.has('ShiftRight')||this.touch.nitro;
     let cameraX=0,cameraY=0;
     const pads=navigator.getGamepads?.()||[];const p=[...pads].find(Boolean);
     if(p){
@@ -36,9 +37,9 @@ export class Input{
       const gas=Math.max(p.buttons[7]?.value||0,p.buttons[0]?.pressed ? .7 : 0);
       const brake=Math.max(p.buttons[6]?.value||0,p.buttons[1]?.pressed ? .7 : 0);
       if(gas>.05||brake>.05){throttle=gas-brake;brakeOnly=false;}
-      handbrake=handbrake||Boolean(p.buttons[2]?.pressed||p.buttons[4]?.pressed);nitro=nitro||Boolean(p.buttons[5]?.pressed||p.buttons[3]?.pressed)
+      stop=stop||Boolean(p.buttons[2]?.pressed||p.buttons[4]?.pressed);nitro=nitro||Boolean(p.buttons[5]?.pressed||p.buttons[3]?.pressed)
     }
     this.camera.x=cameraX;this.camera.y=cameraY;
-    return{throttle:clamp(throttle,-1,1),steer:clamp(steer,-1,1),brakeOnly,handbrake,nitro,cameraX,cameraY,jump:Boolean(this.taps?.jump),flip:Boolean(this.taps?.flip),held:this.keys.has('KeyJ')||Boolean(this.touch.jump)}
+    return{throttle:clamp(throttle,-1,1),steer:clamp(steer,-1,1),brakeOnly,handbrake:stop||this.keys.has('Space'),stop,nitro,cameraX,cameraY,jump:Boolean(this.taps?.jump),held:this.keys.has('Space')||Boolean(this.touch.jump)}
   }
 }

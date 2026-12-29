@@ -27,8 +27,9 @@ const SHEET=2048,PLATE=256;
 // Places every plate on the sheet: bigger streets and places at full size, the many lanes small.
 function nameSheet(names,small){
   let x=0,y=0,row=0;const spots=[];
-  for(const lane of [false,true])names.forEach((n,i)=>{
-    if(Boolean(n.lane)!==lane)return;const w=lane?small:PLATE,h=w/4;if(x+w>SHEET||row&&row!==h){x=0;y+=row;}row=h;spots[i]={x,y,w,h};x+=w;
+  const size=n=>n.stop?SHEET/20|0:n.lane?small:PLATE;
+  for(const wide of new Set([PLATE,small,SHEET/20|0]))names.forEach((n,i)=>{
+    const w=size(n);if(w!==wide)return;const h=w/4;if(x+w>SHEET||row&&row!==h){x=0;y+=row;}row=h;spots[i]={x,y,w,h};x+=w;
   });
   return {spots,height:Math.ceil((y+row)/64)*64};
 }
@@ -129,8 +130,11 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   for(const l of layout.landmarks)if(l.kind==='school'){const s=campus.styleOf?.(l.ground??{id:0})??{wall:0xe2dccd};l.wallId=names.length;names.push({text:full(l.name),bare:true,color:'#'+(s.panel??s.wall).toString(16).padStart(6,'0'),ink:s.panel?'#7d5f14':'#6b3a22'});}
   for(const m of layout.marks){m.nameId=names.length;names.push({text:m.name,lane:true,color:{temple:'#8f1512',church:'#4a4f78',market:'#a5551f'}[m.kind]??'#1f4f7a'});}
   for(const s of layout.stations){s.nameId=names.length;names.push({text:s.look.name,lane:true,color:'#'+s.look.roof.toString(16).padStart(6,'0')});}
+  {const seen=new Map();for(const s of layout.stops)if(s.name){if(!seen.has(s.name)){seen.set(s.name,names.length);names.push({text:s.name,stop:true,color:'#1f6f78'});}s.nameId=seen.get(s.name);}}
   for(const b of layout.barriers){b.nameId=names.length;names.push({text:b.name+' 封閉',color:'#8a1c18'});}
-  sheet=nameSheet(names,touch?128:SHEET/14|0);if(sheet.height>4096)throw new Error('Name plates do not fit');
+  // As big as fits: the more names a map has, the smaller the plates of its lanes.
+  for(const row of touch?[16,18]:[14,15,16,18]){sheet=nameSheet(names,SHEET/row|0);if(sheet.height<=4096)break;}
+  if(sheet.height>4096)throw new Error('Name plates do not fit');
   const plateOf=new Map(names.slice(0,streetNames).map((n,i)=>[n.text,i]));
   const words=['慢','scooter','減速慢行','當心兒童'];
   const materials={
@@ -142,9 +146,10 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   };
 
   // What stands in each cell, sorted once; nothing is drawn yet.
-  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],fuel:[],poles:[],trees:[],cars:[],things:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
+  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],fuel:[],stops:[],poles:[],trees:[],cars:[],things:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
   for(const kind of ['landmarks','barriers'])for(const x of layout[kind])take(x,kind,x);
   for(const s of layout.stations)take(s.station,'fuel',s);
+  for(const s of layout.stops)take(s,'stops',s);
   for(const g of layout.grounds)for(const t of g.plan?.things??[])take(t,'things',t);
   for(const g of layout.grounds)if(g.kind==='pitch')take(g,'things',{...g,thing:'hoops'});
   const along=(r,set)=>{const n=Math.ceil(distance(r.a,r.b)/20);for(let i=0;i<=n;i++){const p=lerp(r.a,r.b,i/n);for(const dx of [-9,9])for(const dz of [-9,9])stock.get(cellOf({x:p.x+dx,z:p.z+dz},CELL))?.[set].add(r);}};
@@ -215,6 +220,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     for(const t of s.trees)(t.fir?fir:tree)(main.solid,frame({...t,yaw:0}),0,0,t.size);
     for(const l of s.landmarks){LOTS[l.kind](main,l,l.nameId);yield;}
     for(const f of s.fuel)campus.fuelStop?.(main,detail,f);
+    for(const b of s.stops)campus.drawStop?.(main,detail,b,main.plate);
     for(const b of s.barriers){
       // A gantry over the closed bridge names it.
       const at=frame({...b,yaw:b.yaw+Math.PI});barrier(main,b);
@@ -296,7 +302,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   // A cell can be dressed once every block its houses may come from is filled.
   const settled=k=>{const [i,j]=k.split(':').map(v=>Math.floor((Number(v)+.5)*CELL/BLOCK));for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)if(!layout.filled(a,b))return false;return true;};
   for(const w of layout.walls)put(w,'walls',w);
-  for(const g of layout.grounds)put(g,'grounds',g);for(const l of layout.tracks??[])put(l[l.length>>1],'grounds',{kind:'tracks',line:l});for(const f of layout.fences)put(f,'fences',f);
+  for(const g of layout.grounds)put(g,'grounds',g);for(const p of layout.shade.beds)put(p,'grounds',{kind:'shade',bed:p,x:p.x,z:p.z});for(const p of layout.shade.bays)put(p,'grounds',{kind:'shade',bay:p,x:p.x,z:p.z});for(const l of layout.tracks??[])put(l[l.length>>1],'grounds',{kind:'tracks',line:l});for(const f of layout.fences)put(f,'fences',f);
   // Streets are cut into pieces no longer than a third of a tile, for culling.
   for(const r of network.roads){const n=Math.ceil(distance(r.a,r.b)/90);for(let i=0;i<n;i++){const piece={half:r.half,a:i?lerp(r.a,r.b,i/n):r.a,b:i<n-1?lerp(r.a,r.b,(i+1)/n):r.b};put(lerp(piece.a,piece.b,.5),'roads',piece);}}
   for(const b of layout.barriers){const u={x:Math.sin(b.yaw),z:Math.cos(b.yaw)};put(b,'roads',{half:b.half,a:b.at,b:{x:b.at.x+u.x*24,z:b.at.z+u.z*24}});}
@@ -318,7 +324,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
       box(solid,at,0,h/2,-back/2,b.w-inset*2,h,b.d-back-inset,b.wall);
     }
     for(const q of quarters)q.surf=SURF.plain;
-    for(const g of f.grounds){at4(g.kind==='tracks'?g.line[0]:g);if(g.kind==='tracks')campus.drawTracks?.(solid,g.line);else campus.drawGround?.(solid,g);}for(const x of f.fences)campus.drawFence?.(at4(x),x);
+    for(const g of f.grounds){at4(g.kind==='tracks'?g.line[0]:g);if(g.kind==='tracks')campus.drawTracks?.(solid,g.line);else if(g.kind==='shade')campus.drawShade?.(solid,g);else campus.drawGround?.(solid,g);}for(const x of f.fences)campus.drawFence?.(at4(x),x);
     for(const t of f.trees){at4(t);const at=frame({...t,yaw:0});if(t.fir){fir(solid,at,0,0,t.size);continue;}box(solid,at,0,1.4*t.size,0,.24,2.8*t.size,.24,0x6b5540,{top:false});blob(solid,at,0,3.9*t.size,0,1.7*t.size,3*t.size,0x3f7f43,touch?4:5,!touch);}
     for(const w of f.walls){at4(w);
       const at=frame(w);solid.surf=SURF.rib;box(solid,at,0,2.1,0,w.w,4.2,w.d,0xb9b7ae);solid.surf=SURF.plain;box(solid,at,0,4.3,0,w.w,.25,w.d+.3,0xd6d3c8);

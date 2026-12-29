@@ -32,6 +32,8 @@ HALF = {'a': 7.4, 'b': 5.6, 'm': 4.1, 'c': 4.2, 'd': 3.2}
 SET_BACK = {'a': 2.75, 'b': 2.75, 'm': 2.35, 'c': .95, 'd': .95}
 
 
+CHURCH = '教會|教堂|天主堂|禮拜堂'
+
 def fetch(folder):
     import pyarrow.compute as pc, pyarrow.dataset as ds, pyarrow.fs as fs, pyarrow.parquet as pq
     more = {}
@@ -283,6 +285,28 @@ def signals(rows, fit, inside):
     return [round(float(v)*10) for g in groups for v in np.mean(g, 0)]
 
 
+def waiting(rows, fit, inside):
+    """Bus stops with their names, and where the shared bicycles stand."""
+    from shapely import wkb
+    from shapely.geometry import Point
+    stops, bikes = [], []
+    for r in rows:
+        if r['class'] not in ('bus_stop', 'bicycle_rental'):
+            continue
+        c = wkb.loads(r['geometry']).centroid
+        p = fit.point([(c.x, c.y)])
+        if not inside.contains(Point(p)):
+            continue
+        name = re.split(r'[(（]', (r['names'] or {}).get('primary') or '')[0].strip()
+        if r['class'] == 'bicycle_rental':
+            if all(math.dist(p, q) > 25 for q in bikes):
+                bikes.append(p)
+        elif name and len(name) < 11 and all(q[2] != name or math.dist(p, q[:2]) > 9 for q in stops):
+            stops.append((*p, name))
+    print(len(stops), 'bus stops,', len({s[2] for s in stops}), 'names;', len(bikes), 'bicycle stands')
+    return [[round(x*10), round(z*10), n] for x, z, n in stops], [round(float(v)*10) for p in bikes for v in p]
+
+
 def freeway(rows, fit, city):
     """The main deck and the narrow viaduct on either side of it, as they really run."""
     from shapely import wkb
@@ -493,7 +517,11 @@ def build(folder):
     # Temples, markets and public buildings carry their real names, each at its own spot.
     marks = []
     def mark(kind, name, p):
+        whole_name = name.replace(' ', '')
         name = re.sub(r'^(新北市立|新北市|台北縣|臺北縣)?(政府)?(警察局|消防局)?(三重區|蘆洲區|三重市|蘆洲市|三重|蘆洲)?(?=.{3})', '', re.split(r'[（(\-－_|｜/,，‧·]', name.replace(' ', ''))[0]) if kind != 'temple' else re.split(r'[（(\-－_|｜/,，]', name.replace(' ', ''))[0]
+        if kind == 'public':  # Not cut in the middle of a word: 三重分局…, 市立圖書館.
+            district = re.search('(三重|蘆洲)(?=分局)', whole_name)
+            name = (district.group(1) if district and name.startswith('分局') else '市' if name.startswith('立') else '')+name
         if not re.fullmatch(r'[\u4e00-\u9fff]{3,9}', name) or any(m[1] == name and math.dist((m[2]/10, m[3]/10), p) < 400 for m in marks) or not inside.contains(Point(p)):
             return
         if len(name) < 4 and kind != 'temple' and '分局' not in name or re.fullmatch(r'(市民)?(活動中心|圖書館|體育館)|.*(國小|國中|高中).*|運動中心|福德宮', name) or len(campus_tree.query(Point(p), 'intersects')):
@@ -504,7 +532,7 @@ def build(folder):
     for b in found:
         c = b['shape'].centroid.coords[0]
         if b['name'] and b['class'] == 'temple':
-            mark('temple', b['name'], c)
+            mark('church' if re.search(CHURCH, b['name']) else 'temple', b['name'], c)
         elif b['name'] and re.search(PUBLIC, b['name']):
             mark('public', b['name'], c)
     holy = STRtree([b['shape'] for b in found if b['class'] == 'temple'])
@@ -516,7 +544,7 @@ def build(folder):
         p = tuple(fit.point(wkb.loads(r['geometry']).coords[0]))
         if TRADE.get(kind) == 'altar' and re.search(r'(宮|廟|寺|堂|壇|殿|祠|教會|教堂)(?=$|[\s（(\-])', name):
             i = holy.query_nearest(Point(p), max_distance=16)
-            church = re.search('教會|教堂', name)
+            church = re.search(CHURCH, name)
             if len(i):
                 p = tuple(holy.geometries[i[0]].centroid.coords[0])
             elif r['confidence'] < .9 and not church:
@@ -528,6 +556,7 @@ def build(folder):
 
     fuel, decks = stations(read('place'), fit, inside), freeway(read('segment'), fit, city)
     lights = signals(read('infrastructure'), fit, inside)
+    stops, bikes = waiting(read('infrastructure'), fit, inside)
 
     pack = bytearray()
     for o in sorted(out, key=lambda o: (o['x']//240, o['z']//240)):
@@ -539,7 +568,7 @@ def build(folder):
     spots_ = b''.join(struct.pack('<hhB', round(x*10), round(z*10), t) for x, z, t, _ in shops)
     OUT.write_text(json.dumps({
         'source': f'Overture Maps {RELEASE}. Buildings and grounds: OpenStreetMap contributors (ODbL 1.0) and Shi et al., East Asian buildings, Zenodo 8174931 (CC BY 4.0). Shop spots and trades: Overture places (CDLA-Permissive 2.0, Apache 2.0, CC0 1.0). Cut and simplified for the game; heights are partly estimated; names of shops are not kept.',
-        'kinds': KINDS, 'chains': len(CHAINS), 'boxes': base64.b64encode(pack).decode(), 'shops': base64.b64encode(spots_).decode(), 'grounds': keep, 'marks': marks, 'fuel': fuel, 'freeway': decks, 'signals': lights}, ensure_ascii=False, separators=(',', ':')))
+        'kinds': KINDS, 'chains': len(CHAINS), 'boxes': base64.b64encode(pack).decode(), 'shops': base64.b64encode(spots_).decode(), 'grounds': keep, 'marks': marks, 'fuel': fuel, 'freeway': decks, 'signals': lights, 'stops': stops, 'bikes': bikes}, ensure_ascii=False, separators=(',', ':')))
     print(OUT.stat().st_size, 'bytes')
     return fit, city, found, out, shops, keep, campus, streets, town
 

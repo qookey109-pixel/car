@@ -20,6 +20,8 @@ for(let i=1;i<path.length;i++){
   if(l>80)for(const off of [-half-3,half+3])if(!cover.over(a.x+ux*l/2-uz*off,a.z+uz*l/2+ux*off))open++;
 }
 assert(checked>1000&&open>8,JSON.stringify({checked,open}));
+// Car park and beds under it: most bays dry, none on a street or against a pier.
+{const {beds,bays}=layout.shade;assert(beds.length>15&&bays.length>300,JSON.stringify([beds.length,bays.length]));for(const b of bays)assert(cover.over(b.x,b.z)>0,'a bay in the rain');for(const b of [...beds,...bays]){assert(!layout.roadNear(b,.5),'on a street');assert(!layout.freeway.columns.some(c=>Math.hypot(c.x-b.x,c.z-b.z)<1.6),'on a pier');}}
 // The airport line: two kinds of drop, below it dry, above it wet.
 {const a=layout.rail.path[2],b=layout.rail.path[3],x=(a.x+b.x)/2,z=(a.z+b.z)/2;assert(Math.abs(cover.over(x,z)-(layout.rail.y-THICK))<.01);assert.equal(cover.over(x,z,undefined,15),0);}
 // Streets of the town really pass below, wide ones among them.

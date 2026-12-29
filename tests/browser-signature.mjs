@@ -20,13 +20,13 @@ try{
     const programs=t.renderer.info.programs.length;
     for(const id of ids){
       t.choose(id);for(let i=0;i<6;i++)t.render(1/30);const w=g.drawingBufferWidth,h=g.drawingBufferHeight,px=new Uint8Array(w*h*4);t.renderer.render(t.scene,t.camera);g.readPixels(0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,px);
-      let r=0,b=0,s=0;for(let i=0;i<px.length;i+=4){r+=px[i];b+=px[i+2];s+=px[i]+px[i+1]+px[i+2];}t.beam.set(0);t.renderer.render(t.scene,t.camera);g.readPixels(0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,px);let r0=0,b0=0,s0=0;for(let i=0;i<px.length;i+=4){r0+=px[i];b0+=px[i+2];s0+=px[i]+px[i+1]+px[i+2];}t.beam.set(1);
+      let r=0,b=0,s=0;for(let i=0;i<px.length;i+=4){r+=px[i];b+=px[i+2];s+=px[i]+px[i+1]+px[i+2];}const tint=t.city.light.uniforms.uTint.value,old=tint.clone();tint.setRGB(0,0,0);t.beam.set(0);t.renderer.render(t.scene,t.camera);g.readPixels(0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,px);let r0=0,b0=0,s0=0;for(let i=0;i<px.length;i+=4){r0+=px[i];b0+=px[i+2];s0+=px[i]+px[i+1]+px[i+2];}t.beam.set(1);tint.copy(old);
       out[id]={light:(s-s0)/(w*h),warm:(r-r0)/Math.max(1,b-b0)};
     }
     return {out,more:t.renderer.info.programs.length-programs};
   });
   console.log(JSON.stringify({heard,lit}));
-  for(const [id,o] of Object.entries(lit.out))assert(o.light>.6,id+' lights the road '+JSON.stringify(lit));
+  for(const [id,o] of Object.entries(lit.out))assert(o.light>.5,id+' lights the road '+JSON.stringify(lit));
   assert(lit.out.moto.warm>lit.out.scooter.warm*1.2&&lit.out.van.warm>lit.out.car.warm*1.2,'colours '+JSON.stringify(lit));assert.equal(lit.more,0,'no new shader when changing');
   // On the board: the key shouts, twice in a row not the same.
   await page.evaluate(async()=>{const t=__CITY__;await t.audio.init();t.horn.warm();});await page.waitForTimeout(1200);

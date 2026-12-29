@@ -10,7 +10,7 @@ export function buildCityLight(layout,{size=1024,cover}={}){
   const surface=()=>{const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,size,size);return {c,g};};
   const texture=c=>{const t=new THREE.CanvasTexture(c);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;return t;};
   const glow=surface(),shade=surface(),roof=surface(),glowMap=texture(glow.c),shadeMap=texture(shade.c),roofMap=texture(roof.c);
-  const uniforms={uGlow:{value:glowMap},uShade:{value:shadeMap},uRect:{value:new THREE.Vector4(0,0,1/SPAN,1/SPAN)},uShadow:{value:0},uCar:{value:new THREE.Vector4(0,0,0,-1)},uWet:{value:0},uCover:{value:roofMap},uLean:{value:new THREE.Vector2()}};
+  const uniforms={uGlow:{value:glowMap},uShade:{value:shadeMap},uRect:{value:new THREE.Vector4(0,0,1/SPAN,1/SPAN)},uShadow:{value:0},uCar:{value:new THREE.Vector4(0,0,0,-1)},uBeam:{value:new THREE.Vector4(34,1.1,.2,0)},uLobe:{value:new THREE.Vector2()},uSpot:{value:new THREE.Vector4()},uTint:{value:new THREE.Color(2.1,1.95,1.64)},uWet:{value:0},uCover:{value:roofMap},uLean:{value:new THREE.Vector2()}};
   const at={x:1e9,z:1e9,mode:''},lamps=makeIndex(48),houses=makeIndex(48),sky=makeSky();
   // Lamps and houses arrive block by block.
   const addBlock=({poles,buildings,props},landmarks=[])=>{

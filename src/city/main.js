@@ -428,7 +428,7 @@ function frame(now){
 {
   const left=qa?null:readProgress(localStorage).realLast,want=params.get('at')?.split(',').map(Number)??left,s=router.snap(want?.length>=2&&want.every(Number.isFinite)?{x:want[0],z:want[1]}:network.at([806,356])),{a,b}=s.road,base=Math.atan2(a.x-b.x,a.z-b.z),yaw=left&&Math.cos(base-(left[2]??base))<0?base+Math.PI:base,off=s.road.half*.42;
   if(qa||choice.ride!=='car')await rides.load().catch(()=>{choice.ride='car';});
-  const own=await signature;if(own){beam=own.makeHeadlights(car,rides,{calm});horn=own.horn(audio);}
+  const own=await signature;if(own){beam=own.makeHeadlights(car,rides,city.light.uniforms,{calm});horn=own.horn(audio);}
   rides.use(choice.ride);beam?.use(rides.id);document.body.dataset.ride=rides.id;ui.gears(rides.id==='moto',choice.gears);
   setSky(true);place({x:s.at.x+Math.cos(yaw)*off,z:s.at.z-Math.sin(yaw)*off},yaw);life.restart(readPlayer(),crowd());
 }

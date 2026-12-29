@@ -13,7 +13,7 @@ V0.8.0 intentionally avoids redistributing unknown or copied game assets.
 
 ## Art / audio
 
-Current V0.8.0 art is generated from Three.js primitives and procedural geometry/materials. Current audio is generated with Web Audio APIs.
+Current V0.8.0 art is generated from Three.js primitives and procedural geometry/materials. Current audio is generated with Web Audio APIs, except the skateboarder's shouts (below).
 
 No third-party model, texture, logo, music track, sound effect or commercial game asset is redistributed in this branch.
 
@@ -44,3 +44,9 @@ Examples currently treated as references rather than copied assets:
 The derived file is offered under ODbL 1.0. Overture Maps and OpenStreetMap are credited on the open city page.
 
 Building, temple, station and shop-sign models in the open city are drawn in code for this project; no photograph, map imagery, logo or sign artwork is used. The order of halls at 湧蓮寺 follows the description published by the 蘆洲 district office (https://www.luzhou.ntpc.gov.tw/userfiles/3081300/files/lc21.pdf); its proportions are estimates. The two schools 五華國小 and 碧華國小 were modelled after looking at public street pictures; no picture is copied. Street, station, temple, school, hospital and night-market names are real; every shop name is invented; chain shops get a playful made-up name with our own colours and artwork.
+
+## Voices
+
+The shouts in `src/audio/voices/` (`fuck-*.mp3`, `watch-out.mp3`, `coming.mp3`) are computer speech, not a recording of a person shouting. `scripts/skate-shouts.py` makes them with CMU Flite 2.2 and its voice `cmu_us_rms` (http://cmuflite.org, Carnegie Mellon University; free licence that allows use, change, distribution and sale with the copyright notice kept in copies of the software), then raises pitch and loudness with pyworld (MIT). Neither program is part of the game.
+
+There is no Taiwanese clip yet. Any `src/audio/voices/taigi-*.mp3` joins in by itself and takes every other turn. Intended source: 「借過」 in 教育部《臺灣台語常用詞辭典》, https://sutian.moe.edu.tw/zh-hant/su/5764/, text and audio under CC BY-ND 3.0 TW (https://sutian.moe.edu.tw/zh-hant/piantsip/pankhuan-singbing/): use the file exactly as published and add the credit to the game page in the same change. Do not cut it, change its pitch or mix it.

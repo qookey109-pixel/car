@@ -380,7 +380,7 @@ export function streetMaterial({light,detail,...options}={}){
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvStreet=(modelMatrix*vec4(position,1.)).xyz;vStreetN=mat3(modelMatrix)*normal;vAcross=across*127.;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>'+HEAD+(detail==='room'?ROOM_HEAD:'')+(light?LIGHT_HEAD:'')).replace('#include <color_fragment>',(detail==='room'?ROOM_BODY:BODY)+(light?LIGHT_BODY:''));
   };
-  material.customProgramCacheKey=()=>(light?'street-surface-lit-10':'street-surface-10')+(detail==='room'?'-room':'');
+  material.customProgramCacheKey=()=>(light?'street-surface-lit-11':'street-surface-10')+(detail==='room'?'-room':'');
   material.userData.street=uniforms;
   return material;
 }

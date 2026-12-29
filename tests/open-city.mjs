@@ -160,6 +160,7 @@ let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
 for(let i=0;i<60;i++){const a=net.nodes[Math.floor(rnd()*net.nodes.length)],b=net.nodes[Math.floor(rnd()*net.nodes.length)];if(a===b)continue;const g=makeGuide(smooth(router.route(a,b)));assert(g.total>=distance(a,b)*.95&&g.total<distance(a,b)*3+400);}
 // Traffic follows the car across town instead of staying behind.
 const life=buildTown(layout,{vehicles:44,people:72,reach:165,stream:true}),t0=performance.now();
+{const lit=life.graph.signals,known=lit.filter(c=>c.known).length;assert(lit.length>200&&lit.length<330&&known/lit.length>.8,`${known} of ${lit.length} lights on record`);}
 let steps=0;
 for(const at of [[806,356],[640,245],[520,200],[923,431],[812,537]]){
   const c=router.snap(net.at(at)).at,player={...c,vx:0,vz:0,fx:0,fz:-1};if(!steps)life.restart(player,1);

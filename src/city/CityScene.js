@@ -128,6 +128,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   // Raised letters on the front of a school, in the colours of the building.
   for(const l of layout.landmarks)if(l.kind==='school'){const s=campus.styleOf?.(l.ground??{id:0})??{wall:0xe2dccd};l.wallId=names.length;names.push({text:full(l.name),bare:true,color:'#'+(s.panel??s.wall).toString(16).padStart(6,'0'),ink:s.panel?'#7d5f14':'#6b3a22'});}
   for(const m of layout.marks){m.nameId=names.length;names.push({text:m.name,lane:true,color:{temple:'#8f1512',church:'#4a4f78',market:'#a5551f'}[m.kind]??'#1f4f7a'});}
+  for(const s of layout.stations){s.nameId=names.length;names.push({text:s.look.name,lane:true,color:'#'+s.look.roof.toString(16).padStart(6,'0')});}
   for(const b of layout.barriers){b.nameId=names.length;names.push({text:b.name+' 封閉',color:'#8a1c18'});}
   sheet=nameSheet(names,touch?128:SHEET/14|0);if(sheet.height>4096)throw new Error('Name plates do not fit');
   const plateOf=new Map(names.slice(0,streetNames).map((n,i)=>[n.text,i]));
@@ -141,8 +142,9 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   };
 
   // What stands in each cell, sorted once; nothing is drawn yet.
-  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],poles:[],trees:[],cars:[],things:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
+  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],fuel:[],poles:[],trees:[],cars:[],things:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
   for(const kind of ['landmarks','barriers'])for(const x of layout[kind])take(x,kind,x);
+  for(const s of layout.stations)take(s.station,'fuel',s);
   for(const g of layout.grounds)for(const t of g.plan?.things??[])take(t,'things',t);
   for(const g of layout.grounds)if(g.kind==='pitch')take(g,'things',{...g,thing:'hoops'});
   const along=(r,set)=>{const n=Math.ceil(distance(r.a,r.b)/20);for(let i=0;i<=n;i++){const p=lerp(r.a,r.b,i/n);for(const dx of [-9,9])for(const dz of [-9,9])stock.get(cellOf({x:p.x+dx,z:p.z+dz},CELL))?.[set].add(r);}};
@@ -212,6 +214,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     for(const c of s.corners)corner(main,c);for(const c of s.cars)campus.parkedCar?.(detail.solid,c);for(const t of s.things)campus.parkThing?.(main,detail,t);
     for(const t of s.trees)(t.fir?fir:tree)(main.solid,frame({...t,yaw:0}),0,0,t.size);
     for(const l of s.landmarks){LOTS[l.kind](main,l,l.nameId);yield;}
+    for(const f of s.fuel)campus.fuelStop?.(main,detail,f);
     for(const b of s.barriers){
       // A gantry over the closed bridge names it.
       const at=frame({...b,yaw:b.yaw+Math.PI});barrier(main,b);
@@ -282,8 +285,8 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   }
 
   // ---- Far tiles.
-  const far=new Map(),put=(p,kind,item)=>{const k=cellOf(p,TILE);if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],deck:[],grounds:[],fences:[]});far.get(k)[kind].push(item);};
-  const tileFor=k=>{if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],deck:[],grounds:[],fences:[]});return far.get(k);};
+  const far=new Map(),put=(p,kind,item)=>{const k=cellOf(p,TILE);if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],deck:[],grounds:[],fences:[],stations:[]});far.get(k)[kind].push(item);};
+  const tileFor=k=>{if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],deck:[],grounds:[],fences:[],stations:[]});return far.get(k);};
   function addBlock(block,lights=[]){
     for(const kind of ['buildings','props','corners','poles','trees','cars'])for(const x of block[kind])take(x,kind,x);
     for(const s of lights)take(s.p,'signals',s);
@@ -298,7 +301,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   for(const r of network.roads){const n=Math.ceil(distance(r.a,r.b)/90);for(let i=0;i<n;i++){const piece={half:r.half,a:i?lerp(r.a,r.b,i/n):r.a,b:i<n-1?lerp(r.a,r.b,(i+1)/n):r.b};put(lerp(piece.a,piece.b,.5),'roads',piece);}}
   for(const b of layout.barriers){const u={x:Math.sin(b.yaw),z:Math.cos(b.yaw)};put(b,'roads',{half:b.half,a:b.at,b:{x:b.at.x+u.x*24,z:b.at.z+u.z*24}});}
   for(const {at,piece} of deckPieces(layout))put(at,'deck',piece);
-  tileFor(cellOf(layout.junction.station,TILE)).junction=layout.junction;
+  for(const s of layout.stations)put(s.station,'stations',s);
   for(const c of layout.freeway.columns)put(c,'deck',{column:c});
   const rail=layout.rail;
   for(const c of rail.columns)put(c,'deck',{column:c,high:rail.y-1.7});
@@ -307,7 +310,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     // Four quarters of a tile are four meshes, so the ones off screen cost nothing.
     const f=far.get(k),group=new THREE.Group(),[bi,bj]=k.split(':').map(Number),quarters=Array.from({length:4},()=>{const q=new Buffer();q.lite=touch;return q;});
     let solid=quarters[0];const at4=q=>solid=quarters[(q.x>(bi+.5)*TILE?1:0)+(q.z>(bj+.5)*TILE?2:0)];
-    if(f.junction)campus.drawForecourt?.(at4(f.junction.station),f.junction);
+    for(const s of f.stations)campus.drawForecourt?.(at4(s.station),s);
     for(const b of f.houses){
       at4(b);if(b.kind==='school'){campus.classrooms?.(solid,b);continue;}if(b.kind==='shrine')continue;
       solid.surf=b.use==='works'?SURF.sheet:b.modern?SURF.modern:SURF.facade;
@@ -325,8 +328,9 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     }
     for(const d of f.deck){at4(d.column??d.station??d.a);
       if(d.column){
-        const c=d.column,at=frame(c),h=d.high??8.2;box(solid,at,0,h/2,0,c.w,h,c.d,0xb4b2aa,{top:false});
-        if(!d.high&&distance(c,layout.junction.p)<80){
+        const c=d.column,at=frame(c),h=d.high??(c.deck?c.deck-THICK-.9:DECK-THICK);box(solid,at,0,h/2,0,c.w,h,c.d,0xb4b2aa,{top:false});
+        if(c.deck){box(solid,at,0,h+.2,0,8.6,1.4,2.1,0xaaa89f,{bottom:true});box(solid,at,0,h-.9,0,5,.9,2.1,0xa3a198,{bottom:true});}
+        if(!d.high&&!c.deck&&distance(c,layout.junction.p)<80){
           box(solid,at,0,7.25,0,2.7,1,9,0x969690,{bottom:true});
           box(solid,at,0,.4,0,2.1,.8,2.7,0x858680);
         }
@@ -350,7 +354,8 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
         solid.quad([v(x0,hi,1),v(x1,hi,1),v(x1,hi,-1),v(x0,hi,-1)],hex);solid.quad([v(x0,lo,-1),v(x1,lo,-1),v(x1,lo,1),v(x0,lo,1)],hex);
         solid.quad([v(x1,lo,1),v(x1,lo,-1),v(x1,hi,-1),v(x1,hi,1)],hex);solid.quad([v(x0,lo,-1),v(x0,lo,1),v(x0,hi,1),v(x0,hi,-1)],hex);
       };
-      slab(-half,half,-THICK,0,d.half?0x4a5057:0x9fa09a);for(const s of [-1,1])slab(s*half-.25,s*half+.25,0,1.1,d.half?0xd9d6cc:0xc4c2ba);
+      slab(-half,half,-THICK,0,d.high?0xa5a39a:d.half?0x4a5057:0x9fa09a);for(const s of [-1,1])slab(s*half-.25,s*half+.25,0,1.1,d.half?0xd9d6cc:0xc4c2ba);
+      if(d.high){slab(-2.6,2.6,-1.9,-.9,0x98968d);if(Math.round(d.a.x)%2===0){box(solid,at,half-.3,y0+5,0,.14,8,.14,0x9aa1a4,{top:false});box(solid,at,half-1.3,y0+9,0,2.2,.12,.2,0xc3c8ca);}continue;}
       if(d.rail){for(const x of [-2.8,-1.4,1.4,2.8])slab(x-.08,x+.08,0,.2,0x8d8f90);slab(-1.6,1.6,-2,-.9,0xb4b2aa);continue;}
       if(!d.half&&Math.round(d.a.x)%2===0)slab(-half+1,half-1,-1.9,-.9,0xb4b2aa);
       if(d.half&&y0>3)for(const s of [-1,1])box(solid,at,s*(half-1),y0/2-.5,0,1.4,y0-1,1.6,0xb4b2aa,{top:false});

@@ -6,7 +6,7 @@ import {mkdirSync} from 'node:fs';
 import {testBrowser} from './browser-engine.mjs';
 
 const root=process.env.BASE_URL||'http://127.0.0.1:4173/',shots='test-results/city/';mkdirSync(shots,{recursive:true});
-// PART=phone or desk runs one half, ROUTES=a,b only some routes; CI runs everything.
+// PART=phone, desk or rides runs one part, ROUTES=a,b only some routes; CI runs everything.
 const part=process.env.PART,only=process.env.ROUTES?.split(',');
 const browser=await testBrowser.launch({headless:true,args:['--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--no-sandbox']});
 const watch=(page,list)=>{page.on('pageerror',e=>list.push(e.message));page.on('console',m=>{if(m.type()==='error')list.push(m.text());});};
@@ -42,7 +42,7 @@ const PILOT=()=>{
   };
 };
 try{
-  if(part!=='desk'){
+  if(!part||part==='phone'){
   // Phone in landscape: one tap from the front page and the car is on the street.
   const phone=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),page=await phone.newPage(),errors=[];watch(page,errors);
   await page.goto(root,{waitUntil:'networkidle'});await page.evaluate(()=>{localStorage.setItem('neon-racer-records','{"keep":1}');localStorage.setItem('sanlu-district-records-v1','{"big":61000}');});
@@ -109,10 +109,14 @@ try{
   assert.deepEqual(errors,[]);await phone.close();
   }
 
-  if(part!=='phone'){
+  const sit=async()=>{
+    const desk=await browser.newContext({viewport:{width:1280,height:720}}),tab=await desk.newPage(),faults=[],shot=async o=>{await tab.evaluate(()=>drained());return tab.screenshot(o);};watch(tab,faults);
+    await tab.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await tab.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});await tab.evaluate(PILOT);
+    return {desk,tab,faults,shot};
+  };
+  if(!part||part==='desk'){
   // Desktop: keys, map, navigation, a race start, the clock and the weather.
-  const desk=await browser.newContext({viewport:{width:1280,height:720}}),tab=await desk.newPage(),faults=[],shot=async o=>{await tab.evaluate(()=>drained());return tab.screenshot(o);};watch(tab,faults);
-  await tab.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await tab.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});await tab.evaluate(PILOT);
+  const {desk,tab,faults,shot}=await sit();
   await fits(tab,['#info','#dash','#mini','#menu','#keys'],1280,720);
   await tab.keyboard.press('KeyM');assert.equal(await tab.evaluate(()=>__CITY__.view),'map');await shot({path:shots+'map.png'});
   // The picker opens over the map too; closing it goes back to the car.
@@ -175,8 +179,13 @@ try{
     const wet=await tab.evaluate(w=>{const t=__CITY__;t.chooseWeather(w);t.choice.traffic='off';t.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);t.startJob(t.places.find(p=>p.id==='real-lanes'));t.guide.closed=true;const r=pilot(()=>t.guide,{seconds:500,top:18,every:240,until:()=>t.view==='result'}),done=t.view==='result';document.getElementById('roam').click();return {w,...r,done,sky:t.sky};},w);
     console.log(`::notice title=City wet lap::${JSON.stringify(wet)}`);assert(wet.done&&wet.resets===0&&wet.sky===w,w+' lap');
   }
+  assert.deepEqual(faults,[]);await desk.close();
+  }
+
+  if(!part||part==='rides'){
   // Every ride: picked from the panel, driven round the block, its time kept apart.
-  await tab.evaluate(()=>{__CITY__.chooseWeather('晴');__CITY__.choice.time='morning';__CITY__.choice.traffic='off';__CITY__.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);});
+  const {desk,tab,faults,shot}=await sit();
+  await tab.evaluate(()=>{__CITY__.freeze();__CITY__.setSky(true);__CITY__.chooseWeather('晴');__CITY__.choice.time='morning';__CITY__.choice.traffic='off';__CITY__.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);});
   for(const [id,name] of [['moto','檔車'],['scooter','一般摩托車'],['van','Hoohoo 小貨車'],['skate','滑板'],['car','白色跑車']]){
     await tab.keyboard.press('KeyV');assert.equal(await tab.evaluate(()=>__CITY__.view),'ride');assert.equal(await tab.locator('#rideList button canvas').count(),5);
     if(id==='moto'){await fits(tab,['#rideView','#closeRides'],1280,720);await shot({path:shots+'rides.png'});}
@@ -224,7 +233,8 @@ try{
   const seat=await tab.evaluate(()=>{
     const t=__CITY__,out={};t.chooseWeather('豪雨');t.choice.traffic='off';t.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);t.startJob(t.places.find(p=>p.id==='real-lanes'));t.guide.closed=true;const before=t.cockpit.wet.strokes,r=pilot(()=>t.guide,{seconds:500,top:18,every:240,until:()=>t.view==='result'}),wiped=t.cockpit.wet.strokes-before;
     out.run={...r,done:t.view==='result',wiped};document.getElementById('roam').click();
-    const x=1005,z=-117,p=t.router.snap({x,z}).at;t.place(p,0);for(let i=0;i<90;i++)t.step({throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true});out.dry=t.dry;t.render(1/60);const wait=s=>{for(let i=0;i<s*20;i++)t.cockpit.wet.update(.05,t.weatherNow(),t.dry);t.render(1/60);drained();};wait(6);out.under={dry:t.cockpit.wet.dry,running:t.cockpit.wet.running};
+    // 三和路 where it passes below the middle of the freeway.
+    const x=1029,z=-103,p=t.router.snap({x,z}).at;t.place(p,0);for(let i=0;i<90;i++)t.step({throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true});out.dry=t.dry;t.render(1/60);const wait=s=>{for(let i=0;i<s*20;i++)t.cockpit.wet.update(.05,t.weatherNow(),t.dry);t.render(1/60);drained();};wait(6);out.under={dry:t.cockpit.wet.dry,running:t.cockpit.wet.running};
     t.chooseWeather('晴');wait(20);out.after=t.cockpit.wet.wet;
     const v=t.camera.position,q=t.car.position;out.eye=[Math.hypot(v.x-q.x,v.z-q.z),v.y];t.recover();return out;
   });

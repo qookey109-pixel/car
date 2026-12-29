@@ -51,7 +51,7 @@ void main(){
 }
 
 // Shared shader text: put after the surface colour is known.
-export const LIGHT_HEAD='uniform sampler2D uGlow;uniform sampler2D uShade;uniform vec4 uRect;uniform float uShadow;uniform vec4 uCar;uniform float uWet;uniform float uDry;'+COVER_GLSL.replace('uniform vec4 uRect;','');
+export const LIGHT_HEAD='uniform sampler2D uGlow;uniform sampler2D uShade;uniform vec4 uRect;uniform float uShadow;uniform vec4 uCar;uniform vec4 uBeam;uniform vec2 uLobe;uniform vec4 uSpot;uniform vec3 uTint;uniform float uWet;uniform float uDry;'+COVER_GLSL.replace('uniform vec4 uRect;','');
 export const LIGHT_BODY=`
 {
   vec3 ln=normalize(vStreetN);
@@ -61,9 +61,19 @@ export const LIGHT_BODY=`
   float inShade=texture2D(uShade,(vStreet.xz-uRect.xy)*uRect.zw).r*uShadow*smoothstep(.5,.9,ln.y)*(1.-smoothstep(.3,1.2,vStreet.y));
   diffuseColor.rgb*=mix(vec3(1.),vec3(.68,.74,.84),inShade);
   vec3 pool=texture2D(uGlow,lp).rgb;pool*=sqrt(pool+.02);
-  vec2 to=vStreet.xz-uCar.xy;float along=dot(to,uCar.zw),off=abs(to.x*uCar.w-to.y*uCar.z);
-  float spread=off/(1.1+max(along,0.)*.2),beam=smoothstep(1.2,6.,along)*(1.-smoothstep(5.,34.,along))*exp(-spread*spread*1.6)*(1.-smoothstep(.5,2.6,vStreet.y));
-  totalEmissiveRadiance+=(diffuseColor.rgb+.045*step(.9,ln.y))*(pool*low*2.6+vec3(1.,.93,.78)*beam*2.1)*uNight;
+  vec2 to=vStreet.xz-uCar.xy;float along=dot(to,uCar.zw),side=to.y*uCar.z-to.x*uCar.w,beam;
+  // The player's lamp (headlights.js). uBeam: reach, width at the car, how fast it widens,
+  // how far it bends with the bars; uLobe: two beams that far apart, and drifting apart;
+  // uSpot: the round patch of a flashlight instead: ahead, aside, radius.
+  if(uSpot.z>0.){
+    float r=length(vec2(side-uSpot.y,(along-uSpot.x)*.62))/uSpot.z,ring=(r-.72)/.13;
+    beam=(1.-smoothstep(.9,1.,r))*(exp(-r*r*9.)+.24*exp(-ring*ring)+.24);
+  }else{
+    float wide=uBeam.y+max(along,0.)*uBeam.z,apart=uLobe.x+max(along,0.)*uLobe.y,mid=side-uBeam.w*along,a=(mid-apart)/wide,b=(mid+apart)/wide;
+    beam=smoothstep(1.2,6.,along)*(1.-smoothstep(uBeam.x*.15,uBeam.x,along))*(exp(-a*a*1.6)+(apart>0.?exp(-b*b*1.6):0.));
+  }
+  beam*=1.-smoothstep(.5,2.6,vStreet.y);
+  totalEmissiveRadiance+=(diffuseColor.rgb+.045*step(.9,ln.y))*(pool*low*2.6+uTint*beam)*uNight;
   float dry=uWet>0.&&vStreet.y<5.?roofed(vStreet.xz+ln.xz*.2,vStreet.y,uLean):0.,soaked=uWet*(1.-dry);
   diffuseColor.rgb*=mix(1.,uDry,dry);
   // A wet road mirrors the sky and smears the lamps toward the eye, most of all in puddles.

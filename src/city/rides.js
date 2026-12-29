@@ -57,7 +57,8 @@ export function makeRides(scene,car){
     group.visible=false;group.traverse(o=>{o.frustumCulled=false;});scene.add(group);
     const model={group,tilt,fork,person,wheels};models.set(name,model);return model;
   }
-  // The coupé's own parts, hidden while something else is driven; its headlight stays.
+  // The coupé's own parts, hidden while something else is driven; the light belongs to
+  // whatever is in use (headlights.js).
   // Pieces merged into one batch are already hidden and must stay so.
   const own=car.visualRoot.children.filter(o=>o!==car.headlight&&o!==car.headlightTarget&&o!==car.underglowLight&&o.visible&&o.name!=='BrakeLights'&&o!==car.nitroGlow);
   return {
@@ -72,7 +73,7 @@ export function makeRides(scene,car){
       Object.assign(car.driveParams,base,spec.drive);car.chase={back:spec.back,up:spec.up};
       for(const o of own)o.visible=id==='car';for(const m of car.wheelInstances)m.visible=id==='car';
       for(const [name,m] of models)m.group.visible=name===id;if(id!=='car')build(id).group.visible=true;
-      car.headlight.position.set(0,id==='van'?.1:.34,-z-.1);lean=0;
+      lean=0;
     },
     wear(on){pour=on;for(const m of models.values()){if(m.person)dress(m.person);m.wear?.(on);}},get pour(){return pour;},
     drive:()=>({...base,...RIDES[id].drive}),

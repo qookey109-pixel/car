@@ -11,7 +11,7 @@ jobs:
         with: {node-version: 22, cache: npm}
       - run: |
           npm ci --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium && sudo apt-get install -y fonts-noto-cjk >/dev/null
           mkdir -p look-out
           curl -fsS https://qookey109-pixel.github.io/car/sanlu/ | grep -o 'assets/[A-Za-z0-9_-]*\.js' | sort -u
           for x in "三重高中 a" "捷運蘆洲站 b" "碧華國小 c"; do set -- $x; timeout 200 node look/live.mjs $1 $2 & done; wait

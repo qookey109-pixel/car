@@ -16,6 +16,8 @@ on:
       - 'sanlu/**'
       - 'tests/open-city.mjs'
       - 'tests/browser-city.mjs'
+      - 'tests/house-fronts.mjs'
+      - 'tests/zhongshan.mjs'
       - 'tests/weather.mjs'
       - 'tests/cover.mjs'
       - 'tests/tricks.mjs'
@@ -39,8 +41,8 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        # Two halves run side by side.
-        part: [phone, desk]
+        # Three parts run side by side.
+        part: [phone, desk, rides]
     env:
       BROWSER: ${{ matrix.browser }}
       PART: ${{ matrix.part }}
@@ -59,6 +61,8 @@ jobs:
           node tests/knocks-drive.mjs
           node tests/street-modes.mjs
           node tests/open-city.mjs
+          node tests/house-fronts.mjs
+          node tests/zhongshan.mjs
           node tests/weather.mjs
           node tests/cover.mjs
           node tests/rides.mjs

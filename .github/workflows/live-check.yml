@@ -1,0 +1,28 @@
+name: Live check (scratch)
+on:
+  push:
+    branches: ['scratch/traffic-look']
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [chromium-1, chromium-2, chromium-3, webkit-1]
+    env:
+      BASE_URL: https://qookey109-pixel.github.io/car/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: |
+          echo "STATE live root $(curl -fsS "${BASE_URL}RELEASE_SHA.txt")"
+          for p in "sanchong/?course=south" "luzhou/" "sanlu/"; do curl -fsS -o /dev/null -w "$p %{http_code} %{time_total}s\n" "$BASE_URL$p"; done
+      - run: npx playwright install --with-deps chromium webkit
+      - run: |
+          R=${{ matrix.run }}; time BROWSER="${R%-*}" npm run test:browser

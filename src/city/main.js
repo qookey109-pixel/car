@@ -81,12 +81,12 @@ line.visible=false;
 
 const ground=new CANNON.Body({mass:0,material:new CANNON.Material('asphalt'),shape:new CANNON.Box(new CANNON.Vec3(4000,.1,4000)),position:new CANNON.Vec3(0,-.1,0)});physics.addBody(ground);
 for(const b of layout.landmarks)wall(b,6);
-for(const s of layout.stations)for(const b of s.walls)wall(b,b.h);
+for(const s of layout.stations)for(const b of s.walls)wall(b,b.h);for(const s of layout.stops)wall(s,s.h);
 for(const b of layout.walls)wall(b,5);for(const b of layout.fences)wall(b,b.h);for(const g of layout.grounds)for(const t of g.plan?.things??[]){const [w,d]=SOLID[t.thing]??[];if(w)wall({...t,w,d},2);}for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
 // Houses, lamps and signals of a block join once the car comes near it.
 const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(c.p.x/BLOCK)+':'+Math.floor(c.p.z/BLOCK);if(!signalsIn.has(k))signalsIn.set(k,[]);signalsIn.get(k).push(c);}
 layout.onBlock(block=>{
-  for(const b of block.buildings)wall(solidFootprint(b),6);for(const b of block.props)wall(b,6);for(const b of block.corners)wall(b,1.2);for(const p of block.poles)posts.add(p,p.x,p.z,p.x,p.z);
+  for(const b of block.buildings)wall(solidFootprint(b),6);for(const b of block.props)wall(b,6);for(const b of block.corners)wall(b,1.2);for(const c of block.cars)wall(c,1.4);for(const p of block.poles)posts.add(p,p.x,p.z,p.x,p.z);
   const fresh=placeSignals(life.graph,layout,p=>!layout.roadNear(p,.3)&&!layout.stands(p,.2),signalsIn.get(block.key)??[]);
   signals.push(...fresh);agents.addSignals(fresh);counts.addSignals(fresh);city.addBlock(block,fresh);street.places.market.push(...block.buildings.filter(b=>b.look==='market'));
 });

@@ -18,6 +18,8 @@ on:
       - 'tests/browser-city.mjs'
       - 'tests/house-fronts.mjs'
       - 'tests/zhongshan.mjs'
+      - 'tests/stops.mjs'
+      - 'tests/temples.mjs'
       - 'tests/weather.mjs'
       - 'tests/cover.mjs'
       - 'tests/tricks.mjs'
@@ -63,6 +65,8 @@ jobs:
           node tests/open-city.mjs
           node tests/house-fronts.mjs
           node tests/zhongshan.mjs
+          node tests/stops.mjs
+          node tests/temples.mjs
           node tests/weather.mjs
           node tests/cover.mjs
           node tests/rides.mjs

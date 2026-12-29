@@ -30,7 +30,8 @@ try{
   assert(lit.out.moto.warm>lit.out.scooter.warm*1.2&&lit.out.van.warm>lit.out.car.warm*1.2,'colours '+JSON.stringify(lit));assert.equal(lit.more,0,'no new shader when changing');
   // On the board: the key shouts, twice in a row not the same.
   await page.evaluate(async()=>{const t=__CITY__;await t.audio.init();t.horn.warm();});await page.waitForTimeout(1200);
-  const said=[];for(let i=0;i<4;i++){await page.keyboard.press('KeyH');await page.waitForTimeout(250);said.push(await page.evaluate(()=>__CITY__.horn.said));}
+  const said=[];for(let i=0;i<12;i++){await page.keyboard.press('KeyH');await page.waitForTimeout(250);said.push(await page.evaluate(()=>__CITY__.horn.said));}
   assert(said.every(Boolean)&&said.every((s,i)=>!i||s!==said[i-1]),'shouts '+said);
+  for(const name of ['fuck-1','fuck-2','fuck-3','fuck-4','watch-out','coming'])assert(said.includes(name),'missing decoded warning '+name);
   assert.deepEqual(errors,[]);console.log('Browser signature PASS',said.join(' '));
 }finally{await browser.close();}

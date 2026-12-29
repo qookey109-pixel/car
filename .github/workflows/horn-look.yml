@@ -1,0 +1,43 @@
+name: Horn look (scratch)
+on:
+  push:
+    branches: ['scratch/horn-look']
+permissions:
+  contents: read
+concurrency:
+  group: horn-look
+  cancel-in-progress: true
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shots:
+          - 'check'
+          - 'car,car,out,晴,desk,hide moto,moto,out,晴,desk,hide scooter,scooter,out,晴,desk,hide'
+          - 'van,van,out,晴,desk,hide skate,skate,out,晴,desk,hide front-van,van,out,晴,desk,front'
+    env:
+      BASE_URL: https://qookey109-pixel.github.io/car/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build && (node tests/asset-size-smoke.mjs || true)
+      - run: npx playwright install --with-deps chromium && sudo apt-get install -y fonts-noto-cjk fonts-noto-color-emoji >/dev/null
+      - name: Pictures
+        if: matrix.shots != 'check'
+        env:
+          SHOTS: ${{ matrix.shots }}
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/p.log 2>&1 &
+          for n in {1..40}; do curl -fsS "$BASE_URL" -o /dev/null && break; sleep 1; done
+          node tests/horn-look.mjs
+      - name: Check
+        if: matrix.shots == 'check'
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/p.log 2>&1 & sleep 4
+          node tests/browser-signature.mjs

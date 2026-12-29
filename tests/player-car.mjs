@@ -37,7 +37,7 @@ const draws=root.children.filter(node=>node.visible).length;
 assert.equal(draws,5,'body draw calls');assert(bodyBatch.savedDraws>=7);
 assert.deepEqual(wheelInstances.map(m=>[m.name,m.count]),[['PlayerTires',4],['PlayerRims',4],['PlayerHubs',4]]);
 
-const glb=fs.readFileSync(new URL('../public/models/vehicles/player_car.glb',import.meta.url));
+const glb=fs.readFileSync(new URL('../assets/vehicles/player_car.glb',import.meta.url));
 assert(glb.equals(buildPlayerGLB()),'player_car.glb is out of date: node scripts/export-player-car-glb.mjs');
 
 const env=makeWorld(),car=await makeCar(env);settle(env,[car]);

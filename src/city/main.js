@@ -64,7 +64,7 @@ const choice={time:pick(params.get('time')??saved.cityTime,['morning','evening',
 await breathe();
 // The real buildings come as a file of their own; without it the town falls back to made-up rows.
 // The street map and what a hit does have no stand-in, so they get a second try.
-const twice=get=>get().catch(()=>new Promise(r=>setTimeout(r,900)).then(get)),fetched=twice(()=>import('./hits.js'));
+const twice=get=>get().catch(()=>new Promise(r=>setTimeout(r,900)).then(get)),fetched=twice(()=>import('./hits.js')),signature=twice(()=>import('./signature.js')).catch(()=>null);
 const [MAP,real,grounds]=await Promise.all([twice(()=>import('../../data/sanlu/open-map.json').then(m=>m.default)).catch(error=>{say('遊戲沒有載入完整，請重新整理頁面');throw error;}),import('../../data/sanlu/real-places.json').then(m=>readPlaces(m.default)).catch(()=>null),import('./campus.js').catch(()=>null)]);
 const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪三重和蘆洲的街道…');await breathe();
 const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
@@ -101,11 +101,13 @@ function readPlayer(){
   const p=car.position,v=car.velocity,q=car.quaternion;player.x=p.x;player.z=p.z;player.vx=v.x;player.vz=v.z;
   const fx=-2*(q.x*q.z+q.w*q.y),fz=-(1-2*(q.x*q.x+q.y*q.y)),l=Math.hypot(fx,fz)||1;player.fx=fx/l;player.fz=fz/l;player.yaw=Math.atan2(-player.fx,-player.fz);player.width=rides.spec.half[0]*2;return player;
 }
+// Each ride has its own horn and lamp; without them one lamp and the street's horn serve all.
+let beam=null,horn=null,dusk=0;
 function setSky(force){
   // The clock never changes the weather in the middle of a race.
   const m=choice.time||partOfDay(minute%1440),w=choice.weather||(job&&sky?sky:weatherAt(minute%1440,Math.floor(minute/1440)*2)),was=sky;
   if(!force&&m===mode&&w===sky)return;
-  mode=m;sky=w;const s=WEATHER[w];if(s.drops[0])loadAir();city.setTimeOfDay(m,s);agents.setNight(m==='night'?1:m==='evening'?.6:s.lamps>.4?s.lamps:0);car.headlight.intensity=m==='night'?34:m==='evening'||s.lamps?16:0;
+  mode=m;sky=w;const s=WEATHER[w];if(s.drops[0])loadAir();city.setTimeOfDay(m,s);agents.setNight(m==='night'?1:m==='evening'?.6:s.lamps>.4?s.lamps:0);dusk=m==='night'?1:m==='evening'||s.lamps?.47:0;if(beam)beam.set(dusk);else car.headlight.intensity=34*dusk;
   if(w!==was){grip();const pour=s.drops[0]>0;rides.wear(pour);agents.setRain(pour);folk.setRain(pour);}if(!force&&w!==was&&TURNS[w]&&!choice.weather)toast(TURNS[w],2.4);
 }
 // The ride's own numbers, less what a wet road takes.
@@ -321,7 +323,7 @@ function look(dt){
   cockpit.aim(dt,readPlayer(),{gear:rides.id==='moto'?gears.gear+1:null,revs:rides.id==='moto'?Math.max(.11,gears.rpm*.86):null,trick:skating()?tricks.pose:null,snap:settle});settle=false;
 }
 function render(dt){
-  car._syncVisuals();rides.sync(view===null||manual?dt:0,{braking:stopping,trick:skating()?tricks.pose:null,push:kicking,spill:spillAt(SPILL-spill)*spillSide});city.loose.update(view==='pause'?0:dt,player);railScene.update(car.position,skating(),touch?95:130);look(dt);setSky(false);const rush=city.ready(car.position)?1:7;layout.work(car.position,city.reach,(touch?2:3)*rush);
+  car._syncVisuals();rides.sync(view===null||manual?dt:0,{braking:stopping,trick:skating()?tricks.pose:null,push:kicking,spill:spillAt(SPILL-spill)*spillSide});beam?.update(view===null||manual?dt:0,{steer:car.drive.steer??0,spill:spillAt(SPILL-spill)*spillSide,speed:Math.hypot(car.velocity.x,car.velocity.z)});city.loose.update(view==='pause'?0:dt,player);railScene.update(car.position,skating(),touch?95:130);look(dt);setSky(false);const rush=city.ready(car.position)?1:7;layout.work(car.position,city.reach,(touch?2:3)*rush);
   city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera.position,range*1.1);folk.update(camera,range*.88,seated());counts.update(car.position);weather(dt);
   if(guide)guide.update(car.position);
   const t=goal();marker.visible=Boolean(t);if(t)marker.position.set(t.x,1.2,t.z);
@@ -358,7 +360,7 @@ for(const [title,kinds] of [['捷運站',['mrt']],['地標',['palace','temple','
 // ---- What to drive. Changed on the spot; a race keeps the ride it started with.
 function choose(id){
   choice.ride=rideOf(id);remember({cityRide:choice.ride});gears=gearState();readPlayer();const v={x:car.velocity.x,z:car.velocity.z},yaw=player.yaw,at={x:player.x,z:player.z};
-  rides.use(choice.ride);grip();car.reset({x:at.x,y:1.2,z:at.z},yaw);for(let i=0;i<50;i++)physics.step(FIXED_DT);car.velocity.set(v.x*.3,0,v.z*.3);ui.gears(rides.id==='moto',choice.gears);
+  rides.use(choice.ride);beam?.use(rides.id);if(skating())horn?.warm();grip();car.reset({x:at.x,y:1.2,z:at.z},yaw);for(let i=0;i<50;i++)physics.step(FIXED_DT);car.velocity.set(v.x*.3,0,v.z*.3);ui.gears(rides.id==='moto',choice.gears);
   document.body.dataset.ride=rides.id;ui.seat(choice.view==='in',rides.id);dropTricks();ui.combo([],null,0);
 }
 const openRides=()=>{
@@ -397,7 +399,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyT'){if(view==='weather')closeWeather();else if(view===null)openWeather();}
   if(view===null&&rides.id==='moto'&&choice.gears==='manual'){if(e.code==='KeyX')shift=1;if(e.code==='KeyZ')shift=-1;}
   if(e.code==='KeyC'&&view===null)setSeat(choice.view==='in'?'out':'in');
-  if(e.code==='KeyH'&&view===null){street.horn();life.hoot(player);}
+  if(e.code==='KeyH'&&view===null){if(horn)horn.press(rides.id);else street.horn();life.hoot(player);}
   if(e.code==='KeyE'&&view===null&&near&&!job)startJob(near);
   if(e.code==='Escape'){if(view===null)pause();else if(view==='pause')resume();else if(view==='map')closeMap();else if(view==='ride')closeRides();else if(view==='weather')closeWeather();else if(view==='race')closeRaces();}
 });
@@ -426,7 +428,8 @@ function frame(now){
 {
   const left=qa?null:readProgress(localStorage).realLast,want=params.get('at')?.split(',').map(Number)??left,s=router.snap(want?.length>=2&&want.every(Number.isFinite)?{x:want[0],z:want[1]}:network.at([806,356])),{a,b}=s.road,base=Math.atan2(a.x-b.x,a.z-b.z),yaw=left&&Math.cos(base-(left[2]??base))<0?base+Math.PI:base,off=s.road.half*.42;
   if(qa||choice.ride!=='car')await rides.load().catch(()=>{choice.ride='car';});
-  rides.use(choice.ride);document.body.dataset.ride=rides.id;ui.gears(rides.id==='moto',choice.gears);
+  const own=await signature;if(own){beam=own.makeHeadlights(car,rides,city.light.uniforms,{calm});horn=own.horn(audio);}
+  rides.use(choice.ride);beam?.use(rides.id);document.body.dataset.ride=rides.id;ui.gears(rides.id==='moto',choice.gears);
   setSky(true);place({x:s.at.x+Math.cos(yaw)*off,z:s.at.z-Math.sin(yaw)*off},yaw);life.restart(readPlayer(),crowd());
 }
 ui.seat(choice.view==='in',rides.id);if(choice.view==='in')loadCockpit();ui.show(null);render(FIXED_DT);$('loading').hidden=true;last=performance.now();
@@ -440,7 +443,7 @@ if(qa)window.__CITY__={car,renderer,scene,camera,network,layout,router,life,sign
   step,render,recover,startJob,endJob,setNav,openMap,closeMap,setSky,
   get job(){return job;},get nav(){return nav;},get guide(){return guide;},get view(){return view;},get near(){return near;},get mode(){return mode;},get sky(){return sky;},get minute(){return minute;},set minute(v){minute=v;},
   get cockpit(){return cockpit;},setSeat,loadCockpit,
-  carSize:()=>drawnSize(car),rides,choose,tricks,rails,railScene,input,get gears(){return gears;},set shift(v){shift=v;},get braking(){return stopping;},freeze(){manual=true;input.clear();},place(p,yaw){place(p,yaw);readPlayer();render(FIXED_DT);},
+  carSize:()=>drawnSize(car),rides,choose,get beam(){return beam;},get horn(){return horn;},tricks,rails,railScene,input,get gears(){return gears;},set shift(v){shift=v;},get braking(){return stopping;},freeze(){manual=true;input.clear();},place(p,yaw){place(p,yaw);readPlayer();render(FIXED_DT);},
   get memory(){return {...renderer.info.memory,bodies:physics.bodies.length,...city.stats()};},get state(){return {countdown,liveWalls:live.size};}};
 requestAnimationFrame(frame);
 // The other rides come along once the street is on screen.

@@ -41,6 +41,12 @@ function headMesh(material){
   for(const z of [-.05,.02,.09]){const g=new THREE.BoxGeometry(.035,.012,.045);g.deleteAttribute('uv');list.push(tinted(put(g,0,.155,z),0x123f3c));}
   return new THREE.Mesh(mergeGeometries(list.map(g=>g.index?g.toNonIndexed():g)),material);
 }
+// Barrel, wider head and a lens that glows; it shines toward -z.
+function torchMesh(material){
+  const list=[],tube=(r0,r1,l,z,hex)=>{const g=new THREE.CylinderGeometry(r0,r1,l,14);g.rotateX(-PI/2);g.deleteAttribute('uv');list.push(tinted(put(g,0,0,z),hex));};
+  tube(.019,.019,.14,.02,0x24282c);tube(.034,.021,.045,-.07,0x24282c);tube(.036,.036,.022,-.1,0xd9482b);
+  const torch=new THREE.Group(),lens=new THREE.Mesh(new THREE.CircleGeometry(.031,16),new THREE.MeshBasicMaterial({color:0xffffff}));lens.rotation.y=PI;lens.position.z=-.112;torch.add(new THREE.Mesh(mergeGeometries(list),material),lens);torch.name='Torch';return torch;
+}
 // Middle joint of a limb from a to b that bends toward pole.
 function joint(a,b,l1,l2,pole,out){
   const d=b.clone().sub(a),far=Math.min(l1+l2-1e-3,Math.max(.05,d.length()));d.normalize();
@@ -55,8 +61,11 @@ export function buildSkater(){
   const colours=[JEANS,JEANS,JEANS,JEANS,HOODIE,HOODIE,HOODIE,HOODIE,HOODIE,JEANS,SHOE,SHOE,SKIN,SKIN,SKIN,HOODIE,CAPE,CAPE],limbs=new THREE.InstancedMesh(new THREE.CapsuleGeometry(1,2,4,10),cloth,colours.length);
   // In the rain a thin knee-long poncho goes over everything: two more limbs, wider than
   // the body, and sleeves in its colour.
-  let pour=false;
+  let pour=false,lit=false;
   const wear=on=>{pour=on;cloth.roughness=on?.4:.85;colours.forEach((c,i)=>limbs.setColorAt(i,new THREE.Color(on&&c===HOODIE?CAPE:c)));limbs.instanceColor.needsUpdate=true;limbs.count=colours.length-(on?0:2);};wear(false);
+  // A flashlight for the leading hand, taken out when it gets dark.
+  const torch=torchMesh(paint);torch.visible=false;rider.add(torch);
+  const light=on=>{lit=on;torch.visible=on;};
   const shade=new THREE.Mesh(new THREE.CircleGeometry(.5,20),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.34,depthWrite:false}));shade.rotation.x=-PI/2;shade.position.y=.028;
   rider.add(limbs,head);tilt.add(board,rider);group.add(shade,tilt);
   // Where things are now, eased toward where they should be.
@@ -77,6 +86,7 @@ export function buildSkater(){
     const sit=now.sit,hipY=mix(.83-now.crouch,.03,sit),wobble=grind?Math.sin(now.time*9)*.05:0;
     const hips=V(mix(-.05-now.crouch*.28,-.42,sit),hipY,.02-kick*.06),chest=V(hips.x+mix(.07+now.crouch*.42,-.13,sit),hipY+mix(.5-now.crouch*.18,.42,sit),-.03+wobble);
     const free=air||grind,F=down?V(-.5,.02,-.36):free?V(chest.x+.08,chest.y+.18+wobble*2,-.62):V(chest.x+.2,chest.y-.3,-.4-kick*.08),B=down?V(-.62,.02,.36):free?V(chest.x-.02,chest.y+.24-wobble*2,.6):V(chest.x+.02,chest.y-.26+kick*.08,.46-kick*.1);
+    if(lit&&!down)F.set(chest.x+.2,chest.y-.12+(free?.12:0),-.5);
     const swing=1-Math.exp(-(free?16:9)*dt);now.front.lerp(F,swing);now.back.lerp(B,swing);
     // Ankles above the deck; the kicking or tumbling feet are on the road, a deck lower.
     const f=V(mix(0,.16,sit),mix(.075,-.05,sit),mix(-.215,-.24,sit)),b=V(mix(mix(0,.2,kick),.12,sit),mix(mix(.075,.075-DECK+.012,kick),-.05,sit),mix(mix(.225,sweep,kick),.26,sit));
@@ -91,6 +101,8 @@ export function buildSkater(){
     // Shoes lie across the board, toes over its edge; a kicking foot points ahead.
     for(const [a,k] of [[f,0],[b,kick]]){const way=toes.clone().multiplyScalar(1-k).add(V(0,0,-k)).normalize();limb(V(a.x-way.x*.055,a.y-.04,a.z-way.z*.055),V(a.x+way.x*.11,a.y-.045,a.z+way.z*.11),.044,1.15,V(way.z,0,-way.x));}
     for(const a of arms){const d=a[2].clone().sub(a[1]).normalize();limb(a[2],a[2].clone().addScaledVector(d,.05),.046);}
+    // It keeps pointing down the road while the rider turns.
+    if(lit){torch.position.copy(arms[0][2]).add(V(0,.02,-.03));torch.rotation.set(-.1,-turn,0,'YXZ');}
     limb(V(chest.x,chest.y+.07,chest.z),V(chest.x+.035,chest.y+.17,chest.z-.005),.052);limb(V(chest.x-.05,chest.y+.095,chest.z-.085),V(chest.x-.05,chest.y+.095,chest.z+.085),.062);
     if(pour){const hem=V(mix(hips.x+(kf.x+kb.x)/2,hips.x*2+.3,sit)*.5+.02,hips.y-mix(.24,.02,sit),hips.z);limb(V(chest.x,chest.y+.03,chest.z),V(hips.x+.01,hips.y,hips.z),.165,1.4,across);limb(V(hips.x+.01,hips.y+.04,hips.z),hem,.19,1.38,across);}
     limbs.instanceMatrix.needsUpdate=true;
@@ -102,5 +114,5 @@ export function buildSkater(){
     const k=1/(1+h*.5);shade.scale.set(.62*k+.1,1.05*k,1);shade.material.opacity=.36*k;
   }
   pose(1,{});
-  return {group,tilt,wheels:[],person:null,fork:null,pose,wear};
+  return {group,tilt,wheels:[],person:null,fork:null,pose,wear,light,torch};
 }

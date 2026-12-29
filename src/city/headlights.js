@@ -9,7 +9,7 @@ import * as THREE from 'three';
 // candela at night, wide: half angle in degrees, at: from the middle of the ride. turns: it is
 // bolted to the fork. lenses: where they glow, as the ride is drawn from the ground.
 export const LAMPS=Object.freeze({
-  car:{name:'兩道白光，照得最遠',tint:[2.5,2.85,3.1],reach:58,width:[.72,.075],lobes:[.62,.05],color:0xe4efff,power:46,wide:27,aim:24,at:[0,.3,-1.95],lenses:{r:.34,list:[[-.57,.328,-1.8],[.57,.328,-1.8]]}},
+  car:{name:'兩道白光，照得最遠',tint:[2.5,2.85,3.1],reach:58,width:[.72,.075],lobes:[.95,.055],color:0xe4efff,power:46,wide:27,aim:24,at:[0,.3,-1.95],lenses:{r:.34,list:[[-.57,.328,-1.8],[.57,.328,-1.8]]}},
   moto:{name:'一道細長的暖黃光',tint:[2.9,1.95,.8],reach:42,width:[.62,.07],lobes:[0,0],color:0xffca7a,power:40,wide:15,aim:19,at:[0,.28,-1.1],turns:.36,lenses:{r:.3,list:[[0,.95,-.6]]}},
   scooter:{name:'一片短而寬的冷白光',tint:[1.25,1.75,2.5],reach:19,width:[1.5,.42],lobes:[0,0],color:0xbdd6ff,power:20,wide:38,aim:8,at:[0,.3,-1],turns:.36,lenses:{r:.24,list:[[0,.99,-.62]]}},
   van:{name:'兩道分得很開的橘黃光',tint:[2.9,1.5,.45],reach:32,width:[.8,.13],lobes:[.95,.15],color:0xffa64d,power:32,wide:40,aim:13,at:[0,.05,-2.25],lenses:{r:.3,list:[[-.58,.7,-2.24],[.58,.7,-2.24]]}},

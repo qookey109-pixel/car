@@ -67,7 +67,7 @@ export const LIGHT_BODY=`
   // uSpot: the round patch of a flashlight instead: ahead, aside, radius.
   if(uSpot.z>0.){
     float r=length(vec2(side-uSpot.y,(along-uSpot.x)*.62))/uSpot.z,ring=(r-.72)/.13;
-    beam=(1.-smoothstep(.9,1.,r))*(exp(-r*r*9.)+.34*exp(-ring*ring)+.2);
+    beam=(1.-smoothstep(.9,1.,r))*(exp(-r*r*9.)+.24*exp(-ring*ring)+.24);
   }else{
     float wide=uBeam.y+max(along,0.)*uBeam.z,apart=uLobe.x+max(along,0.)*uLobe.y,mid=side-uBeam.w*along,a=(mid-apart)/wide,b=(mid+apart)/wide;
     beam=smoothstep(1.2,6.,along)*(1.-smoothstep(uBeam.x*.15,uBeam.x,along))*(exp(-a*a*1.6)+(apart>0.?exp(-b*b*1.6):0.));

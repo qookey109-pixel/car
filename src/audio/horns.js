@@ -5,13 +5,13 @@
 // above is taken off; beats: [start, length] in seconds; swell: how fast it speaks.
 export const HORNS=Object.freeze({
   // Two bright notes, one firm press.
-  car:{tones:[440,554],wave:'sawtooth',ring:[2300,9,1.1],dull:5200,beats:[[0,.42]],swell:.012,gain:.075},
+  car:{tones:[440,554],wave:'sawtooth',ring:[2300,9,1.1],dull:5200,beats:[[0,.42]],swell:.012,gain:.15},
   // One rough note, short then long: two discs a hair apart.
-  moto:{tones:[349,355],wave:'square',ring:[1350,8,1.4],dull:3100,beats:[[0,.12],[.19,.34]],swell:.008,gain:.06},
+  moto:{tones:[349,355],wave:'square',ring:[1350,8,1.4],dull:3100,beats:[[0,.12],[.19,.34]],swell:.008,gain:.115},
   // Thin and nasal, two quick pips.
   scooter:{tones:[698],wave:'sawtooth',ring:[2900,13,2.4],dull:4600,thin:900,beats:[[0,.1],[.16,.1]],swell:.005,gain:.085},
   // Low, wide and slow to start.
-  van:{tones:[220,277],wave:'sawtooth',ring:[620,7,.9],dull:1500,beats:[[0,.85]],swell:.055,sag:.94,gain:.12}
+  van:{tones:[220,277],wave:'sawtooth',ring:[620,7,.9],dull:1500,beats:[[0,.85]],swell:.055,sag:.94,gain:.23}
 });
 export const hornLength=id=>{const b=HORNS[id].beats.at(-1);return b[0]+b[1]+.08;};
 

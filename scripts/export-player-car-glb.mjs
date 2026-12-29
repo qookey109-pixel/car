@@ -43,7 +43,7 @@ export function buildPlayerGLB(){
 }
 
 if(process.argv[1]===fileURLToPath(import.meta.url)){
-  const output=new URL('../public/models/vehicles/player_car.glb',import.meta.url);
+  const output=new URL('../assets/vehicles/player_car.glb',import.meta.url);
   fs.mkdirSync(new URL('.',output),{recursive:true});
   fs.writeFileSync(output,buildPlayerGLB());
 }

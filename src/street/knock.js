@@ -86,7 +86,7 @@ function stepFall(w,dt,free){
 }
 
 // cars and walkers are the town's own lists. world: {near(x,z,r) -> walls, inside(p), poles(x,z,r)}.
-export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,replace,replaceWalker,rand}){
+export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,replace,replaceWalker,rand,aside=null}){
   let events=[];const riders=[],hazards=[],pushing=new Map();
   const half=v=>({hw:v.width/2-(v.kind==='scooter'?0:.02),hl:v.length/2-.03});
   const yawOf=v=>Math.atan2(-v.fx,-v.fz),boxOf=v=>({x:v.x,z:v.z,yaw:v.knock?v.knock.yaw:yawOf(v),...half(v)});
@@ -231,12 +231,12 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
       if(stepFall(w,dt,free)&&!w.rider){
         // Back to the nearest spot of the footpath they were on.
         let best=null;for(const path of [w.path,w.path.twin])for(let s=0;s<=path.length;s+=1.2){const p=sample(path.line,s,{}),d=distance(p,w)+(path===w.path?0:1.5);if(!best||d<best.d)best={d,s,path};}
-        w.path=best.path;w.s=best.s;w.push=0;w.mode='return';w.wait=0;w.end=undefined;
+        w.path=best.path;w.s=best.s;w.push=w.beside=aside?.(w,w.s)??0;w.mode='return';w.wait=0;w.end=undefined;
       }
       return true;
     }
     if(w.mode!=='return')return false;
-    const p=sample(w.path.line,w.s,{});w.wait+=dt;
+    const p=sample(w.path.line,w.s,{}),k=w.path.side*w.beside;p.x-=p.fz*k;p.z+=p.fx*k;if(w.go===0&&w.wait<9){w.wait+=dt;if(w.face!==undefined)w.yaw+=wrap(w.face-w.yaw)*Math.min(1,dt*6);return true;}w.wait+=dt;
     if(walkTo(w,p.x,p.z,dt)<.12){w.mode='walk';w.x=p.x;w.z=p.z;if(w.still)w.yaw=Math.atan2(p.fz*w.path.side,-p.fx*w.path.side);return false;}
     if(w.wait>6&&hidden(w,player)||w.wait>20){w.mode='walk';replaceWalker(w,player);}
     return true;

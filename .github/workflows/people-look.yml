@@ -1,0 +1,20 @@
+name: People look (pictures of the live site)
+on: {push: {branches: [scratch/people-look]}}
+permissions: {contents: read}
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          mkdir -p look-out
+          curl -fsS https://qookey109-pixel.github.io/car/sanlu/ | grep -o 'assets/[A-Za-z0-9_-]*\.js' | sort -u
+          for x in "三重高中 a" "捷運蘆洲站 b" "碧華國小 c"; do set -- $x; timeout 200 node look/live.mjs $1 $2 & done; wait
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: people-look, path: look-out/, retention-days: 7}

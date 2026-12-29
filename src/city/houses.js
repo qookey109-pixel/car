@@ -10,6 +10,7 @@ import {BLADES,bladeUV,boardUV} from './signs.js';
 import {random} from '../sanchong/layout.js';
 import {kindOf,roomOf} from './shops.js';
 import {CEILING,arcadeDepth} from './cover.js';
+import {sweepRoof} from '../luzhou/scenery.js';
 
 export const GROUND=CEILING;
 const HOODS=[0x2f7a5c,0x3b6d9a,0x9aa19d,0x8f4a3e,0xb9bcb4],SHUTTERS=[0x9aa3a8,0x7d8b93,0x6f8078,0x8f8a7c,0x4f6b86,0xb7b2a2],DOORS=[0x7a2f26,0x2f5a4c,0x8a8f92,0x5b4a3b],CLOTHES=[0xd9628a,0x3f6fb0,0xe8e2d5,0x2f3238,0xd8a53a,0x5b9a8b,0xb0463b];
@@ -213,8 +214,38 @@ export function signage(main,detail,at,b,{w,face,top}){
   }
 }
 
+// A temple on the ground floor of a town house: red pillars with gilt couplets, the altar
+// lit up behind them, lanterns, a tiled eave over the name and a burner out in front.
+function templeFront(main,detail,at,{w,face,inner,deep}){
+  const {solid,lit}=main,d=detail.solid,x1=w/2-.12,z=inner+.02,RED=0xa3271d,GILT=0xe0b040,bay=w*.26;
+  front(solid,at,-x1,x1,0,3,z,0x7d1f18);front(solid,at,-x1,x1,2.55,2.95,z+.015,0x1f5a5a);front(solid,at,-x1,x1,2.68,2.8,z+.03,GILT);
+  front(lit,at,-bay,bay,.1,2.5,z+.02,0xffc069);
+  // The altar itself: table with its cloth, the god's niche, two candles.
+  box(d,at,0,.55,z+.24,bay*1.5,.9,.4,0xb02a20,{back:false});front(d,at,-bay*.7,bay*.7,.72,.84,z+.45,GILT);box(d,at,0,1.5,z+.16,bay*.95,1,.24,GILT,{back:false});front(d,at,-bay*.34,bay*.34,1.1,1.86,z+.29,0x5b1712);blob(d,at,0,1.38,z+.32,.17,.5,0x2d2a2a,6);
+  for(const s of [-1,1])box(d,at,s*bay*.6,1.2,z+.3,.07,.4,.07,0xf0d9a0,{back:false});
+  for(const s of [-1,1]){
+    const x=s*(x1-(x1-bay)/2),h=(x1-bay)/2-.1;front(solid,at,x-h,x+h,.45,2.4,z+.02,0x2f6a5c);front(solid,at,x-h*.72,x+h*.72,.75,2.1,z+.03,0xc8c2ae);blob(d,at,x,1.45,z+.06,h*.5,.7,0x8f9a90,6,false);
+    // Pillars at the kerb side of the arcade, or against a plain wall.
+    const px=s*(x1-.2),pz=deep?face+.02:face+.14;box(solid,at,px,1.5,pz,.34,3,.3,RED,{top:false});front(solid,at,px-.11,px+.11,.7,2.6,pz+.16,0x1d1b1b);front(solid,at,px-.06,px+.06,.8,2.5,pz+.17,GILT);
+  }
+  const n=w>7?6:4;for(let i=0;i<n;i++)blob(i%2?d:solid,at,(i/(n-1)-.5)*(w-1.5),2.45,face+.34,.21,.4,0xd8321f,6);
+  const {surf}=solid;sweepRoof(solid,at,0,4,face+.3,w-1.1,1.2,.5,.4);solid.surf=surf;
+  const bz=deep?inner+deep*.62:face+.75;box(d,at,0,.3,bz,.5,.6,.4,0x6f746e);blob(d,at,0,.86,bz,.34,.6,0x9a7430,8);for(const s of [-.08,0,.08])box(d,at,s,1.25,bz,.02,.34,.02,0xc4442f,{back:false});
+}
+// A public office in a row house: stone front, glass doors and a notice board; a red lamp for
+// the police, red roller doors for the fire brigade.
+function officeFront(main,detail,at,{w,inner},name){
+  const {solid,lit}=main,d=detail.solid,x1=w/2-.12,z=inner+.02,police=/派出所|分局/.test(name),fire=!police&&/消防|分隊|救護/.test(name);
+  front(solid,at,-x1,x1,0,3,z,police?0xd5dade:0xcac6bb);front(solid,at,-x1,x1,2.62,2.9,z+.015,fire?0xb3261e:police?0x24527f:0x4b6b62);
+  if(fire){
+    const n=Math.max(1,Math.round(w/4)),step=(x1*2-.4)/n;for(let i=0;i<n;i++){const x=-x1+.2+step*(i+.5);solid.surf=SURF.shutter;front(solid,at,x-step/2+.15,x+step/2-.15,0,2.55,z+.02,0xb3261e);solid.surf=SURF.plain;}return;
+  }
+  const m=Math.min(1.5,w*.28);front(lit,at,-m,m,.08,2.3,z+.02,0xe9f2ee);for(const x of [-m,0,m])front(solid,at,x-.05,x+.05,.05,2.4,z+.035,0x8b9396);front(solid,at,-m,m,2.3,2.4,z+.035,0x8b9396);
+  for(const s of [-1,1]){const x=s*(x1+m)/2,h=(x1-m)/2-.15;if(h<.2)continue;if(s<0){front(solid,at,x-h,x+h,.9,2.2,z+.02,0x5f7480);front(solid,at,x-.03,x+.03,.9,2.2,z+.03,0x8b9396);}else{front(d,at,x-h,x+h,.95,2,z+.02,0x3f5f52);for(let i=0;i<3;i++)front(d,at,x-h*.75+i*h*.52,x-h*.75+i*h*.52+h*.42,1.2,1.75,z+.03,[0xf1ead6,0xe5d58a,0xdfe6ea][i]);}}
+  if(police){box(d,at,x1-.35,2.35,z+.22,.06,.06,.4,0x55585a,{back:false});blob(lit,at,x1-.35,2.12,z+.42,.17,.34,0xff4a36,8);}
+}
 function house(main,detail,b,index,{deep}){
-  const {solid,lit}=main,at=frame(b),rand=random(index*89+b.floors*7+3),w=b.w-.05,d=b.d,face=d/2,floors=b.floors-1,top=GROUND+floors*3,rim=top+.9,inner=face-deep,back=shade(b.wall,.86);
+  const {solid,lit}=main,at=frame(b),rand=random(index*89+b.floors*7+3),w=b.w-.05,d=b.d,face=d/2,floors=b.floors-1,top=GROUND+floors*3,temple=b.mark?.kind==='temple',office=b.mark?.kind==='public',rim=top+.9,inner=face-deep,back=shade(b.wall,.86);
   const iron=pick([0x8d9492,0x8d9492,0xc9cbc4,0x2f5a48,0x4a4f50],rand),frameHex=pick([0xb4b9b7,0xb4b9b7,0x8a7a62,0x5f6a6c],rand);
   if(floors){
     solid.surf=b.surf;front(solid,at,-w/2,w/2,GROUND,rim,face,b.wall);solid.surf=SURF.side;
@@ -223,19 +254,20 @@ function house(main,detail,b,index,{deep}){
   }
   solid.surf=SURF.cement;solid.quad([at(-w/2,top,face),at(w/2,top,face),at(w/2,top,-face),at(-w/2,top,-face)],0x9c978b);box(solid,at,0,GROUND/2,-deep/2,w,GROUND,d-deep,back,{top:false});solid.surf=SURF.plain;
   if(deep){
-    const piers=w>8?3:2;solid.surf=b.surf;for(let i=0;i<piers;i++)box(solid,at,-w/2+.24+(w-.48)*i/(piers-1),GROUND/2,face-.26,.48,GROUND,.52,b.wall,{top:false,back:false});
+    const piers=w>8&&!temple?3:2;solid.surf=b.surf;for(let i=0;i<piers;i++)box(solid,at,-w/2+.24+(w-.48)*i/(piers-1),GROUND/2,face-.26,.48,GROUND,.52,b.wall,{top:false,back:false});
     front(solid,at,-w/2,w/2,2.9,GROUND,face+.004,b.wall);
     solid.surf=SURF.pave;solid.quad([at(-w/2,.05,face),at(w/2,.05,face),at(w/2,.05,inner),at(-w/2,.05,inner)],pick([0xb9a08e,0xb58a86,0x9fa39a,0xc3b49c],rand));solid.surf=SURF.plain;
     solid.quad([at(-w/2,GROUND-.02,inner),at(w/2,GROUND-.02,inner),at(w/2,GROUND-.02,face),at(-w/2,GROUND-.02,face)],0x8f8a80);
     box(detail.lit,at,0,GROUND-.12,face-deep*.55,Math.min(1.3,w*.3),.06,.1,0xf2f6ea,{bottom:true,top:false});
   }
-  const gate=!b.sign||b.sign<0||w>7.4,shops=Math.max(1,Math.round((w-(gate?1.2:0))/4.4)),left=-w/2+(deep?.12:.22),right=w/2-(deep?.12:.22)-(gate?1.15:0),step=(right-left)/shops;
-  for(let i=0;i<shops;i++)shopFront(main,detail,at,b,{x0:left+step*i+.1,x1:left+step*(i+1)-.1,z:inner+.02,rand,room:deep,sign:i&&b.sign2>=0?b.sign2:b.sign,open:b.sign>=0&&!(b.shutter&&i%2===0)&&rand()<.88});
+  if(temple)templeFront(main,detail,at,{w,face,inner,deep});else if(office)officeFront(main,detail,at,{w,inner},b.mark.name);
+  const gate=!temple&&!office&&(!b.sign||b.sign<0||w>7.4),shops=Math.max(1,Math.round((w-(gate?1.2:0))/4.4)),left=-w/2+(deep?.12:.22),right=w/2-(deep?.12:.22)-(gate?1.15:0),step=(right-left)/shops;
+  if(!temple&&!office)for(let i=0;i<shops;i++)shopFront(main,detail,at,b,{x0:left+step*i+.1,x1:left+step*(i+1)-.1,z:inner+.02,rand,room:deep,sign:i&&b.sign2>=0?b.sign2:b.sign,open:b.sign>=0&&!(b.shutter&&i%2===0)&&rand()<.88});
   if(gate){
     const x=w/2-(deep?.12:.22)-.55;front(solid,at,x-.46,x+.46,0,2.15,inner+.02,pick(DOORS,rand));front(solid,at,x-.52,x+.52,2.15,2.7,inner+.025,0x55605f);
     for(let i=0;i<3;i++)front(detail.solid,at,x-.42+i*.29,x-.18+i*.29,2.25,2.55,inner+.035,0xb4b9b7);
   }
-  if(!deep){
+  if(!deep&&!temple&&!office){
     const hood=pick(HOODS,rand);solid.surf=SURF.sheet;solid.quad([at(-w/2+.08,2.62,face+.85),at(w/2-.08,2.62,face+.85),at(w/2-.08,2.95,face),at(-w/2+.08,2.95,face)],hood);solid.quad([at(-w/2+.08,2.93,face),at(w/2-.08,2.93,face),at(w/2-.08,2.6,face+.85),at(-w/2+.08,2.6,face+.85)],shade(hood,.55));solid.surf=SURF.plain;
     for(let i=0;i<(detail.solid.lite?1:4);i++)if(rand()<.7){const x=-w/2+.5+rand()*(w-1);box(detail.solid,at,x,.16,face+.24,.3,.32,.3,pick([0xa85a3a,0x5f6a6c,0xb7b2a2],rand),{back:false});blob(detail.solid,at,x,.6,face+.24,.27,.55,0x4c8a4a,5,false);}
   }
@@ -245,7 +277,7 @@ function house(main,detail,b,index,{deep}){
   const drawn=tower?3:floors;
   for(let f=0;f<drawn;f++){
     const y=GROUND+f*3;if(f)front(solid,at,-w/2,w/2,y-.09,y+.06,face+.012,shade(b.wall,.78));
-    for(let c=0;c<n;c++)bay(main,detail,at,b,{cx:-w/2+span*(c+.5),w:span,y,face,kind:!f&&b.sign>=0&&kinds[c]==='balcony'?'plain':kinds[c],low:!f&&b.sign>=0,rand,iron,frameHex,floor:f,last:f===floors-1});
+    for(let c=0;c<n;c++)bay(main,detail,at,b,{cx:-w/2+span*(c+.5),w:span,y,face,kind:!f&&(temple||office)?'plain':!f&&b.sign>=0&&kinds[c]==='balcony'?'plain':kinds[c],low:!f&&(b.sign>=0||temple||office),rand,iron,frameHex,floor:f,last:f===floors-1});
   }
   if(tower)for(let f=3;f<floors;f++){
     const y=GROUND+f*3;solid.surf=f%3===1?SURF.caged:SURF.window;solid.columns=n*2;front(solid,at,-w/2+.35,w/2-.35,y+.9,y+2.3,face+.02,f%3===1?iron:frameHex);solid.columns=1;solid.surf=SURF.plain;

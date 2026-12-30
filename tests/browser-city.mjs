@@ -239,12 +239,13 @@ try{
   const saved=await tab.evaluate(()=>{
     const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true},stages=new Set(),p=t.car.position,out={taken:0,calls:0,triangles:0};
     for(let go=0;go<3&&!out.taken;go++){
-      t.place(t.places.find(q=>q.id==='real-zhongxiao'),0);t.life.restart({x:p.x,z:p.z,vx:0,vz:0,fx:0,fz:-1},1);for(let i=0;i<120+go*200;i++)t.step(idle);
+      const q=t.router.snap(t.network.at([806,356])).road;t.place({x:(q.a.x+q.b.x)/2,z:(q.a.z+q.b.z)/2},0);t.life.restart({x:p.x,z:p.z,vx:0,vz:0,fx:0,fz:-1},1);for(let i=0;i<120+go*200;i++)t.step(idle);
       const w=t.life.walkers.filter(w=>w.on&&!w.fall&&!w.nimble&&!w.play&&w.mode==='walk').sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];if(!w)continue;
       t.life.impact({x:w.x-.7,z:w.z,px:w.x-.7,pz:w.z,yaw:-Math.PI/2,vx:8,vz:0,spin:0,hw:.36,hl:.92,mass:190,over:0});out.fell=Boolean(w.fall?.thrown);
       for(let i=0;i<60*110;i++){t.step(idle);const u=t.life.help.units[0];if(u)stages.add(u.stage);if(i%60===0&&u?.bed){t.render(1/60);drained();const r=t.renderer.info.render;out.calls=Math.max(out.calls,r.calls);out.triangles=Math.max(out.triangles,r.triangles);}if(u?.stage==='in')out.taken=1;if(!t.life.help.units.length&&!w.fall&&i>300)break;}
     }
-    return {...out,stages:[...stages],left:t.life.help.props.length+t.life.riders.filter(r=>r.crew).length};
+    // Standing about may have set off a race.
+    if(t.job)t.endJob();return {...out,stages:[...stages],left:t.life.help.props.length+t.life.riders.filter(r=>r.crew).length};
   });
   console.log(`::notice title=City ambulance::${JSON.stringify(saved)}`);assert(saved.fell&&saved.taken>0&&saved.left===0&&saved.calls<=190&&saved.triangles<=260000,JSON.stringify(saved));
   assert(await tab.locator('#scoreBox').isVisible()&&await tab.locator('#keys').isVisible());await fits(tab,['#keys','#dash'],1280,720);

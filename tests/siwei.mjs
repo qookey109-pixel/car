@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import {distance,distanceToSegment} from '../src/sanchong/courses.js';
 import {inside} from '../src/sanchong/layout.js';
 import {BANK,CULVERT} from '../src/city/bank.js';
-import {buildCityLayout} from '../src/city/layout.js';
+import {buildCityLayout,insideOutline} from '../src/city/layout.js';
 import {buildNetwork} from '../src/city/network.js';
 import {readPlaces} from '../src/city/places.js';
 import {makeCover} from '../src/city/cover.js';
@@ -32,6 +32,10 @@ const under=net.roads.filter(r=>r.look==='culvert');assert(under.length>=3&&unde
 const way=[under[0].a,...under.map(r=>r.b)];for(let i=1;i<under.length;i++)assert(distance(under[i-1].b,under[i].a)<.2);
 for(const e of [way[0],way.at(-1)])assert(net.roads.some(r=>r.look!=='culvert'&&distanceToSegment(e,r.a,r.b)<.5),'an end leads nowhere');
 {const go=makeRouter(net.roads),far=(v)=>tube.point(0,v),p=go.route(far(75),far(-75));let l=0;for(let i=1;i<p.length;i++)l+=distance(p[i-1],p[i]);assert(p.length>4&&l<260,`the way round is ${l} m`);}
+
+// The paved ground below the freeway stops at its kerbs, and no ground is lost by the cut.
+for(const r of under)for(let k=0;k<=1;k+=.05)for(const e of [-4,0,4]){const l=distance(r.a,r.b),p={x:r.a.x+(r.b.x-r.a.x)*k-(r.b.z-r.a.z)/l*e,z:r.a.z+(r.b.z-r.a.z)*k+(r.b.x-r.a.x)/l*e};if((k||r!==under[0])&&k<.99&&(k>.1&&k<.9||!e))assert(!layout.grounds.some(g=>g.kind==='verge'&&insideOutline(p,g.line)),`paving on the street at ${p.x},${p.z}`);}
+for(const e of [-1,1])assert(layout.grounds.some(g=>g.kind==='verge'&&insideOutline(tube.point(e*6,0),g.line)));
 
 // ---- Dry from end to end in any weather, gusts and all, and the camera below the slab.
 const cover=makeCover(layout);let dry=0;

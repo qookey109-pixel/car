@@ -320,7 +320,6 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   for(const s of layout.stations)put(s.station,'stations',s);
   for(const c of layout.freeway.columns)put(c,'deck',{column:c});
   if(bank)for(const p of campus.bankParts?.(bank)??[])put(p,'deck',{bank:p.s,a:p});
-  for(const r of network.roads)if(r.look==='culvert')put(r.a,'deck',{tube:r,a:r.a});
   const rail=layout.rail;
   for(const c of rail.columns)put(c,'deck',{column:c,high:rail.y-1.7});
   const BACK={main:2.3,market:1.6,arcade:2.7,street:.15};
@@ -345,7 +344,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
       if(w.bank!==false)solid.quad([at(w.w/2,3.4,-w.d/2),at(-w.w/2,3.4,-w.d/2),at(-w.w/2,-.05,-w.d/2-9),at(w.w/2,-.05,-w.d/2-9)],0x5f8a4b);
     }
     for(const d of f.deck){at4(d.column??d.station??d.a);
-      if(d.bank){campus.drawBank(solid,bank,d.bank);continue;}if(d.tube){campus.drawTube?.(solid,d.tube);continue;}
+      if(d.bank){campus.drawBank(solid,bank,d.bank);continue;}
       if(d.column){
         const c=d.column,at=frame(c),h=d.high??(c.deck?c.deck-THICK-.9:DECK-THICK);box(solid,at,0,h/2,0,c.w,h,c.d,0xb4b2aa,{top:false});
         if(c.deck){box(solid,at,0,h+.2,0,8.6,1.4,2.1,0xaaa89f,{bottom:true});box(solid,at,0,h-.9,0,5,.9,2.1,0xa3a198,{bottom:true});}

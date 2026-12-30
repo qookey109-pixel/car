@@ -9,7 +9,7 @@ import {distance} from '../sanchong/courses.js';
 import {dressForecourt} from './forecourt.js';
 export {drawStop} from './stops.js';
 import {drawSet as sets} from './siweiScene.js';
-export {bankParts,drawBank,drawTube,drawBarrier,roundHouse} from './siweiScene.js';
+export {bankParts,drawBank,drawBarrier,roundHouse} from './siweiScene.js';
 export const drawSet=(main,detail,q)=>sets(main,detail,q,parkedCar);
 export const fuelStop=(main,detail,site)=>dressForecourt(main,detail,site,parkedCar);
 

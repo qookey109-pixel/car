@@ -6,7 +6,7 @@
 import {zhongshan} from './zhongshan.js';
 import {planStations,styleOf} from './fuel.js';
 import {planStops} from './stops.js';
-import {planBank} from './bank.js';
+import {CULVERT,planBank,splitGround} from './bank.js';
 import {NAME as SIWEI,likeThePicture,planSiwei} from './siwei.js';
 import {distance,distanceToSegment} from '../sanchong/courses.js';
 import {corners,inside,overlaps,random,solidFootprint} from '../sanchong/layout.js';
@@ -252,6 +252,11 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
   };
   // Real grounds: school yards and parks keep their outline; nothing else is built there.
   const grounds=(places?.grounds??[]).map((g,i)=>({...g,id:i})),groundAt=makeIndex(48),own=['school','park','yard','water','ball','court','parking','farm','works','depot','lot','lawn','verge'];
+  // The paved ground below the freeway leaves the culvert's street open.
+  for(const g of [...grounds])if(bank&&g.kind==='verge'&&insideOutline(bank.culvert,g.line)){
+    const [one,two]=splitGround(g.line,bank.way,CULVERT.half),box=l=>[Math.min(...l.map(p=>p.x)),Math.min(...l.map(p=>p.z)),Math.max(...l.map(p=>p.x)),Math.max(...l.map(p=>p.z))];
+    if(two){Object.assign(g,{line:one,box:box(one)});grounds.push({...g,line:two,box:box(two),id:grounds.length});}
+  }
   for(const g of grounds)groundAt.add(g,...g.box);
   const groundOf=(p,kinds=own)=>groundAt.near(p.x,p.z).find(g=>kinds.includes(g.kind)&&insideOutline(p,g.line));
   const boxes=places?.boxes??[],shops=makeIndex(24);for(const q of places?.shops??[])shops.add(q,q.x,q.z,q.x,q.z);

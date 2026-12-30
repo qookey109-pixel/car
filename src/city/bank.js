@@ -27,6 +27,30 @@ export function follow(path){
   };
 }
 
+// The paved ground a street crosses, as the two pieces on either side of it.
+export function splitGround(line,way,half){
+  const n=line.length,side=way.slice(1).map((b,i)=>{const a=way[i],l=distance(a,b);return {x:(a.z-b.z)/l,z:(b.x-a.x)/l};});
+  const chain=e=>way.map((p,i)=>{const u=side[i-1]??side[i],v=side[i]??u,k=e*half/(1+u.x*v.x+u.z*v.z);return {x:p.x+(u.x+v.x)*k,z:p.z+(u.z+v.z)*k};});
+  // Where an open line enters and leaves the ring: r round the ring, s along the line.
+  const cuts=c=>{
+    const o=[];
+    for(let j=1;j<c.length;j++)for(let i=0;i<n;i++){
+      const a=line[i],b=line[(i+1)%n],p=c[j-1],q=c[j],bx=b.x-a.x,bz=b.z-a.z,qx=q.x-p.x,qz=q.z-p.z,d=bx*qz-bz*qx;if(Math.abs(d)<1e-9)continue;
+      const t=((p.x-a.x)*qz-(p.z-a.z)*qx)/d,u=((p.x-a.x)*bz-(p.z-a.z)*bx)/d;if(t>=0&&t<1&&u>=0&&u<1)o.push({r:i+t,s:j-1+u,x:a.x+bx*t,z:a.z+bz*t});
+    }
+    return o.length===2?o.sort((p,q)=>p.s-q.s):null;
+  };
+  const mid=cuts(way),out=[];if(!mid)return [line];
+  for(const e of [-1,1]){
+    const c=chain(e),k=cuts(c);if(!k)return [line];const [a,b]=k,ring=[{x:a.x,z:a.z},...c.filter((p,j)=>j>a.s&&j<b.s),{x:b.x,z:b.z}];
+    // Back to the way in along the ring, whichever way round does not meet the street again.
+    const ahead=((a.r-b.r)%n+n)%n,on=((mid[0].r-b.r)%n+n)%n<ahead;
+    if(on)for(let i=Math.floor(b.r);i>b.r-(n-ahead);i--)ring.push(line[(i%n+n)%n]);
+    else for(let i=Math.floor(b.r)+1;i<b.r+ahead;i++)ring.push(line[i%n]);
+    out.push(ring);
+  }
+  return out;
+}
 export function planBank(roads,path){
   const tube=roads.find(r=>r.look==='culvert'&&distance(r.a,r.b)>CULVERT.long);if(!tube)return null;
   const line=follow(path),mid=line.cross(tube);if(mid===null)return null;
@@ -49,7 +73,8 @@ export function planBank(roads,path){
     const n=Math.max(1,Math.ceil((to-from)/30));
     for(let i=0;i<n;i++){const a=from+(to-from)*i/n,b=from+(to-from)*(i+1)/n,p=line.point((a+b)/2);box(p,Math.atan2(-p.uz,p.ux),b-a+.4,beside-.6,BANK.face);}
   }
-  return {line,culvert,pieces,solids,street:gaps[first].s,
+  const under=roads.filter(r=>r.look==='culvert'),way=[under[0].a,...under.map(r=>r.b)];
+  return {line,culvert,way,pieces,solids,street:gaps[first].s,
     // Inside the bank, give or take: nothing else is built there.
     holds(p,grow=0){let s=0;for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i];if(distanceToSegment(p,a,b)<BANK.foot+grow){const l=distance(a,b),t=((p.x-a.x)*(b.x-a.x)+(p.z-a.z)*(b.z-a.z))/l;if(pieces.some(([u,v])=>s+t>u-grow&&s+t<v+grow))return true;}s+=distance(a,b);}return false;},
     // Where the noise barriers stand on the decks.

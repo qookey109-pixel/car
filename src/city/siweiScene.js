@@ -14,8 +14,6 @@ const TOP=DECK-THICK,STONE=0xcdcabf,GRASS=0x6f8f56,clamp=v=>Math.max(0,Math.min(
 
 // Lengths the bank is drawn in, so that far tiles can hold it: [from, to, start and end of its piece].
 export const bankParts=bank=>bank.pieces.flatMap(([a,b])=>{const n=Math.ceil((b-a)/40);return Array.from({length:n},(_,i)=>{const s=[a+(b-a)*i/n,a+(b-a)*(i+1)/n,a,b];return {s,...bank.line.point((s[0]+s[1])/2)};});});
-// The street through the culvert, above the paved strip that was there.
-export const drawTube=(solid,r)=>{solid.surf=SURF.asphalt;flat(solid,(r.a.x+r.b.x)/2,(r.a.z+r.b.z)/2,Math.atan2(r.b.x-r.a.x,r.b.z-r.a.z),r.half*2,distance(r.a,r.b)+1.6,.0115,0x43484f);solid.surf=SURF.plain;};
 export function drawBank(solid,bank,[from,to,first,last]){
   const {line,culvert}=bank,P=(s,o,y)=>{const p=line.point(s,o);return [p.x,y,p.z];},rise=s=>clamp(Math.min(s-first,last-s)/BANK.slope);
   for(const e of [1,-1]){

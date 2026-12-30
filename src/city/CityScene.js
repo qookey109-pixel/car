@@ -10,6 +10,7 @@ import {Buffer,SURF,blob,box,flat,frame,front,streetMaterial} from '../sanchong/
 import {barrier,keepClear,markings,paintAtlas,roadSurface} from '../sanchong/StreetScene.js';
 import {LUZHOU_THEME} from '../luzhou/scenery.js';
 import {drawSignals} from '../street/agents.js';
+import {farTree,tree} from './trees.js';
 import {BLOCK,fillPolygon,insideOutline} from './layout.js';
 import {namePosts} from './network.js';
 import {buildCityLight} from './light.js';
@@ -49,12 +50,10 @@ function nameAtlas(names,{spots,height}){
 let sheet=null;
 const nameUV=i=>{const s=sheet.spots[i],m=s.w/128,x=s.x+m,y=s.y+m,w=s.w-m*2,h=s.h-m*2,H=sheet.height;return [[x/SHEET,1-(y+h)/H],[(x+w)/SHEET,1-(y+h)/H],[(x+w)/SHEET,1-y/H],[x/SHEET,1-y/H]];};
 
-const tree=(solid,at,x,z,k=1)=>{box(solid,at,x,1.4*k,z,.24,2.8*k,.24,0x6b5540);blob(solid,at,x,3.7*k,z,1.8*k,2.6*k,0x3f7f43,7);blob(solid,at,x+.6*k,4.8*k,z-.3,1.2*k,1.8*k,0x57994f,6);};
-const fir=(solid,at,x,z,k=1)=>{box(solid,at,x,.8*k,z,.26,1.6*k,.26,0x5d4a38);for(const [y,r,h] of [[1.2,1.5,3.2],[3,1.15,2.9],[4.8,.75,2.7]]){const p=i=>at(x+Math.cos(i*Math.PI/3)*r*k,y*k,z-Math.sin(i*Math.PI/3)*r*k),top=at(x,(y+h)*k,z);for(let i=0;i<6;i++)solid.quad([p(i),p(i+1),top,top],i%2?0x2f5f3e:0x376b46);}};
 // A raised bed on a corner too tight for a house: hedge, one tree, now and then a bench.
-function corner({solid},c){
-  const at=frame(c),w=c.w,d=c.d;box(solid,at,0,.24,0,w,.48,d,0xa9a297);box(solid,at,0,.62,0,w-.3,.4,d-.3,0x5b8a49);
-  if(w>2.6)tree(solid,at,0,0,Math.min(1,.55+w*.09));else blob(solid,at,0,1.1,0,.7,.8,0x4c8a4a,6);
+function corner({solid},c,touch){
+  const at=frame(c),w=c.w,d=c.d;box(solid,at,0,.24,0,w,.48,d,0xa9a297);solid.surf=SURF.leaf;box(solid,at,0,.62,0,w-.3,.4,d-.3,0x5b8a49);
+  if(w>2.6)tree(solid,at,0,0,Math.min(1,.55+w*.09),{lite:touch,kind:'camphor'});else blob(solid,at,0,1.1,0,.7,.8,0x4c8a4a,6);solid.surf=SURF.plain;
 }
 const board=(names,at,id,x0,x1,y0,y1,z)=>{
   front(names,at,x0,x1,y0,y1,z,0xffffff,nameUV(id));
@@ -216,8 +215,8 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
       const fine=touch&&detail.solid.position.length>180000?{...detail,solid:new Buffer()}:detail;
       THEME.houses[b.look](b.look==='market'?older(main,b):main,b.look==='market'?older(fine,b):fine,b,b.id);if(++n%(touch?2:4)===0)yield;}
     for(const p of s.props)if(p.kind==='flats')flats(main,p);else if(p.kind==='shrine')shrine(main,{...p,nameId:p.mark?.nameId});
-    for(const c of s.corners)corner(main,c);for(const c of s.cars)campus.parkedCar?.(detail.solid,c);for(const t of s.things)campus.parkThing?.(main,detail,t);
-    for(const t of s.trees)(t.fir?fir:tree)(main.solid,frame({...t,yaw:0}),0,0,t.size);
+    for(const c of s.corners)corner(main,c,touch);for(const c of s.cars)campus.parkedCar?.(detail.solid,c);for(const t of s.things)campus.parkThing?.(main,detail,t);
+    for(const t of s.trees)tree(main.solid,frame({...t,yaw:0}),0,0,t.size,{lite:touch,school:t.fir});
     for(const l of s.landmarks){LOTS[l.kind](main,l,l.nameId);yield;}
     for(const f of s.fuel)campus.fuelStop?.(main,detail,f);
     for(const b of s.stops)campus.drawStop?.(main,detail,b,main.plate);
@@ -324,8 +323,8 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
       box(solid,at,0,h/2,-back/2,b.w-inset*2,h,b.d-back-inset,b.wall);
     }
     for(const q of quarters)q.surf=SURF.plain;
-    for(const g of f.grounds){at4(g.kind==='tracks'?g.line[0]:g);if(g.kind==='tracks')campus.drawTracks?.(solid,g.line);else if(g.kind==='shade')campus.drawShade?.(solid,g);else campus.drawGround?.(solid,g);}for(const x of f.fences)campus.drawFence?.(at4(x),x);
-    for(const t of f.trees){at4(t);const at=frame({...t,yaw:0});if(t.fir){fir(solid,at,0,0,t.size);continue;}box(solid,at,0,1.4*t.size,0,.24,2.8*t.size,.24,0x6b5540,{top:false});blob(solid,at,0,3.9*t.size,0,1.7*t.size,3*t.size,0x3f7f43,touch?4:5,!touch);}
+    for(const g of f.grounds){at4(g.kind==='tracks'?g.line[0]:g);if(g.kind==='tracks')campus.drawTracks?.(solid,g.line);else if(g.kind==='shade')campus.drawShade?.(solid,g);else{if(['park','lawn','ball','lot'].includes(g.kind))solid.surf=SURF.grass;campus.drawGround?.(solid,g);solid.surf=SURF.plain;}}for(const x of f.fences){const q=at4(x);if(x.low)q.surf=SURF.leaf;campus.drawFence?.(q,x);q.surf=SURF.plain;}
+    for(const t of f.trees)farTree(at4(t),frame({...t,yaw:0}),t.size,{lite:touch,school:t.fir});
     for(const w of f.walls){at4(w);
       const at=frame(w);solid.surf=SURF.rib;box(solid,at,0,2.1,0,w.w,4.2,w.d,0xb9b7ae);solid.surf=SURF.plain;box(solid,at,0,4.3,0,w.w,.25,w.d+.3,0xd6d3c8);
       front(solid,at,-w.w/2,w.w/2,.35,.75,w.d/2+.02,0xd9b23a);

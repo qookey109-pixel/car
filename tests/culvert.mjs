@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as CANNON from 'cannon-es';
-import {distance} from '../src/sanchong/courses.js';
+import {distance,distanceToSegment} from '../src/sanchong/courses.js';
 import {solidFootprint} from '../src/sanchong/layout.js';
 import {BANK,CULVERT} from '../src/city/bank.js';
 import {buildCityLayout} from '../src/city/layout.js';
@@ -21,6 +21,9 @@ import {heading,makeCar,makeWorld,planarSpeed,upY} from './lib/drive-harness.mjs
 const read=p=>JSON.parse(fs.readFileSync(new URL('../data/sanlu/'+p,import.meta.url))),net=buildNetwork(read('open-map.json')),layout=buildCityLayout(net,{places:readPlaces(read('real-places.json'))});
 const {bank,siwei}=layout,tube=bank.culvert;layout.work(tube,200);
 const under=net.roads.filter(r=>r.look==='culvert'),way=[under[0].a,...under.map(r=>r.b)];
+// No pole, tree or bed in the way.
+for(const r of under)for(const [name,list] of Object.entries({poles:layout.poles,trees:layout.trees,signals:layout.signals??[],corners:layout.corners,columns:layout.freeway.columns}))for(const p of list)assert(distanceToSegment(p,r.a,r.b)>r.half,`${name} on the street at ${p.x},${p.z}`);
+
 // ---- Every ride, both ways, in the lane, in the middle and on the wrong side.
 const ctx=new Proxy({},{get:()=>()=>{},set:()=>true});globalThis.document={createElement:()=>({getContext:()=>ctx})};
 const {RIDES,makeRides}=await import('../src/city/rides.js');

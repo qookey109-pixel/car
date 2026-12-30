@@ -1,0 +1,151 @@
+name: Car more-life-20261230 production publication
+on:
+  push:
+    branches: [release/car-more-life-20261230]
+    paths: [.github/workflows/car-more-life-20261230-release.yml]
+concurrency:
+  group: car-fixed-preview-publication
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+  pages: write
+  id-token: write
+jobs:
+  wait-for-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Wait for both exact-source validation runs
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo};
+            const expected=[[52655808573,2],[52655808582,6]];
+            const deadline=Date.now()+22*60*1000;
+            while(Date.now()<deadline){
+              let done=true;
+              for(const [run_id,count] of expected){
+                const {data:r}=await github.rest.actions.getWorkflowRun({...repo,run_id});
+                if(r.head_sha!=='ba45c4ebb7f94b7d7c6f9b9a328007a8c77e327d'||r.head_branch!=='candidate/more-life-20261230d')throw Error('Unexpected validation source '+run_id);
+                core.info(run_id+' '+r.status+' '+r.conclusion);
+                if(r.status!=='completed'){done=false;continue;}
+                if(r.conclusion!=='success')throw Error('Validation failed '+run_id+' '+r.conclusion);
+                const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id,per_page:100});
+                if(j.jobs.length!==count||j.jobs.some(x=>x.conclusion!=='success'))throw Error('Required validation jobs failed '+run_id);
+              }
+              if(done)return;
+              await new Promise(resolve=>setTimeout(resolve,30000));
+            }
+            throw Error('Validation did not complete within the bounded release window; no deployment');
+  publish:
+    needs: wait-for-validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: v080-preview
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact accepted source run and prior deployment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:ds}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of ds){
+                if(d.sha===context.sha)continue;
+                const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                let s=ss.find(s=>s.state==='success');if(!s&&d.sha==='2ba78882e1b742db4748e03495f5d3295d118d38'){const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id:52655158227}),ok=n=>j.jobs.some(x=>x.steps?.some(t=>t.name===n&&t.conclusion==='success'));if(ok('Run actions/deploy-pages@v4')&&ok('Verify public bytes and root marker'))s=ss[0];}if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='2ba78882e1b742db4748e03495f5d3295d118d38'))throw Error('Published deployment changed; stop');
+            const expected=[[52655808573,2],[52655808582,6]];
+            for(const [run_id,count] of expected){
+              const {data:r}=await github.rest.actions.getWorkflowRun({...repo,run_id});
+              if(r.head_sha!=='ba45c4ebb7f94b7d7c6f9b9a328007a8c77e327d'||r.status!=='completed'||r.conclusion!=='success')throw Error('Exact validation gate failed for '+run_id);
+              const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id,per_page:100});
+              if(j.jobs.length!==count||j.jobs.some(x=>x.conclusion!=='success'))throw Error('Required jobs missing or failed for '+run_id);
+            }
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-cross-bridge-tested-build
+          run-id: 52655808573
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: car-trees-20261230-release-rollback
+          run-id: 52655158227
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Preserve prior published files and assemble release
+        run: python3 scripts/publish-more-life-20261230-release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: car-more-life-20261230-release-rollback
+          path: |
+            rollback-site/
+            car-release-receipt.json
+          include-hidden-files: true
+          retention-days: 30
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - name: Recheck prior deployment immediately before publish
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo={owner:context.repo.owner,repo:context.repo.repo},latest=[];
+            for(const environment of ['v080-preview','github-pages']){
+              const {data:ds}=await github.rest.repos.listDeployments({...repo,environment,per_page:100});
+              for(const d of ds){
+                if(d.sha===context.sha)continue;
+                const {data:ss}=await github.rest.repos.listDeploymentStatuses({...repo,deployment_id:d.id,per_page:20});
+                let s=ss.find(s=>s.state==='success');if(!s&&d.sha==='2ba78882e1b742db4748e03495f5d3295d118d38'){const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id:52655158227}),ok=n=>j.jobs.some(x=>x.steps?.some(t=>t.name===n&&t.conclusion==='success'));if(ok('Run actions/deploy-pages@v4')&&ok('Verify public bytes and root marker'))s=ss[0];}if(s){latest.push({sha:d.sha,at:s.created_at});break;}
+              }
+            }
+            latest.sort((a,b)=>b.at.localeCompare(a.at));
+            if(!latest.length||latest.some(d=>d.at===latest[0].at&&d.sha!=='2ba78882e1b742db4748e03495f5d3295d118d38'))throw Error('Published deployment changed; stop');
+            const expected=[[52655808573,2],[52655808582,6]];
+            for(const [run_id,count] of expected){
+              const {data:r}=await github.rest.actions.getWorkflowRun({...repo,run_id});
+              if(r.head_sha!=='ba45c4ebb7f94b7d7c6f9b9a328007a8c77e327d'||r.status!=='completed'||r.conclusion!=='success')throw Error('Exact validation gate failed for '+run_id);
+              const {data:j}=await github.rest.actions.listJobsForWorkflowRun({...repo,run_id,per_page:100});
+              if(j.jobs.length!==count||j.jobs.some(x=>x.conclusion!=='success'))throw Error('Required jobs missing or failed for '+run_id);
+            }
+      - name: Confirm prior root is still public
+        run: |
+          test "$(curl -fsS -H 'Cache-Control: no-cache' https://qookey109-pixel.github.io/car/RELEASE_SHA.txt)" = be5e96d7353cf762c69a53f52b39e3842079e161
+      - uses: actions/deploy-pages@v4
+        id: deploy
+      - name: Verify public bytes and root marker
+        run: python3 scripts/publish-more-life-20261230-release.py --verify
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Public play check, warnings, front page, route picker, races and old addresses
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium webkit || (sleep 20; npx playwright install --with-deps chromium webkit)
+          failed=0
+          for browser in chromium webkit; do
+            BROWSER="$browser" BASE_URL=https://qookey109-pixel.github.io/car/ node tests/browser-signature.mjs || failed=1
+            BROWSER="$browser" BASE_URL=https://qookey109-pixel.github.io/car/ npm run test:browser || failed=1
+            if [ -d test-results/home ]; then mv test-results/home "test-results/live-home-$browser"; fi
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: car-more-life-20261230-live-acceptance
+          path: test-results/
+          retention-days: 14

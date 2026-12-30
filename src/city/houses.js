@@ -6,6 +6,7 @@
 import {SURF,blob,box,front} from '../sanchong/meshKit.js';
 import {frame} from '../sanchong/meshKit.js';
 import {scooter,SCOOTERS} from '../sanchong/StreetScene.js';
+import {tree} from './trees.js';
 import {BLADES,bladeUV,boardUV} from './signs.js';
 import {random} from '../sanchong/layout.js';
 import {kindOf,roomOf} from './shops.js';
@@ -304,7 +305,7 @@ export function avenueHouse(main,detail,b,index){
   for(let i=0;i<=n;i++)box(buffer,at,-w/2+w*i/n,.5,face+2.2,.07,1,.07,0x5f8f86);
   for(const y of [.42,.94])box(buffer,at,0,y,face+2.2,w,.07,.05,0x5f8f86);
   if(b.strip==='tree'){
-    box(main.solid,at,0,1.5,z,.2,3,.2,0x6b5540);blob(main.solid,at,.1,3.6,z+.1,1.35,2.1,0x4c8a4a,7);blob(main.solid,at,-.5,4.4,z-.2,.95,1.5,0x5f9c52,6);box(buffer,at,0,.18,z,1.1,.36,1.1,0x9a958a);
+    tree(main.solid,at,0,z+.25,.82,{lite:detail.solid.lite,kind:'camphor'});box(buffer,at,0,.18,z,1.1,.36,1.1,0x9a958a);
   }else if(rand()<.35){box(buffer,at,-w/4,.6,z,.8,1.2,.5,0x7f9a86);box(buffer,at,w/4,.35,z+.3,.2,.7,.2,0xc4342b);blob(buffer,at,w/4,.78,z+.3,.15,.2,0xc4342b,6);}
 }
 export function laneHouse(main,detail,b,index){house(main,detail,{...b,blade2:-1},index,{deep:0});}

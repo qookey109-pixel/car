@@ -10,7 +10,7 @@ import {distance,distanceToSegment} from '../sanchong/courses.js';
 import {corners,inside,overlaps,random,solidFootprint} from '../sanchong/layout.js';
 import {STRIP} from '../luzhou/layout.js';
 import {signOf} from './shops.js';
-import {onPaving,planPark} from './parks.js';
+import {onPaving,planBall,planPark} from './parks.js';
 
 const ARCADE_GAP=.9,GRID=21;
 export const BLOCK=240;
@@ -314,6 +314,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
   const stops=planStops(places??{},{streets,clear,free:r=>free(r)&&!busy(r),take:r=>stopAt.addRect(r),open:r=>[r,...corners(r)].every(p=>insideOutline(p,outline)&&!inPool(p)&&!groundOf(p,['school','water','yard']))});
   // Paths, benches and play things of the parks, clear of courts, houses, water and streets.
   for(const g of grounds)if(g.kind==='park')g.plan=planPark(g,{inside:p=>insideOutline(p,g.line),free:(p,room)=>!groundOf(p,['pitch','track','water'])&&!inPool(p)&&!roadNear(p,room)&&!underDeck(p)&&!taken.near(p.x,p.z,room+1).some(o=>inside(o,p,room))});
+  for(const g of grounds)if(g.kind==='ball')planBall(g,p=>insideOutline(p,g.line));
   for(const g of grounds)for(const t of g.plan?.things??[])take({x:t.x,z:t.z,yaw:t.yaw,w:t.room*1.4,d:t.room*1.4});
   // Walls round the schools, low hedges round the parks, in short pieces that leave the gate free.
   for(const g of grounds){
@@ -337,12 +338,14 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
       const e=g.line.map((p,i)=>[p,g.line[(i+1)%g.line.length]]).sort((s,t)=>distance(...t)-distance(...s))[0],r={x:g.x,z:g.z,yaw:Math.atan2(e[1].x-e[0].x,e[1].z-e[0].z)+Math.PI/2,w,d:l};
       if(![r,...corners(r)].every(p=>insideOutline(p,g.line))||!free(r)||!clear(r,2))continue;g.site={...r,floors:3+g.id%7};take(r);break;
     }
+    // Two ways in to the ball field, where the streets come closest.
+    const doors=g.kind==='ball'?g.line.flatMap((p,i)=>{const q=g.line[(i+1)%g.line.length],n=Math.max(1,Math.round(distance(p,q)/10));return Array.from({length:n},(_,j)=>({x:p.x+(q.x-p.x)*(j+.5)/n,z:p.z+(q.z-p.z)*(j+.5)/n}));}).map(m=>({...m,d:Math.min(99,...streets.near(m.x,m.z,40).map(r=>distanceToSegment(m,r.a,r.b)-r.half))+(g.field&&distance(m,g.field)<17?50:0)})).sort((a,b)=>a.d-b.d).filter((m,i,l)=>l.findIndex(o=>distance(o,m)<45)===i).slice(0,2):[];
     g.line.forEach((p,i)=>{
       const q=g.line[(i+1)%g.line.length],l=distance(p,q),n=Math.max(1,Math.round(l/10));if(l<1.2||cutEdge(p,q))return;
       const ux=(q.x-p.x)/l,uz=(q.z-p.z)/l,k=insideOutline({x:(p.x+q.x)/2-uz*.6,z:(p.z+q.z)/2+ux*.6},g.line)?1:-1,yaw=Math.atan2(uz*k,-ux*k);
       for(let j=0;j<n;j++){
         const t=(j+.5)/n*l,rect={x:p.x+ux*t-uz*k*.35,z:p.z+uz*t+ux*k*.35,yaw,w:l/n-(g.kind==='parking'?1.2:.02),d};
-        if(rect.w<.5||!clear(rect,.1)||!free(rect)||underDeck(rect))continue;take(rect);fences.push({...rect,h,ground:g,low:g.kind==='parking',plain:g.kind!=='parking'});
+        if(rect.w<.5||!clear(rect,.1)||!free(rect)||underDeck(rect)||doors.some(m=>distance(m,rect)<4))continue;take(rect);fences.push({...rect,h,ground:g,low:g.kind==='parking',net:g.kind==='ball',plain:!['parking','ball'].includes(g.kind)});
       }
     });
   }

@@ -269,6 +269,17 @@ try{
     t.chooseWeather('豪雨');for(let i=0;i<300;i++)t.step(idle);t.render(1/60);out.wet=t.life.walkers.filter(w=>w.on&&w.mind.wet).length;t.chooseWeather('晴');for(let i=0;i<300;i++)t.step(idle);out.dry=t.life.walkers.filter(w=>w.on&&w.mind.wet).length;return out;
   });
   console.log(`::notice title=City people::${JSON.stringify(folk)}`);assert(folk.kinds>8&&folk.tempers>4&&folk.triangles<90000&&folk.error===0&&folk.act&&folk.wet>10&&folk.dry<folk.wet/3,'people '+JSON.stringify(folk));
+  // The ball park: a game is on and children are on the swings, all within what may be drawn.
+  const park=await tab.evaluate(()=>{
+    const t=__CITY__,gl=t.renderer.getContext(),out={};
+    for(const kind of ['ball','swing']){
+      const q=t.life.games.spots.find(s=>s.kind===kind),p={x:q.x+(kind==='ball'?34:9),z:q.z+6,vx:0,vz:0,fx:-1,fz:0,yaw:0,width:1.8};t.life.restart(p,1);for(let i=0;i<300;i++)t.life.step(1/60,p);
+      for(let i=0;i<8;i++)t.city.update(p,{x:p.x,z:p.z,fx:-1,fz:0},3);const c=t.camera;c.position.set(p.x,3,p.z);c.lookAt(q.x,1,q.z);c.updateMatrixWorld();
+      for(let i=0;i<14;i++){t.life.step(1/60,p);t.agents.update(c,180);t.folk.update(c,145,false,t.life.games.props);}t.renderer.info.reset();t.renderer.render(t.scene,c);
+      const s=t.life.games.live.get(q);out[kind]={cast:s?.cast.length,shown:t.folk.shown,calls:t.renderer.info.render.calls,triangles:t.renderer.info.render.triangles,error:gl.getError()};
+    }return out;
+  });
+  console.log(`::notice title=City parks::${JSON.stringify(park)}`);assert(park.ball.cast>=16&&park.swing.cast>=1&&park.ball.shown>=16&&Object.values(park).every(q=>q.error===0&&q.calls<=190&&q.triangles<=260000),'parks '+JSON.stringify(park));
   assert(hits.pole.hit&&hits.pole.after<4&&hits.pole.lean>.4&&hits.row.n>0&&hits.row.down>0&&hits.left===0&&hits.calls<=190&&hits.triangles<=260000,JSON.stringify(hits));
   assert(hits.rider.down&&hits.rider.low>.35&&hits.rider.low<1&&hits.rider.roll>.7&&hits.rider.up>1.2,'crash from the saddle '+JSON.stringify(hits.rider));
   // Off the map on purpose, 60 m west of its westernmost corner, and in the canal: the car is

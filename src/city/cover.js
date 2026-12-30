@@ -50,7 +50,8 @@ export function makeCover(layout){
     // for each metre it falls; the drop is followed back up along it.
     over(x,z,lean={x:0,z:0},y=0){
       // A low roof below a high one still keeps off what blows in under the high one.
-      const b=layout.bank?.roof;if(b&&b.h>y&&holds(b,x,z)&&holds(b,x-lean.x*(b.h-y),z-lean.z*(b.h-y)))return b.h;
+      // Its walls leave only the wind along it.
+      const b=layout.bank?.roof;if(b&&b.h>y&&holds(b,x,z)){const s=Math.sin(b.yaw),c=Math.cos(b.yaw),l=(lean.x*s+lean.z*c)*(b.h-y);if(holds(b,x-s*l,z-c*l))return b.h;}
       const h=covered(x,z,y);return h&&covered(x-lean.x*(h-y),z-lean.z*(h-y),y)?h:0;}
   };
 }

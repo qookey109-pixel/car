@@ -47,7 +47,8 @@ export function buildCityLight(layout,{size=1024,cover}={}){
     if(uniforms.uWet.value>0){
       // Roofs from above; where two lie over each other the higher one counts.
       const g=roof.g;g.globalCompositeOperation='source-over';g.fillStyle='#000';g.fillRect(0,0,size,size);g.globalCompositeOperation='lighten';
-      for(const r of cover.near(p.x,p.z,SPAN/2)){const s=Math.sin(r.yaw),c=Math.cos(r.yaw);g.setTransform(c*k,-s*k,s*k,c*k,(r.x-x0)*k,(r.z-z0)*k);g.fillStyle=`rgb(${Math.round(r.h/TALL*255)},255,0)`;g.fillRect(-r.w/2,-r.d/2,r.w,r.d);}
+      // The culvert comes last and counts instead of the deck above it, a little wider, for its walls keep the wind out.
+      for(const r of cover.near(p.x,p.z,SPAN/2).sort((a,b)=>(a.low?1:0)-(b.low?1:0))){if(r.low)g.globalCompositeOperation='source-over';const s=Math.sin(r.yaw),c=Math.cos(r.yaw);g.setTransform(c*k,-s*k,s*k,c*k,(r.x-x0)*k,(r.z-z0)*k);g.fillStyle=`rgb(${Math.round(r.h/TALL*255)},255,0)`;const w=r.w+(r.low?6:0);g.fillRect(-w/2,-r.d/2,w,r.d);}
       g.setTransform(1,0,0,1,0,0);roofMap.needsUpdate=true;
     }
   }

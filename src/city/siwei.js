@@ -19,8 +19,8 @@ const ROWS=[
   [-1,26,-1,{w:6.6,floors:[4,4,5],walls:[0xb3afa5,0xa3726a,0xc4c0b4]}],
   [-1,-10.5,-22,{w:11.4,d:12,floors:[11],walls:[0xbf9c95],round:'from',surf:12}],
   [-1,-22,-62,{w:9.8,d:12,floors:[11],walls:[0xbf9c95],surf:12,caged:true}],
-  [-1,-62,-73,{w:5.6,floors:[4,3,4],walls:[0xd3c79f,0x9fae98,0xcdbf9d]}],
-  [-1,-73,-83,{w:10,d:9.5,floors:[4],walls:[0xa98a6c],round:'to'}],
+  [-1,-62,-68,{w:5.6,floors:[4,3,4],walls:[0xd3c79f,0x9fae98,0xcdbf9d]}],
+  [-1,-68,-77.5,{w:9.5,d:9,floors:[4],walls:[0xa98a6c],round:'to'}],
   [-1,-104.5,-135.5,{w:6.2,floors:[4,3,3,4],walls:[0x8a6b53,0xa09d93,0xa8a59b,0x949086]}],
   [-1,-147,-162,{w:5,floors:[4,3],walls:[0x98968d,0xb5b2a8]}],
   [1,235,226,{w:8.6,d:8,floors:[2],walls:[0x9aa09c],trade:CAR,plain:1}],
@@ -44,7 +44,7 @@ const TREES=[[1,384,1.5],[1,371,1.35],[1,357,1.6],[1,326,1.7],[1,258,1.6],[1,250
 // 黃網線 where a lane comes in, and the words on the inner lane below the freeway.
 const GRIDS=[331,145,22,-4,-141.5],WORDS=[[-209,1],[-234,-1]];
 // Green boxes of the power company on a post, a head above the lorries.
-const POSTS=[[1,240],[1,110]];
+const POSTS=[[1,246],[1,110]];
 // Low walls and rows of posts beside the road below the bridges.
 const UNDER=[-195,-261];
 
@@ -85,7 +85,7 @@ export function planSiwei(network,{clear,free,take,roadNear,bank}){
   }
   for(const [side,from,to] of [[-1,325,247],[1,340,332.5],[1,293,246]])for(let z=from-1;z>to;z-=2.3){const p=spot(z,side*(HALF+.45));if(!roadNear(p,.35)&&!solids.some(b=>distance(b,p)<1))set('guard',z,side*(HALF+.45));}
   for(const z of GRIDS)set('grid',z,0);
-  const trees=TREES.map(([side,z,size])=>({...spot(z,side*(HALF+1.7)),size})).filter(t=>!roadNear(t,.6)&&!solids.some(b=>b.h>2&&distance(b,t)<1.6));
+  const trees=TREES.map(([side,z,size])=>({...spot(z,side*(HALF+2.1)),size})).filter(t=>!roadNear(t,2)&&!solids.some(b=>b.h>2&&distance(b,t)<1.6));
   // Below the freeway: light blue walls with the posts of the bridge standing in them.
   for(const side of [-1,1])for(let z=UNDER[0],i=0;z-2.7>UNDER[1];z-=5.4,i++){
     const q=spot(z-2.7,side*(HALF+.75));if(roadNear(q,.3)||network.roads.some(r=>r.name!==NAME&&distanceToSegment(q,r.a,r.b)<r.half+1.4))continue;

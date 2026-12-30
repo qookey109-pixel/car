@@ -132,7 +132,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Public play check: warnings, front page, route picker, races and old addresses
+      - name: Public play check, warnings, front page, route picker, races and old addresses
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium webkit || (sleep 20; npx playwright install --with-deps chromium webkit)

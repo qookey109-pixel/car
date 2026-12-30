@@ -35,6 +35,8 @@ Examples currently treated as references rather than copied assets:
 
 `data/sanlu/open-map.json` was traced on 2026-12-24 from the road overview picture of 三重 and 蘆洲 supplied by the project owner; its look and content derive from OpenStreetMap, so the ODbL credit above applies to it as well. Its lane names were matched on 2026-12-25 with OpenStreetMap roads taken from the Overture Maps transportation theme (release 2026-12-16.0, ODbL 1.0). The boundary follows a red line the owner drew on a map screenshot; that screenshot was only looked at, and nothing from it is in the game. Street names were read off public maps by eye.
 
+Three short road pieces for 永安涵洞 were added to it on 2026-12-30 from OpenStreetMap way 365118155 (© OpenStreetMap contributors, ODbL 1.0). Its measures are facts read from a published engineering section (《中華技術》93, figure 14). For the look of 四維路, street pictures on Panoramax by LisbethW1130 (CC BY-SA 4.0) were looked at only; no picture, shop name or logo from them is in the game.
+
 `data/sanlu/real-places.json` was made on 2026-12-26 by `scripts/sanlu-real-places.py` from the Overture Maps release 2026-12-16.0 (https://overturemaps.org). It holds simplified building outlines, the kind and rough position of shops, and the grounds of schools and parks:
 
 - Buildings: © OpenStreetMap contributors, ODbL 1.0, and the building set at https://doi.org/10.5281/zenodo.8174931 (CC BY 4.0). Changed: outlines are reduced to boxes, moved to fit the game's streets, and heights are estimated where none is given (about three quarters of them).

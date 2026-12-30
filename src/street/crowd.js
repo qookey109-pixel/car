@@ -97,7 +97,7 @@ export function makeCrowd(scene,{walkers,riders,cast,touch=false}){
         const back=f?.85*Math.sin(f.pose[0]):0,y=.02+(f?f.pose[1]+f.y:w.y??0),x=w.x-Math.sin(w.yaw)*back,z=w.z-Math.cos(w.yaw)*back;
         if(kind===0){const q=pose(w,dt);write(s.slot,x,y,z,w.yaw,q,0xffffff,!f&&(w.mind.act==='phone'||w.mind.act==='film')?1:0);continue;}
         loose.fill(0);
-        if(f)fallen(loose,f.pose);else if(w.mode==='lift'){idle(loose,0,CALM);loose[P.bend]=.75;loose[P.swingL]=loose[P.swingR]=1;loose[P.kneeL]=loose[P.kneeR]=.5;loose[P.legL]=loose[P.legR]=.45;loose[P.lift]=-.08;}else walk(loose,w.phase,1.4,CALM);
+        if(f)fallen(loose,f.pose);else if(w.moves){idle(loose,0,CALM);ACTS[w.moves.name](loose,w.moves.t,Math.min(1,w.moves.t/(w.moves.len??3)));}else if(w.mode==='lift'){idle(loose,0,CALM);loose[P.bend]=.75;loose[P.swingL]=loose[P.swingR]=1;loose[P.kneeL]=loose[P.kneeR]=.5;loose[P.legL]=loose[P.legR]=.45;loose[P.lift]=-.08;}else walk(loose,w.phase,w.crew?2.2:1.4,CALM);
         loose[P.tall]=w.tall;write(s.slot,x,y,z,w.yaw,loose,w.tint);
       }
       pool.draw(list);speak(at,range);

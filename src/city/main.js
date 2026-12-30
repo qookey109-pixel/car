@@ -71,9 +71,9 @@ const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪�
 const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
 // What is solid: walls join the physics world only while the car is close to them, utility
 // poles are left to the street's own collisions (street/knock.js).
-const {wall,live,stream:streamWalls,near:wallsNear}=makeWalls(physics),posts=makeIndex(48);
+const {wall,live,open:openWall,stream:streamWalls,near:wallsNear}=makeWalls(physics),posts=makeIndex(48);
 let hits;try{hits=await fetched;}catch(error){say('遊戲沒有載入完整，請重新整理頁面');throw error;}
-const cast=hits.makeCast({landmarks:layout.landmarks}),life=buildTown(layout,{cast,hits:hits.makeKnocks,traffic:hits.makeTraffic,play:o=>hits.makePlay({...o,most:touch?28:84,small:touch}),world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?28:54,people:touch?52:130,buses:touch?2:4,reach:range,stream:true});
+const cast=hits.makeCast({landmarks:layout.landmarks}),life=buildTown(layout,{cast,hits:hits.makeKnocks,traffic:hits.makeTraffic,play:o=>hits.makePlay({...o,most:touch?28:84,small:touch}),rescue:o=>hits.makeRescue({...o,most:touch?1:2}),world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?28:54,people:touch?52:130,buses:touch?2:4,reach:range,stream:true});
 const signals=[],city=buildCityScene(scene,network,layout,{touch,grounds,loose:hits.makeLoose(CELL)}),agents=buildAgents(scene,{life,signals,vehicles:hits.VEHICLES,growing:true,touch}),folk=hits.makeCrowd(scene,{walkers:life.walkers,riders:life.riders,cast,touch}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
 street.setPlaces(layout);
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});
@@ -83,11 +83,11 @@ line.visible=false;
 const ground=new CANNON.Body({mass:0,material:new CANNON.Material('asphalt'),shape:new CANNON.Box(new CANNON.Vec3(4000,.1,4000)),position:new CANNON.Vec3(0,-.1,0)});physics.addBody(ground);
 for(const b of layout.landmarks)wall(b,6);
 for(const s of layout.stations)for(const b of s.walls)wall(b,b.h);for(const s of layout.stops)wall(s,s.h);
-for(const b of layout.walls)wall(b,5);for(const b of layout.fences)wall(b,b.h);for(const g of layout.grounds)for(const t of g.plan?.things??[]){const [w,d]=SOLID[t.thing]??[];if(w)wall({...t,w,d},2);}for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
+for(const b of layout.walls)wall(b,5,b.hex!==undefined?1:0);for(const b of layout.fences)wall(b,b.h);for(const g of layout.grounds)for(const t of g.plan?.things??[]){const [w,d]=SOLID[t.thing]??[];if(w)wall({...t,w,d},2);}for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
 // Houses, lamps and signals of a block join once the car comes near it.
 const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(c.p.x/BLOCK)+':'+Math.floor(c.p.z/BLOCK);if(!signalsIn.has(k))signalsIn.set(k,[]);signalsIn.get(k).push(c);}
 layout.onBlock(block=>{
-  for(const b of block.buildings)wall(solidFootprint(b),6);for(const b of block.props)wall(b,6);for(const b of block.corners)wall(b,1.2);for(const c of block.cars)wall(c,1.4);for(const p of block.poles)posts.add(p,p.x,p.z,p.x,p.z);
+  for(const b of block.buildings)wall(solidFootprint(b),6);for(const b of block.props)wall(b,6);for(const b of block.corners)wall(b,1.2);for(const c of block.cars)wall(c,1.4,c.long?2:1);for(const p of block.poles)posts.add(p,p.x,p.z,p.x,p.z);
   const fresh=placeSignals(life.graph,layout,p=>!layout.roadNear(p,.3)&&!layout.stands(p,.2),signalsIn.get(block.key)??[]);
   signals.push(...fresh);agents.addSignals(fresh);counts.addSignals(fresh);city.addBlock(block,fresh);street.places.market.push(...block.buildings.filter(b=>b.look==='market'));
 });
@@ -129,10 +129,12 @@ function place(position,yaw){
 }
 // ---- Skateboard tricks: tricks.js keeps the rules, this passes them on to the box, the screen
 // and the ear.
-const dropTricks=()=>{const free=tricks.free;tricks.reset();if(free)grip();};
+const dropTricks=()=>{const free=tricks.free;tricks.reset();leap.reset();if(free)grip();};
+// Over cars: those in traffic and those parked at the kerb.
+const leap=hits.makeLeap({cars:life.cars,shapes:hits.VEHICLES,open:openWall,parked:(x,z,r)=>wallsNear(x,z,r).filter(w=>w.park)});
 function told(events){
   for(const e of events){
-    if(e.type==='jump')wheels.clack(1300,.14);else if(e.type==='flip'||e.type==='spin')wheels.clack(e.type==='flip'?1900:1500,.05);else if(e.type==='grind')wheels.clack(3000,.12);else if(e.type==='land')wheels.clack(620,.17);else if(e.type==='trick')audio.beep(560+tricks.chain.length*70,.05,.03);
+    if(e.type==='jump')wheels.clack(1300,.14);else if(e.type==='flip'||e.type==='spin')wheels.clack(e.type==='flip'?1900:1500,.05);else if(e.type==='roof'){wheels.clack(420,.2);audio.impact(.18);}else if(e.type==='grind')wheels.clack(3000,.12);else if(e.type==='land')wheels.clack(620,.17);else if(e.type==='trick')audio.beep(560+tricks.chain.length*70,.05,.03);
     else if(e.type==='bail'){audio.impact(.5);toast(e.lost?'摔板了，這串沒算到':'摔板了',1.2,'bad');}
     else if(e.type==='bank'){
       stats.trick+=e.points;ui.score(tricks.total,tricks.best);const d=car.drive;
@@ -142,7 +144,7 @@ function told(events){
     }
   }
 }
-function skate(intent){const r=rideTricks(tricks,car,intent,FIXED_DT,grip,countdown===0);told(r.events);return r.intent;}
+function skate(intent){const r=rideTricks(tricks,car,intent,FIXED_DT,grip,countdown===0,leap);told(r.events);return r.intent;}
 function follow(target){guide=makeGuide(smooth(router.route(car.position,target)));drawRibbon(guide.path);offRoute=0;}
 function setNav(target){
   nav=target;if(!target){guide=null;drawRibbon([]);return;}
@@ -215,13 +217,13 @@ const collider=hits.makeCollider(car,life),{me}=collider;
 function collide(from){
   const v=car.velocity;readPlayer();
   let loud=0,crash=false;
-  for(const e of collider.step(from,rides.spec,player.yaw,FIXED_DT,skating()?tricks.height:0)){
+  for(const e of collider.step(from,rides.spec,player.yaw,FIXED_DT,skating()?tricks.height:0,skating()?leap.pass:null)){
     if(e.type==='pole'){city.loose.bend(e.pole,e.force,e.nx,e.nz);loud=Math.max(loud,e.force/12);crash=true;}
     else if(e.type==='bump'){loud=Math.max(loud,e.force/13);crash||=e.force>1.5;}else if(e.type==='fall')loud=Math.max(loud,.16+Math.min(.2,e.force/50));
   }
   if(me.jolt>5.5||me.hard&&me.jolt>4)tumble(me.vx,me.vz);if(skating()&&me.jolt>2.2)told(tricks.knock());
   // Parked scooters stand in front of the walls, so whatever scrapes along there tips them over.
-  if(tick%2===0){let n=city.loose.brush(me,v.x,v.z);for(const o of life.cars)if(o.on&&o.knock?.stage==='slide')n+=city.loose.brush({x:o.x,z:o.z,yaw:o.knock.yaw,hw:o.width/2,hl:o.length/2},o.knock.vx,o.knock.vz);if(n)loud=Math.max(loud,.34);}
+  if(tick%2===0){let n=me.over>.9?0:city.loose.brush(me,v.x,v.z);for(const o of life.cars)if(o.on&&o.knock?.stage==='slide')n+=city.loose.brush({x:o.x,z:o.z,yaw:o.knock.yaw,hw:o.width/2,hl:o.length/2},o.knock.vx,o.knock.vz);if(n)loud=Math.max(loud,.34);}
   if(loud>.05&&(tick-bumpAt>14||loud>lastLoud+.25)){audio.impact(Math.min(1,loud));lastLoud=loud;if(crash&&tick-crashAt>45)stats.crash++;bumpAt=tick;if(crash)crashAt=tick;}
 }
 // Come back tomorrow and the car is where it was left.
@@ -242,7 +244,7 @@ function step(intent){
   }
   if(skating())intent=boardKeys(intent);
   intent=brakeDrift(intent,Math.hypot(car.velocity.x,car.velocity.z)*3.6);
-  for(const e of life.step(FIXED_DT,readPlayer())){if(e.type==='miss')nearMiss();else if(e.type==='honk')street.horn({...e,d:Math.hypot(e.x-player.x,e.z-player.z)});else heard(e);}
+  for(const e of life.step(FIXED_DT,readPlayer())){if(e.type==='miss')nearMiss();else if(e.type==='ambulance')toast('有人叫了救護車',1.6);else if(e.type==='taken')audio.beep(620,.07,.03);else if(e.type==='honk')street.horn({...e,d:Math.hypot(e.x-player.x,e.z-player.z)});else heard(e);}
   const windy=WEATHER[sky].wind;
   if(windy&&countdown===0){
     // Gusts lean on a moving ride; the tall van and the two-wheelers feel them most.
@@ -325,7 +327,7 @@ function look(dt){
 }
 function render(dt){
   car._syncVisuals();rides.sync(view===null||manual?dt:0,{braking:stopping,trick:skating()?tricks.pose:null,push:kicking,spill:spillAt(SPILL-spill)*spillSide});beam?.update(view===null||manual?dt:0,{steer:car.drive.steer??0,spill:spillAt(SPILL-spill)*spillSide,speed:Math.hypot(car.velocity.x,car.velocity.z)});city.loose.update(view==='pause'?0:dt,player);railScene.update(car.position,skating(),touch?95:130);look(dt);setSky(false);const rush=city.ready(car.position)?1:7;layout.work(car.position,city.reach,(touch?2:3)*rush);
-  city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera,range*1.1,Boolean(seated()));folk.update(camera,range*.88,seated(),life.games?.props);counts.update(car.position);weather(dt);
+  city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera,range*1.1,Boolean(seated()));folk.update(camera,range*.88,seated(),life.help.props.length?[...life.games.props,...life.help.props]:life.games?.props);counts.update(car.position);weather(dt);
   if(guide)guide.update(car.position);
   const t=goal();marker.visible=Boolean(t);if(t)marker.position.set(t.x,1.2,t.z);
   places.forEach((q,i)=>{const b=beacons[i];b.visible=!job&&q!==t&&distance(q,car.position)<range;if(b.visible)b.position.set(q.x,1.2,q.z);});
@@ -444,7 +446,7 @@ if(qa)window.__CITY__={car,renderer,scene,camera,network,layout,router,life,sign
   step,render,recover,startJob,endJob,setNav,openMap,closeMap,setSky,
   get job(){return job;},get nav(){return nav;},get guide(){return guide;},get view(){return view;},get near(){return near;},get mode(){return mode;},get sky(){return sky;},get minute(){return minute;},set minute(v){minute=v;},
   get cockpit(){return cockpit;},setSeat,loadCockpit,
-  carSize:()=>drawnSize(car),rides,choose,get beam(){return beam;},get horn(){return horn;},tricks,rails,railScene,input,get gears(){return gears;},set shift(v){shift=v;},get braking(){return stopping;},freeze(){manual=true;input.clear();},place(p,yaw){place(p,yaw);readPlayer();render(FIXED_DT);},
+  carSize:()=>drawnSize(car),rides,choose,leap,get beam(){return beam;},get horn(){return horn;},tricks,rails,railScene,input,get gears(){return gears;},set shift(v){shift=v;},get braking(){return stopping;},freeze(){manual=true;input.clear();},place(p,yaw){place(p,yaw);readPlayer();render(FIXED_DT);},
   get memory(){return {...renderer.info.memory,bodies:physics.bodies.length,...city.stats()};},get state(){return {countdown,liveWalls:live.size};}};
 requestAnimationFrame(frame);
 // The other rides come along once the street is on screen.

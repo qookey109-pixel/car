@@ -178,7 +178,7 @@ const EMPTY=()=>({clear(){},step(){},place(){},add(){},leave(){},choose(){},hoot
 const PEACE=()=>({riders:[],hazards:[],clear(){},survey(){},stepPerson:()=>false,stepRiders(){},impact:me=>me,drain:()=>[]});
 
 // traffic: makeTraffic of traffic.js, hits: makeKnocks of knock.js, world: the walls and poles it needs.
-export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null,traffic=null,cast=null,play=null}={}){
+export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null,traffic=null,cast=null,play=null,rescue=null}={}){
   const graph=buildGraph(layout.roads,{quiet:stream,lights:layout.lights}),{lanes,clusters}=graph;
   let rand=random(seed),chance=random(seed+1),time=0;
   const gapOf=layout.walkOffset??(()=>-.45);
@@ -307,12 +307,13 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
 
   // What goes on in the parks: play.js, with whom it needs.
   const games=play&&cast?play({grounds:layout.grounds??[],walkers,cast,reach}):null;
+  const help=rescue&&traffic&&hits?rescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,rand:()=>chance(),gone:(w,player)=>{cast?.renew(w);placeWalker(w,player,false);}}):null;
   return {
-    graph,paths,cars,walkers,knocks,games,room:vehicles+buses,riders:knocks.riders,
+    help,graph,paths,cars,walkers,knocks,games,room:vehicles+buses,riders:knocks.riders,
     get time(){return time;},
     // amount 0..1 scales how many vehicles and people there are.
     restart(player,amount=1){
-      rand=random(seed);chance=random(seed+1);time=0;knocks.clear();populate(amount);if(games)games.level=amount;poolAt=null;gather(player);
+      rand=random(seed);chance=random(seed+1);time=0;help?.clear();knocks.clear();populate(amount);if(games)games.level=amount;poolAt=null;gather(player);
       for(const v of cars)drivers.place(v,player,true);
       for(const w of walkers)placeWalker(w,player,true);
     },
@@ -328,7 +329,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
         cast?.step(w,dt,player,walkers,w.id);if(knocks.stepPerson(w,dt,player))continue;
         stepWalker(w,dt,player);stepAside(w,dt,player,.32);
       }
-      knocks.stepRiders(dt);events.push(...knocks.drain());return events;
+      help?.step(dt,player);if(help)events.push(...help.drain());knocks.stepRiders(dt);events.push(...knocks.drain());return events;
     },
     // The player's horn: people crossing nearby hurry on.
     hoot(player){

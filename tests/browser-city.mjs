@@ -222,6 +222,31 @@ try{
     await place();await tab.keyboard.down('Space');const long=await tab.evaluate(STEPS,62);await tab.keyboard.up('Space');await seen();
     assert.deepEqual([one,two,long].map(r=>r.names.join()),['跳','翻板','轉板']);await tab.evaluate(()=>document.activeElement.blur());
   }
+  // Over a car standing in the way; without a jump it is a crash.
+  const over=await tab.evaluate(()=>{
+    const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:false},s=t.router.snap(t.network.at([806,356])).road,l=Math.hypot(s.b.x-s.a.x,s.b.z-s.a.z),fx=(s.b.x-s.a.x)/l,fz=(s.b.z-s.a.z)/l,yaw=Math.atan2(-fx,-fz),out=[];
+    t.place({x:s.a.x,z:s.a.z},yaw);t.life.restart({x:s.a.x,z:s.a.z,vx:0,vz:0,fx,fz},1);const v=t.life.cars.find(v=>v.kind==='car');
+    for(const jumps of [true,false]){
+      for(const o of t.life.cars)o.on=false;for(const w of t.life.walkers)w.on=false;Object.assign(v,{on:true,model:'sedan',length:4.5,width:1.78,mass:1350,knock:null,stun:1e9,v:0,call:null,link:null,fx,fz,x:s.a.x+fx*16,z:s.a.z+fz*16});
+      t.place({x:s.a.x,z:s.a.z},yaw);t.car.velocity.x=fx*9;t.car.velocity.z=fz*9;let pressed=false,names='',bail=false,gap=9;
+      for(let i=0;i<240&&gap>-6;i++){const p=t.car.position;gap=(v.x-p.x)*fx+(v.z-p.z)*fz;const jump=jumps&&!pressed&&gap<5;pressed||=jump;t.step({...idle,jump});names=t.tricks.chain.map(c=>c.name).join()||names;bail||=t.tricks.mode==='bail';}
+      out.push({names,bail,past:gap<-3,left:t.leap.pass.size});
+    }
+    return out;
+  });
+  console.log(`::notice title=City over a car::${JSON.stringify(over)}`);assert(over[0].names.includes('跳車')&&!over[0].bail&&over[0].past&&over[1].bail&&!over[1].names.includes('跳車')&&over.every(o=>!o.left),JSON.stringify(over));
+  // Somebody knocked down hard: the ambulance comes, its crew fetch them, and it leaves nothing behind.
+  const saved=await tab.evaluate(()=>{
+    const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true},stages=new Set(),p=t.car.position,out={taken:0,calls:0,triangles:0};
+    for(let go=0;go<3&&!out.taken;go++){
+      t.place(t.places.find(q=>q.id==='real-zhongxiao'),0);t.life.restart({x:p.x,z:p.z,vx:0,vz:0,fx:0,fz:-1},1);for(let i=0;i<120+go*200;i++)t.step(idle);
+      const w=t.life.walkers.filter(w=>w.on&&!w.fall&&!w.nimble&&!w.play&&w.mode==='walk').sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];if(!w)continue;
+      t.life.impact({x:w.x-.7,z:w.z,px:w.x-.7,pz:w.z,yaw:-Math.PI/2,vx:8,vz:0,spin:0,hw:.36,hl:.92,mass:190,over:0});out.fell=Boolean(w.fall?.thrown);
+      for(let i=0;i<60*110;i++){t.step(idle);const u=t.life.help.units[0];if(u)stages.add(u.stage);if(i%60===0&&u?.bed){t.render(1/60);drained();const r=t.renderer.info.render;out.calls=Math.max(out.calls,r.calls);out.triangles=Math.max(out.triangles,r.triangles);}if(u)out.taken=Math.max(out.taken,u.taken);if(!t.life.help.units.length&&!w.fall&&i>300)break;}
+    }
+    return {...out,stages:[...stages],left:t.life.help.props.length+t.life.riders.filter(r=>r.crew).length};
+  });
+  console.log(`::notice title=City ambulance::${JSON.stringify(saved)}`);assert(saved.fell&&saved.taken>0&&saved.left===0&&saved.calls<=190&&saved.triangles<=260000,JSON.stringify(saved));
   assert(await tab.locator('#scoreBox').isVisible()&&await tab.locator('#keys').isVisible());await fits(tab,['#keys','#dash'],1280,720);
   await tab.keyboard.press('KeyV');await tab.locator('#rideList button[data-ride="car"]').click();assert.equal(await tab.locator('#scoreBox').isVisible(),false);
   // In a car the same key is still the brake and the drift.

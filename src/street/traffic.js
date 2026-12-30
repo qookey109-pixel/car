@@ -7,7 +7,8 @@ import {distance} from '../sanchong/courses.js';
 import {temperOf} from './temper.js';
 import {MODELS} from './models.js';
 
-const APPEAL={car:{main:5,market:.5,street:1.2,lane:.3},truck:{main:4,market:.7,street:1.2,lane:.3},scooter:{main:3,market:2.2,street:1.6,lane:1},bus:{main:5,market:.001,street:.02,lane:.001}};
+// Buses are too tall for the culvert (bank.js).
+const APPEAL={car:{main:5,market:.5,street:1.2,lane:.3,culvert:3},truck:{main:4,market:.7,street:1.2,lane:.3,culvert:2},scooter:{main:3,market:2.2,street:1.6,lane:1,culvert:3},bus:{main:5,market:.001,street:.02,lane:.001,culvert:0}};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,k)=>a+(b-a)*k;
 // Signs of life while standing at the kerb: seconds between two errands, and how long one takes.
 const ERRANDS={fare:[24,60,4,8],drop:[45,110,5,10],stop:[22,44,5,8],bins:[16,30,6,10]};

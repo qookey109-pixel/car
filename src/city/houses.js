@@ -138,7 +138,7 @@ function goodsOut(d,at,kind,{x0,x1,z,rand,room}){
   }
 }
 
-function shopFront(main,detail,at,b,{x0,x1,z,rand,open,sign=-1,room=.9}){
+export function shopFront(main,detail,at,b,{x0,x1,z,rand,open,sign=-1,room=.9}){
   const {solid}=main;
   if(!open){
     const roll=b.sign>=0?0:rand();
@@ -163,7 +163,7 @@ function shopFront(main,detail,at,b,{x0,x1,z,rand,open,sign=-1,room=.9}){
   goodsOut(detail.solid,at,kind,{x0,x1,z,rand,room});
 }
 
-function roof(main,detail,at,b,{w,d,top,rand}){
+export function roof(main,detail,at,b,{w,d,top,rand}){
   const {solid}=main,face=d/2;
   solid.quad([at(-w/2,top+.9,face),at(w/2,top+.9,face),at(w/2,top+.9,face-.18),at(-w/2,top+.9,face-.18)],0xb5afa2);solid.quad([at(w/2,top,face-.18),at(-w/2,top,face-.18),at(-w/2,top+.9,face-.18),at(w/2,top+.9,face-.18)],shade(b.wall,.8));
   if(b.shed){

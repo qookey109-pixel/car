@@ -21,7 +21,7 @@ export function deckPieces(layout){
 }
 export const DECK=8.6,THICK=.9,CEILING=3.4;
 // 騎樓: how deep the covered walk under a house is, 0 for a plain front.
-export const arcadeDepth=b=>b.look==='arcade'?Math.min(2.6,b.d*.4):b.look==='main'?2.2:0;
+export const arcadeDepth=b=>b.look==='arcade'?Math.min(2.6,b.d*.4):b.look==='main'||b.look==='round'?2.2:0;
 
 // The roof over the ground in front of a house: its arcade, or the canvas of a market stall.
 function eaves(b){
@@ -41,13 +41,17 @@ export function makeCover(layout){
   const roofs=makeIndex(48);
   for(const s of layout.stations??[])roofs.addRect({...s.station,h:4.73});
   for(const {piece} of deckPieces(layout)){const r=under(layout,piece);if(r)roofs.addRect(r);}
+  if(layout.bank)roofs.addRect({...layout.bank.roof,low:true});
   const covered=(x,z,y)=>{let h=0;for(const r of roofs.near(x,z))if(r.h>y&&r.h>h&&holds(r,x,z))h=r.h;return h;};
   return {
     addBlock({buildings}){for(const b of buildings){const r=eaves(b);if(r)roofs.addRect(r);}},
     near:(x,z,r)=>roofs.near(x,z,r),
     // Height of the roof that keeps a point dry, 0 in the rain. lean: how far a drop drifts
     // for each metre it falls; the drop is followed back up along it.
-    over(x,z,lean={x:0,z:0},y=0){const h=covered(x,z,y);return h&&covered(x-lean.x*(h-y),z-lean.z*(h-y),y)?h:0;}
+    over(x,z,lean={x:0,z:0},y=0){
+      // A low roof below a high one still keeps off what blows in under the high one.
+      const b=layout.bank?.roof;if(b&&b.h>y&&holds(b,x,z)&&holds(b,x-lean.x*(b.h-y),z-lean.z*(b.h-y)))return b.h;
+      const h=covered(x,z,y);return h&&covered(x-lean.x*(h-y),z-lean.z*(h-y),y)?h:0;}
   };
 }
 

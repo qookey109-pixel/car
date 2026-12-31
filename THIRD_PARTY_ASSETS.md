@@ -37,7 +37,8 @@ Examples currently treated as references rather than copied assets:
 
 `data/sanlu/real-places.json` was made on 2026-12-26 by `scripts/sanlu-real-places.py` from the Overture Maps release 2026-12-16.0 (https://overturemaps.org). It holds simplified building outlines, the kind and rough position of shops, and the grounds of schools and parks:
 
-- Buildings: © OpenStreetMap contributors, ODbL 1.0, and the building set at https://doi.org/10.5281/zenodo.8174931 (CC BY 4.0). Changed: outlines are reduced to boxes, moved to fit the game's streets, and heights are estimated where none is given (about three quarters of them).
+- Buildings: © OpenStreetMap contributors, ODbL 1.0, and the building set at https://doi.org/10.5281/zenodo.8174931 (CC BY 4.0). Changed: outlines are reduced to boxes, moved to fit the game's streets, and heights are estimated where neither they nor the house numbers give any (about a third of them).
+- Storeys: house numbers of New Taipei City (新北市門牌位置數值資料, New Taipei City Government) as published by OpenAddresses in the Overture Maps addresses theme, CC BY 4.0. Changed: only the highest floor at each spot is used; no address is in the file or in the game.
 - Grounds of schools and parks, and open land (car parks, building sites, lawns, fields, pitches, ponds, depot tracks; Overture themes land, land use, water and infrastructure): © OpenStreetMap contributors, ODbL 1.0. Houses that fill gaps in the building data are made up and are not in the file.
 - Shops: Overture Maps places theme, CDLA-Permissive 2.0, with parts under Apache 2.0 and CC0. Only position and kind are kept; the names of the businesses are not in the file or in the game.
 

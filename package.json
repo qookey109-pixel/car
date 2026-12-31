@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node tests/smoke.mjs && node tests/player-car.mjs && node tests/street-life.mjs && node tests/traffic.mjs && node tests/people.mjs && node tests/play.mjs && node tests/map-pack.mjs && node tests/knocks.mjs && node tests/knocks-drive.mjs && node tests/street-modes.mjs && node tests/open-city.mjs && node tests/house-fronts.mjs && node tests/trees.mjs && node tests/stops.mjs && node tests/temples.mjs && node tests/zhongshan.mjs && node tests/rides.mjs && node tests/signature.mjs && node tests/tricks.mjs && node tests/skate-edge.mjs && node tests/weather.mjs && node tests/cockpit.mjs && node tests/cover.mjs",
+    "test": "node tests/smoke.mjs && node tests/player-car.mjs && node tests/street-life.mjs && node tests/traffic.mjs && node tests/people.mjs && node tests/play.mjs && node tests/map-pack.mjs && node tests/knocks.mjs && node tests/knocks-drive.mjs && node tests/street-modes.mjs && node tests/open-city.mjs && node tests/house-fronts.mjs && node tests/trees.mjs && node tests/storeys.mjs && node tests/stops.mjs && node tests/temples.mjs && node tests/zhongshan.mjs && node tests/rides.mjs && node tests/signature.mjs && node tests/tricks.mjs && node tests/skate-edge.mjs && node tests/weather.mjs && node tests/cockpit.mjs && node tests/cover.mjs",
     "test:browser": "node tests/browser-smoke.mjs",
     "test:physics": "node tests/driving-feel-measure.mjs && node tests/collision-smoke.mjs && node tests/route-laps.mjs"
   },

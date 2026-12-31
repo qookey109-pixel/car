@@ -631,8 +631,8 @@ def build(folder):
     level = lambda v: 0 if not v else 1 if sum(q > 0 for q in v)*3 < len(v) else max(i for i, q in enumerate(STEPS) if q <= max(2, sorted(q for q in v if q)[sum(q > 0 for q in v)//2]))
     steps = [level(square.get(i)) for i in range(wide*deep+wide*deep % 2)]
     text = ''.join(Z85[steps[i]*8+steps[i+1]] for i in range(0, len(steps), 2))
-    # A run of empty squares is a ~ and its length.
-    text = re.sub('0{3,85}', lambda m: '~'+Z85[len(m[0])-1], text)
+    # A run of empty squares is a | and its length.
+    text = re.sub('0{3,85}', lambda m: '|'+Z85[len(m[0])-1], text)
     print('storey map', wide, 'by', deep, len(text), 'characters', collections.Counter(steps))
 
     pack = bytearray()

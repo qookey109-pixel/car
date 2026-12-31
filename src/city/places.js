@@ -8,7 +8,7 @@ const Z85='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!
 // 1 stands for low houses of a single family.
 const LEVELS=[null,[2,3,3,4],[4],[5],[6,7],[8,9,10],[12,13,14],[16,18,20]];
 function readStoreys([x0,z0,wide,cell,text]){
-  const plain=text.replace(/~(.)/g,(_,c)=>'0'.repeat(VALUE[c]+1));
+  const plain=text.replace(/\|(.)/g,(_,c)=>'0'.repeat(VALUE[c]+1));
   return (p,roll=0)=>{
     const i=Math.floor(p.x/cell)-x0,j=Math.floor(p.z/cell)-z0;if(i<0||i>=wide||j<0)return null;
     const n=j*wide+i,v=VALUE[plain[n>>1]];if(v===undefined)return null;

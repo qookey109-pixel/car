@@ -7,6 +7,7 @@ import {random} from '../sanchong/layout.js';
 import {BANK,CULVERT} from './bank.js';
 import {GROUND,roof,shopFront,signage} from './houses.js';
 import {DECK,THICK} from './cover.js';
+import {tree} from './trees.js';
 import {boardUV} from './signs.js';
 
 const shade=(hex,k)=>[16,8,0].reduce((s,b)=>s|Math.min(255,Math.round((hex>>b&255)*k))<<b,0);
@@ -123,8 +124,8 @@ const SET={
   wall({solid},d,q){
     const at=frame(q),w=q.w,r=random(Math.round(q.x*3+q.z*7));box(solid,at,0,.45,0,w,.9,.24,0xa19d92);
     for(let i=0;i<=(d.solid.lite?3:9);i++)box(d.solid,at,-w/2+w*i/(d.solid.lite?3:9),1.25,0,.05,.8,.05,0x5f6b62,{top:false});box(d.solid,at,0,1.6,0,w,.06,.06,0x5f6b62);
-    for(let i=0;i<3;i++)blob(solid,at,-w/2+w*(i+.5)/3,1.3+r()*.6,-1.3-r(),1.3,2.1+r(),[0x47803f,0x55904a,0x3c7440][i],6,false);
-    if(r()<.7)for(const [dx,h,k] of [[0,4.6,2.1],[.9,5.9,1.5]])blob(solid,at,dx,h,-3.6,k,3.4,0x43793d,7);if(r()<.8)box(solid,at,0,1.9,-3.6,.3,3.8,.3,0x5f4d3c,{top:false});
+    solid.surf=SURF.leaf;for(let i=0;i<3;i++)box(solid,at,-w/2+w*(i+.5)/3,.95+r()*.3,-1.2-r()*.5,w/3+.05,1.9+r()*.5,1.4,[0x47803f,0x55904a,0x3c7440][i],{bottom:false});solid.surf=SURF.plain;
+    if(r()<.7)tree(solid,at,r()-.5,-3.7,1.25+r()*.45,{lite:d.solid.lite});
   },
   // Steel hoop at the kerb.
   guard(main,{solid},q){const at=frame(q);for(const x of [-.7,.7])box(solid,at,x,.36,0,.07,.72,.07,0xb9bfc0,{top:false});box(solid,at,0,.72,0,1.47,.07,.07,0xc9cecf,{bottom:true});},

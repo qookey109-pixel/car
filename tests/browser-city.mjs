@@ -248,14 +248,17 @@ try{
     const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:false},out={},q=t.places.find(p=>p.id==='real-lanes');t.chooseWeather('晴');t.choice.traffic='full';
     const near=(list,ok)=>list.filter(o=>o.on&&ok(o)).sort((a,b)=>Math.hypot(a.x-q.x,a.z-q.z)-Math.hypot(b.x-q.x,b.z-q.z))[0],fresh=(at=q)=>{t.place(at,0);t.life.restart({x:at.x,z:at.z,vx:0,vz:0,fx:0,fz:-1},1);for(let i=0;i<60;i++)t.step(idle);};
     const send=(o,fx,fz,speed,gap,side=0)=>{t.place({x:o.x-fx*gap-fz*side,z:o.z-fz*gap+fx*side},Math.atan2(-fx,-fz));t.car.velocity.x=fx*speed;t.car.velocity.z=fz*speed;};
+    // Wait for a gap in the traffic, so that nothing but the pole is in the way.
+    const clear=o=>{const taken=()=>t.life.cars.some(v=>v.on&&Math.hypot(v.x-o.x,v.z-o.z)<14);for(let i=0;i<3600&&taken();i++)t.life.step(1/60,{x:o.x+30,z:o.z,vx:0,vz:0,fx:0,fz:-1,yaw:0});if(taken())throw new Error('no gap in the traffic at the pole');};
     const watch=(o,down,n=90)=>{for(let i=0;i<n&&!down();i++)t.step(idle);const hit=Boolean(down()),after=Math.hypot(t.car.velocity.x,t.car.velocity.z);for(let i=0;i<60;i++)t.step({...idle,brakeOnly:true});t.render(1/60);return {hit,after:+after.toFixed(1)};};
     for(const kind of ['car','scooter']){fresh();const v=near(t.life.cars,v=>v.kind===kind&&!v.link&&v.s>14&&v.lane.path.length-v.s>18);v.stun=99;const at={x:v.x,z:v.z};send(v,v.fx,v.fz,13,v.length/2+5);out[kind]={...watch(v,()=>v.knock),moved:+Math.hypot(v.x-at.x,v.z-at.z).toFixed(1),down:v.knock?.down};}
-    fresh();const w=near(t.life.walkers,w=>w.mode==='walk'&&w.path.look!=='main'&&w.path.length>20&&w.s>8&&w.s<w.path.length-8),[a,b]=w.path.line.points,l=Math.hypot(b.x-a.x,b.z-a.z);w.alert=99;send(w,(b.x-a.x)/l,(b.z-a.z)/l,12,5,-w.path.side*.75);out.person={...watch(w,()=>w.fall),stage:w.fall?.stage};
+    // A grown-up: children are only ever pushed aside (tests/play.mjs).
+    fresh();const w=near(t.life.walkers,w=>w.mode==='walk'&&!w.nimble&&w.path.look!=='main'&&w.path.length>20&&w.s>8&&w.s<w.path.length-8),[a,b]=w.path.line.points,l=Math.hypot(b.x-a.x,b.z-a.z);w.alert=99;send(w,(b.x-a.x)/l,(b.z-a.z)/l,12,5,-w.path.side*.75);out.person={...watch(w,()=>w.fall),stage:w.fall?.stage};
     for(let i=0;i<600;i++)t.step({...idle,brakeOnly:true});out.person.up=!w.fall;
     // On a wide road: in the lanes the poles stand flush with the houses, with no room for a run-up.
-    const wide=t.places.find(p=>p.id==='real-south');fresh(wide);for(let i=0;i<40;i++)t.render(1/60);const p=t.layout.poles.filter(p=>p.next&&p.span>7).sort((a,b)=>Math.hypot(a.x-wide.x,a.z-wide.z)-Math.hypot(b.x-wide.x,b.z-wide.z))[0],m=Math.hypot(p.next.x-p.x,p.next.z-p.z),ux=(p.next.x-p.x)/m,uz=(p.next.z-p.z)/m;send(p,(ux+p.nx*.22)/1.024,(uz+p.nz*.22)/1.024,24,6);out.pole={...watch(p,()=>t.city.loose.bent.get(p)),lean:+Math.hypot(t.city.loose.bent.get(p)?.tx,t.city.loose.bent.get(p)?.tz).toFixed(2)};
+    const wide=t.places.find(p=>p.id==='real-south');fresh(wide);for(let i=0;i<40;i++)t.render(1/60);const p=t.layout.poles.filter(p=>p.next&&p.span>7).sort((a,b)=>Math.hypot(a.x-wide.x,a.z-wide.z)-Math.hypot(b.x-wide.x,b.z-wide.z))[0],m=Math.hypot(p.next.x-p.x,p.next.z-p.z),ux=(p.next.x-p.x)/m,uz=(p.next.z-p.z)/m;clear(p);send(p,(ux+p.nx*.22)/1.024,(uz+p.nz*.22)/1.024,24,6);out.pole={...watch(p,()=>t.city.loose.bent.get(p)),lean:+Math.hypot(t.city.loose.bent.get(p)?.tx,t.city.loose.bent.get(p)?.tz).toFixed(2)};
     // The same pole on a 檔車, seen by the rider: down on the road with the bike, then up again.
-    {t.setSeat('in');t.choose('moto');send(p,(ux+p.nx*.22)/1.024,(uz+p.nz*.22)/1.024,24,6);let i=0;for(;i<90&&!(t.spill>0);i++)t.step(idle);const o=out.rider={down:t.spill>0,low:9,roll:0};for(i=0;i<60;i++){t.step(idle);if(i%6===0){t.render(.1);drained();o.low=Math.min(o.low,+t.camera.position.y.toFixed(2));o.roll=Math.max(o.roll,+Math.abs(t.camera.rotation.z).toFixed(2));}}for(i=0;i<90;i++)t.step(idle);for(i=0;i<12;i++)t.render(.1);o.up=+t.camera.position.y.toFixed(2);t.choose('car');t.setSeat('out');t.render(1/60);drained();}
+    {t.setSeat('in');t.choose('moto');clear(p);send(p,(ux+p.nx*.22)/1.024,(uz+p.nz*.22)/1.024,24,6);let i=0;for(;i<90&&!(t.spill>0);i++)t.step(idle);const o=out.rider={down:t.spill>0,low:9,roll:0};for(i=0;i<60;i++){t.step(idle);if(i%6===0){t.render(.1);drained();o.low=Math.min(o.low,+t.camera.position.y.toFixed(2));o.roll=Math.max(o.roll,+Math.abs(t.camera.rotation.z).toFixed(2));}}for(i=0;i<90;i++)t.step(idle);for(i=0;i<12;i++)t.render(.1);o.up=+t.camera.position.y.toFixed(2);t.choose('car');t.setSeat('out');t.render(1/60);drained();}
     const row=[...t.city.loose.cells.values()].flatMap(c=>c.scooters)[0],n=t.city.loose.brush({x:row.x,z:row.z,yaw:0,hw:.4,hl:.4},3,0);for(let i=0;i<90;i++)t.city.loose.update(1/60,{x:row.x,z:row.z,fx:0,fz:1});out.row={n,down:t.city.loose.stats.down};drained();const r=t.renderer.info.render;out.calls=r.calls;out.triangles=r.triangles;
     for(let i=0;i<60*36;i++)t.life.step(1/60,{x:wide.x,z:wide.z,vx:0,vz:0,fx:0,fz:-1,yaw:0});out.left=t.life.cars.filter(v=>v.on&&v.knock).length+t.life.walkers.filter(w=>w.on&&w.fall).length+t.life.riders.length;return out;
   });
@@ -269,6 +272,17 @@ try{
     t.chooseWeather('豪雨');for(let i=0;i<300;i++)t.step(idle);t.render(1/60);out.wet=t.life.walkers.filter(w=>w.on&&w.mind.wet).length;t.chooseWeather('晴');for(let i=0;i<300;i++)t.step(idle);out.dry=t.life.walkers.filter(w=>w.on&&w.mind.wet).length;return out;
   });
   console.log(`::notice title=City people::${JSON.stringify(folk)}`);assert(folk.kinds>8&&folk.tempers>4&&folk.triangles<90000&&folk.error===0&&folk.act&&folk.wet>10&&folk.dry<folk.wet/3,'people '+JSON.stringify(folk));
+  // The ball park: a game is on and children are on the swings, all within what may be drawn.
+  const park=await tab.evaluate(()=>{
+    const t=__CITY__,gl=t.renderer.getContext(),out={};
+    for(const kind of ['ball','swing']){
+      const q=t.life.games.spots.find(s=>s.kind===kind),p={x:q.x+(kind==='ball'?34:9),z:q.z+6,vx:0,vz:0,fx:-1,fz:0,yaw:0,width:1.8};t.life.restart(p,1);for(let i=0;i<300;i++)t.life.step(1/60,p);
+      for(let i=0;i<8;i++)t.city.update(p,{x:p.x,z:p.z,fx:-1,fz:0},3);const c=t.camera;c.position.set(p.x,3,p.z);c.lookAt(q.x,1,q.z);c.updateMatrixWorld();
+      for(let i=0;i<14;i++){t.life.step(1/60,p);t.agents.update(c,180);t.folk.update(c,145,false,t.life.games.props);}t.renderer.info.reset();t.renderer.render(t.scene,c);
+      const s=t.life.games.live.get(q);out[kind]={cast:s?.cast.length,shown:t.folk.shown,calls:t.renderer.info.render.calls,triangles:t.renderer.info.render.triangles,error:gl.getError()};
+    }return out;
+  });
+  console.log(`::notice title=City parks::${JSON.stringify(park)}`);assert(park.ball.cast>=16&&park.swing.cast>=1&&park.ball.shown>=16&&Object.values(park).every(q=>q.error===0&&q.calls<=190&&q.triangles<=260000),'parks '+JSON.stringify(park));
   assert(hits.pole.hit&&hits.pole.after<4&&hits.pole.lean>.4&&hits.row.n>0&&hits.row.down>0&&hits.left===0&&hits.calls<=190&&hits.triangles<=260000,JSON.stringify(hits));
   assert(hits.rider.down&&hits.rider.low>.35&&hits.rider.low<1&&hits.rider.roll>.7&&hits.rider.up>1.2,'crash from the saddle '+JSON.stringify(hits.rider));
   // Off the map on purpose, 60 m west of its westernmost corner, and in the canal: the car is

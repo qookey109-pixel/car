@@ -5,6 +5,7 @@ import {distance} from '../src/sanchong/courses.js';
 import {PART} from '../src/sanchong/meshKit.js';
 import {makeKnocks} from '../src/street/knock.js';
 import {MODELS} from '../src/street/models.js';
+import {KINDS as FOLK} from '../src/street/cast.js';
 import {TEMPERS} from '../src/street/temper.js';
 import {KINDS,buildTown} from '../src/street/town.js';
 import {makeTraffic,wayOf} from '../src/street/traffic.js';
@@ -18,9 +19,13 @@ for(const [id,m] of Object.entries(MODELS)){
   assert(p.every(Number.isFinite)&&b.normal.length===n*4&&b.color.length===n*4,id);most=Math.max(most,n/3);assert(n/3<1150,`${id} ${n/3} triangles`);
   // Mirrors reach out a little; the rest is as big as what one runs into.
   assert(Math.abs(size[2][1]-size[2][0]-m.length)<.32,`${id} is ${size[2][1]-size[2][0]} long`);assert(size[0][1]-size[0][0]<m.width+.42&&size[0][1]-size[0][0]>m.width-.05,`${id} is ${size[0][1]-size[0][0]} wide`);
-  assert(size[1][0]>-.06&&size[1][1]>1&&size[1][1]<3.4,id);assert(KINDS[m.kind]&&m.name&&m.paints.length&&m.width<2.4);
-  const has=new Set();for(let i=3;i<b.color.length;i+=4)has.add(b.color[i]);for(const q of ['HEAD','TAIL','BLINK_L','BLINK_R','PAINT'])assert(has.has(PART[q]),id+' has no '+q);assert.equal(m.kind==='scooter',has.has(PART.JACKET));if(m.siren)assert(has.has(PART.LAMP_A)&&has.has(PART.LAMP_B));
+  assert(size[1][0]>-.06&&size[1][1]>1&&size[1][1]<(m.kind==='bus'?4.2:3.4),id);assert(KINDS[m.kind]&&m.name&&m.paints.length&&m.width<2.4);
+  const has=new Set();for(let i=3;i<b.color.length;i+=4)has.add(b.color[i]);for(const q of ['HEAD','TAIL','BLINK_L','BLINK_R','PAINT'])assert(has.has(PART[q]),id+' has no '+q);assert.equal(m.kind==='scooter'||id==='cabrio',has.has(PART.JACKET),id+' and its rider');assert.equal(Boolean(m.slim)&&id!=='cart',has.has(PART.CRANK)&&has.has(PART.THIGH)&&has.has(PART.SHIN),id+' and its pedals');if(m.siren)assert(has.has(PART.LAMP_A)&&has.has(PART.LAMP_B));
 }
+// Plenty of each sort: cars, lorries, buses, scooters, and bicycles that keep to the kerb. Whoever
+// brings food or parcels to the door comes by scooter.
+{const of=f=>Object.values(MODELS).filter(f).length;assert(of(m=>m.kind==='car')>=15&&of(m=>m.kind==='truck')>=12&&of(m=>m.kind==='bus')>=5&&of(m=>m.kind==='scooter'&&!m.slim)>=8&&of(m=>m.slim)>=6);
+  for(const id of ['courier','bagman'])assert.equal(MODELS[id].kind,'scooter');assert(!('courier' in FOLK));}
 // ---- One long wide street, one direction watched.
 const road={a:{x:0,z:900},b:{x:0,z:-900},half:7.4,look:'main',name:'x'},small={...road,half:4.2,look:'street'},DT=1/60,away={x:0,z:870,vx:0,vz:0,fx:0,fz:1};
 const flat={heat:.1,haste:.4,nerve:.6,heed:.6};

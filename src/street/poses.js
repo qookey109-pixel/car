@@ -11,7 +11,7 @@ const PI=Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ease=t=>{t=clamp(t,0,1
 // ---- The arithmetic. x stays, y and z turn: forward (down goes to -z, -z goes up).
 const fwd=(v,a,py=0,pz=0)=>{const c=Math.cos(a),s=Math.sin(a),y=v[1]-py,z=v[2]-pz;v[1]=py+y*c-z*s;v[2]=pz+z*c+y*s;},about=(v,a,px=0,pz=0)=>{const c=Math.cos(a),s=Math.sin(a),x=v[0]-px,z=v[2]-pz;v[0]=px+x*c+z*s;v[2]=pz+z*c-x*s;};
 export function place(p,joint,q){
-  const v=[...p],J=JOINT,left=joint===J.legL||joint===J.armL||joint===J.handL||joint===J.phoneL,arm=joint>=J.armL&&joint<=J.handR||joint>=J.phoneL;let upper=joint===J.upper||joint===J.head||joint===J.wet?1:0;
+  const v=[...p],J=JOINT,left=joint===J.legL||joint===J.armL||joint===J.handL||joint===J.phoneL,arm=joint>=J.armL&&joint<=J.handR||joint===J.phoneL||joint===J.phoneR;if(joint===J.rigid)return v;let upper=joint===J.upper||joint===J.head||joint===J.wet?1:0;
   if(joint===J.legL||joint===J.legR){if(v[1]<KNEE)fwd(v,-q[left?P.kneeL:P.kneeR],KNEE);fwd(v,q[left?P.legL:P.legR],HIP);}
   else if(arm){
     const k=left?P.swingL:P.swingR,side=left?-1:1,X=SHOULDER[0]*side;
@@ -23,9 +23,11 @@ export function place(p,joint,q){
   if(upper){about(v,q[P.twist]*upper);fwd(v,-q[P.bend]*upper,WAIST);}
   return v;
 }
+// Children are narrower too; grown-ups all have the same shoulders.
+export const girth=tall=>Math.min(1,tall*1.12);
 // The whole person: size, lying back, leaning over, facing.
 export function stand(v,q,x,y,z,yaw){
-  v=[v[0],v[1]*q[P.tall],v[2]];const cr=Math.cos(q[P.roll]),sr=Math.sin(q[P.roll]);[v[0],v[1]]=[v[0]*cr-v[1]*sr,v[1]*cr+v[0]*sr];
+  const wide=girth(q[P.tall]);v=[v[0]*wide,v[1]*q[P.tall],v[2]*wide];const cr=Math.cos(q[P.roll]),sr=Math.sin(q[P.roll]);[v[0],v[1]]=[v[0]*cr-v[1]*sr,v[1]*cr+v[0]*sr];
   const c=Math.cos(q[P.pitch]),s=Math.sin(q[P.pitch]);[v[1],v[2]]=[v[1]*c-v[2]*s,v[2]*c+v[1]*s];about(v,yaw);return [v[0]+x,v[1]+y+q[P.lift],v[2]+z];
 }
 const f=v=>Number(v).toFixed(3);
@@ -37,15 +39,15 @@ void about(inout vec3 v,inout vec3 n,float a,float px){float c=cos(a),s=sin(a),x
 void tip(inout vec3 v,inout vec3 n,float a,vec2 at){float c=cos(a),s=sin(a);vec2 p=v.xy-at;v.xy=at+vec2(p.x*c-p.y*s,p.y*c+p.x*s);n.xy=vec2(n.x*c-n.y*s,n.y*c+n.x*s);}
 void figure(inout vec3 v,inout vec3 n){
   vec4 at=row(0),a=row(1),b=row(2),legs=row(3),L=row(4),R=row(5),free=row(6);int j=int(person.y+.5);
-  bool arm=j>=${JOINT.armL}&&j<=${JOINT.handR}||j>=${JOINT.phoneL};float high=v.y,upper=(j==${JOINT.upper}||j==${JOINT.head}||j==${JOINT.wet}||arm)?1.:0.;bool left=j==${JOINT.legL}||j==${JOINT.armL}||j==${JOINT.handL}||j==${JOINT.phoneL};
-  if(j==${JOINT.wet}&&free.w<.5||j>=${JOINT.phoneL}&&row(7).a<.5){v=vec3(0.,-9.,0.);return;}
+  bool arm=j>=${JOINT.armL}&&j<=${JOINT.handR}||j==${JOINT.phoneL}||j==${JOINT.phoneR};float high=v.y,upper=(j==${JOINT.upper}||j==${JOINT.head}||j==${JOINT.wet}||arm)?1.:0.;bool left=j==${JOINT.legL}||j==${JOINT.armL}||j==${JOINT.handL}||j==${JOINT.phoneL};
+  if(j==${JOINT.wet}&&free.w<.5||(j==${JOINT.phoneL}||j==${JOINT.phoneR})&&row(7).a<.5){v=vec3(0.,-9.,0.);return;}
   if(j==${JOINT.legL}||j==${JOINT.legR}){if(v.y<${f(KNEE)})fwd(v,n,-(left?legs.z:legs.w),${f(KNEE)});fwd(v,n,left?legs.x:legs.y,${f(HIP)});}
   else if(arm){vec4 k=left?L:R;float s=left?-1.:1.,X=${f(SHOULDER[0])}*s;if(j>=${JOINT.handL}||v.y<${f(ELBOW)}){fwd(v,n,k.y,${f(ELBOW)});about(v,n,k.w*s,X);}fwd(v,n,k.x,${f(SHOULDER[1])});tip(v,n,k.z*s,vec2(X,${f(SHOULDER[1])}));}
   else if(j==${JOINT.head}){fwd(v,n,-b.z,${f(NECK)});about(v,n,b.y,0.);}
   else if(j==${JOINT.loose})v+=free.xyz;
   else if(j==${JOINT.body})upper=smoothstep(.86,1.08,high);
   if(upper>0.){about(v,n,b.x*upper,0.);fwd(v,n,-a.w*upper,${f(WAIST)});}
-  v.y*=b.w;tip(v,n,a.z,vec2(0.));fwd(v,n,a.y,0.);about(v,n,at.w,0.);v+=at.xyz+vec3(0.,a.x,0.);
+  float wide=min(1.,b.w*1.12);v*=vec3(wide,b.w,wide);tip(v,n,a.z,vec2(0.));fwd(v,n,a.y,0.);about(v,n,at.w,0.);v+=at.xyz+vec3(0.,a.x,0.);
 }`;
 
 // ---- Poses. Each writes over a pose that already holds the walk or the stand.
@@ -73,7 +75,8 @@ export const CARRY={
   bat(q){arm(q,'R',.35,2.3,.16,.1);},behind(q){arm(q,'L',-.42,.62,.1,2.2);arm(q,'R',-.42,.62,.1,2.2);},trolley(q){arm(q,'R',-.62,.1,.24);},
   broom(q){arm(q,'R',.55,1.35,.06,.35);arm(q,'L',.95,.5,.02,.75);},guitar(q){arm(q,'L',.55,1.35,.42,-.5);arm(q,'R',.2,1.3,.28,1.05);},phone(q){arm(q,'R',.35,1.55,.06,.42);q[P.nod]=Math.max(q[P.nod],.42);},
   cup(q){arm(q,'R',.2,1.5,.08,.2);},flag(q){arm(q,'R',.15,1.05,.42);},rod(q){arm(q,'R',.05,.85,.12);},toolbox(q){CARRY.briefcase(q);},handbag(q){arm(q,'L',.18,1.5,.16,.3);},
-  pockets(q){arm(q,'L',-.18,.75,.2,.55);arm(q,'R',-.18,.75,.2,.55);},folded(q){arm(q,'L',.42,1.55,.02,1.35);arm(q,'R',.5,1.5,.02,1.3);},umbrella(q){arm(q,'L',.45,1.5,.02,.18);},cooler(q){const k=P.swingL;q[k]*=.3;q[k+1]=.04;q[k+2]=.14;}
+  pockets(q){arm(q,'L',-.18,.75,.2,.55);arm(q,'R',-.18,.75,.2,.55);},folded(q){arm(q,'L',.42,1.55,.02,1.35);arm(q,'R',.5,1.5,.02,1.3);},umbrella(q){arm(q,'L',.45,1.5,.02,.18);},pram(q){arm(q,'L',.55,.5,.02,.05);arm(q,'R',.55,.5,.02,.05);},leash(q,t=0){arm(q,'L',.3,.35,.08);q[P.looseX]=-.42;q[P.looseY]=Math.abs(Math.sin(t*7))*.02;q[P.looseZ]=-.72;},cane(q){const k=P.swingR;q[k]=.16+q[k]*.3;q[k+1]=.12;q[k+2]=.1;},tray(q){arm(q,'R',.75,1.45,.25,0);},
+  dumbbells(q){for(const k of [P.swingL,P.swingR]){q[k]*=.4;q[k+1]=.3;q[k+2]=.2;}},pompoms(q){for(const k of [P.swingL,P.swingR]){q[k+1]=.9;q[k+2]=.3;}},scrap(q){arm(q,'L',-.5,.1,.1);arm(q,'R',-.5,.1,.1);q[P.bend]=Math.max(q[P.bend],.2);},cooler(q){const k=P.swingL;q[k]*=.3;q[k+1]=.04;q[k+2]=.14;}
 };
 // Things people do for a while. t: seconds since it began, u: how far through, 0 to 1.
 export const ACTS={
@@ -98,6 +101,34 @@ export const ACTS={
   salute(q){arm(q,'R',1.1,2.25,.75,.35);q[P.bend]=-.03;},patrol(q,t){CARRY.behind(q);q[P.look]=wave(t,.6,.8);},comb(q,t){arm(q,'R',1.6+wave(t,4,.2),1.7,.35,.5);arm(q,'L',1.2,1.9,.3,.6);q[P.look]=.2;},
   jog(q,t){const s=Math.sin(t*9);q[P.legL]=.55*Math.max(0,s);q[P.legR]=.55*Math.max(0,-s);q[P.kneeL]=1.1*Math.max(0,s);q[P.kneeR]=1.1*Math.max(0,-s);q[P.lift]=.025*Math.abs(Math.cos(t*9));arm(q,'L',-.5*s,1.5,.1,.3);arm(q,'R',.5*s,1.5,.1,.3);},
   stretch(q,t,u){const k=ease(u*4)*(1-ease(u*4-3));arm(q,'L',.2,.5,.07+2.5*k,0);arm(q,'R',.2,.5,.07+2.5*k,0);q[P.bend]=-.14*k;q[P.nod]=-.25*k;},
+  // Seated: hips at the height of the seat (crowd.js), knees over its edge.
+  sit(q,t){q[P.legL]=q[P.legR]=1.5;q[P.kneeL]=1.5;q[P.kneeR]=1.45;q[P.bend]=.04+wave(t,.9,.02);arm(q,'L',.55,.75,.05,.12);arm(q,'R',.55,.75,.05,.12);q[P.look]=wave(t,.5,.35);},
+  sitchat(q,t){ACTS.sit(q,t);const a=wave(t,2.7);arm(q,'R',.7+.2*a,1.1,.15,.2);q[P.look]=.6+wave(t,.7,.2);q[P.nod]=.05+.06*a;},sitphone(q,t){ACTS.sit(q,t);arm(q,'R',.55,1.5,.04,.42);arm(q,'L',.6,1.35,.04,.5);q[P.nod]=.45;q[P.look]=0;},
+  nap(q,t){ACTS.sit(q,t);q[P.legL]=q[P.legR]=1.35;q[P.kneeL]=q[P.kneeR]=1.1;q[P.bend]=-.2;q[P.nod]=.42+wave(t,.8,.05);q[P.look]=.3;arm(q,'L',.4,1.4,.02,1.2);arm(q,'R',.45,1.4,.02,1.2);},read(q,t){ACTS.sit(q,t);arm(q,'L',.62,1.35,.06,.35);arm(q,'R',.62+.2*Math.max(0,wave(t,.5)-.93)*14,1.35,.06,.35);q[P.nod]=.4;q[P.look]=wave(t,.8,.12);},
+  chess(q,t){ACTS.sit(q,t);const k=ease((t%7-4)/.6)*(1-ease((t%7-5.4)/.6));q[P.bend]=.25;q[P.nod]=.35;q[P.look]=0;arm(q,'R',.5+.75*k,1.75-1.3*k,.06,.3-.2*k);arm(q,'L',.55,1.3,.05,.8);},feed(q,t){ACTS.sit(q,t);const c=t%2.6,k=ease(c/.35)*(1-ease((c-.5)/.5));arm(q,'R',.6+.6*k,1.1-.9*k,.12,.1);q[P.nod]=.25;},
+  // On the swing: legs out going forward, tucked under going back. The play sets how far.
+  swing(q){q[P.legL]=q[P.legR]=1.5;q[P.kneeL]=q[P.kneeR]=1.2;arm(q,'L',1.15,1.25,.1);arm(q,'R',1.15,1.25,.1);},slide(q){q[P.legL]=q[P.legR]=1.35;q[P.kneeL]=q[P.kneeR]=.12;arm(q,'L',2.6,.2,.5);arm(q,'R',2.6,.2,.5);q[P.bend]=-.18;},climb(q,t){const a=wave(t,9);q[P.legL]=.55+.55*a;q[P.kneeL]=.8+.5*a;q[P.legR]=.55-.55*a;q[P.kneeR]=.8-.5*a;arm(q,'L',1.7-.4*a,.5,.05);arm(q,'R',1.7+.4*a,.5,.05);q[P.bend]=.2;},
+  shove(q,t){const c=t%2.72,k=ease(c/.3)*(1-ease((c-.35)/.6));arm(q,'L',1.15+.3*k,1.1-1*k,.05);arm(q,'R',1.15+.3*k,1.1-1*k,.05);q[P.bend]=.08+.16*k;q[P.legL]=.25*k;q[P.legR]=-.2*k;},clap(q,t){const k=.5+.5*wave(t,16);arm(q,'L',.95,1.25,.02,.35+.35*k);arm(q,'R',.95,1.25,.02,.35+.35*k);},cheer(q,t){const j=Math.abs(wave(t,7));q[P.lift]=.16*j;arm(q,'L',2.7,.25,.35+.15*j);arm(q,'R',2.7,.25,.35+.15*j);q[P.kneeL]=q[P.kneeR]=.3*(1-j);q[P.nod]=-.15;},
+  // Aunties in rows: everybody does the same step at the same time.
+  steps(q,t){const b=t*4.2,s=Math.sin(b),d=Math.floor(t/6)%4,up=Math.max(0,s),on=Math.max(0,-s);q[P.legL]=.55*up;q[P.kneeL]=.9*up;q[P.legR]=.55*on;q[P.kneeR]=.9*on;q[P.lift]=-.02;q[P.roll]=s*.05;if(d===0){arm(q,'L',1.5+.5*s,.3,.35);arm(q,'R',1.5-.5*s,.3,.35);}else if(d===1){arm(q,'L',.1,.2,1.5+.7*s);arm(q,'R',.1,.2,1.5+.7*s);}else if(d===2){arm(q,'R',2.6,.3,.5+.3*s);arm(q,'L',-.1,1.35,.62,1.05);q[P.bend]=.06;}else{arm(q,'L',.95,1.25,.05,.3+.4*Math.abs(s));arm(q,'R',.95,1.25,.05,.3+.4*Math.abs(s));q[P.twist]=s*.5;}},
+  yoga(q,t){const d=Math.floor(t/9)%3,k=ease(t%9/2)*(1-ease((t%9-7.4)/1.4));if(d===0){q[P.legR]=.95*k;q[P.kneeR]=2.1*k;q[P.roll]=.03*k;arm(q,'L',2.75*k,.5*k,.25);arm(q,'R',2.75*k,.5*k,.25);}else if(d===1){q[P.legL]=.95*k;q[P.kneeL]=.95*k;q[P.legR]=-.75*k;q[P.lift]=-.2*k;arm(q,'L',1.5*k,.02,.05);arm(q,'R',-1.4*k,.02,.05);}else{q[P.bend]=1.5*k;q[P.nod]=.3*k;arm(q,'L',1.5*k,.05,.05);arm(q,'R',1.5*k,.05,.05);}},
+  waist(q,t){q[P.twist]=wave(t,2.4,.9);arm(q,'L',1.15,.9,.2,.3);arm(q,'R',1.15,.9,.2,.3);q[P.look]=-wave(t,2.4,.4);},stride(q,t){const s=wave(t,4);q[P.legL]=.6*s;q[P.legR]=-.6*s;arm(q,'L',1.1-.35*s,.5,.05);arm(q,'R',1.1+.35*s,.5,.05);q[P.lift]=.1;},wheel(q,t){const a=t*3;arm(q,'L',1.25+.35*Math.sin(a),.75+.35*Math.cos(a),.12);arm(q,'R',1.25-.35*Math.sin(a),.75-.35*Math.cos(a),.12);q[P.twist]=wave(t,3,.15);},curl(q,t){const k=.5+.5*wave(t,3);arm(q,'L',.12,.25+2*k,.12);arm(q,'R',.12,2.25-2*k,.12);q[P.bend]=-.05;},
+  // Feather kicking, ball games.
+  hacky(q,t){const k=Math.max(0,wave(t,4.6)),j=Math.max(0,-wave(t,4.6));q[P.legR]=.85*k;q[P.kneeR]=1.25*k;q[P.legL]=.5*j;q[P.kneeL]=.8*j;arm(q,'L',.3,.6,.7);arm(q,'R',.3,.6,.7);q[P.nod]=.3;},swat(q,t,u){const k=ease(u*4)*(1-ease(u*2.4-1));arm(q,'R',2.5*k+.5*(1-k),1.2*(1-k)+.2,.25);arm(q,'L',1.1*k+.3,.6,.3);q[P.twist]=.4-.9*k;q[P.nod]=-.3*k;q[P.lift]=.12*Math.sin(clamp(u*1.6,0,1)*PI);},
+  ready(q,t){q[P.kneeL]=q[P.kneeR]=.62;q[P.legL]=.5;q[P.legR]=.38;q[P.lift]=-.13;q[P.bend]=.42;arm(q,'L',.75,.35,.22,.1);arm(q,'R',.75,.35,.22,.1);q[P.nod]=-.35;q[P.look]=wave(t,.9,.12);},guard(q,t){ACTS.ready(q,t);arm(q,'L',1.1,.5,.75);arm(q,'R',1.3+wave(t,3,.3),.4,.75);},
+  // Behind the plate: down on the heels, mitt out.
+  crouch(q){q[P.legL]=q[P.legR]=1.9;q[P.kneeL]=q[P.kneeR]=2.25;q[P.lift]=-.42;q[P.bend]=.3;q[P.nod]=-.25;arm(q,'L',1.25,.55,.05,.1);arm(q,'R',.3,1.1,.1,1);},call(q,t){q[P.bend]=.62;q[P.kneeL]=q[P.kneeR]=.6;q[P.legL]=q[P.legR]=.5;q[P.lift]=-.1;arm(q,'L',.62,.3,.15);arm(q,'R',.62,.3,.15);q[P.nod]=-.45;},
+  out(q,t,u){const k=ease(u*5);arm(q,'R',1.3*k,2.1*k,.35,.1);arm(q,'L',.1,.4,.1);q[P.bend]=.1*k;},safe(q,t,u){const k=ease(u*5);arm(q,'L',.15,.1,1.5*k);arm(q,'R',.15,.1,1.5*k);q[P.bend]=.12;},
+  // The pitch: hands together, knee up, long stride, arm over the top. Released at .62.
+  pitch(q,t,u){const up=ease(u/.3)*(1-ease((u-.36)/.2)),go=ease((u-.38)/.24),after=ease((u-.62)/.2);q[P.legL]=1.35*up+.55*go*(1-.5*after);q[P.kneeL]=1.6*up+.35*go;q[P.legR]=-.5*go;q[P.kneeR]=.2+.5*go;q[P.lift]=-.12*go;q[P.twist]=-.55*up-.5*go*(1-after)+.5*after;q[P.bend]=-.08*up+.55*after;const c=ease((u-.42)/.2);arm(q,'R',go<.05?.85:-1.1+3.9*c-1.9*after,go<.05?1.9:.9-.7*c,go<.05?.02:.55*(1-after),go<.05?.5:0);arm(q,'L',go<.05?.85:1.4-1.2*after,go<.05?1.9:.25+.9*after,.1,go<.05?.5:.1);q[P.nod]=-.05-.3*after;},
+  hurl(q,t,u){const c=ease((u-.2)/.3);q[P.legL]=.45*c;q[P.legR]=-.35*c;q[P.kneeR]=.3;q[P.twist]=-.6+1.1*c;arm(q,'R',-.7+3.2*c-1.6*ease((u-.55)/.3),1.3-1.1*c,.5*(1-c)+.05);arm(q,'L',1.3-1*c,.4,.15);q[P.bend]=.3*c;},
+  // At the plate. waiting: the bat circles over the shoulder; swinging: once round, u 0..1.
+  bats(q,t){q[P.legL]=.24;q[P.legR]=-.24;q[P.kneeL]=.4;q[P.kneeR]=.42;q[P.lift]=-.08;q[P.bend]=.2;q[P.twist]=-.45;arm(q,'R',1.5+wave(t,5,.05),1.7+wave(t,5,.08),.35,.5);arm(q,'L',1.25,1.0,-.1,.75);q[P.look]=1.35;},
+  hit(q,t,u){const k=ease(u/.34),f=ease((u-.34)/.36);q[P.legL]=.24+.2*k;q[P.legR]=-.24-.1*k;q[P.kneeL]=.4-.25*k;q[P.kneeR]=.42+.2*k;q[P.lift]=-.08;q[P.bend]=.2-.12*f;q[P.twist]=-.75+1.35*k+.75*f;arm(q,'R',1.5-.1*k+.5*f,1.7-1.55*k+1.2*f,.35-.25*k,.5-.4*k+.6*f);arm(q,'L',1.25+.1*k+.4*f,1-.8*k+.9*f,-.1+.1*k,.75-.45*k);q[P.look]=1.35-1.3*k-.4*f;},
+  grab(q,t,u){const k=Math.sin(clamp(u,0,1)*PI);q[P.bend]=.95*k;q[P.kneeL]=.75*k;q[P.kneeR]=.75*k;q[P.legL]=.7*k;q[P.legR]=.45*k;q[P.lift]=-.17*k;arm(q,'L',1.1*k,.15,.1);arm(q,'R',1.0*k,.3,.1);},reach(q){arm(q,'L',2.75,.12,.12);arm(q,'R',1.9,.8,.15);q[P.nod]=-.4;q[P.lift]=.03;},
+  dunk(q,t,u){const k=ease(u/.3),j=clamp((u-.25)/.5,0,1);q[P.kneeL]=q[P.kneeR]=.6*(1-k);q[P.legL]=q[P.legR]=.4*(1-k);q[P.lift]=-.1*(1-k)+.42*4*j*(1-j);arm(q,'R',1+1.75*k,1.5-1.25*k,.08);arm(q,'L',1+1.5*k,1.5-1*k,.1);q[P.nod]=-.35*k;},pass(q,t,u){const k=ease(u*3);arm(q,'L',1.2,1.6-1.5*k,.08);arm(q,'R',1.2,1.6-1.5*k,.08);q[P.bend]=.1+.1*k;q[P.legL]=.25*k;},
+  kick(q,t,u){const k=ease(u*3.2);q[P.legR]=-.6*(1-k)*Math.min(1,u*8)+1.05*k*(1-ease(u*2-1));q[P.kneeR]=.9*(1-k);arm(q,'L',.7*k,.3,.4);arm(q,'R',-.4*k,.3,.4);q[P.bend]=.1;},paint(q,t){arm(q,'L',.45,1.45,.1,.4);const k=wave(t,1.7);arm(q,'R',1.05+.15*k,.75+wave(t,2.9,.15),.05,.2+wave(t,1.1,.15));q[P.look]=t%6<1.6?.5:0;q[P.nod]=t%6<1.6?-.1:.1;q[P.looseX]=0;q[P.looseY]=0;q[P.looseZ]=-.72;},
+  beat(q,t){const a=Math.max(0,wave(t,9)),b=Math.max(0,-wave(t,9));arm(q,'L',.5+.5*a,1.35,.1,.25);arm(q,'R',.5+.5*b,1.35,.1,.25);q[P.kneeL]=.15+.2*a;q[P.kneeR]=.15+.2*b;q[P.nod]=.15*a;},beg(q){arm(q,'L',.8,1.7,.02,.55);arm(q,'R',.75,1.5,.02,.3);q[P.nod]=.2;},
   // Moods.
   phone(q,t){CARRY.phone(q);q[P.swingR+3]+=wave(t,8,.03);},film(q,t){arm(q,'R',1.12,.62,.02,.35);arm(q,'L',1.05,.8,.02,.45);q[P.look]=wave(t,.6,.1);},watch(q,t){arm(q,'L',.62,1.5,.12,1.05);q[P.nod]=.38;q[P.look]=.25;q[P.kneeR]=.05+.18*Math.max(0,wave(t,9));},
   look(q,t){q[P.look]=wave(t,1.5,.9);q[P.twist]=wave(t,1.5,.2);},confused(q,t){q[P.look]=wave(t,3,.7);arm(q,'R',1.25,2.25,.35,.3);q[P.roll]=.03;},shrug(q,t,u){const k=ease(u*5)*(1-ease(u*5-4));arm(q,'L',.2+.2*k,1.4*k+.15,.1+.45*k,-.5*k);arm(q,'R',.2+.2*k,1.4*k+.15,.1+.45*k,-.5*k);q[P.look]=wave(t,4,.18);q[P.nod]=.08;},

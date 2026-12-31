@@ -1,8 +1,8 @@
 // The looks of everything that drives round town (models.js), as low shapes for instancing:
 // bodies are drawn through a few cross-sections, windows and lamps laid on top. The paint is
 // white here and tinted per vehicle. All designs are our own.
-import {Buffer,PART,box,blob,extrude,wheelFace} from '../sanchong/meshKit.js';
-const {PAINT,HEAD,TAIL,TAXI,COAT,CAPE,STRIPE,RIDER,JACKET,BLINK_L,BLINK_R,LAMP_A,LAMP_B}=PART;
+import {Buffer,PART,PEDAL,box,blob,extrude,wheelFace} from '../sanchong/meshKit.js';
+const {PAINT,HEAD,TAIL,TAXI,COAT,CAPE,STRIPE,RIDER,JACKET,HELMET,BLINK_L,BLINK_R,LAMP_A,LAMP_B,CRANK,THIGH,SHIN}=PART;
 const at=(x,y,z)=>[x,y,z],W=0xffffff,GLASS=0x1f2b34,DARK=0x1d2024,RUBBER=0x16181a,CHROME=0xc3c8cb,PLATE=0xf2f2ee,mix=(a,b,k)=>a+(b-a)*k;
 
 // ---- Triangles whose normals are smoothed over gentle bends and kept sharp at edges.
@@ -47,22 +47,22 @@ const plates=(b,y,front,back,yb=y)=>{box(b,at,0,y,front,.36,.13,.03,PLATE);box(b
 // ---- A car from numbers. secs: [z, half width, sill, belt, deck] front to back; cab: glass
 // house as z of the foot of the windscreen, its top, the top of the rear window and its foot;
 // y0/y1 the belt at both feet, roof height, half widths at belt and roof; posts: side windows.
-function car({secs,cab:[z0,z1,z2,z3],y0,y1=y0,roof,wide,narrow,posts,wheels:[wf,wr],r=.32,rim,paint=PAINT,top=paint,glass=GLASS}){
+function car({secs,cab:[z0,z1,z2,z3],y0,y1=y0,roof,wide,narrow,posts,wheels:[wf,wr],r=.32,rim,paint=PAINT,top=paint,glass=GLASS,open=false}){
   const b=new Buffer(),s=new Skin(b);b.surf=paint;
   s.loft(secs.map(([z,w,lo,belt,deck])=>[z,[[w*.9,lo],[w*.99,lo+(belt-lo)*.22],[w,lo+(belt-lo)*.6],[w*.965,belt],[w*.84,mix(belt,deck,.8)],[0,deck]]]),W);
   // Glass house: painted shell, windows laid on it.
   const foot=z=>mix(y0,y1,(z-z0)/(z3-z0)),ring=(z,y,k)=>[z,[[wide,foot(z)-.05],[mix(wide,narrow+.04,k),mix(foot(z),roof-.07,k)],[mix(wide*.96,narrow-.05,k),mix(foot(z)+.004,roof-.005,k)],[0,mix(foot(z)+.01,roof+.02,k)]]];
-  b.surf=top;s.loft([ring(z0,0,0),ring(z1,0,1),ring((z1+z2)/2,0,1.02),ring(z2,0,1),ring(z3,0,0)],W);s.done();b.surf=0;
+  b.surf=top;if(!open)s.loft([ring(z0,0,0),ring(z1,0,1),ring((z1+z2)/2,0,1.02),ring(z2,0,1),ring(z3,0,0)],W);s.done();b.surf=0;
   const side=(z,y,o=.012)=>{const h=(y-foot(z))/(roof-.07-foot(z));return mix(wide,narrow+.04,Math.max(0,h))+o;};
   const slope=(za,zb,k)=>mix(za,zb,k);
   // Windscreen and rear window.
   const pane=(za,zb,back)=>{const p=k=>{const z=slope(za,zb,k),y=mix(foot(za),roof-.02,k);return [mix(wide*.93,narrow-.07,k),y+.014,z+(back?.014:-.014)];},[x1,q1,zz1]=p(.08),[x2,q2,zz2]=p(.9);
     // Two halves, following the crown of the roof.
     const m1=at(0,q1+.014,zz1),m2=at(0,q2+.024,zz2);for(const e of [1,-1]){const v=[at(e*x1,q1,zz1),m1,m2,at(e*x2,q2,zz2)];b.quad((e>0)===back?[v[1],v[0],v[3],v[2]]:v,glass);}};
-  pane(z0,z1,false);pane(z3,z2,true);
+  pane(z0,z1,false);if(open)pane(z0-.03,z1-.03,true);else pane(z3,z2,true);
   // Side windows between the posts; the first and last follow the slope of the glass.
   const lowY=z=>foot(z)+.05,hi=roof-.12,edge=(k)=>{const h=(hi-foot(z0))/(roof-foot(z0));return k?mix(z3,z2,h)-.1:mix(z0,z1,h)+.1;};
-  posts.forEach(([a,c],i)=>{
+  if(!open)posts.forEach(([a,c],i)=>{
     const p=[[a??z0+.2,0],[c??z3-.2,0],[c??edge(1),1],[a??edge(0),1]].map(([z,t])=>{const y=t?hi:lowY(z);return [z,y];});
     for(const q of [1,-1]){const v=p.map(([z,y])=>at(q*side(z,y),y,z));b.quad(q>0?[v[1],v[0],v[3],v[2]]:v,glass);}
   });
@@ -200,22 +200,25 @@ function garbage(){
 }
 
 // ---- Buses: long boxes full of windows.
-function omnibus(L,W2,H,skirt,axles,r){
+function omnibus(L,W2,H,skirt,axles,r,{decks=1,glass=GLASS,base=0xeceee9}={}){
   const b=new Buffer(),s=new Skin(b),W1=W2;
-  const side=[[W1,.42],[W1,H-.34],[W1-.1,H-.06],[W1-.34,H],[0,H+.03]];s.loft([[-L+.0,side.map(([x,y],i)=>[x*(i<3?.95:.94),y])],[-L+.16,side],[L-.1,side],[L,side.map(([x,y])=>[x*.96,y])]],0xeceee9);s.done();
+  const side=[[W1,.42],[W1,H-.34],[W1-.1,H-.06],[W1-.34,H],[0,H+.03]];s.loft([[-L+.0,side.map(([x,y],i)=>[x*(i<3?.95:.94),y])],[-L+.16,side],[L-.1,side],[L,side.map(([x,y])=>[x*.96,y])]],base);s.done();
   b.surf=PAINT;box(b,at,0,.74,.03,W1*2+.03,.6,L*2-.22,W,{top:false,back:false});for(const q of [-1,1])box(b,at,q*(W1+.004),H-.4,.03,.03,.22,L*2-.26,W);b.surf=0;
-  for(const q of [-1,1]){box(b,at,q*(W1+.006),1.86,.1,.03,.98,L*2-1.5,GLASS);for(let z=-L+1.9;z<L-.8;z+=1.42)box(b,at,q*(W1+.02),1.86,z,.03,.98,.09,0xdfe2dd);}
+  for(const q of [-1,1])for(const up of decks>1?[0,1.42]:[0]){box(b,at,q*(W1+.006),1.86+up,.1,.03,.98,L*2-1.5,glass);for(let z=-L+1.9;z<L-.8;z+=1.42)box(b,at,q*(W1+.02),1.86+up,z,.03,.98,.09,base);}
   // Doors are on the kerb side, which is the right.
   for(const z of L>4?[-L+1,.4]:[-L+1.05]){box(b,at,W1+.03,1.42,z,.03,1.9,1.05,0x33434d);box(b,at,W1+.046,1.42,z,.02,1.9,.05,0xdfe2dd);}
-  b.quad([at(W1-.16,1.12,-L-.03),at(-W1+.16,1.12,-L-.03),at(-W1+.16,H-.62,-L-.03),at(W1-.16,H-.62,-L-.03)],GLASS);box(b,at,0,2,L+.01,W1*2-.6,.7,.05,GLASS);box(b,at,0,.36,0,W1*2-.2,.2,L*2-.5,RUBBER);
+  b.quad([at(W1-.16,1.12,-L-.03),at(-W1+.16,1.12,-L-.03),at(-W1+.16,decks>1?2.25:H-.62,-L-.03),at(W1-.16,decks>1?2.25:H-.62,-L-.03)],glass);if(decks>1)b.quad([at(W1-.16,2.72,-L-.03),at(-W1+.16,2.72,-L-.03),at(-W1+.16,H-.33,-L-.03),at(W1-.16,H-.33,-L-.03)],glass);box(b,at,0,2,L+.01,W1*2-.6,.7,.05,GLASS);box(b,at,0,.36,0,W1*2-.2,.2,L*2-.5,RUBBER);
   for(const q of [-1,1]){box(b,at,q*(W1+.14),2.05,-L-.14,.1,.46,.18,DARK);box(b,at,q*(W1+.06),2.32,-L-.08,.22,.04,.05,DARK);}
-  box(b,at,0,H+.12,L*.25,1.4,.2,L*.42,0xc3c8c6);b.surf=HEAD;box(b,at,0,H-.4,-L-.01,1.4,.26,.05,0xffb347);b.surf=0;
+  box(b,at,0,H+.12,L*.25,1.4,.2,L*.42,0xc3c8c6);b.surf=HEAD;box(b,at,0,decks>1?2.48:H-.4,-L-.01,1.4,.26,.05,0xffb347);b.surf=0;
   lamp(b,HEAD,W1-.3,.72,-L-.02,.34,.2,0xfff3cf);lamp(b,TAIL,W1-.22,.95,L+.02,.18,.42,0xe0261c);blinkers(b,W1-.08,.72,-L-.01,L+.02,1.28);plates(b,.52,-L-.04,L+.04,.62);
   for(const z of axles)wheel(b,W1+.01,z,r,0x9aa0a3);return b;
 }
 
-// A round helmet: a dome with a rim.
-const helmet=(b,z)=>{const s=new Skin(b),R=[[.13,1.45],[.165,1.53],[.172,1.62],[.145,1.71],[.08,1.765],[0,1.78]],v=([r,y],i)=>at(Math.sin(i/8*Math.PI*2)*r,y,z+Math.cos(i/8*Math.PI*2)*r*1.08);for(let k=1;k<R.length;k++)for(let i=0;i<8;i++)s.quad(v(R[k-1],i),v(R[k-1],i+1),v(R[k],i+1),v(R[k],i),0xe9e6dc);s.done();};
+// Something round, by its outline from the bottom up as [radius, height]; k: longer than wide.
+const dome=(b,z,R,hex,part,k=1.08,x=0)=>{b.surf=part;const s=new Skin(b),v=([r,y],i)=>at(x+Math.sin(i/8*Math.PI*2)*r,y,z+Math.cos(i/8*Math.PI*2)*r*k);for(let j=1;j<R.length;j++)for(let i=0;i<8;i++)s.quad(v(R[j-1],i),v(R[j-1],i+1),v(R[j],i+1),v(R[j],i),hex);s.done();b.surf=RIDER;};
+const helmet=(b,z)=>dome(b,z,[[.13,1.45],[.165,1.53],[.172,1.62],[.145,1.71],[.08,1.765],[0,1.78]],0xffffff,HELMET);
+// A small helmet for a passenger, from the chin up.
+const lid=(b,z,y,hex,k=1)=>dome(b,z,[[.11,0],[.155,.09],[.15,.2],[.09,.28],[0,.3]].map(([r,h])=>[r*k,y+h*k]),hex,RIDER);
 // ---- Two wheels. Everything sits where the scooter's rider sits, so one rider fits all.
 function rider(b,{tuck=0}={}){
   const z=y=>tuck*(y-.86)*-1;
@@ -289,5 +292,152 @@ function gasman(){
   const b=scooterBody(new Buffer());for(const s of [-1,1]){const x=s*.29;for(let i=0;i<8;i++){const v=k=>{const a=k/8*Math.PI*2;return [x+Math.sin(a)*.15,.62+Math.cos(a)*.15];},[x0,y0]=v(i),[x1,y1]=v(i+1);b.quad([at(x0,y0,.98),at(x1,y1,.98),at(x1,y1,.42),at(x0,y0,.42)],0x9aa3a8);b.quad([at(x,.62,1.02),at(x1,y1,.98),at(x0,y0,.98),at(x,.62,1.02)],0xc94a35);b.quad([at(x,.62,.38),at(x0,y0,.42),at(x1,y1,.42),at(x,.62,.38)],0x8b9398);}box(b,at,x,.62,1.05,.07,.07,.08,DARK);}
   box(b,at,0,.8,.7,.7,.05,.5,0x3a3f44);return rider(b);
 }
+// ---- More cars.
+const driver=(b,x,y,z)=>{b.surf=JACKET;box(b,at,x,y+.26,z,.38,.5,.26,0xe0e0e0);b.surf=0;dome(b,z,[[.05,y+.5],[.1,y+.6],[.1,y+.7],[0,y+.77]],0xe8b693,0,1.1,x);dome(b,z+.02,[[.115,y+.67],[.11,y+.73],[0,y+.8]],0x241c1a,0,1.1,x);b.surf=0;};
+function pickup(){
+  const b=car({secs:[[-2.5,.74,.46,.86,.96],[-2.36,.88,.38,.96,1.06],[-1.6,.93,.36,1.04,1.12],[-.7,.93,.36,1.06,1.12],[.8,.93,.36,1.06,1.1],[1.6,.93,.38,1.06,1.1],[2.4,.92,.42,1.06,1.1],[2.52,.9,.48,1.04,1.08]],cab:[-1.18,-.6,.52,.78],y0:1.1,roof:1.74,wide:.84,narrow:.7,posts:[[null,null]],wheels:[-1.6,1.55],r:.38});
+  b.doors([-.86,.44]);top(b,-.78,.78,.98,2.42,1.125,0x33383c);for(const s of [-1,1]){b.surf=PAINT;box(b,at,s*.86,1.16,1.7,.1,.14,1.5,W);b.surf=0;}b.surf=PAINT;box(b,at,0,1.16,2.45,1.76,.14,.1,W);b.surf=0;box(b,at,-.3,1.3,1.5,.7,.36,.6,0xb9853f);box(b,at,.4,1.24,2,.5,.24,.5,0x3f7fa8);
+  return finish(b,{f:-2.52,e:2.52,y:.82,yb:.86,x:.6,xb:.8,wb:.14,hb:.3,py:.58,grille:[.84,.22,.72],bx:.84});
+}
+function cabrio(){
+  const b=car({secs:[[-2.12,.62,.24,.5,.58],[-1.98,.82,.18,.6,.68],[-1.4,.9,.16,.74,.82],[-.7,.9,.16,.8,.86],[.5,.9,.16,.82,.86],[1.2,.9,.16,.84,.9],[1.9,.86,.22,.82,.9],[2.12,.76,.3,.74,.82]],cab:[-.92,-.42,.9,1.0],y0:.86,roof:1.3,wide:.76,narrow:.66,posts:[],wheels:[-1.32,1.3],r:.32,open:true});
+  b.doors([-.6,.5]);top(b,-.7,.7,-.78,.92,.885,0x2a1f1c);for(const x of [-.36,.36])box(b,at,x,.96,.56,.5,.42,.16,0x9a5b3c);driver(b,-.36,.66,.3);driver(b,.36,.64,.32);blob(b,at,0,.92,1.05,.62,.24,0x2f3338,8);
+  return finish(b,{f:-2.1,e:2.12,y:.5,x:.6,w:.26,h:.1,yb:.7,xb:.58,wb:.3,hb:.09,py:.3,grille:[.7,.12,.36],bx:.78});
+}
+function kei(){
+  // A little box on wheels, as tall as it is wide.
+  const b=car({secs:[[-1.64,.6,.34,.8,.88],[-1.56,.7,.28,.9,.98],[-1.1,.74,.26,.98,1.04],[-.5,.74,.26,1,1.04],[.6,.74,.26,1,1.04],[1.3,.74,.26,1,1.04],[1.6,.72,.3,1,1.04],[1.66,.7,.36,.96,1]],cab:[-1.14,-.82,1.42,1.6],y0:1.02,roof:1.74,wide:.69,narrow:.62,posts:[[null,-.06],[.02,.86],[.94,null]],wheels:[-1.1,1.12],r:.27,rim:0xf0f0ea});
+  b.doors([-.6,.02,.86]);b.surf=HEAD;for(const s of [-1,1])disc2(b,s*.48,.68,-1.66,.1,0xfff3cf,10);b.surf=0;return finish(b,{f:-1.64,e:1.66,x:0,w:.02,h:.02,xb:.6,yb:.72,wb:.12,hb:.3,grille:[.4,.06,.56],bx:.64});
+}
+function jeep(){
+  const b=car({secs:[[-2.0,.66,.5,.98,1.02],[-1.94,.74,.46,1.02,1.08],[-1.4,.76,.46,1.06,1.12],[-.8,.78,.46,1.08,1.12],[.6,.78,.46,1.08,1.12],[1.4,.78,.46,1.08,1.12],[1.84,.77,.48,1.08,1.12],[1.9,.75,.52,1.06,1.1]],cab:[-.86,-.62,1.7,1.82],y0:1.1,roof:1.84,wide:.74,narrow:.68,posts:[[null,.2],[.3,1.06],[1.16,null]],wheels:[-1.26,1.24],r:.42,rim:0x3a3e42});
+  b.doors([-.6,.24]);for(const z of [-1.26,1.24])for(const s of [-1,1])box(b,at,s*.84,.92,z,.24,.07,1.0,DARK,{bottom:true});for(let i=0;i<6;i++)box(b,at,-.25+i*.1,.8,-2.0,.05,.26,.04,DARK);b.surf=HEAD;for(const s of [-1,1])disc2(b,s*.5,.84,-2.03,.12,0xfff3cf,10);b.surf=0;
+  for(const r of [[.4,RUBBER],[.22,0x3a3e42]])blob(b,(x,y,z)=>at(x,.98+z,1.98+(y-.98)*.4),0,.98,0,r[0],r[0]*.5,r[1],10);box(b,at,0,.5,-2.08,1.5,.14,.12,DARK,{bottom:true});box(b,at,0,1.88,.5,1.2,.05,1.7,0x3a3e42);
+  return finish(b,{f:-2.02,e:1.92,x:0,w:.02,h:.02,xb:.66,yb:.84,wb:.12,hb:.22,py:.56,grille:null,bx:.68});
+}
+function bridal(){
+  // Dressed up for a wedding: ribbons over the bonnet, flowers on the nose and the doors.
+  const b=saloon(),red=0xd8263f;for(const q of [-1,1])for(let i=0;i<4;i++){const z=-2.1+i*.28,n=z+.28,x=.04+i*.15,m=x+.15,h=z=>b.deck(z)+.02,p=[at(q*x,h(z),z),at(q*(x+.09),h(z),z),at(q*(m+.09),h(n),n),at(q*m,h(n),n)];b.quad(q>0?p.reverse():p,red);}
+  blob(b,at,0,.72,-2.1,.2,.2,red,8);for(let i=0;i<6;i++)blob(b,at,Math.sin(i)*.17,.78,-2.08+Math.cos(i)*.1,.06,.09,i%2?0xfaf6ee:0xf0a0b4,5);for(const q of [-1,1])for(const z of [-.1,.76])blob(b,at,q*.92,.8,z,.07,.12,0xf0a0b4,6);return b;
+}
+function lesson(){
+  // Driving school: a board on the roof, a broad band, learners' plates.
+  const b=hatch();box(b,at,0,1.66,.1,1.0,.24,.1,0xf2c21c);for(const z of [.04,.16])box(b,at,0,1.66,z,.7,.09,.02,0x24282b);band(b,.85,-1.2,1.4,.5,.66,0x2f7f5a);hood(b,-.24,.24,-1.7,-1.08,0xf2c21c);return b;
+}
+function camper(){
+  const b=new Buffer();cab(b,{f:-2.9,w:.92,roof:1.96,belt:1.12,deep:1.4,steep:.5});const s=new Skin(b);
+  s.loft([[-2.5,[[.9,1.98],[1,2.1],[1,2.6],[.9,2.74],[0,2.76]]],[-1.5,[[1,1.98],[1.02,2.1],[1.02,2.62],[.92,2.76],[0,2.78]]],[-1.49,[[1,.6],[1.02,1.2],[1.02,2.62],[.92,2.76],[0,2.78]]],[2.86,[[1,.6],[1.02,1.2],[1.02,2.62],[.92,2.74],[0,2.76]]]],0xf3efe4);s.done();
+  b.surf=PAINT;for(const q of [-1,1]){box(b,at,q*1.02,1.0,.7,.02,.16,4.2,W);box(b,at,q*1.02,1.24,.7,.02,.06,4.2,W);}b.surf=0;for(const q of [-1,1]){box(b,at,q*1.025,1.86,-.3,.02,.56,1.1,GLASS);box(b,at,q*1.025,1.86,1.9,.02,.5,.8,GLASS);}box(b,at,1.03,1.5,.8,.02,1.7,.66,0xd8d2c0);box(b,at,1.12,2.56,.5,.2,.14,3,0xc9685a);box(b,at,0,2.84,.9,.8,.14,.8,0xc7cbca);
+  box(b,at,0,1.7,2.88,.9,.6,.03,GLASS);box(b,at,0,.46,.2,1.4,.2,5,RUBBER);wheel(b,.92,-2.0,.36);wheel(b,.94,1.6,.36);rear(b,.96,2.9,.8);blinkers(b,.8,.7,-2.89,2.9,1.02);plates(b,.46,-2.98,2.92);return b;
+}
+
+// ---- Working lorries.
+const chassis=(b,L,axles,r,w=1)=>{box(b,at,0,.62,.3,1.2,.26,L-1,RUBBER);box(b,at,0,.7,L/2-.06,w*1.92,.3,.07,DARK);for(const z of axles)wheel(b,w,z,r);rear(b,w,L/2,.7);blinkers(b,w*.88,.86,-L/2+.02,L/2,.92);plates(b,.52,-L/2-.06,L/2+.04,.5);};
+function fire(){
+  const b=new Buffer(),L=7;cab(b,{f:-3.48,w:1.06,roof:2.36,belt:1.36,deep:1.9,floor:.5,steep:.26});b.surf=PAINT;box(b,at,0,1.62,1.0,2.16,1.9,4.9,W);b.surf=0;
+  for(const q of [-1,1]){for(let i=0;i<3;i++){box(b,at,q*1.09,1.72,-.6+i*1.5,.03,1.1,1.24,0xc3c8cb);for(let k=0;k<4;k++)box(b,at,q*1.106,1.32+k*.26,-.6+i*1.5,.02,.03,1.2,0x9aa0a3);}box(b,at,q*1.09,.94,.98,.03,.12,4.8,0xf6f4ec);}
+  // The ladder on top, its turntable at the back.
+  box(b,at,0,2.66,2.7,1.3,.2,1.3,0x8d9499);for(const x of [-.4,.4])box(b,at,x,2.92,-.2,.09,.16,6.2,0xe6e9ea);for(let z=-3.1;z<2.9;z+=.55)box(b,at,0,2.92,z,.8,.05,.07,0xe6e9ea);
+  beacons(b,2.42,-2.7,1.7);chassis(b,L,[-2.3,1.9],.5,1.07);return b;
+}
+function mixer(){
+  // The drum lies aslant on its frame, wide in the middle, spiral bands round it.
+  const b=new Buffer(),s=new Skin(b),L=7.4;cab(b,{f:-3.68,w:1.04,roof:2.4,belt:1.4,deep:1.5,floor:.55});const R=[[-2.0,.5,1.7],[-1.4,1.0,1.85],[.2,1.12,2.0],[1.4,.98,2.2],[2.6,.62,2.5],[2.9,.6,2.55]];
+  for(let i=1;i<R.length;i++)for(let k=0;k<12;k++){const v=([z,r,y],q)=>at(Math.sin(q/12*Math.PI*2)*r,y+Math.cos(q/12*Math.PI*2)*r,z);b.surf=(k+i*2)%6<2?PAINT:0;s.quad(v(R[i-1],k),v(R[i-1],k+1),v(R[i],k+1),v(R[i],k),b.surf?0xffffff:0xe6e4dc);}s.done();b.surf=0;
+  for(const q of [-1,1]){tube(b,at(q*.8,.7,2.3),at(q*.5,1.95,2.4),.07,0x8d9499);tube(b,at(q*.8,.7,-1.6),at(q*.4,1.5,-1.8),.07,0x8d9499);}b.quad([at(-.35,2.0,3.6),at(.35,2.0,3.6),at(.5,2.9,2.85),at(-.5,2.9,2.85)],0x8d9499);b.quad([at(.35,2.0,3.6),at(-.35,2.0,3.6),at(-.5,2.9,2.85),at(.5,2.9,2.85)],0x6d7276);chassis(b,L,[-2.6,1.3,2.35],.5,1.05);return b;
+}
+function dump(){
+  const b=new Buffer(),L=7;cab(b,{f:-3.48,w:1.06,roof:2.4,belt:1.4,deep:1.5,floor:.55});b.surf=PAINT;for(const x of [-1.08,1.08])box(b,at,x,1.62,.9,.1,1.2,4.9,W);box(b,at,0,1.7,-1.6,2.16,1.5,.1,W);box(b,at,0,1.5,3.36,2.16,1.0,.1,W);box(b,at,0,1.06,.9,2.1,.12,4.9,W,{bottom:true});box(b,at,0,2.46,-2.1,2.1,.08,1.1,W,{bottom:true});b.surf=0;
+  for(const q of [-1,1])for(let z=-1.2;z<3.3;z+=.9)box(b,at,q*1.14,1.62,z,.06,1.2,.12,0x4a5054);blob(b,(x,y,z)=>at(x,y,.9+(z-.9)*2.1),0,1.9,.9,1.02,.9,0xa88c62,9,false);chassis(b,L,[-2.35,1.4,2.45],.52,1.07);return b;
+}
+function tow(){
+  // A flat bed with a small car on it.
+  const b=new Buffer(),L=6.6;cab(b,{f:-3.28,w:.98,roof:2.16,belt:1.22,deep:1.4});b.surf=PAINT;box(b,at,0,.98,.75,2,.16,5.0,W,{bottom:true});b.surf=0;for(let i=0;i<7;i++)box(b,at,0,1.07,-1.2+i*.62,1.9,.02,.1,0x4a5054);box(b,at,0,1.7,-1.75,1.8,1.3,.1,0x8d9499);b.surf=LAMP_A;box(b,at,0,2.24,-2.4,1.1,.14,.2,0xf08a1c);b.surf=0;
+  const c=hatch(),k=1.06;for(let i=0;i<c.position.length;i+=3){b.position.push(c.position[i],c.position[i+1]+k,c.position[i+2]+1.15);}b.normal.push(...c.normal);for(let i=0;i<c.color.length;i+=4){const p=c.color[i+3],lit=p===HEAD||p===TAIL||p===BLINK_L||p===BLINK_R;b.color.push(...(p===PAINT?[0x5f,0x93,0xa8]:c.color.slice(i,i+3)),lit?0:p===PAINT?0:p);}
+  chassis(b,L,[-2.25,1.9],.42,.98);return b;
+}
+function recycle(){
+  // Open lorry with wire sides, sacks and cardboard piled up, helpers' step at the back.
+  const b=new Buffer(),L=6;cab(b,{f:-2.98,w:.94,roof:2.1,belt:1.18,deep:1.3});b.surf=PAINT;box(b,at,0,.94,.8,1.96,.3,4.3,W,{bottom:true});b.surf=0;for(const q of [-1,1]){for(const y of [1.3,1.66,2.02])box(b,at,q*.97,y,.8,.04,.05,4.3,0x8d9499);for(let z=-1.3;z<3;z+=.7)box(b,at,q*.97,1.56,z,.05,1.0,.05,0x8d9499);}
+  for(let i=0;i<13;i++){const x=(i*7%5-2)*.34,z=-1.0+(i*5%9)*.44,h=i%3;blob(b,at,x,1.3+h*.3,z,.36,.62,[0x3f6f8f,0xd8d4c4,0x4f8a5a,0x2f3438,0xb98a55][i%5],6);}box(b,at,.2,2.1,.2,.8,.4,.7,0xb98a55);box(b,at,-.3,2.16,1.6,.7,.3,.8,0xa97c4a);chassis(b,L,[-2.0,1.7],.4,.94);return b;
+}
+function snack(){
+  // Kitchen on wheels: hatch open over the counter, striped awning, a string of lamps.
+  const b=new Buffer(),s=new Skin(b),L=5.2;cab(b,{f:-2.58,w:.92,roof:2.0,belt:1.14,deep:1.2,steep:.4});b.surf=PAINT;s.loft([[-1.35,[[.98,.5],[1,1],[1,2.5],[.9,2.66],[0,2.7]]],[2.56,[[.98,.5],[1,1],[1,2.5],[.9,2.66],[0,2.7]]]],W);s.done();b.surf=0;
+  box(b,at,1.01,1.82,.7,.03,.86,2.3,0x3a2f28);box(b,at,1.12,1.36,.7,.3,.06,2.4,0xe6dfcc,{bottom:true});for(let i=0;i<8;i++){const z=-.5+i*.3,p=[at(1.0,2.36,z),at(1.4,2.06,z),at(1.4,2.06,z+.3),at(1.0,2.36,z+.3)],h=i%2?0xf6f2e6:0xd8432f;b.quad(p,h);b.quad(p.slice().reverse(),h);}b.surf=TAXI;for(let i=0;i<8;i++)box(b,at,1.37,1.98,-.4+i*.3,.07,.08,.07,0xffd98a);b.surf=0;
+  for(let i=0;i<4;i++)blob(b,at,1.12,1.44,.0+i*.4,.08,.16,[0xe0a03a,0x7fae4a,0xc9543f,0xf2e6c0][i],6);box(b,at,0,2.86,1.4,.6,.34,.6,0x9aa0a3);box(b,at,-1.01,1.7,.6,.02,.7,1.9,0xf6f2e6);blob(b,(x,y,z)=>at(-1.03+(x+1.03)*.1,y,z),-1.03,1.7,.6,.3,.5,0xe8a23a,9);chassis(b,L,[-1.65,1.55],.34,.94);return b;
+}
+function tanker(){
+  // Waters the trees on the central reservation: a long oval tank and a spray bar.
+  const b=new Buffer(),s=new Skin(b),L=6.8;cab(b,{f:-3.38,w:1,roof:2.26,belt:1.3,deep:1.45,floor:.5});b.surf=PAINT;const o=k=>[[.55*k,.95],[.98*k,1.3],[1.02*k,1.75],[.7*k,2.18],[0,1.75+.53*k]];s.loft([[-1.6,o(.86)],[-1.45,o(1)],[2.95,o(1)],[3.1,o(.86)]],W);s.done();b.surf=0;
+  for(const z of [-1.0,.8,2.5])for(const q of [-1,1])box(b,at,q*1.03,1.6,z,.03,.7,.08,0xe6e9ea);for(const z of [-.4,1.6])blob(b,at,0,2.3,z,.24,.26,0xc3c8cb,8);box(b,at,0,2.4,.8,.5,.04,3.4,0xc3c8cb);box(b,at,0,.8,3.3,2.0,.1,.1,0xc3c8cb);b.surf=LAMP_A;box(b,at,0,2.34,-2.6,.3,.16,.3,0xf08a1c);b.surf=0;chassis(b,L,[-2.3,1.8],.46,1);return b;
+}
+function float(){
+  // A temple float: lit steps, lanterns, a little pavilion, more colours than it needs.
+  const b=new Buffer(),L=6.4;cab(b,{f:-3.18,w:.96,roof:2.1,belt:1.2,deep:1.35});for(const [y,w,h,c] of [[1.0,2.1,.5,0xc8322f],[1.34,2.0,.18,0xe0b83a],[1.62,1.7,.4,0x2f7f8a],[1.86,1.6,.1,0xe0b83a]])box(b,at,0,y,.9,w,h,4.5,c,{bottom:true});
+  for(const x of [-.6,.6])for(const z of [.0,1.9])box(b,at,x,2.4,z,.14,1.0,.14,0xc8322f);for(const [y,w,l,c] of [[2.95,1.9,2.7,0x2f7f5a],[3.1,1.3,2.0,0xe0b83a],[3.24,.7,1.3,0xc8322f]])box(b,at,0,y,.95,w,.14,l,c,{bottom:true});blob(b,at,0,2.2,.95,.34,.8,0xf2c65a,8);blob(b,at,0,2.62,.95,.16,.3,0xe8b693,8);
+  b.surf=TAXI;for(const q of [-1,1])for(let i=0;i<6;i++){blob(b,at,q*1.03,1.28,-1.05+i*.78,.1,.2,[0xff6a4a,0xffd98a,0x7fe0ff,0xff9ad0][i%4],6);}for(let i=0;i<3;i++)blob(b,at,-.8+i*.8,2.82,-.42,.09,.18,0xff6a4a,5);b.surf=0;chassis(b,L,[-2.15,1.8],.4,.96);return b;
+}
+
+// ---- Buses of other sorts.
+const decker=()=>omnibus(4.7,1.18,3.9,0,[-2.95,2.5],.48,{decks:2});
+const coach=()=>{const b=omnibus(5.1,1.2,3.25,0,[-3.1,2.2,3.3],.5,{glass:0x11181d,base:0xffffff});
+  // Waves along the sides, as tour coaches here love them.
+  b.surf=PAINT;for(const q of [-1,1])for(let i=0;i<9;i++){const z=-4.6+i*1.02,y=2.5+Math.sin(i*.9)*.2,n=2.5+Math.sin((i+1)*.9)*.2,x=q*1.225,p=[at(x,y,z+0),at(x,n,z+1.02),at(x,n+.22,z+1.02),at(x,y+.22,z)];b.quad(q<0?p:[p[1],p[0],p[3],p[2]],W);}b.surf=0;return b;};
+const school=()=>{const b=omnibus(2.6,.98,2.5,0,[-1.55,1.4],.34,{base:0xf2c21c});for(const q of [-1,1]){box(b,at,q*.995,1.16,.1,.02,.1,4.7,0x24282b);for(let i=0;i<3;i++)blob(b,(x,y,z)=>at(q*1.0+(x-q)*.08,y,z),q,.78,-1.2+i*1.2,.17,.32,[0xe0483a,0x3f8fd0,0x5ab04a][i],8);}return b;};
+
+// ---- More on two wheels.
+function post(){const b=scooterBody(new Buffer());for(const s of [-1,1])box(b,at,s*.3,.72,.62,.17,.34,.46,0xc27a22);box(b,at,0,1.02,.72,.42,.34,.42,0xd98b2b);box(b,at,0,1.05,.935,.26,.14,.01,0xf4efe0);box(b,at,0,1.12,-.86,.32,.22,.2,0xc27a22,{bottom:true});return rider(b);}
+function patrol(){const b=motoBody(new Buffer(),{r:.32});b.surf=PAINT;extrude(b,at,[[-.86,.9],[-.66,1.36],[-.6,1.36],[-.58,.9]],.24,W,.12);for(const s of [-1,1])box(b,at,s*.3,.74,.66,.16,.34,.44,W);b.surf=0;box(b,at,0,.96,.78,.36,.24,.3,0x2a4d9c);bar(b,1.07,-.54);small(b,-.86,.98,1.02,.8,.2);tube(b,at(.2,.9,.88),at(.2,1.5,.92),.015,CHROME);b.surf=LAMP_A;box(b,at,.2,1.54,.92,.09,.1,.09,0xd8262a);b.surf=LAMP_B;box(b,at,-.16,1.12,-.76,.09,.08,.07,0x2b55e0);b.surf=0;return rider(b,{tuck:.02});}
+// Somebody on the pillion, holding on.
+const pillion=(b,z,k=1)=>{b.surf=RIDER;const c=0x5b9a8b;extrude(b,at,[[z-.09,.9],[z-.13,.9+.52*k],[z+.09,.9+.54*k],[z+.16,.9]],.19*k,c,.2*k);for(const s of [-1,1]){box(b,at,s*.19,.78,z-.1,.12,.13,.4*k,0x4a5a78);box(b,at,s*.21,.55,z-.24,.11,.38*k,.12,0x4a5a78);b.quad(s>0?[at(.2,1.05,z-.32),at(.19*k+.02,.86+.5*k,z),at(.19*k+.02,.74+.5*k,z+.05),at(.2,.95,z-.3)]:[at(-.2,.95,z-.3),at(-.19*k-.02,.74+.5*k,z+.05),at(-.19*k-.02,.86+.5*k,z),at(-.2,1.05,z-.32)],c);}
+  const y=.9+.54*k;lid(b,z,y-.02,0xf0c65a);box(b,at,0,y+.12,z-.14,.2,.1,.05,0x20262b);b.surf=0;};
+const duo=()=>{const b=scooterBody(new Buffer());pillion(b,.5);return rider(b);};
+// The whole family: a child standing in front, a grown-up behind.
+const family=()=>{const b=scooterBody(new Buffer());pillion(b,.52,.98);b.surf=RIDER;extrude(b,at,[[-.46,.42],[-.46,1.02],[-.28,1.04],[-.26,.42]],.12,0xe0553a,.13);lid(b,-.38,1.03,0xe77fa6,.84);b.surf=0;return rider(b);};
+const doggy=()=>{const b=scooterBody(new Buffer());b.surf=RIDER;const c=0xc98a45;extrude(b,at,[[-.46,.4],[-.44,.78],[-.3,.8],[-.14,.42]],.09,c,.08);blob(b,at,0,.93,-.44,.1,.22,c,7);box(b,at,0,.9,-.57,.07,.07,.12,0xf3e3c8);box(b,at,0,.92,-.635,.03,.03,.02,DARK);for(const s of [-1,1])box(b,at,s*.09,.95,-.4,.03,.13,.07,0x8a5a30);b.surf=0;return rider(b);};
+const bagman=()=>{// The other firm: a tall soft bag instead of a box.
+  const b=scooterBody(new Buffer());box(b,at,0,1.16,.7,.46,.6,.4,0xe86a3a);box(b,at,0,1.48,.7,.4,.06,.34,0x24282b);box(b,at,0,1.24,.905,.3,.2,.01,0xf6f2e4);box(b,at,0,1.24,.912,.16,.05,.01,0xe86a3a);return rider(b);};
+function cart(){
+  // Slow little electric cart with four wheels, for whoever does not walk far any more.
+  const b=new Buffer();b.surf=PAINT;extrude(b,at,[[-.62,.26],[-.6,.42],[-.5,.96],[-.42,.96],[-.38,.38],[.1,.34],[.2,.52],[.62,.54],[.64,.28]],.24,W,.2);b.surf=0;box(b,at,0,.66,.3,.46,.1,.44,0x2a2d31);box(b,at,0,.98,.52,.46,.6,.09,0x2a2d31);for(const s of [-1,1])box(b,at,s*.27,.86,.34,.06,.06,.36,0x3a3f44);
+  for(const z of [-.46,.44])for(const s of [-1,1]){disc(b,s*.33,.14,z,.14,0x17191b,10);disc(b,s*.336,.14,z,.07,0xaab0b3,8);box(b,at,s*.28,.14,z,.1,.2,.2,0x17191b);}box(b,at,0,.98,-.5,.5,.05,.06,DARK);box(b,at,0,.72,-.68,.36,.24,.22,0x8d9499);small(b,-.66,.5,.68,.42,.14);return rider(b);
+}
+
+// ---- Bicycles. Whoever rides one turns the pedals: thighs and shins hang straight down from the
+// hip here and are bent to the crank in the shader (agents.js).
+function pedaller(b,{tuck=0,hair=0x241c1a,cap=null,trousers=0x34476b,shoe=0xe9e6df,bag=0,bar:[by,bz]=[1.04,-.4]}={}){
+  const [hy,hz]=PEDAL.hip,{thigh,shin}=PEDAL,lean=y=>hz-(y-hy)*tuck;
+  b.surf=JACKET;extrude(b,at,[[hz-.13,hy-.04],[lean(1.46)-.11,1.42],[lean(1.48)+.1,1.46],[hz+.15,hy-.04]],.17,0xf0f0f0,.2);
+  for(const s of [-1,1]){const z=lean(1.36),p=[at(s*.25,by+.02,bz),at(s*.2,1.41,z-.02),at(s*.2,1.28,z+.06),at(s*.27,by-.06,bz+.03)],q=[at(s*.17,by+.02,bz),at(s*.13,1.43,z-.06),p[1],p[0]];b.quad(s>0?p:p.slice().reverse(),0xe6e6e6);b.quad(s>0?q:q.slice().reverse(),0xf0f0f0);}
+  b.surf=THIGH;for(const s of [-1,1])box(b,at,s*.1,hy-thigh/2,hz,.13,thigh+.06,.15,trousers,{bottom:true});b.surf=SHIN;for(const s of [-1,1]){box(b,at,s*.1,hy-thigh-shin/2,hz,.1,shin,.11,trousers,{bottom:true});box(b,at,s*.1,hy-thigh-shin+.02,hz-.05,.09,.07,.23,shoe,{bottom:true});}
+  b.surf=RIDER;const z=lean(1.62)-.03;dome(b,z,[[.05,1.46],[.092,1.5],[.106,1.58],[.1,1.67],[.05,1.73],[0,1.74]],0xe8b693,RIDER,1.1);box(b,at,0,1.5,z+.02,.09,.12,.09,0xdca983);if(cap===null){dome(b,z+.02,[[.118,1.645],[.116,1.69],[.07,1.75],[0,1.765]],hair,RIDER,1.12);dome(b,z+.045,[[.085,1.5],[.106,1.56],[.114,1.65]],hair,RIDER,.95);}
+  if(cap==='helm'){dome(b,z+.02,[[.135,1.625],[.145,1.68],[.105,1.76],[0,1.79]],W,HELMET,1.3);}else if(cap){dome(b,z+.01,[[.122,1.64],[.118,1.7],[.07,1.765],[0,1.78]],cap,RIDER,1.12);box(b,at,0,1.67,z-.15,.17,.02,.12,cap,{bottom:true});}
+  if(bag){box(b,at,0,1.2,lean(1.2)+.24,.28,.36,.16,bag);}
+  b.surf=COAT;extrude(b,at,[[hz-.3,.84],[lean(1.46)-.15,1.45],[lean(1.5)+.14,1.5],[hz+.24,.76]],.24,W,.24);blob(b,at,0,1.6,z+.03,.17,.34,0xe6e6e6,8);b.surf=STRIPE;extrude(b,at,[[lean(1.2)-.19,1.14],[lean(1.2)-.185,1.19],[lean(1.2)+.2,1.19],[lean(1.2)+.21,1.14]],.25,0xe6ecee);b.surf=0;return b;
+}
+function bikeBody(b,{r=.33,front=-.55,back=.52,low=false,basket=0,rack=true,guard=true,bar:[by,bz]=[1.04,-.4],spoke=0x9aa0a3}={}){
+  const [cy,cz]=PEDAL.crank;for(const z of [front,back]){for(const s of [-1,1]){const n=12,ring=(R,x,h)=>{for(let i=0;i<n;i++){const v=(k,q)=>{const a=k/n*Math.PI*2;return at(s*x,r+Math.sin(a)*q,z+Math.cos(a)*q);},p=[v(i,R),v(i+1,R),v(i+1,R-.05),v(i,R-.05)];b.quad(s>0?p.reverse():p,h);}};ring(r,.022,0x17191b);}for(let i=0;i<3;i++){const a=i/3*Math.PI;tube(b,at(0,r+Math.sin(a)*(r-.04),z+Math.cos(a)*(r-.04)),at(0,r-Math.sin(a)*(r-.04),z-Math.cos(a)*(r-.04)),.005,spoke);}}
+  const head=[.86,front+.18],seat=[.84,.2];b.surf=PAINT;tube(b,at(0,head[0],head[1]),at(0,cy,cz),.026,W);if(low)tube(b,at(0,head[0]-.14,head[1]-.01),at(0,cy+.16,cz+.04),.02,W);else tube(b,at(0,head[0],head[1]),at(0,seat[0]-.06,seat[1]-.02),.022,W);tube(b,at(0,seat[0],seat[1]),at(0,cy,cz),.022,W);
+  for(const s of [-1,1]){tube(b,at(s*.03,cy,cz),at(s*.045,r,back),.014,W);tube(b,at(s*.02,seat[0]-.08,seat[1]),at(s*.045,r,back),.012,W);tube(b,at(s*.03,head[0]-.06,head[1]),at(s*.045,r,front),.016,W);}if(guard)for(const z of [front,back])for(let i=0;i<4;i++){const v=k=>{const a=(z<0?.12:.02)*Math.PI+k/4*.86*Math.PI;return [r+Math.sin(a)*(r+.035),z+Math.cos(a)*(r+.035)];},[y0,z0]=v(i),[y1,z1]=v(i+1);b.quad([at(-.035,y0,z0),at(.035,y0,z0),at(.035,y1,z1),at(-.035,y1,z1)],W);}b.surf=0;
+  tube(b,at(0,head[0],head[1]),at(0,by,bz+.03),.018,CHROME);box(b,at,0,by,bz,.52,.03,.04,0x2a2d31,{bottom:true});for(const s of [-1,1])box(b,at,s*.24,by,bz+.03,.09,.04,.09,DARK);box(b,at,0,.88,.22,.15,.06,.26,DARK,{bottom:true});
+  if(basket)box(b,at,0,.86,front+.02,.34,.24,.26,basket,{bottom:true});if(rack){box(b,at,0,.72,back+.02,.14,.03,.42,0x4a5054,{bottom:true});}
+  // Crank arms and pedals go round.
+  b.surf=CRANK;for(const s of [-1,1]){box(b,at,s*.055,cy-s*PEDAL.arm/2*-1*-1+0,cz,.02,PEDAL.arm,.03,CHROME,{bottom:true});box(b,at,s*.1,cy-PEDAL.arm*s,cz,.09,.025,.08,DARK,{bottom:true});}disc(b,.045,cy,cz,.09,0x8d9499,10);
+  b.surf=PAINT;box(b,at,0,.78,front+.12,.02,.02,.02,W);lampSet(b,front,back);return b;
+}
+const lampSet=(b,f,e)=>{b.surf=HEAD;box(b,at,0,.8,f+.08,.07,.07,.06,0xfff3cf);b.surf=TAIL;box(b,at,0,.68,e+.24,.08,.05,.03,0xe0261c);for(const [s,part] of [[-1,BLINK_L],[1,BLINK_R]]){b.surf=part;box(b,at,s*.02,.63,e+.24,.02,.02,.02,0xf08a1c);}b.surf=0;};
+// The shared one with its fat pale frame, a lady's bicycle with a basket, a racing one, one with a child behind.
+const share=()=>{const b=bikeBody(new Buffer(),{low:true,basket:0x5c6668});box(b,at,0,.6,.5,.07,.3,.5,0x4f9fc4);return pedaller(b,{bag:0x3a3d42});};
+const lady=()=>{const b=bikeBody(new Buffer(),{low:true,basket:0xb98a55});for(let i=0;i<4;i++)blob(b,at,-.09+i%2*.18,1.0,-.58+(i>>1)*.12,.07,.16,[0x5a9a4a,0xe0a03a,0xd9543f,0x7fae4a][i],5);return pedaller(b,{cap:0xe2cf9a,trousers:0x7d3b46});};
+const race=()=>pedaller(bikeBody(new Buffer(),{guard:false,rack:false,bar:[.96,-.5]}),{tuck:.95,cap:'helm',trousers:0x1d1f23,shoe:0xd6f25a,bar:[.96,-.5]});
+const mama=()=>{const b=bikeBody(new Buffer(),{low:true,basket:0x3a3d42,back:.56});b.surf=RIDER;box(b,at,0,.86,.66,.3,.16,.28,0x35567f);box(b,at,0,1.06,.8,.3,.4,.05,0x35567f);extrude(b,at,[[.58,.9],[.6,1.2],[.72,1.22],[.76,.9]],.11,0xf2c12b,.11);lid(b,.65,1.2,0xe0483a,.84);for(const s of [-1,1])box(b,at,s*.13,.76,.56,.08,.26,.1,0x4a5a78);b.surf=0;return pedaller(b,{trousers:0x34476b});};
+const pupilbike=()=>pedaller(bikeBody(new Buffer(),{basket:0x9aa0a3}),{cap:0xf2c12b,trousers:0x2f3a50,bag:0x2f5fa8});
+function trike(){
+  // Three wheels and a platform for cardboard: the recycling round.
+  const b=bikeBody(new Buffer(),{r:.3,front:-.72,back:.62,rack:false,bar:[1.04,-.56]});b.surf=0;for(const s of [-1,1]){disc(b,s*.44,.3,.86,.3,0x17191b,12);disc(b,s*.446,.3,.86,.22,0x9aa0a3,8);disc(b,-s*.38,.3,.86,.3,0x17191b,12);}b.surf=PAINT;box(b,at,0,.62,.86,.86,.06,.98,W,{bottom:true});b.surf=0;for(let i=0;i<4;i++)box(b,at,(i%2-.5)*.06,.72+i*.15,.86,.8-i*.05,.13,.88-i*.06,[0xb98a55,0xa97c4a,0xc9a06a,0xb08250][i]);blob(b,at,.1,1.36,.8,.28,.4,0x3f6f8f,7);
+  return pedaller(b,{cap:0xd8b878,trousers:0x46505e,bar:[1.04,-.56]});
+}
 export const VEHICLES={sedan:saloon,taxi,hatch,suv,mpv,ecar,supercar,racer,classic,police,wagon,ambulance,truck,boxtruck,garbage,scooter,retro,sport,moto,bigbike,escooter,courier,gasman,
+  pickup,cabrio,kei,jeep,bridal,lesson,camper,fire,mixer,dump,tow,recycle,snack,tanker,float,decker,coach,school,post,patrol,duo,family,doggy,bagman,cart,share,lady,race,mama,pupilbike,trike,
   bus:()=>omnibus(4.9,1.18,3,0,[-3.05,2.6],.48),minibus:()=>omnibus(3.5,1.04,2.72,0,[-2.2,1.9],.4)};

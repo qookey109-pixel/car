@@ -16,8 +16,8 @@ import {town,net} from './lib/city.mjs';
   for(let i=0;i<200;i++)assert.notEqual(temperOf(i,{hot:0}).name,'hot');}
 // ---- Bodies and poses.
 const cast=makeCast({chance:random(5)}),people=Array.from({length:100},(_,i)=>({id:i,...cast.make(i)})),kinds=new Set(people.map(w=>w.mind.kind));
-assert.equal(kinds.size,Object.keys(KINDS).length,'every kind is about');assert.equal(new Set(people.slice(0,44).map(w=>w.mind.kind)).size,kinds.size,'also on a phone');
-for(const k of kinds)assert(new Set(Array.from({length:600},(_,i)=>i).filter(i=>kindAt(i)===k).map(i=>cast.make(i).mind.temper.name)).size>=3,k+' has too few temperaments');
+assert.equal(kinds.size,Object.keys(KINDS).length,'every kind is about');assert(kinds.size>=60&&!kinds.has('courier'),'many kinds, and nobody delivers on foot');assert(new Set(people.slice(0,52).map(w=>w.mind.kind)).size>=40,'most of them at once, also on a phone');
+for(const k of kinds)assert(new Set(Array.from({length:1200},(_,i)=>i).filter(i=>kindAt(i)===k).map(i=>cast.make(i).mind.temper.name)).size>=3,k+' has too few temperaments');
 let most=0,far=0,sum=0;const first=new Map();for(const w of people)if(!first.has(w.mind.kind))first.set(w.mind.kind,w);
 for(const w of people){
   const f=drawFigure(w.wears,true),g=drawFigure(w.wears,false),n=f.index.length/3;most=Math.max(most,n);sum+=n;far=Math.max(far,g.index.length/3);
@@ -26,10 +26,11 @@ for(const w of people){
 assert(most<1800&&far<640,`triangles ${most} near, ${far} far`);
 const acts=Object.keys(ACTS);
 for(const w of first.values()){
+  // Only the catcher crouches. What people push, pull or lead along does not bend with them.
   const f=drawFigure(w.wears,true),corners=[];for(let i=0;i<f.position.length/3;i+=5)corners.push([f.position.slice(i*3,i*3+3),f.normal[i*4+3]]);
-  for(const act of ['',...acts])for(const t of [.1,.9,2.3]){
+  for(const act of ['',...acts])if(act!=='crouch'||w.mind.kind==='baseball')for(const t of [.1,.9,2.3]){
     const q=new Float32Array(SIZE);q[P.tall]=w.tall;if(t<1)walk(q,t*7,1.4,w.mind.gait);else idle(q,t,w.mind.gait);CARRY[w.mind.carry]?.(q);ACTS[act]?.(q,t,t/3);assert(q.every(Number.isFinite),act);
-    for(const [p,joint] of corners){if(joint===JOINT.wet||joint===JOINT.loose)continue;const v=stand(place(p,joint,q),q,0,0,0,0);assert(v.every(Number.isFinite)&&Math.hypot(v[0],v[2])<1.75&&v[1]>-.32&&v[1]<3.1,`${w.mind.kind} ${act} ${v}`);}
+    for(const [p,joint] of corners){if(joint===JOINT.wet||joint===JOINT.loose||joint===JOINT.rigid)continue;const v=stand(place(p,joint,q),q,0,0,0,0);assert(v.every(Number.isFinite)&&Math.hypot(v[0],v[2])<1.75&&v[1]>-.32&&v[1]<3.1,`${w.mind.kind} ${act} ${v}`);}
   }
 }
 for(const k of kinds){const {does,idle:i,carry}=KINDS[k];for(const [a] of does)assert(ACTS[a]||CARRY[a],k+' '+a);assert(!i||ACTS[i],k);assert(!carry||CARRY[carry],k);}

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {LIGHT_BODY,LIGHT_HEAD} from '../street/ambientLight.js';
 
-export const SURF=Object.freeze({plain:0,tile:1,rib:2,brick:3,asphalt:4,pave:5,stain:6,sheet:7,glass:8,windows:9,canvas:10,barred:11,slim:12,facade:13,cement:14,window:15,caged:16,shutter:17,modern:18,room:19,gutter:20,side:21});
+export const SURF=Object.freeze({plain:0,tile:1,rib:2,brick:3,asphalt:4,pave:5,stain:6,sheet:7,glass:8,windows:9,canvas:10,barred:11,slim:12,facade:13,cement:14,window:15,caged:16,shutter:17,modern:18,room:19,gutter:20,side:21,leaf:22,grass:23});
 // Kinds whose picture is laid out across the quad itself: columns from its left to its right edge.
 const FITTED=new Set([13,15,16,18,19,20,21]);
 
@@ -155,6 +155,13 @@ const BODY=`
 #if defined(STREET_NEAR)||defined(STREET_FAR)
   else if(kind==12)tone=streetTiles(tone,p,vec2(.23,.065));
   else if(kind==14){tone*=.9+.16*streetNoise(p*.8);tone*=1.-.12*streetJoint(vec2(p.x,p.y-.4),vec2(40.,3.),.02);}
+  else if(kind==22){
+    // Leaves: clumps with dark gaps between them, single sprays close by. Two upright planes
+    // together, so no side of a crown shows stretched streaks.
+    vec3 q=vStreet;float w=length(fwidth(q)),clump=streetNoise(q.xy*2.1+q.z*.6)*.5+streetNoise(q.zy*2.1-q.x*.6+7.)*.5,fine=abs(streetNoise(q.xy*15.+q.z*5.)-streetNoise(q.zy*15.-q.x*5.));
+    clump=smoothstep(.2,.72,clump);tone*=mix(1.12,.6+.62*clump+1.1*mix(fine,.27,smoothstep(.05,.22,w)),1.-smoothstep(.3,1.4,w));tone=mix(tone,tone*vec3(1.3,1.14,.7),.45*clump);
+  }
+  else if(kind==23){float w=fwidth(p.x)+fwidth(p.y);tone*=.84+.3*streetNoise(p*.42);tone*=mix(1.,.8+.4*streetNoise(p*vec2(9.,7.)),1.-smoothstep(.05,.3,w));tone=mix(tone,tone*vec3(1.35,1.1,.8),.5*smoothstep(.55,.8,streetNoise(p*.19+5.)));}
   else if(kind==17){float f=fract(p.y/.09),k=1.-smoothstep(.2,.7,fwidth(p.y/.09));tone*=mix(.92,.78+.3*f,k);tone*=.86+.22*streetNoise(p*vec2(5.,.6));}
 #ifdef STREET_NEAR
   else if(kind==15||kind==16){
@@ -380,10 +387,13 @@ export function streetMaterial({light,detail,...options}={}){
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvStreet=(modelMatrix*vec4(position,1.)).xyz;vStreetN=mat3(modelMatrix)*normal;vAcross=across*127.;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>'+HEAD+(detail==='room'?ROOM_HEAD:'')+(light?LIGHT_HEAD:'')).replace('#include <color_fragment>',(detail==='room'?ROOM_BODY:BODY)+(light?LIGHT_BODY:''));
   };
-  material.customProgramCacheKey=()=>(light?'street-surface-lit-11':'street-surface-10')+(detail==='room'?'-room':'');
+  material.customProgramCacheKey=()=>(light?'street-surface-lit-12':'street-surface-11')+(detail==='room'?'-room':'');
   material.userData.street=uniforms;
   return material;
 }
 // What a vertex of the street's vehicles and people is, carried in its colour's alpha
 // (agents.js draws them, vehicles.js builds with them).
-export const PART=Object.freeze({PAINT:20,HEAD:21,TAIL:22,LEFT:23,RIGHT:24,ARM_L:25,ARM_R:26,TAXI:27,COAT:28,CAPE:29,STRIPE:19,HELMET:30,RIDER:31,JACKET:32,BLINK_L:33,BLINK_R:34,LAMP_A:35,LAMP_B:36});
+export const PART=Object.freeze({PAINT:20,HEAD:21,TAIL:22,LEFT:23,RIGHT:24,ARM_L:25,ARM_R:26,TAXI:27,COAT:28,CAPE:29,STRIPE:19,HELMET:30,RIDER:31,JACKET:32,BLINK_L:33,BLINK_R:34,LAMP_A:35,LAMP_B:36,CRANK:37,THIGH:38,SHIN:39});
+// A bicycle and who pedals it, seen from the side as [y, z]: hip, crank, and the lengths of the
+// crank arm, thigh and shin. The legs are built hanging straight down from the hip.
+export const PEDAL=Object.freeze({hip:[.94,.2],crank:[.3,-.02],arm:.165,thigh:.44,shin:.45});

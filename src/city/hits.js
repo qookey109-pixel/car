@@ -8,3 +8,5 @@ export {makeTraffic} from '../street/traffic.js';
 export {VEHICLES} from '../street/vehicles.js';
 export {makeCast} from '../street/cast.js';
 export {makeCrowd} from '../street/crowd.js';
+// What goes on in the parks and on the sports grounds.
+export {makePlay} from '../street/play.js';

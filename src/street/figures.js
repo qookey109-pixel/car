@@ -1,13 +1,14 @@
 // The bodies of the people on the street, built from tubes, balls and boxes, each person their
 // own: kind of work, clothes, hair, skin. Plain numbers only. A figure stands at the origin,
 // 1.74 m tall, facing -z; every corner knows which joint it hangs on (see bend in poses.js).
-export const JOINT=Object.freeze({body:0,legL:1,legR:2,armL:3,armR:4,handL:5,handR:6,head:7,upper:8,wet:9,loose:10,phoneL:11,phoneR:12});
+export const JOINT=Object.freeze({body:0,legL:1,legR:2,armL:3,armR:4,handL:5,handR:6,head:7,upper:8,wet:9,loose:10,phoneL:11,phoneR:12,rigid:13});
 export const HIP=.88,KNEE=.47,SHOULDER=[.19,1.37],ELBOW=1.12,WAIST=.95,NECK=1.47;
 const PI=Math.PI,TAU=PI*2;
 
-// Collects corners and triangles. fine: the near version, with faces, straps and buttons.
+// Collects corners and triangles. level 0 is the near version, with faces, straps and buttons;
+// 1 is plainer, 2 only has to look like somebody from the other side of the park.
 export class Figure{
-  constructor(fine){this.fine=fine;this.position=[];this.normal=[];this.color=[];this.index=[];}
+  constructor(level){this.fine=level===0;this.tiny=level===2;this.position=[];this.normal=[];this.color=[];this.index=[];}
   corner(joint,p,n,hex,tint=0){const l=Math.hypot(...n)||1;this.position.push(...p);this.normal.push(n[0]/l*127,n[1]/l*127,n[2]/l*127,joint);this.color.push(hex>>16&255,hex>>8&255,hex&255,tint);return this.position.length/3-1;}
   // Corners turn so that the face looks the way its normals point.
   face(a,b,c){
@@ -18,8 +19,8 @@ export class Figure{
   // Rings around an upright axis: [y, half width, half depth, x, z]. from..to in turns, 0 is the
   // front, .25 the right-hand side (+x).
   tube(joint,rings,hex,{n=8,from=0,to=1,tint=0}={}){
-    if(!this.fine&&rings.length>4)rings=rings.filter((_,i)=>i%2===0||i===rings.length-1);
-    const sides=Math.max(this.fine?3:2,Math.round((this.fine?n:Math.min(5,n*.6))*(to-from))),row=rings.map(([y,rx,rz,cx=0,cz=0],i)=>{
+    if(!this.fine&&rings.length>4)rings=rings.filter((_,i)=>i%2===0||i===rings.length-1);if(this.tiny&&rings.length>3)rings=[rings[0],rings[rings.length>>1],rings.at(-1)];
+    const sides=Math.max(this.fine?3:2,Math.round((this.fine?n:this.tiny?Math.min(4,n*.42):Math.min(5,n*.6))*(to-from))),row=rings.map(([y,rx,rz,cx=0,cz=0],i)=>{
       const [a,b]=[rings[Math.max(0,i-1)],rings[Math.min(rings.length-1,i+1)]],rise=(b[0]-a[0])||1e-6,slope=-((b[1]+b[2])-(a[1]+a[2]))/2/rise,out=[];
       for(let k=0;k<=sides;k++){const t=(from+(to-from)*k/sides)*TAU,s=Math.sin(t),c=Math.cos(t);out.push(this.corner(joint,[cx+rx*s,y,cz-rz*c],[s,Math.max(-3,Math.min(3,slope)),-c],hex,tint));}
       return out;
@@ -29,6 +30,7 @@ export class Figure{
   }
   // A round stick from a to b.
   rod(joint,a,b,r0,r1,hex,{n=6,tint=0}={}){
+    if(this.tiny&&Math.max(r0,r1)<.02)return this;
     const d=b.map((v,i)=>v-a[i]),l=Math.hypot(...d)||1,u=d.map(v=>v/l),h=Math.abs(u[1])<.9?[0,1,0]:[1,0,0],x=[u[1]*h[2]-u[2]*h[1],u[2]*h[0]-u[0]*h[2],u[0]*h[1]-u[1]*h[0]],m=Math.hypot(...x);for(let i=0;i<3;i++)x[i]/=m;
     const z=[u[1]*x[2]-u[2]*x[1],u[2]*x[0]-u[0]*x[2],u[0]*x[1]-u[1]*x[0]],sides=this.fine?n:3,ring=(p,r)=>Array.from({length:sides+1},(_,k)=>{const t=k/sides*TAU,o=x.map((v,i)=>v*Math.cos(t)+z[i]*Math.sin(t));return this.corner(joint,p.map((v,i)=>v+o[i]*r),o,hex,tint);});
     const A=ring(a,r0),B=ring(b,r1);for(let k=0;k<sides;k++){this.face(A[k],A[k+1],B[k+1]);this.face(A[k],B[k+1],B[k]);}
@@ -36,12 +38,13 @@ export class Figure{
     return this;
   }
   ball(joint,[x,y,z],[rx,ry,rz],hex,{n=8,m=5,tint=0}={}){
-    const M=this.fine?m:3,rings=Array.from({length:M+1},(_,i)=>{const t=-PI/2+PI*i/M;return [t,Math.cos(t)];}),N=this.fine?n:5,row=rings.map(([t,c])=>Array.from({length:N+1},(_,k)=>{const a=k/N*TAU,s=Math.sin(a)*c,q=-Math.cos(a)*c,h=Math.sin(t);return this.corner(joint,[x+rx*s,y+ry*h,z+rz*q],[s/rx,h/ry,q/rz],hex,tint);}));
+    const M=this.fine?m:this.tiny?2:3,rings=Array.from({length:M+1},(_,i)=>{const t=-PI/2+PI*i/M;return [t,Math.cos(t)];}),N=this.fine?n:this.tiny?4:5,row=rings.map(([t,c])=>Array.from({length:N+1},(_,k)=>{const a=k/N*TAU,s=Math.sin(a)*c,q=-Math.cos(a)*c,h=Math.sin(t);return this.corner(joint,[x+rx*s,y+ry*h,z+rz*q],[s/rx,h/ry,q/rz],hex,tint);}));
     for(let i=1;i<=M;i++)for(let k=0;k<N;k++){this.face(row[i-1][k],row[i-1][k+1],row[i][k+1]);this.face(row[i-1][k],row[i][k+1],row[i][k]);}
     return this;
   }
   // turn: about x, then y, then z, round the box's own middle.
   box(joint,[x,y,z],[w,h,d],hex,{turn=[0,0,0],tint=0}={}){
+    if(this.tiny&&w*h+h*d+w*d<.016)return this;
     const [a,b,c]=turn,R=([p,q,r])=>{[q,r]=[q*Math.cos(a)-r*Math.sin(a),q*Math.sin(a)+r*Math.cos(a)];[p,r]=[p*Math.cos(b)+r*Math.sin(b),r*Math.cos(b)-p*Math.sin(b)];return [p*Math.cos(c)-q*Math.sin(c),p*Math.sin(c)+q*Math.cos(c),r];};
     for(const [n,u,v] of [[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,1,0],[0,0,1]],[[0,1,0],[1,0,0],[0,0,1]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[1,0,0],[0,1,0]]]){
       const o=R(n),q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([s,t])=>{const p=R([0,1,2].map(i=>(n[i]+u[i]*s+v[i]*t)*[w,h,d][i]/2));return this.corner(joint,[x+p[0],y+p[1],z+p[2]],o,hex,tint);});
@@ -84,6 +87,15 @@ const HATS={
   band(f,hex){f.tube(J.head,[[1.655,.113,.133,0,.004],[1.69,.109,.129,0,.004]],hex,{n:10});},
   visor(f,hex){f.tube(J.head,[[1.65,.116,.135,0,.004],[1.685,.114,.132,0,.004]],hex,{n:10});f.box(J.head,[0,1.655,-.18],[.19,.012,.13],hex,{turn:[.18,0,0]});},
   beanie(f,hex){f.tube(J.head,[[1.63,.118,.137,0,.004],[1.67,.12,.138,0,.004],[1.74,.1,.115,0,.006],[1.795,.03,.035,0,.01],[1.8,0,0,0,.01]],hex,{n:10});},
+  round(f,hex){f.tube(J.head,[[1.64,.19,.21,0,0],[1.66,.12,.138],[1.74,.114,.13],[1.79,.05,.06],[1.8,0,0]],hex,{n:11});f.tube(J.head,[[1.64,.19,.21],[1.65,.1,.12]],shade(hex,.75),{n:11});},
+  board(f,hex,{tassel=0xe0b040}={}){f.tube(J.head,[[1.65,.112,.13,0,.004],[1.75,.105,.12,0,.004]],hex,{n:9});f.box(J.head,[0,1.765,0],[.29,.018,.29],hex,{turn:[0,.78,0]});f.rod(J.head,[0,1.78,0],[.17,1.775,-.02],.006,.006,tassel,{n:3});f.rod(J.head,[.17,1.775,-.02],[.175,1.62,-.02],.007,.013,tassel,{n:4});},
+  scarf(f,hex){f.tube(J.head,[[1.36,.17,.15,0,.02],[1.47,.105,.12,0,.02],[1.58,.13,.14,0,.02],[1.7,.12,.135,0,.012],[1.78,.05,.06,0,.01],[1.79,0,0]],hex,{n:10,from:.13,to:.87});f.tube(J.head,[[1.36,.15,.14,0,-.02],[1.485,.07,.085,0,-.03]],hex,{n:6,from:-.2,to:.2});f.tube(J.head,[[1.665,.118,.134,0,.004],[1.72,.106,.124,0,.004]],shade(hex,.92),{n:8,from:-.2,to:.2});},
+  beret(f,hex){f.tube(J.head,[[1.67,.118,.134,0,.004],[1.72,.155,.165,.03,.01],[1.765,.12,.13,.035,.01],[1.785,0,0,.03,.01]],hex,{n:10});},
+  bear(f,hex){f.ball(J.head,[0,1.62,0],[.185,.185,.18],hex,{n:11,m:7});for(const s of [-1,1]){f.ball(J.head,[.13*s,1.775,.01],[.055,.055,.035],hex,{n:7,m:4});f.ball(J.head,[.07*s,1.66,-.165],[.02,.026,.016],0x1c1a1a,{n:6,m:4});}f.ball(J.head,[0,1.57,-.155],[.075,.058,.05],0xf3e3c8,{n:8,m:4});f.ball(J.head,[0,1.595,-.205],[.024,.018,.014],0x1c1a1a,{n:6,m:3});},
+  prince(f,hex){// A big painted head with sunglasses and a crown with pompoms.
+    f.ball(J.head,[0,1.6,0],[.15,.165,.15],0xf6c9b0,{n:11,m:7});for(const s of [-1,1]){f.ball(J.head,[.15*s,1.71,.02],[.055,.055,.055],0x1c1a1a,{n:7,m:4});f.box(J.head,[.058*s,1.62,-.147],[.09,.052,.02],0x15171a);f.ball(J.head,[.085*s,1.55,-.13],[.026,.022,.012],0xe86a6a,{n:6,m:3});}f.box(J.head,[0,1.527,-.143],[.06,.016,.012],0xc8322f);
+    f.tube(J.head,[[1.7,.15,.15],[1.78,.17,.16],[1.86,.05,.05]],hex,{n:10});for(const [x,c] of [[-.13,0xe0483a],[-.05,0x3fa0d0],[.05,0x5ab04a],[.13,0xe0483a]])f.ball(J.head,[x,1.84-Math.abs(x)*.4,-.13],[.032,.032,.032],c,{n:6,m:4});},
+  wig(f,hex){f.tube(J.head,[[1.2,.06,.04,0,.12],[1.42,.125,.08,0,.08],[1.55,.13,.115,0,.03],[1.68,.125,.142,0,.01],[1.76,.08,.1,0,.006],[1.79,0,0]],hex,{n:10,from:.15,to:.85});f.tube(J.head,[[1.64,.118,.142],[1.71,.112,.134],[1.78,.05,.06],[1.79,0,0]],hex,{n:9});for(const s of [-1,1])f.tube(J.head,[[1.1,.02,.02,.2*s,.05],[1.35,.055,.055,.19*s,.04],[1.62,.03,.03,.13*s,.02]],hex,{n:6});},
   phones(f,hex){f.tube(J.head,[[1.6,.122,.03],[1.7,.12,.028],[1.775,.07,.026],[1.8,0,.024]],hex,{n:8});for(const s of [-1,1])f.ball(J.head,[.118*s,1.6,.005],[.026,.045,.04],shade(hex,.8),{n:7,m:4});}
 };
 // ---- Clothes. The trunk as rings; whatever is worn over it follows the same rings, a little
@@ -174,13 +186,58 @@ export const GEAR={
   stripes(f,a){for(const y of [1.0,1.1,1.2,1.3])over(f,J.upper,y,y+.04,a,{grow:.004});},
   chest(f,a){if(f.fine)f.box(J.upper,[.075,1.27,-.134],[.055,.03,.016],a,{turn:[0,-.35,0]});},
   sidestripe(f,a){if(f.fine)for(const [j,s] of [[J.legL,-1],[J.legR,1]])f.box(j,[.18*s,.5,0],[.012,.78,.025],a,{turn:[0,0,-.03*s]});},
+  // Long clothes: a robe or a gown to y0, wide sleeves; a wedding dress.
+  robe(f,a,b,y0=.2){over(f,J.body,y0,1.04,a,{grow:.03,flare:.1});over(f,J.upper,1.0,1.43,a,{grow:.022});for(const [j,s] of [[J.armL,-1],[J.armR,1]])f.tube(j,[[.93,.085,.09,.2*s,0],[1.15,.066,.07,.2*s,0],[1.38,.062,.064,.198*s,0]],a,{n:7});if(b)for(const s of [-1,1])over(f,J.upper,1.0,1.42,b,{grow:.028,from:.055*s-.03,to:.055*s+.03});},
+  gown(f,a){f.tube(J.body,[[.04,.5,.52,0,.1],[.45,.31,.31,0,.05],[.86,.2,.15],[1.02,.158,.118]],a,{n:12});f.tube(J.head,[[.95,.24,.05,0,.26],[1.4,.16,.05,0,.16],[1.72,.09,.04,0,.1]],0xfafaf6,{n:7,from:.2,to:.8});f.ball(J.handR,[.18,.84,-.07],[.075,.085,.075],0xe88fa8,{n:7,m:4});if(f.fine)for(let i=0;i<5;i++)f.ball(J.handR,[.18+Math.sin(i*1.3)*.05,.9,-.07+Math.cos(i*1.3)*.05],[.03,.03,.03],i%2?0xf6f0e6:0xf2c65a,{n:5,m:3});},
+  stroller(f,a){const z=-.78;f.tube(J.body,[[.42,.17,.26,0,z],[.62,.22,.32,0,z]],a,{n:8});f.tube(J.body,[[.62,.22,.2,0,z+.1],[.86,.2,.2,0,z+.14],[.97,.02,.02,0,z+.16]],shade(a,.8),{n:9,from:.2,to:.8});f.ball(J.body,[0,.7,z-.02],[.085,.09,.085],0xf0c4a4,{n:7,m:5});f.ball(J.body,[0,.6,z-.1],[.13,.07,.16],0xf6f0dc,{n:7,m:3});
+    for(const s of [-1,1]){f.rod(J.body,[.2*s,.16,z-.24],[.19*s,1.0,-.33],.014,.014,0x8d9499,{n:4});f.rod(J.body,[.2*s,.16,z+.26],[.19*s,.6,z-.05],.014,.014,0x8d9499,{n:4});for(const q of [-.24,.26])f.rod(J.body,[.17*s,.1,z+q],[.23*s,.1,z+q],.1,.1,0x24282b,{n:8});}f.rod(J.body,[-.2,1.0,-.33],[.2,1.0,-.33],.018,.018,0x2a2d30,{n:5});},
+  dog(f,a,b,size=1){// On its lead, a step ahead; nose to -z.
+    const k=size,at=(x,y,z)=>[x*k,y*k,z*k],q=J.loose;f.tube(q,[[.24,.075,.2],[.36,.09,.23],[.45,.05,.19]].map(([y,x,z])=>[y*k,x*k,z*k,0,0]),a,{n:8});f.ball(q,at(0,.5,-.27),[.075*k,.08*k,.1*k],a,{n:8,m:5});f.ball(q,at(0,.475,-.37),[.04*k,.038*k,.055*k],b,{n:6,m:4});f.ball(q,at(0,.485,-.425),[.014*k,.012*k,.012*k],0x1a1a1c,{n:5,m:3});
+    for(const s of [-1,1]){f.box(q,at(.055*s,.58,-.25),[.04*k,.08*k,.035*k],b,{turn:[0,0,-.3*s]});for(const z of [-.15,.15])f.rod(q,at(.055*s,.28,z),at(.055*s,0,z-.02),.026*k,.02*k,z<0?b:a,{n:5});if(f.fine)f.box(q,at(.035*s,.515,-.352),[.014*k,.016*k,.01],0x1a1a1c);}
+    f.rod(q,at(0,.42,.2),at(0,.6,.3),.025*k,.012*k,a,{n:5});f.tube(q,[[.41,.075,.07],[.44,.075,.07]].map(([y,x,z])=>[y*k,x*k,z*k,0,-.2*k]),0xc8322f,{n:7});f.rod(q,at(0,.46,-.17),[-.12,.36-.06*k,.42],.005,.005,0xb03a34,{n:3});},
+  balloons(f,n=6){const c=[0xe0483a,0xf2c12b,0x3f8fd0,0x5ab04a,0xe77fa6,0x8f6fd0,0xf08a2c];for(let i=0;i<n;i++){const t=i*2.4,r=i?.2+.05*(i%3):0,p=[-.2+Math.sin(t)*r,2.3+(i*7%5)*.09,-.12+Math.cos(t)*r];f.ball(J.rigid,p,[.13,.16,.13],c[i%7],{n:8,m:6});if(f.fine)f.rod(J.rigid,[-.2,1.18,-.3],[p[0],p[1]-.15,p[2]],.003,.003,0xe8e8e8,{n:3});}},
+  cane(f,a){f.rod(J.handR,[.2,.84,-.02],[.21,.02,-.1],.013,.011,a,{n:5});f.rod(J.handR,[.2,.85,.05],[.2,.85,-.07],.015,.015,a,{n:5});},
+  basket(f,a,b){const x=-.3;f.tube(J.upper,[[.96,.13,.17,x,-.02],[1.06,.16,.2,x,-.02]],a,{n:9});f.ball(J.upper,[x,1.07,-.02],[.14,.05,.18],b,{n:9,m:3});for(let i=0;i<(f.fine?9:3);i++)f.ball(J.upper,[x+Math.sin(i*2.4)*.09,1.115,-.02+Math.cos(i*2.4)*.12],[.024,.024,.03],0xfbfaf2,{n:5,m:3});f.rod(J.upper,[x,1.06,-.2],[-.06,1.42,-.06],.009,.009,shade(a,.8),{n:3});f.rod(J.upper,[x,1.06,.16],[-.06,1.43,.05],.009,.009,shade(a,.8),{n:3});},
+  tickets(f){f.box(J.upper,[0,1.12,-.27],[.46,.34,.02],0xd8322f,{turn:[-.5,0,0]});if(f.fine)for(let i=0;i<12;i++)f.box(J.upper,[-.165+(i%4)*.11,1.22-(i/4|0)*.092,-.235-(i/4|0)*.05+.0],[.09,.075,.012],[0xf2d25a,0xf6f0dc,0x7fc0d8,0xf0a0b0][(i*5+(i/4|0))%4],{turn:[-.5,0,0]});for(const s of [-1,1])f.rod(J.upper,[.2*s,1.27,-.2],[.07*s,1.44,-.02],.006,.006,0x2a2d30,{n:3});},
+  suitcase(f,a){f.box(J.body,[.36,.36,.36],[.24,.54,.36],a);for(const y of [.24,.36,.48])if(f.fine)f.box(J.body,[.36,y,.36],[.246,.02,.366],shade(a,.8));f.rod(J.body,[.36,.62,.3],[.34,.98,.2],.011,.011,0x8d9499,{n:4});f.rod(J.body,[.28,.98,.2],[.4,.98,.2],.014,.014,0x2a2d30,{n:4});for(const s of [-1,1])f.rod(J.body,[.36+.08*s,.05,.48],[.36+.1*s,.05,.48],.05,.05,0x1c1e20,{n:7});},
+  scrap(f,a){f.box(J.body,[0,.2,.95],[.6,.06,.9],0x4f8f6c);for(let i=0;i<4;i++)f.box(J.body,[(i%2)*.06-.03,.32+i*.16,.95],[.56-i*.04,.15,.8-i*.06],[a,shade(a,.86),0xc9b08a,shade(a,1.06)][i]);for(const s of [-1,1]){f.rod(J.body,[.28*s,.24,.5],[.27*s,.86,.12],.014,.014,0x8d9499,{n:4});f.rod(J.body,[.25*s,.12,1.2],[.31*s,.12,1.2],.12,.12,0x24282b,{n:8});}},
+  pompoms(f,a){for(const [j,s] of [[J.handL,-1],[J.handR,1]]){f.ball(j,[.18*s,.8,0],[.12,.12,.12],a,{n:7,m:5});if(f.fine)for(let i=0;i<6;i++)f.ball(j,[.18*s+Math.sin(i)*.09,.8+Math.cos(i*1.7)*.09,Math.cos(i)*.09],[.05,.05,.05],i%2?shade(a,1.2):shade(a,.85),{n:5,m:3});}},
+  racket(f,a){f.rod(J.handR,[.2,.83,.08],[.2,.83,-.34],.013,.01,0x2a2d30,{n:5});f.tube(J.handR,[[.825,.005,.005,.2,-.47],[.83,.1,.13,.2,-.47],[.835,.005,.005,.2,-.47]],a,{n:9});},
+  dumbbells(f){for(const [j,s] of [[J.handL,-1],[J.handR,1]]){f.rod(j,[.2*s,.83,-.14],[.2*s,.83,.14],.014,.014,0x9aa3a8,{n:5});for(const z of [-.13,.13])f.rod(j,[.2*s,.83,z-.035],[.2*s,.83,z+.035],.058,.058,0x24282b,{n:8});}},
+  deck(f,a){f.box(J.handL,[-.27,.86,0],[.025,.22,.78],a);for(const z of [-.26,.26])f.rod(J.handL,[-.31,.78,z],[-.31,.94,z],.03,.03,0xf2e6c0,{n:7});},
+  palette(f){f.ball(J.handL,[-.2,.9,-.06],[.13,.012,.16],0xc89a5e,{n:9,m:3});if(f.fine)for(let i=0;i<5;i++)f.ball(J.handL,[-.2+Math.sin(i*1.1)*.08,.915,-.06+Math.cos(i*1.1)*.1],[.022,.01,.022],[0xd8322f,0xf2c12b,0x3f6fb0,0x5ab04a,0xf6f4ee][i],{n:5,m:3});f.rod(J.handR,[.2,.83,.06],[.2,.83,-.2],.007,.005,0x8a5f3c,{n:4});},
+  easel(f){for(const x of [-.28,.28])f.rod(J.loose,[x,0,.05],[x*.3,1.6,-.05],.014,.012,0x9a6b42,{n:4});f.rod(J.loose,[0,0,-.42],[0,1.5,-.06],.014,.012,0x9a6b42,{n:4});f.box(J.loose,[0,1.16,0],[.62,.5,.025],0xf6f4ec);f.box(J.loose,[0,1.24,.014],[.56,.24,.004],0x9fcbe0);f.box(J.loose,[0,1.04,.014],[.56,.18,.004],0x6fa052);if(f.fine)f.ball(J.loose,[.14,1.22,.016],[.08,.1,.004],0x3f7f45,{n:7,m:3});},
+  banners(f,a){// The flags on the back of a temple prince.
+    for(const s of [-1,1])for(const k of [.5,1]){const b=[.34*s*k,1.95-.25*(k-.5),.16];f.rod(J.upper,[.05*s,1.3,.13],b,.01,.008,0xd8c070,{n:4});f.box(J.upper,[b[0]+.09*s,b[1]-.13,.16],[.2,.26,.012],k<1?a:0xf2c12b);}},
+  cape(f,a){f.tube(J.upper,[[.5,.36,.1,0,.2],[1.0,.27,.09,0,.13],[1.4,.17,.07,0,.06]],a,{n:8,from:.22,to:.78});},
+  wand(f,a){f.rod(J.handR,[.2,.83,.05],[.2,.83,-.45],.012,.01,0xf4f1ea,{n:5});f.ball(J.handR,[.2,.83,-.5],[.055,.055,.055],a,{n:6,m:3});},
+  drum(f,a){f.rod(J.upper,[0,1.0,-.3],[0,.8,-.3],.21,.21,a,{n:11});f.rod(J.upper,[0,1.02,-.3],[0,.995,-.3],.215,.215,0xf3e8cc,{n:11});GEAR.strap(f,0xc8322f);for(const [j,s] of [[J.handL,-1],[J.handR,1]])f.rod(j,[.2*s,.83,.05],[.2*s,.83,-.28],.011,.011,0xd8b48a,{n:4});},
+  sash(f,a,b){const p=[[-.17,1.42,.02],[-.07,1.33,-.125],[.08,1.12,-.135],[.18,.93,-.06]];for(let i=1;i<4;i++)f.rod(J.upper,p[i-1],p[i],.036,.036,a,{n:4});if(b&&f.fine)for(let i=0;i<3;i++)f.box(J.upper,[-.03+i*.045,1.27-i*.07,-.17],[.028,.028,.01],b);},
+  sack(f,a){f.ball(J.upper,[0,1.18,.23],[.2,.27,.15],a,{n:8,m:5});GEAR.strap(f,shade(a,.7));},
+  tray(f){f.rod(J.handR,[.2,.86,-.08],[.2,.875,-.08],.17,.18,0x3a2a22,{n:10});for(const [x,z] of [[.13,-.1],[.26,-.02],[.22,-.17]])f.rod(J.handR,[x,.88,z],[x,.96,z],.03,.036,0xf6f4ee,{n:7});},
+  hose(f){f.tube(J.upper,[[.96,.2,.07,.0,.17],[1.05,.24,.1,0,.18],[1.35,.24,.1,0,.18],[1.42,.16,.06,0,.17]],0xe0b83a,{n:8});},
+  bowl(f){f.ball(J.handR,[.12,.84,-.05],[.075,.05,.075],0x4a3428,{n:8,m:4});},
+  paddle(f,a){f.rod(J.handR,[.2,.83,.1],[.2,.83,-.05],.014,.014,0x2a2d30,{n:4});f.rod(J.handR,[.2,.82,-.16],[.2,.84,-.16],.09,.09,a,{n:9});},
+  guards(f,a){// What a catcher wears.
+    over(f,J.upper,.98,1.4,a,{grow:.045,from:-.22,to:.22});for(const [j,s] of [[J.legL,-1],[J.legR,1]])f.tube(j,[[.1,.055,.05,.092*s,-.03],[.5,.066,.06,.092*s,-.03]],a,{n:6,from:-.28,to:.28});f.tube(J.head,[[1.5,.12,.17],[1.6,.13,.18]],0x2a2d30,{n:7,from:-.2,to:.2});},
   // Rain things: shown only while it rains.
   umbrella(f,a,b){f.rod(J.wet,[-.16,1.08,-.2],[-.12,2.06,-.05],.011,.011,0x54595d,{n:4});const n=f.fine?8:6,c=[-.12,2.12,-.05],y=1.84;f.tube(J.wet,[[y,.56,.56,c[0],c[2]],[1.98,.4,.4,c[0],c[2]],[2.09,.18,.18,c[0],c[2]],[2.12,0,0,c[0],c[2]]],a,{n:n/ (f.fine?1:.6)});f.tube(J.wet,[[y,.56,.56,c[0],c[2]],[2.05,.12,.12,c[0],c[2]]].map(r=>[r[0]-.006,...r.slice(1)]),shade(a,.6),{n:n/(f.fine?1:.6)});},
   poncho(f,a,b){f.tube(J.wet,[[.62,.29,.2,0,.01],[1.0,.27,.18,0,.01],[1.3,.245,.15],[1.43,.13,.1],[1.47,.085,.085]],a,{n:11});f.tube(J.wet,[[1.46,.1,.11,0,.012],[1.58,.128,.14,0,.02],[1.7,.125,.142,0,.012],[1.79,.07,.08,0,.01],[1.815,0,0]],a,{n:10,from:.17,to:.83});}
 };
+// Upright through y; swings hang from their bar at the origin.
+const PROPS={
+  ball(f,r,a,b){f.ball(J.loose,[0,0,0],[r,r,r],a,{n:9,m:6});if(b&&f.fine)f.tube(J.loose,[[-.004,r*1.01,r*1.01],[.004,r*1.01,r*1.01]],b,{n:10});},
+  swing(f,a){for(const s of [-1,1])f.rod(J.loose,[.22*s,0,0],[.22*s,-1.78,0],.011,.011,0x7d8385,{n:4});f.box(J.loose,[0,-1.79,0],[.5,.05,.24],a);},
+  shuttle(f){f.tube(J.loose,[[0,.012,.012],[.09,.05,.05]],0xe0483a,{n:6});f.rod(J.loose,[0,-.02,0],[0,.005,0],.022,.022,0xc9a24a,{n:7});},
+  speaker(f){f.box(J.loose,[0,.35,0],[.34,.7,.3],0x24282b);f.rod(J.loose,[0,.24,-.15],[0,.24,-.17],.12,.1,0x4a5054,{n:10});f.rod(J.loose,[0,.52,-.15],[0,.52,-.17],.06,.05,0x4a5054,{n:8});},
+  bird(f){f.ball(J.loose,[0,.12,0],[.05,.055,.1],0x7f8a96,{n:6,m:4});f.ball(J.loose,[0,.2,-.08],[.03,.032,.035],0x4f6a6a,{n:6,m:4});f.box(J.loose,[0,.12,.12],[.05,.012,.09],0x5a636c);f.rod(J.loose,[0,0,0],[0,.08,0],.021,.01,0xc9685a,{n:3});}
+};
 // Draws one person. look: what dress() and head() take, hat: [name, colour, options] and
-// gear: [[name, ...colours], ...].
-export function drawFigure(look,fine=true){
-  const f=new Figure(fine);dress(f,look);head(f,look);if(look.hat)HATS[look.hat[0]](f,look.hat[1],look.hat[2]);for(const [name,...rest] of look.gear??[])GEAR[name](f,...rest);
+// gear: [[name, ...colours], ...]; big: a head larger than life, as children and mascots have.
+export function drawFigure(look,level=0){
+  const f=new Figure(level===true?0:level===false?1:level);dress(f,look);head(f,look);if(look.hat)HATS[look.hat[0]](f,look.hat[1],look.hat[2]);for(const [name,...rest] of look.gear??[])GEAR[name](f,...rest);
+  if(look.big)for(let i=0,p=f.position;i<p.length/3;i++)if(f.normal[i*4+3]===J.head){p[i*3]*=look.big;p[i*3+1]=NECK+(p[i*3+1]-NECK)*look.big;p[i*3+2]*=look.big;}
   return f;
 }
+// Things of their own: a ball in the air, a swing.
+export function drawProp(look,level=0){const f=new Figure(level);PROPS[look.prop](f,...(look.with??[]));return f;}

@@ -247,6 +247,8 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
   const grounds=(places?.grounds??[]).map((g,i)=>({...g,id:i})),groundAt=makeIndex(48),own=['school','park','yard','water','ball','court','parking','farm','works','depot','lot','lawn','verge'];
   for(const g of grounds)groundAt.add(g,...g.box);
   const groundOf=(p,kinds=own)=>groundAt.near(p.x,p.z).find(g=>kinds.includes(g.kind)&&insideOutline(p,g.line));
+  // Where no outline is known: as high as the house numbers around say; a narrow lot carries no tower.
+  const storeysAt=(p,roll)=>{const n=places?.storeys?.(p,roll)??null;return n===null?null:p.w<7&&n>7?5+Math.floor(roll*3):n;};
   const boxes=places?.boxes??[],shops=makeIndex(24);for(const q of places?.shops??[])shops.add(q,q.x,q.z,q.x,q.z);
   const landmarks=[],lost=[],marks=(places?.marks??[]).map(m=>({...m}));
   const stopFor=p=>{
@@ -439,7 +441,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
       const look0=f.road.look,look=look0==='street'||look0==='lane'?(b.x<west.x&&b.z<west.z?'street':'arcade'):look0,tone=look==='arcade'?'street':look,greenery=rand()<.4;
       const n=Math.max(1,Math.round(f.w/(look==='main'?5.8:4.9))),w=f.w/n,s=Math.sin(f.yaw),c=Math.cos(f.yaw),off=(f.d-d)/2;
       for(let i=0;i<n;i++){
-        const u=-f.w/2+w*(i+.5),rect={x:b.x+c*u+s*off,z:b.z-s*u+c*off,yaw:f.yaw,w:w-.02,d:d-.02},floors=b.floors>2&&b.floors<7&&rand()<.16?Math.max(2,b.floors+(rand()<.5?-1:1)):b.floors;
+        const u=-f.w/2+w*(i+.5),rect={x:b.x+c*u+s*off,z:b.z-s*u+c*off,yaw:f.yaw,w:w-.02,d:d-.02},floors=b.floors;
         const h=dress(rect,look,tone,floors,greenery,b.id*8+i,alley(f.road));h.real=true;if(!i)h.mark=null;
         let bay=look==='arcade'?arcaded(h,rect):null;
         if(look!=='street'&&look!=='arcade'){// The pavement strip needs its own room before the front.
@@ -459,7 +461,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     const look=road.look==='street'||road.look==='lane'?(homely?'street':'arcade'):road.look,tone=look==='arcade'?'street':look;
     const {gap,apron}=look==='arcade'?{gap:ARCADE_GAP,apron:0}:STRIP[road.look],greenery=rand()<.4;
     const add=(rect,s)=>{
-      const roll=rand(),floors=look==='market'?(roll<.16?1:roll<.5?3:roll<.85?4:6):look==='main'?(rect.w>8.5?6+Math.floor(rand()*rand()*8):4+Math.floor(rand()*2)):look==='arcade'?3+Math.floor(rand()*3):4+Math.floor(rand()*2);
+      const roll=rand(),on=storeysAt(rect,roll),floors=on??(look==='market'?(roll<.16?1:roll<.5?3:roll<.85?4:6):look==='main'?(rect.w>8.5?6+Math.floor(rand()*rand()*8):4+Math.floor(rand()*2)):look==='arcade'?3+Math.floor(rand()*3):4+Math.floor(rand()*2));
       const b=dress(rect,look,tone,floors,greenery,road.id*64+out.length%64,alley(road));if(look==='arcade')arcaded(b,rect);else if(busy(solidFootprint(b)))b.strip='none';
       moveIn(b,rect);out.push(b);take(solidFootprint(b));standing.addRect(b);
     };
@@ -520,7 +522,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
       for(const [w,d] of works?[[30+size*14,16+tall*8],[19,13],[11,9]]:[[17+size*9,11+tall*2],[12,10],[7.5,8]]){
         const rect={...p,yaw,w,d};
         if([rect,...corners(rect)].some(q=>groundOf(q)||!insideOutline(q,outline))||inGreen(rect)||!dry(rect)||!clear(rect,1.6)||!free({...rect,w:w+(works?7:2.6),d:d+(works?6:3.4)})||underDeck(rect))continue;
-        const floors=works?(tone<.7?2:3):tall<.08?9+Math.floor(size*5):w<9?2+Math.floor(tone*3):4+Math.floor(tone*1.7);
+        const floors=works?(tone<.7?2:3):storeysAt(rect,tone)??(tall<.08?9+Math.floor(size*5):w<9?2+Math.floor(tone*3):4+Math.floor(tone*1.7));
         props.push({...rect,kind:'flats',use:works?'works':'house',floors,modern:floors>6,guess:true,wall:works?pick([0xb7bfc4,0xa9b4a8,0xc9c6bd,0x9fb0ba]):pick(floors>6?TOWERS:WALLS.street)});take(rect);break;
       }
     }

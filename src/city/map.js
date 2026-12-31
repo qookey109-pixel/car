@@ -17,7 +17,7 @@ export function buildMaps({mini,big,network,layout}){
     for(const [color,shapes] of [['#24485a',[network.river]],['#24333b',[line]],['#29492f',green],['#39413f',bare],['#2c5a3c',[...layout.greens,...parks]],['#4a4f5e',yards],['#24485a',[...layout.pools,...ponds]]]){g.fillStyle=color;for(const s of shapes){trace(g,s,at);g.fill();}}
     for(const l of layout.landmarks)if(l.kind==='park'&&!l.ground){g.fillStyle='#2c5a3c';const [x,y]=at(l);g.beginPath();g.arc(x,y,Math.max(3,26*k),0,7);g.fill();}
     g.lineCap=g.lineJoin='round';
-    for(const [test,color,scale] of [[r=>r.look==='lane','#526570',1],[r=>r.look==='street','#6d818b',1],[r=>r.look==='market','#d98a4a',1],[r=>r.look==='main'&&!r.wide,'#9fb0b6',1],[r=>r.wide,'#ffe1a0',1]]){
+    for(const [test,color,scale] of [[r=>r.look==='lane','#526570',1],[r=>r.look==='street'||r.look==='culvert','#6d818b',1],[r=>r.look==='market','#d98a4a',1],[r=>r.look==='main'&&!r.wide,'#9fb0b6',1],[r=>r.wide,'#ffe1a0',1]]){
       g.strokeStyle=color;const own=list.filter(test);if(!own.length)continue;const r=own[0];
       g.lineWidth=Math.max(thin*(r.wide?1.7:r.look==='main'?1.2:.6),r.half*2*k*scale);g.beginPath();for(const r of own){g.moveTo(...at(r.a));g.lineTo(...at(r.b));}g.stroke();
     }

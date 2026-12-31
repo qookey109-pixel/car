@@ -41,7 +41,8 @@ export function makeRouteMarks(scene){
 }
 
 // Behind the car, pulled in when a wall is in the way.
-export function makeChaseCamera(camera,car,physics){
+// ceiling(p): how high it may go there, below a low slab.
+export function makeChaseCamera(camera,car,physics,ceiling){
   const forwardVector=new THREE.Vector3(),ray=new CANNON.RaycastResult(),from=new CANNON.Vec3(),to=new CANNON.Vec3();
   let cameraYaw=0,snap=true;
   function update(dt){
@@ -63,6 +64,7 @@ export function makeChaseCamera(camera,car,physics){
       const full=from.distanceTo(to);fraction=Math.max(.3,(ray.distance-.3)/full);
     }
     camera.position.set(from.x+(to.x-from.x)*fraction,p.y+up+(1-fraction)*2,from.z+(to.z-from.z)*fraction);
+    if(ceiling)camera.position.y=Math.min(camera.position.y,ceiling(camera.position));
     camera.lookAt(p.x+fx*6,p.y+.6,p.z+fz*6);
     const fov=62+10*Math.min(1,speed/60)+(car.nitroActive?7:0);
     camera.fov+=(fov-camera.fov)*(1-Math.exp(-5*dt));camera.updateProjectionMatrix();

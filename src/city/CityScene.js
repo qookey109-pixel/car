@@ -22,7 +22,7 @@ import {makeHorizon,makeTrain} from './horizon.js';
 
 // A far tile is one layout block, so it can be drawn the moment the block is filled.
 export const CELL=80,TILE=BLOCK;
-const THEME={...LUZHOU_THEME,houses:{...LUZHOU_THEME.houses,arcade:arcadeHouse,main:avenueHouse,street:laneHouse,tower}};
+const THEME={...LUZHOU_THEME,houses:{...LUZHOU_THEME.houses,round:(...a)=>(campus.roundHouse??avenueHouse)(...a),arcade:arcadeHouse,main:avenueHouse,street:laneHouse,tower}};
 const FONT='"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
 const SHEET=2048,PLATE=256;
 // Places every plate on the sheet: bigger streets and places at full size, the many lanes small.
@@ -131,24 +131,28 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   for(const s of layout.stations){s.nameId=names.length;names.push({text:s.look.name,lane:true,color:'#'+s.look.roof.toString(16).padStart(6,'0')});}
   {const seen=new Map();for(const s of layout.stops)if(s.name){if(!seen.has(s.name)){seen.set(s.name,names.length);names.push({text:s.name,stop:true,color:'#1f6f78'});}s.nameId=seen.get(s.name);}}
   for(const b of layout.barriers){b.nameId=names.length;names.push({text:b.name+' 封閉',color:'#8a1c18'});}
+  const own=text=>names.push(text)-1,high=own({text:'2.8公尺',bare:true,lane:true,color:'#f4f3ee',ink:'#15181a'}),gengliao=own({text:'更寮',bare:true,lane:true,color:'#a29e92',ink:'#2f6a52'});
   // As big as fits: the more names a map has, the smaller the plates of its lanes.
   for(const row of touch?[16,18]:[14,15,16,18]){sheet=nameSheet(names,SHEET/row|0);if(sheet.height<=4096)break;}
   if(sheet.height>4096)throw new Error('Name plates do not fit');
   const plateOf=new Map(names.slice(0,streetNames).map((n,i)=>[n.text,i]));
-  const words=['慢','scooter','減速慢行','當心兒童'];
+  const {bank,siwei}=layout,tube={name:plateOf.get('永安涵洞'),high};
+  const words=['慢','scooter','減速慢行','當心兒童','禁行機車'];
   const materials={
     solid:streetMaterial({light,detail:'near'}),rooms:streetMaterial({light,detail:'room'}),far:streetMaterial({light,detail:'far'}),
     signs:new THREE.MeshBasicMaterial({map:citySigns(),vertexColors:true}),names:new THREE.MeshBasicMaterial({map:nameAtlas(names,sheet),vertexColors:true}),
-    lit:new THREE.MeshBasicMaterial({vertexColors:true}),
+    lit:new THREE.MeshBasicMaterial({vertexColors:true}),glow:new THREE.MeshBasicMaterial({vertexColors:true}),
     letters:new THREE.MeshBasicMaterial({map:paintAtlas(words),transparent:true,depthWrite:false}),
     wires:new THREE.LineBasicMaterial({color:0x23272b}),road:streetMaterial({color:0x43484f,light})
   };
 
   // What stands in each cell, sorted once; nothing is drawn yet.
-  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],fuel:[],stops:[],poles:[],trees:[],cars:[],things:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
+  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],fuel:[],stops:[],sets:[],poles:[],trees:[],cars:[],things:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
   for(const kind of ['landmarks','barriers'])for(const x of layout[kind])take(x,kind,x);
   for(const s of layout.stations)take(s.station,'fuel',s);
   for(const s of layout.stops)take(s,'stops',s);
+  for(const q of siwei?.sets??[])take(q,'sets',q.thing==='ramp'?{...q,nameId:gengliao}:q);
+  if(bank)take(bank.culvert,'sets',{thing:'culvert',bank,plates:tube});
   for(const g of layout.grounds)for(const t of g.plan?.things??[])take(t,'things',t);
   for(const g of layout.grounds)if(g.kind==='pitch')take(g,'things',{...g,thing:'hoops'});
   const along=(r,set)=>{const n=Math.ceil(distance(r.a,r.b)/20);for(let i=0;i<=n;i++){const p=lerp(r.a,r.b,i/n);for(const dx of [-9,9])for(const dz of [-9,9])stock.get(cellOf({x:p.x+dx,z:p.z+dz},CELL))?.[set].add(r);}};
@@ -189,6 +193,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
       });
     }
   }
+  for(const w of siwei?.words??[]){const k=cellOf(w,CELL);if(!stamps.has(k))stamps.set(k,[]);stamps.get(k).push({...w,word:4,w:1.5,l:8});}
   function paintRoad(r){
     if(painted.has(r))return;painted.add(r);
     const len=distance(r.a,r.b),mid=lerp(r.a,r.b,.5);
@@ -207,7 +212,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   // Builds one cell in small steps so no single frame carries the whole cost.
   function* build(k){
     const s=stock.get(k),cell={group:new THREE.Group()},buffers=[];
-    const fresh=()=>{const b={solid:new Buffer(),rooms:new Buffer(),signs:new Buffer(true),lit:new Buffer(false,{linear:true}),names:new Buffer(true)};b.plate=(at,item,x0,x1,y0,y1,z)=>front(b.names,at,x0,x1,y0,y1,z,0xffffff,nameUV(item.nameId));buffers.push(b);return b;};
+    const fresh=()=>{const b={solid:new Buffer(),rooms:new Buffer(),signs:new Buffer(true),lit:new Buffer(false,{linear:true}),glow:new Buffer(false,{linear:true}),names:new Buffer(true)};b.plate=(at,item,x0,x1,y0,y1,z)=>front(b.names,at,x0,x1,y0,y1,z,0xffffff,nameUV(item.nameId));buffers.push(b);return b;};
     const main=fresh(),detail=fresh();detail.solid.lite=touch;
     cell.x=(Number(k.split(':')[0])+.5)*CELL;cell.z=(Number(k.split(':')[1])+.5)*CELL;
     let n=0;
@@ -220,6 +225,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     for(const l of s.landmarks){LOTS[l.kind](main,l,l.nameId);yield;}
     for(const f of s.fuel)campus.fuelStop?.(main,detail,f);
     for(const b of s.stops)campus.drawStop?.(main,detail,b,main.plate);
+    for(const q of s.sets)campus.drawSet?.(main,detail,q);
     for(const b of s.barriers){
       // A gantry over the closed bridge names it.
       const at=frame({...b,yaw:b.yaw+Math.PI});barrier(main,b);
@@ -242,7 +248,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     plates(s.nodes,main);
     const wires=[],swaying=[],tipping=[];poles(s.poles,main,wires,swaying);
     yield;
-    for(const [b,kind] of [[main,'main'],[detail,'detail']])for(const name of ['solid','rooms','signs','lit','names']){
+    for(const [b,kind] of [[main,'main'],[detail,'detail']])for(const name of ['solid','rooms','signs','lit','glow','names']){
       const mesh=b[name].mesh(materials[name]);if(!mesh)continue;
       for(const q of b[name].scooters??[])tipping.push({mesh:{geometry:mesh.geometry,from:q.from,to:q.to},x:q.x,z:q.z,fx:q.fx,fz:q.fz});for(const e of swaying)if(e[1].buffer===b[name])e[1].geometry=mesh.geometry;
       mesh.name=kind==='detail'?'detail':name;mesh.matrixAutoUpdate=false;cell.group.add(mesh);b[name]=null;yield;
@@ -271,6 +277,10 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     list.forEach((p,i)=>{
       const s0=main.solid.position.length/3,l0=main.lit.position.length/3;
       const at=frame({x:p.x,z:p.z,yaw:0}),{solid,lit}=main,arm=frame({x:p.x,z:p.z,yaw:Math.atan2(-p.nx,-p.nz)});
+      if(p.steel){// A steel lamp post: no wires along this street.
+        for(const [y,w] of [[2.2,.2],[6.3,.14]])box(solid,at,0,y,0,w,4.4,w,0x7fa593);box(solid,arm,0,8.5,1.05,.1,.1,2.2,0x7fa593,{bottom:true});box(solid,arm,0,8.5,2.3,.3,.14,.8,0xb9c3bd,{bottom:true});
+        lit.quad([arm(-.13,8.42,1.95),arm(.13,8.42,1.95),arm(.13,8.42,2.65),arm(-.13,8.42,2.65)].reverse(),0xffe9c0);moves(p,solid,s0,shares(solid,s0));moves(p,lit,l0,shares(lit,l0));return;
+      }
       if(p.lamp){
         box(solid,arm,0,6.45,.95,.08,.08,1.9,0x7d8386,{bottom:true});box(solid,arm,0,6.5,1.95,.3,.12,.75,0x8b9296);
         lit.quad([arm(-.13,6.43,1.62),arm(.13,6.43,1.62),arm(.13,6.43,2.3),arm(-.13,6.43,2.3)].reverse(),0xffe9c0);
@@ -308,6 +318,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   for(const {at,piece} of deckPieces(layout))put(at,'deck',piece);
   for(const s of layout.stations)put(s.station,'stations',s);
   for(const c of layout.freeway.columns)put(c,'deck',{column:c});
+  if(bank)for(const p of campus.bankParts?.(bank)??[])put(p,'deck',{bank:p.s,a:p});
   const rail=layout.rail;
   for(const c of rail.columns)put(c,'deck',{column:c,high:rail.y-1.7});
   const BACK={main:2.3,market:1.6,arcade:2.7,street:.15};
@@ -319,7 +330,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     for(const b of f.houses){
       at4(b);if(b.kind==='school'){campus.classrooms?.(solid,b);continue;}if(b.kind==='shrine')continue;
       solid.surf=b.use==='works'?SURF.sheet:b.modern?SURF.modern:SURF.facade;
-      const back=BACK[b.look]??.1,inset=.12,h=(b.look==='market'?3.6:GROUND)+(b.floors-1)*3-.05,at=frame(b);
+      const round=b.look==='round',back=round?2.3:BACK[b.look]??.1,inset=round?1.6:.12,h=(b.look==='market'?3.6:GROUND)+(b.floors-1)*3-.05,at=frame(b);
       box(solid,at,0,h/2,-back/2,b.w-inset*2,h,b.d-back-inset,b.wall);
     }
     for(const q of quarters)q.surf=SURF.plain;
@@ -332,6 +343,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
       if(w.bank!==false)solid.quad([at(w.w/2,3.4,-w.d/2),at(-w.w/2,3.4,-w.d/2),at(-w.w/2,-.05,-w.d/2-9),at(w.w/2,-.05,-w.d/2-9)],0x5f8a4b);
     }
     for(const d of f.deck){at4(d.column??d.station??d.a);
+      if(d.bank){campus.drawBank(solid,bank,d.bank);continue;}
       if(d.column){
         const c=d.column,at=frame(c),h=d.high??(c.deck?c.deck-THICK-.9:DECK-THICK);box(solid,at,0,h/2,0,c.w,h,c.d,0xb4b2aa,{top:false});
         if(c.deck){box(solid,at,0,h+.2,0,8.6,1.4,2.1,0xaaa89f,{bottom:true});box(solid,at,0,h-.9,0,5,.9,2.1,0xa3a198,{bottom:true});}
@@ -360,9 +372,10 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
         solid.quad([v(x1,lo,1),v(x1,lo,-1),v(x1,hi,-1),v(x1,hi,1)],hex);solid.quad([v(x0,lo,-1),v(x0,lo,1),v(x0,hi,1),v(x0,hi,-1)],hex);
       };
       slab(-half,half,-THICK,0,d.high?0xa5a39a:d.half?0x4a5057:0x9fa09a);for(const s of [-1,1])slab(s*half-.25,s*half+.25,0,1.1,d.half?0xd9d6cc:0xc4c2ba);
+      if((d.high||!d.half)&&bank?.fenced(d.a))campus.drawBarrier?.(solid,at,half,l,d.high?y0:DECK,d.high?0xb7c4b4:0x5f8f76);
       if(d.high){slab(-2.6,2.6,-1.9,-.9,0x98968d);if(Math.round(d.a.x)%2===0){box(solid,at,half-.3,y0+5,0,.14,8,.14,0x9aa1a4,{top:false});box(solid,at,half-1.3,y0+9,0,2.2,.12,.2,0xc3c8ca);}continue;}
       if(d.rail){for(const x of [-2.8,-1.4,1.4,2.8])slab(x-.08,x+.08,0,.2,0x8d8f90);slab(-1.6,1.6,-2,-.9,0xb4b2aa);continue;}
-      if(!d.half&&Math.round(d.a.x)%2===0)slab(-half+1,half-1,-1.9,-.9,0xb4b2aa);
+      if(!d.half&&Math.round(d.a.x)%2===0&&!bank?.fenced(d.a))slab(-half+1,half-1,-1.9,-.9,0xb4b2aa);
       if(d.half&&y0>3)for(const s of [-1,1])box(solid,at,s*(half-1),y0/2-.5,0,1.4,y0-1,1.6,0xb4b2aa,{top:false});
       if(d.tower){for(const s of [-1,1])box(solid,at,s*(half+.8),20,0,1.2,40,1.6,0xc9402f);for(const y of [15,37])box(solid,at,0,y,0,half*2+2,1.6,1.4,0xc9402f,{bottom:true});}
     }

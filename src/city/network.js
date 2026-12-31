@@ -3,8 +3,8 @@
 // here they become short straight pieces in metres.
 import {distance,lerp} from '../sanchong/courses.js';
 
-// Half width in metres and how the street is dressed. d is a back lane; the game says 巷弄 where its name is not known.
-export const CLASSES=Object.freeze({a:{half:7.4,look:'main'},b:{half:5.6,look:'main'},m:{half:4.1,look:'market'},c:{half:4.2,look:'street'},d:{half:3.2,look:'lane'}});
+// Half width in metres and how the street is dressed. d is a back lane; the game says 巷弄 where its name is not known. u is a culvert below the freeway.
+export const CLASSES=Object.freeze({a:{half:7.4,look:'main'},b:{half:5.6,look:'main'},m:{half:4.1,look:'market'},c:{half:4.2,look:'street'},d:{half:3.2,look:'lane'},u:{half:4.5,look:'culvert'}});
 const LONGEST=110;
 
 export function toWorld(map){const {metresPerPixel:s,origin:[ox,oz]}=map;return ([x,z])=>({x:(x-ox)*s,z:(z-oz)*s});}
@@ -20,7 +20,7 @@ export function buildNetwork(map){
       // Long straights are cut so that no piece reaches far beyond its own block.
       for(let k=1;k<=n;k++){
         let to=b;if(k<n){const q=lerp(a,b,k/n);to={x:Math.round(q.x*10)/10,z:Math.round(q.z*10)/10};extra.push(to);}
-        roads.push({way:'c'+roads.length,name:map.names[name],cls:look==='main'?'main':'lane',look,half,wide:cls==='a',minor:cls==='d',a:from,b:to});from=to;
+        roads.push({way:'c'+roads.length,name:map.names[name],cls:look==='main'?'main':'lane',look,half,wide:cls==='a',minor:cls==='d',double:map.names[name]==='四維路',a:from,b:to});from=to;
       }
       a=b;
     }

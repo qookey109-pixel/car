@@ -9,7 +9,7 @@ import {unpack} from './squeeze.js';
 import {VehicleController} from '../vehicle/VehicleController.js';
 import {Input} from '../core/Input.js';
 import {FIXED_DT} from '../vehicle/VectorDrive.js';
-import {AudioManager} from '../audio/AudioManager.js';
+import {AudioManager,ENGINE_LEVEL} from '../audio/AudioManager.js';
 import {StreetSounds} from '../audio/StreetSounds.js';
 import {distance,formatTime,readRecords,saveBest} from '../sanchong/courses.js';
 import {CAR_FIT,addBrakeLights,drawnSize,fitStreetCar} from '../sanchong/streetCar.js';
@@ -410,7 +410,7 @@ const wake=()=>audio.init().then(()=>audio.setVolume(choice.volume*.7)).catch(()
 // The geared bike sings through its gears, the scooter hums at one note, the van growls low.
 function engineSound(intent){
   const kmh=Math.hypot(car.velocity.x,car.velocity.z)*3.6,id=rides.id;
-  audio.update(id==='moto'?35+gears.rpm*150:id==='scooter'?Math.min(150,55*Math.min(1,kmh/14)*Math.abs(intent.throttle)+kmh*.9):id==='van'?kmh*.8:kmh,intent.throttle,car.nitroActive);
+  audio.update(id==='moto'?35+gears.rpm*150:id==='scooter'?Math.min(150,55*Math.min(1,kmh/14)*Math.abs(intent.throttle)+kmh*.9):id==='van'?kmh*.8:kmh,intent.throttle,car.nitroActive,null,ENGINE_LEVEL[id]);
   const c=audio.ctx,k={moto:1.35,scooter:1.5,van:.72}[id];if(c&&k&&audio.engineFundamental)for(const [o,m] of [[audio.engineFundamental,1],[audio.engineHarmonic,2.015],[audio.engineSub,.5]])o.frequency.setTargetAtTime(audio.state.engineHz*m*k,c.currentTime,.03);
 }
 function frame(now){

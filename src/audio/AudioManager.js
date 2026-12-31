@@ -1,4 +1,8 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// The rides' engines are built alike but do not come out alike: this evens them at cruising speed.
+export const ENGINE_LEVEL=Object.freeze({car:.75,moto:.36,scooter:.63,van:1});
+// Blips and knocks are over in a blink, so they need more than a steady sound to be noticed.
+const BLIP=2.2,KNOCK=3.2;
 
 export class AudioManager{
   constructor(){
@@ -41,13 +45,13 @@ export class AudioManager{
   _skid(){const c=this.ctx;this.skid=this._loopNoise();this.skidFilter=c.createBiquadFilter();this.skidFilter.type='bandpass';this.skidFilter.frequency.value=1250;this.skidFilter.Q.value=.75;this.skidGain=c.createGain();this.skidGain.gain.value=.0001;this.skid.connect(this.skidFilter);this.skidFilter.connect(this.skidGain);this.skidGain.connect(this.master);this.skid.start()}
   _nitro(){const c=this.ctx;this.nitroAir=this._loopNoise();this.nitroFilter=c.createBiquadFilter();this.nitroFilter.type='bandpass';this.nitroFilter.frequency.value=920;this.nitroFilter.Q.value=.42;this.nitroGain=c.createGain();this.nitroGain.gain.value=.0001;this.nitroAir.connect(this.nitroFilter);this.nitroFilter.connect(this.nitroGain);this.nitroGain.connect(this.master);this.nitroAir.start()}
 
-  update(speed=0,throttle=0,nitro=false,driftIntensity=null){
+  update(speed=0,throttle=0,nitro=false,driftIntensity=null,level=1){
     if(!this.ctx||!this.enabled)return;
     const c=this.ctx,t=c.currentTime,s=Math.max(0,Number(speed)||0),load=clamp(Math.abs(Number(throttle)||0),0,1),drift=clamp(driftIntensity==null?(Number(this.vehicle?.driftIntensity)||0):(Number(driftIntensity)||0),0,1),boost=nitro?1:0;
     const engineHz=52+Math.min(212,s*1.34)+load*34;
     this.engineFundamental.frequency.setTargetAtTime(engineHz,t,.038);this.engineHarmonic.frequency.setTargetAtTime(engineHz*2.015,t,.04);this.engineSub.frequency.setTargetAtTime(engineHz*.5,t,.06);
     this.engineFilter.frequency.setTargetAtTime(clamp(430+s*8.5+load*950+boost*320,430,3200),t,.055);
-    const engineGain=.028+Math.min(.085,s/1550)+load*.044+boost*.018;this.engineGain.gain.setTargetAtTime(engineGain,t,.055);
+    const engineGain=level*(.028+Math.min(.085,s/1550)+load*.044+boost*.018);this.engineGain.gain.setTargetAtTime(engineGain,t,.055);
     this.harmonicGain.gain.setTargetAtTime(.028+load*.034+Math.min(.018,s/7000),t,.06);this.subGain.gain.setTargetAtTime(.04+(1-load)*.012,t,.08);
     const windGain=Math.max(.0001,Math.min(.065,(s-28)/1650));this.windGain.gain.setTargetAtTime(windGain,t,.11);this.windFilter.frequency.setTargetAtTime(720+Math.min(720,s*4.2),t,.12);
     const skidGain=drift>.025?.008+drift*.105*clamp(s/55,.18,1):.0001;this.skidGain.gain.setTargetAtTime(skidGain,t,.035);this.skidFilter.frequency.setTargetAtTime(1000+Math.min(850,s*4.5),t,.06);
@@ -55,12 +59,12 @@ export class AudioManager{
     this.state={initialized:true,engineHz,engineGain,skidGain,nitroGain,windGain,drift};
   }
 
-  beep(freq=660,dur=.08,gain=.065){if(!this.ctx||!this.enabled)return;const o=this.ctx.createOscillator(),g=this.ctx.createGain(),t=this.ctx.currentTime;o.type='sine';o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(freq*1.16,t+dur);g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+dur+.02)}
+  beep(freq=660,dur=.08,gain=.065){if(!this.ctx||!this.enabled)return;gain*=BLIP;const o=this.ctx.createOscillator(),g=this.ctx.createGain(),t=this.ctx.currentTime;o.type='sine';o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(freq*1.16,t+dur);g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+dur+.02)}
 
   impact(intensity=.5){
     if(!this.ctx||!this.enabled)return;const c=this.ctx,t=c.currentTime,k=clamp(intensity,0,1);
-    const o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.setValueAtTime(105+k*35,t);o.frequency.exponentialRampToValueAtTime(31,t+.16);g.gain.setValueAtTime(.025+.07*k,t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+.19);
-    if(this.noiseBuffer){const n=c.createBufferSource(),f=c.createBiquadFilter(),ng=c.createGain();n.buffer=this.noiseBuffer;f.type='lowpass';f.frequency.value=420+k*520;ng.gain.setValueAtTime(.018+.055*k,t);ng.gain.exponentialRampToValueAtTime(.0001,t+.11);n.connect(f);f.connect(ng);ng.connect(this.master);n.start(t);n.stop(t+.12)}
+    const o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.setValueAtTime(105+k*35,t);o.frequency.exponentialRampToValueAtTime(31,t+.16);g.gain.setValueAtTime(KNOCK*(.012+.083*k),t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+.19);
+    if(this.noiseBuffer){const n=c.createBufferSource(),f=c.createBiquadFilter(),ng=c.createGain();n.buffer=this.noiseBuffer;f.type='lowpass';f.frequency.value=700+k*1500;ng.gain.setValueAtTime(KNOCK*(.01+.075*k),t);ng.gain.exponentialRampToValueAtTime(.0001,t+.11);n.connect(f);f.connect(ng);ng.connect(this.master);n.start(t);n.stop(t+.12)}
   }
 
   _handleFeedback(detail={}){

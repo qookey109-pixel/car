@@ -393,4 +393,7 @@ export function streetMaterial({light,detail,...options}={}){
 }
 // What a vertex of the street's vehicles and people is, carried in its colour's alpha
 // (agents.js draws them, vehicles.js builds with them).
-export const PART=Object.freeze({PAINT:20,HEAD:21,TAIL:22,LEFT:23,RIGHT:24,ARM_L:25,ARM_R:26,TAXI:27,COAT:28,CAPE:29,STRIPE:19,HELMET:30,RIDER:31,JACKET:32,BLINK_L:33,BLINK_R:34,LAMP_A:35,LAMP_B:36});
+export const PART=Object.freeze({PAINT:20,HEAD:21,TAIL:22,LEFT:23,RIGHT:24,ARM_L:25,ARM_R:26,TAXI:27,COAT:28,CAPE:29,STRIPE:19,HELMET:30,RIDER:31,JACKET:32,BLINK_L:33,BLINK_R:34,LAMP_A:35,LAMP_B:36,CRANK:37,THIGH:38,SHIN:39});
+// A bicycle and who pedals it, seen from the side as [y, z]: hip, crank, and the lengths of the
+// crank arm, thigh and shin. The legs are built hanging straight down from the hip.
+export const PEDAL=Object.freeze({hip:[.94,.2],crank:[.3,-.02],arm:.165,thigh:.44,shin:.45});

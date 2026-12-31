@@ -117,7 +117,7 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
   function tip(v,k,nx,nz,s){
     if(k.down)return;
     const side=nx*Math.cos(k.yaw)-nz*Math.sin(k.yaw);k.down=side>0?-1:1;k.mass=120;
-    const w={rider:true,helmet:true,on:true,x:v.x,z:v.z,yaw:k.yaw,tint:v.paint,coat:v.id,tall:1,phase:0,pace:1.5,mode:'fall',still:false};
+    const w={rider:true,helmet:true,on:true,x:v.x,z:v.z,yaw:k.yaw,tint:v.shirt??v.paint,coat:v.id,tall:1,phase:0,pace:1.5,mode:'fall',still:false};
     const l=Math.hypot(k.vx,k.vz)||1;knockDown(w,Math.max(FALL.thrown,Math.min(FALL.most,l*.95+s*.12)),k.vx/l,k.vz/l,rand);k.rider=w;riders.push(w);
   }
   // Carries a blow from one body over to a vehicle of the town.
@@ -165,7 +165,8 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
     for(const w of walkers)if(w.on&&!w.fall&&Math.abs(w.x-v.x)+Math.abs(w.z-v.z)<8){const t=reach(boxOf(v),w.x,w.z,.28);if(t)person(w,t,k.vx*t.nx+k.vz*t.nz,k.vx,k.vz);}
   }
   function person(w,t,closing,vx,vz){
-    if(closing<FALL.sit){w.hx=(w.hx??0)+t.nx*(t.depth+.04);w.hz=(w.hz??0)+t.nz*(t.depth+.04);w.x+=t.nx*t.depth;w.z+=t.nz*t.depth;return false;}
+    // Children are always quick enough: they are never knocked down, only out of the way.
+    if(closing<FALL.sit||w.nimble){w.hx=(w.hx??0)+t.nx*(t.depth+.04);w.hz=(w.hz??0)+t.nz*(t.depth+.04);w.x+=t.nx*t.depth;w.z+=t.nz*t.depth;return false;}
     const side=.35*(vx*-t.nz+vz*t.nx),x=t.nx*closing-t.nz*side,z=t.nz*closing+t.nx*side,l=Math.hypot(x,z)||1;
     knockDown(w,l,x/l,z/l,rand);w.x+=t.nx*t.depth;w.z+=t.nz*t.depth;events.push({type:'fall',x:w.x,z:w.z,force:l});return true;
   }
@@ -221,14 +222,14 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
   function forget(v,player){dismiss(v.knock);v.knock=null;replace(v,player);}
 
   // ---- People on foot. Returns true while they are not back on their own path.
-  function walkTo(w,x,z,dt){
-    const d=Math.hypot(x-w.x,z-w.z),s=Math.min(d,1.45*dt);if(d<1e-4)return 0;
+  function walkTo(w,x,z,dt,pace=1.45){
+    const d=Math.hypot(x-w.x,z-w.z),s=Math.min(d,pace*dt);if(d<1e-4)return 0;
     w.x+=(x-w.x)/d*s;w.z+=(z-w.z)/d*s;const o=free(w.x,w.z,.24);if(o===true){w.x-=(x-w.x)/d*s;w.z-=(z-w.z)/d*s;}else if(o){w.x+=o.x;w.z+=o.z;}
     w.phase+=dt*6.4;w.yaw+=wrap(Math.atan2(-(x-w.x),-(z-w.z))-w.yaw)*Math.min(1,dt*8);return d;
   }
   function stepPerson(w,dt,player){
     if(w.fall){
-      if(stepFall(w,dt,free)&&!w.rider){
+      if(stepFall(w,dt,free)&&!w.rider&&!w.play){
         // Back to the nearest spot of the footpath they were on.
         let best=null;for(const path of [w.path,w.path.twin])for(let s=0;s<=path.length;s+=1.2){const p=sample(path.line,s,{}),d=distance(p,w)+(path===w.path?0:1.5);if(!best||d<best.d)best={d,s,path};}
         w.path=best.path;w.s=best.s;w.push=w.beside=aside?.(w,w.s)??0;w.mode='return';w.wait=0;w.end=undefined;
@@ -245,7 +246,7 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
   return {
     riders,hazards,
     clear(){riders.length=hazards.length=0;pushing.clear();events=[];},
-    stepVehicle,stepPerson,forget,
+    stepVehicle,stepPerson,forget,walk:walkTo,
     // What drivers have to stop for besides one another; made fresh at the start of a step.
     survey(){
       hazards.length=0;for(const v of cars)if(v.on&&v.knock&&v.knock.stage!=='back')hazards.push(v);

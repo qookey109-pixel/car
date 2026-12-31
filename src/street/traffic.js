@@ -8,6 +8,8 @@ import {temperOf} from './temper.js';
 import {MODELS} from './models.js';
 
 const APPEAL={car:{main:5,market:.5,street:1.2,lane:.3},truck:{main:4,market:.7,street:1.2,lane:.3},scooter:{main:3,market:2.2,street:1.6,lane:1},bus:{main:5,market:.001,street:.02,lane:.001}};
+// What riders wear: jackets, and helmets.
+const SHIRTS=[0xd9628a,0x3f6fb0,0xe8e2d5,0x4b4f57,0xd8a53a,0x5b9a8b,0xb0463b,0x8f7fb6,0xf0c9b8,0x6fa3c8,0x2b2d33,0x6a7f58],HELMETS=[0xe9e6dc,0xe9e6dc,0x24272c,0xc8322f,0x2f5fa8,0xf0a7b5,0xf2c12b,0x7a8288];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,k)=>a+(b-a)*k;
 // Signs of life while standing at the kerb: seconds between two errands, and how long one takes.
 const ERRANDS={fare:[24,60,4,8],drop:[45,110,5,10],stop:[22,44,5,8],bins:[16,30,6,10]};
@@ -38,7 +40,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   }
   function cast(v){
     const id=draw(v.kind),m=MODELS[id],way=wayOf(temperOf(++serial,m.odds)),base=v.base;
-    Object.assign(v,{model:id,length:m.length,width:m.width,mass:m.mass,paint:m.paints[Math.floor(own()*m.paints.length)],way,siren:Boolean(m.siren&&own()<m.siren),quiet:Boolean(m.quiet),
+    Object.assign(v,{model:id,length:m.length,width:m.width,mass:m.mass,paint:m.paints[Math.floor(own()*m.paints.length)],way,siren:Boolean(m.siren&&own()<m.siren),quiet:Boolean(m.quiet),slim:Boolean(m.slim),shirt:SHIRTS[Math.floor(own()*SHIRTS.length)],helmet:HELMETS[Math.floor(own()*HELMETS.length)],
       top:base.speed*m.top*way.speed*(.95+own()*.1),accel:base.accel*way.pull,errand:m.errand?ERRANDS[m.errand][0]*own()+3:Infinity,side:own(),beat:own()*6.28});
     if(v.siren)v.top=base.speed*1.45;
   }
@@ -50,7 +52,8 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   function room(v,lane){
     const r=lane.road,off=offOf(r),w=v.width/2;
     if(wide(lane))return [-off+w+.3,r.half-off-w-.3];
-    return v.solid?[-.12,.12]:[-.2,Math.max(0,r.half-off-w-1)];
+    // Bicycles ride right at the kerb, so that a car gets by.
+    return v.solid?[-.12,.12]:v.slim?[.2,Math.max(.2,r.half-off-w-.15)]:[-.2,Math.max(0,r.half-off-w-1)];
   }
   const span=v=>{
     if(!v.link)return room(v,v.lane);const {from,to,turn}=v.link,[a,b]=room(v,wide(to)?from:to);
@@ -59,6 +62,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   };
   // Where they like to be when nothing is in the way.
   function home(v,[a,b],lane=v.lane){
+    if(v.slim)return b-.05-v.side*(wide(lane)?.25:.1);
     if(!wide(lane))return v.solid?0:clamp(.35*v.side,a,b);
     if(v.kind==='scooter')return v.way.heat>.7&&v.way.haste>.6?mix(a,b,.55):b-.2-v.side*.5;
     const slow=v.kind!=='car'||v.way.haste<.35||v.side>.72;return slow?Math.min(b,1.5):Math.max(a,-1.2+v.side*.3);
@@ -149,7 +153,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
       if(c.signal){
         const {light,left:sec}=signalState(c,v.lane.arm.group,time());
         // The hurried still go when they can just make it; nobody goes on red.
-        red=light==='red'||light==='yellow'&&line>Math.max(v.v*v.v/7,way.haste>.7?v.v*sec*.62:0);stop=red&&!v.siren;if(red&&v.siren&&line<20)v.careful=true;
+        red=light==='red'||light==='yellow'&&line>Math.max(Math.min(v.v*v.v/7,v.v*sec*.95),way.haste>.7?v.v*sec*.62:0);stop=red&&!v.siren;if(red&&v.siren&&line<20)v.careful=true;
         if(red&&!v.siren&&v.v<.4&&line<9){v.waits=true;v.lag=way.lag;}
       }
       if(!stop&&v.lag>0&&line<9)stop=true;
@@ -260,7 +264,9 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
       const ux=sp>1?player.vx/sp:player.fx,uz=sp>1?player.vz/sp:player.fz,along=dx*ux+dz*uz,across=-dx*uz+dz*ux;
       const close=d<18&&along>-2.5&&along<sp*(1.1-way.nerve*.5)+2.5&&Math.abs(across)<1.9&&sp>1.6||d<2.2,kerb=across*(v.fx*ux+v.fz*uz)>=-.6?1:-1;
       // Quick, but no quicker than a scooter can.
-      v.dodge+=clamp(((close?kerb*1.35:0)-v.dodge)*Math.min(1,dt*(close?11:1.5)),-3.4*dt,3.4*dt);side+=v.dodge;
+      // Bicycles are at the kerb already.
+      const far=v.slim&&kerb>0?clamp(v.lane.road.half-offOf(v.lane.road)-v.lat+.3,0,1.35):1.35;
+      v.dodge+=clamp(((close?kerb*far:0)-v.dodge)*Math.min(1,dt*(close?11:1.5)),-3.4*dt,3.4*dt);side+=v.dodge;
     }
     if(side){v.x-=v.fz*side;v.z+=v.fx*side;}
   }

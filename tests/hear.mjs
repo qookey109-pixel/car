@@ -1,0 +1,8 @@
+import {testBrowser} from './browser-engine.mjs';
+const b=await testBrowser.launch({headless:true,args:['--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--no-sandbox','--autoplay-policy=no-user-gesture-required']}),page=await b.newPage({viewport:{width:320,height:180}});
+await page.goto('http://127.0.0.1:4173/sanlu/?qa',{waitUntil:'networkidle'});await page.waitForFunction(()=>window.__CITY__&&document.getElementById('loading')?.hidden,null,{timeout:90000});
+await page.mouse.click(160,90);await page.keyboard.press('Shift');await page.waitForTimeout(2500);
+await page.evaluate(()=>{const a=__CITY__.audio,c=a.ctx,n=c.createScriptProcessor(4096,1,1);window.rec=[];n.onaudioprocess=e=>rec.push(e.inputBuffer.getChannelData(0).slice());a.limiter.connect(n);n.connect(c.destination);});
+await page.waitForTimeout(2000);await page.keyboard.down('w');await page.waitForTimeout(3000);await page.keyboard.press('h');await page.waitForTimeout(1500);await page.keyboard.up('w');await page.keyboard.press('h');await page.waitForTimeout(1500);
+const [rate,s]=await page.evaluate(()=>{const n=rec.reduce((a,b)=>a+b.length,0),o=new Int16Array(n);let i=0;for(const r of rec)for(const v of r)o[i++]=v*32767;const u=new Uint8Array(o.buffer);let s='';for(let j=0;j<u.length;j+=32768)s+=String.fromCharCode(...u.subarray(j,j+32768));return [__CITY__.audio.ctx.sampleRate,btoa(s)];});
+console.log('RATE',rate);console.log('@@BEGIN '+process.env.NAME+'.raw');for(let i=0;i<s.length;i+=4000)console.log('@@'+s.slice(i,i+4000));console.log('@@END '+process.env.NAME);await b.close();

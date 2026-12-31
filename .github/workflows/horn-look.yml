@@ -1,0 +1,34 @@
+name: Sound check (scratch)
+on:
+  push:
+    branches: ['scratch/sound-balance']
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [count, before, after]
+    env:
+      BASE_URL: http://127.0.0.1:4173/
+      NAME: ${{ matrix.what }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm ci --no-audit --no-fund
+      - if: matrix.what == 'count'
+        run: node tests/honk-count.mjs
+      - if: matrix.what == 'before'
+        run: git checkout ba45c4ebb7f94b7d7c6f9b9a328007a8c77e327d -- src
+      - if: matrix.what != 'count'
+        run: |
+          npm run build && (node tests/asset-size-smoke.mjs || true)
+          npx playwright install --with-deps chromium
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/p.log 2>&1 &
+          for n in {1..200}; do curl -fsS "$BASE_URL" -o /dev/null && break; sleep 1; done
+          node tests/hear.mjs

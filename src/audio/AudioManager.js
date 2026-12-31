@@ -1,5 +1,6 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // The rides' engines are built alike but do not come out alike: this evens them at cruising speed.
+// The rush of air goes along, since the geared bike's follows its revs.
 export const ENGINE_LEVEL=Object.freeze({car:.75,moto:.36,scooter:.63,van:1});
 // Blips and knocks are over in a blink, so they need more than a steady sound to be noticed.
 const BLIP=2.2,KNOCK=3.2;
@@ -53,7 +54,7 @@ export class AudioManager{
     this.engineFilter.frequency.setTargetAtTime(clamp(430+s*8.5+load*950+boost*320,430,3200),t,.055);
     const engineGain=level*(.028+Math.min(.085,s/1550)+load*.044+boost*.018);this.engineGain.gain.setTargetAtTime(engineGain,t,.055);
     this.harmonicGain.gain.setTargetAtTime(.028+load*.034+Math.min(.018,s/7000),t,.06);this.subGain.gain.setTargetAtTime(.04+(1-load)*.012,t,.08);
-    const windGain=Math.max(.0001,Math.min(.065,(s-28)/1650));this.windGain.gain.setTargetAtTime(windGain,t,.11);this.windFilter.frequency.setTargetAtTime(720+Math.min(720,s*4.2),t,.12);
+    const windGain=Math.max(.0001,level*Math.min(.065,(s-28)/1650));this.windGain.gain.setTargetAtTime(windGain,t,.11);this.windFilter.frequency.setTargetAtTime(720+Math.min(720,s*4.2),t,.12);
     const skidGain=drift>.025?.008+drift*.105*clamp(s/55,.18,1):.0001;this.skidGain.gain.setTargetAtTime(skidGain,t,.035);this.skidFilter.frequency.setTargetAtTime(1000+Math.min(850,s*4.5),t,.06);
     const nitroGain=boost?.058+.02*clamp(s/120,0,1):.0001;this.nitroGain.gain.setTargetAtTime(nitroGain,t,.045);this.nitroFilter.frequency.setTargetAtTime(820+Math.min(700,s*4.5),t,.07);
     this.state={initialized:true,engineHz,engineGain,skidGain,nitroGain,windGain,drift};

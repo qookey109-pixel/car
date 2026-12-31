@@ -45,5 +45,5 @@ assert(layout.walls.filter(w=>w.turf).length>60&&layout.walls.some(w=>!w.turf));
 // Drawing stays cheap.
 const count=f=>{const s=new Buffer(),l=new Buffer();f(s,l);return (s.position.length+l.position.length)/9;};
 const long=strips.reduce((a,b)=>b.d>a.d?b:a);
-assert(count(s=>draw.drawStrip(s,long))<140);assert(count(s=>draw.stripTree(s,(x,y,z)=>[x,y,z],0,1,3,true))<120);assert(count((s,l)=>draw.drawMast(s,l,masts[0]))<90);assert(layout.junction.lattice&&count(s=>draw.drawLattice(s,layout.junction.lattice))<900);
+assert(count(s=>draw.drawStrip(s,long))<140);assert(count((s,l)=>draw.drawMast(s,l,masts[0]))<90);assert(layout.junction.lattice&&count(s=>draw.drawLattice(s,layout.junction.lattice))<900);
 console.log(`Streetside PASS · ${strips.length} pieces, ${Math.round(metres)} m of planted strip on ${named.size} streets · ${flanked} corner houses near the start · ${layout.walls.filter(w=>w.turf).length} pieces of grass bank`);

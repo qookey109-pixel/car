@@ -37,9 +37,14 @@ function openLand(solid,g){
   if(g.kind==='lot')strips(g.line,g.yaw,9,(at,a,b,n)=>{for(let u=a+3+n%3*3;u<b-4;u+=11+n%4*3){const p=at(u,n%5-2);blob(solid,frame({...p,yaw:0}),0,.02,0,1.1+n%3*.5,.5+n%2*.4,[0x7d9455,0x8d9a5c][n%2],5,false);}});
   // Bays on both sides of every aisle, white lines between them.
   if(g.kind==='parking')for(const p of baysOf(g))if(!solid.lite||p.n%2===0)flat(solid,p.x+Math.sin(g.yaw)*1.25,p.z+Math.cos(g.yaw)*1.25,g.yaw+Math.PI/2,.1,4.8,.03,0xe6e6de);
-  if(g.kind==='ball'){// Infield in red earth, bases and the mound.
-    const r=Math.min(34,Math.sqrt(g.area)*.2),at=frame({x:g.x,z:g.z,yaw:g.yaw+Math.PI/4}),d=(x,z,w,y,hex)=>{const p=at(x,0,z);flat(solid,p[0],p[2],g.yaw+Math.PI/4,w,w,y,hex);};
-    d(0,0,r*1.25,.02,0xa9744c);d(0,0,r*.86,.028,0x6f9b57);d(0,0,r*.16,.036,0xa9744c);for(const [x,z] of [[-1,-1],[1,-1],[1,1],[-1,1]])d(x*r*.46,z*r*.46,1,.04,0xf2f1ea);
+  if(g.kind==='ball'&&g.field){
+    // Red earth round the bases, grass inside them, lines, bases, the mound (play.js plays on it).
+    const f=g.field,cu=Math.sin(f.yaw),cv=Math.cos(f.yaw),P=(a,q,y)=>[f.x+cu*a-cv*q,y,f.z+cv*a+cu*q],up=(p,hex)=>{const k=(p[1][2]-p[0][2])*(p[3][0]-p[0][0])-(p[1][0]-p[0][0])*(p[3][2]-p[0][2]);solid.quad(k>0?p:p.slice().reverse(),hex);};
+    const disc=(a,q,r,y,hex,n=12)=>{for(let i=0;i<n;i+=2){const v=k=>P(a+Math.cos(k/n*Math.PI*2)*r,q+Math.sin(k/n*Math.PI*2)*r,y);up([P(a,q,y),v(i),v(i+1),v(i+2)],hex);}},line=(a,q,b,p,w,y,hex)=>{const l=Math.hypot(b-a,p-q),n=(p-q)/l*w/2,m=-(b-a)/l*w/2;up([P(a+n,q+m,y),P(b+n,p+m,y),P(b-n,p-m,y),P(a-n,q-m,y)],hex);};
+    const B=19.4,EARTH=0xa9683f,GRASS=0x6a9a52,WHITE=0xf4f3ec;for(let i=0;i<10;i+=2){const v=k=>{const t=(k/10-.5)*3.1;return P(18+Math.cos(t)*27.4,Math.sin(t)*28.5,.02);};up([P(-1,0,.02),v(i),v(i+1),v(i+2)],EARTH);}
+    up([P(2.4,0,.028),P(B,B-2.4,.028),P(B*2-2.4,0,.028),P(B,2.4-B,.028)],GRASS);disc(0,0,4,.03,EARTH);disc(18.4,0,2.7,.036,EARTH);line(18.2,-.3,18.2,.3,.15,.05,WHITE);
+    for(const [e,far] of [[1,f.right],[-1,f.left]]){line(1.2,1.2*e,far*.7,far*.7*e,.14,.04,WHITE);line(-.9,.5*e,.9,.5*e,.07,.042,WHITE);line(-.9,1.6*e,.9,1.6*e,.07,.042,WHITE);line(.9,.5*e,.9,1.6*e,.07,.042,WHITE);line(-.9,.5*e,-.9,1.6*e,.07,.042,WHITE);}
+    up([P(.22,-.22,.045),P(.22,.22,.045),P(-.2,.22,.045),P(-.2,-.22,.045)],WHITE);for(const [a,q] of [[B,B],[B*2,0],[B,-B]])up([P(a-.35,q,.06),P(a,q+.35,.06),P(a+.35,q,.06),P(a,q-.35,.06)],WHITE);
   }
   if(g.site)frameOf(solid,g.site,g.id);
 }
@@ -92,6 +97,10 @@ export function drawFence(solid,f){
   const at=frame(f);
   if(f.canal){box(solid,at,0,.5,0,f.w,1,f.d,0xb9b7ae);box(solid,at,0,1.03,0,f.w,.1,f.d+.12,0xd6d3c8);return;}
   if(f.low){box(solid,at,0,.42,0,f.w,.84,f.d,0x54813f,{back:!solid.lite});return;}
+  if(f.net){// Low padded wall, posts and wire: one can watch the game from the street.
+    const z=f.d/2,x0=-f.w/2,x1=f.w/2,wall=0x2f6f4a,both=(a,b,y0,y1,hex)=>{front(solid,at,a,b,y0,y1,.02,hex);solid.quad([at(b,y0,-.02),at(a,y0,-.02),at(a,y1,-.02),at(b,y1,-.02)],hex);};box(solid,at,0,.4,0,f.w,.8,f.d*1.6,wall);box(solid,at,0,.83,0,f.w,.06,f.d*2,0xe8c23a);
+    for(const x of [x0+.05,0,x1-.05])box(solid,at,x,1.7,0,.06,1.8,.06,0x8d9499,{top:false});for(const y of solid.lite?[2.5]:[1.25,1.65,2.05,2.5])both(x0,x1,y,y+.025,0xb9c0c0);if(!solid.lite)for(let i=1;i<14;i++)both(x0+f.w*i/14-.008,x0+f.w*i/14+.008,.86,2.5,0xb9c0c0);return;
+  }
   if(f.plain){// Hoarding of a building site or an empty plot; the depot has a plain wall.
     const k=f.ground.kind==='depot',hex=k?0xc3c0b6:[0x5f9a80,0xdfe3e0,0x8fb3c4,0xdfe3e0][f.ground.id%4],z=f.d/2,x0=-f.w/2,x1=f.w/2;solid.surf=k?SURF.cement:SURF.sheet;
     front(solid,at,x0,x1,0,f.h,z,hex);solid.quad([at(x1,0,-z),at(x0,0,-z),at(x0,f.h,-z),at(x1,f.h,-z)],shade(hex,.9));solid.surf=SURF.plain;
@@ -195,7 +204,8 @@ export function parkThing(main,detail,t){
   }
   if(t.thing==='swing'){
     for(const x of [-1.9,1.9])for(const z of [-.7,.7]){const q=[at(x-.05,0,z),at(x+.05,0,z),at(x+.05,2.3,0),at(x-.05,2.3,0)];solid.quad(q,c);solid.quad([q[1],q[0],q[3],q[2]],c);}
-    box(solid,at,0,2.3,0,3.9,.09,.09,c);for(const x of [-.9,.9]){for(const e of [-.22,.22])box(d,at,x+e,1.4,0,.02,1.8,.02,0x7d8385,{top:false});box(d,at,x,.5,0,.5,.05,.22,0x2c3032,{bottom:true});}return;
+    box(solid,at,0,2.3,0,3.9,.09,.09,c);for(const x of [-.9,.9])box(d,at,x,2.27,0,.52,.05,.05,0x7d8385,{bottom:true});return;// The seats move: play.js.
+
   }
   if(t.thing==='shelter'){
     for(const x of [-1.8,1.8])for(const z of [-1.4,1.4])post(x,z,2.5,0x7a4a38,.2);
@@ -205,6 +215,13 @@ export function parkThing(main,detail,t){
   if(t.thing==='gym'){
     // Outdoor exercise frames in the usual yellow and blue.
     for(const [x,hex] of [[-1.3,0xe3b43a],[.2,0x2f6fa8],[1.5,0xe3b43a]]){box(solid,at,x,.75,0,.13,1.5,.13,hex);box(d,at,x,1.4,.12,.7,.06,.06,0x3a3f42);box(d,at,x,.28,.28,.55,.06,.3,0x3a3f42);box(d,at,x,.9,.2,.34,.34,.06,hex);}return;
+  }
+  if(t.thing==='backstop'){// High net behind home plate, bent forward at the sides.
+    for(const [x,z] of [[-5.4,1.6],[-2.8,0],[0,-.3],[2.8,0],[5.4,1.6]])post(x,z,5,0x5f6b70,.12);const P=[[-5.4,1.6],[-2.8,0],[0,-.3],[2.8,0],[5.4,1.6]],bar=(p,q,y0,y1,hex)=>{const v=[at(p[0],y0,p[1]),at(q[0],y0,q[1]),at(q[0],y1,q[1]),at(p[0],y1,p[1])];solid.quad(v,hex);solid.quad([v[1],v[0],v[3],v[2]],hex);};
+    for(let i=1;i<5;i++){bar(P[i-1],P[i],0,1,0x2f6f4a);for(let y=1.4;y<5.1;y+=.6)bar(P[i-1],P[i],y,y+.03,0xaab2b2);for(let k=1;k<6;k++){const m=j=>P[i-1].map((v,n)=>v+(P[i][n]-v)*j/6);bar(m(k-.03),m(k+.03),1,5,0xaab2b2);}}return;
+  }
+  if(t.thing==='dugout'){
+    for(const x of [-4,0,4])post(x,-1.1,2.5,0x5f6b70,.12);box(solid,at,0,2.55,-.1,8.8,.12,2.4,0x2f6f4a,{bottom:true});box(solid,at,0,.7,-1.15,8.4,1.4,.12,0xc9c4b4);box(d,at,0,.44,-.4,7.6,.07,.4,0x8a5f3c,{bottom:true});for(const x of [-3.4,0,3.4])box(d,at,x,.21,-.4,.08,.42,.34,0x4a4f52,{top:false});return;
   }
   if(t.thing==='hoops'){
     // A court long enough for basketball gets a hoop at each end.

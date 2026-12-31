@@ -178,7 +178,7 @@ const EMPTY=()=>({clear(){},step(){},place(){},add(){},leave(){},choose(){},hoot
 const PEACE=()=>({riders:[],hazards:[],clear(){},survey(){},stepPerson:()=>false,stepRiders(){},impact:me=>me,drain:()=>[]});
 
 // traffic: makeTraffic of traffic.js, hits: makeKnocks of knock.js, world: the walls and poles it needs.
-export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null,traffic=null,cast=null}={}){
+export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null,traffic=null,cast=null,play=null}={}){
   const graph=buildGraph(layout.roads,{quiet:stream,lights:layout.lights}),{lanes,clusters}=graph;
   let rand=random(seed),chance=random(seed+1),time=0;
   const gapOf=layout.walkOffset??(()=>-.45);
@@ -222,8 +222,8 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
 
   const shirts=[0xd9628a,0x3f6fb0,0xe8e2d5,0x4b4f57,0xd8a53a,0x5b9a8b,0xb0463b,0x8f7fb6,0xf0c9b8,0x6fa3c8];
   function populate(amount){
-    drivers.clear();walkers.length=0;
-    for(let i=0;i<Math.round(vehicles*amount);i++){const kind=i%5===4?'truck':i%5<2?'car':'scooter';drivers.add(kind,KINDS[kind],i);}
+    drivers.clear();games?.clear();walkers.length=0;cast?.reset?.(Math.round(people*amount));
+    for(let i=0;i<Math.round(vehicles*amount);i++){const kind=i%6===5?'truck':i%6===0||i%6===2?'car':'scooter';drivers.add(kind,KINDS[kind],i);}
     for(let i=0;i<Math.round(buses*amount);i++)drivers.add('bus',KINDS.bus,vehicles+i);
     for(let i=0;i<Math.round(people*amount);i++)walkers.push({id:i,on:false,still:i%5<2,alert:.1+(i*37%11)/11*.45,pace:.95+rand()*.55,phase:rand()*6.28,tint:shirts[Math.floor(rand()*shirts.length)],tall:.9+rand()*.18,x:0,z:0,yaw:0,...cast?.make(i)});
   }
@@ -303,14 +303,16 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
   const lanesNear=p=>lanes.filter(l=>touches(l.path.points,p,12));
   const drivers=(traffic??EMPTY)({cars,walkers,lanes,sample,signalState,rand:()=>rand(),reach,time:()=>time,pool:()=>pool,hazards:()=>knocks.hazards,stepAside});
   const knocks=(hits??PEACE)({cars,walkers,sample,world,lanesNear,leave:drivers.leave,choose:drivers.choose,rand:()=>chance(),
-    replace:(v,player)=>drivers.place(v,player,false),replaceWalker:(w,player)=>placeWalker(w,player,false),aside:cast&&pickSide});
+    replace:(v,player)=>drivers.place(v,player,false),replaceWalker:(w,player)=>{cast?.renew(w);placeWalker(w,player,false);},aside:cast&&pickSide});
 
+  // What goes on in the parks: play.js, with whom it needs.
+  const games=play&&cast?play({grounds:layout.grounds??[],walkers,cast,reach}):null;
   return {
-    graph,paths,cars,walkers,knocks,riders:knocks.riders,
+    graph,paths,cars,walkers,knocks,games,room:vehicles+buses,riders:knocks.riders,
     get time(){return time;},
     // amount 0..1 scales how many vehicles and people there are.
     restart(player,amount=1){
-      rand=random(seed);chance=random(seed+1);time=0;knocks.clear();populate(amount);poolAt=null;gather(player);
+      rand=random(seed);chance=random(seed+1);time=0;knocks.clear();populate(amount);if(games)games.level=amount;poolAt=null;gather(player);
       for(const v of cars)drivers.place(v,player,true);
       for(const w of walkers)placeWalker(w,player,true);
     },
@@ -319,8 +321,10 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
       const events=[];time+=dt;gather(player);knocks.survey();
       drivers.step(dt,player,events,knocks);
       cast?.begin(dt,walkers,knocks.riders);
+      games?.step(dt,player,knocks);
       for(const w of walkers){
-        if(!w.on||distance(w,player)>reach*.92){if((Math.floor(time*60)+w.id)%20===0)placeWalker(w,player,false);if(!w.on)continue;}
+        if(w.play)continue;
+        if(!w.on||distance(w,player)>reach*.92){if((Math.floor(time*60)+w.id)%20===0){cast?.renew(w);placeWalker(w,player,false);}if(!w.on)continue;}
         cast?.step(w,dt,player,walkers,w.id);if(knocks.stepPerson(w,dt,player))continue;
         stepWalker(w,dt,player);stepAside(w,dt,player,.32);
       }

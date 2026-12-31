@@ -1,9 +1,9 @@
 // What the photographs of 三重 and 蘆洲 show along the big streets and the town's edge: the
 // planted strip with its trees and two-armed lamps, the grass bank of the levee, the noise
 // barriers of the freeway and the steel mast at the foot of 中山路. Typical shapes, estimated sizes.
-import {SURF,blob,box,flat,frame,front} from '../sanchong/meshKit.js';
+import {SURF,box,flat,frame,front} from '../sanchong/meshKit.js';
 
-const KERB=0xb9b5aa,HEDGE=[0x55703f,0x5f7a45,0x4d6639],LEAF=[0x587a45,0x6b8c50],TRUNK=0x857a6b,STEEL=0x9ba3a2;
+const KERB=0xb9b5aa,HEDGE=[0x55703f,0x5f7a45,0x4d6639],STEEL=0x9ba3a2;
 const wobble=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v);};
 
 // Kerb, soil and hedge, for the far view that is always there. The ends are striped for drivers.
@@ -12,19 +12,10 @@ export function drawStrip(solid,m){
   box(solid,at,0,.11,0,m.w,.22,m.d,KERB,{back:m.first,top:false});flat(solid,m.x,m.z,m.yaw,m.w,m.d,.222,0x77704f);
   for(let i=0;i<n;i++){
     const roll=wobble(Math.round(m.x)+i,Math.round(m.z));if(roll<.12)continue;
-    box(solid,at,0,.46,z0+len*(i+.5)/n,m.w-.36,.5+roll*.16,len/n-.12,HEDGE[Math.floor(roll*2.99)],{back:true});
+    solid.surf=SURF.leaf;box(solid,at,0,.46,z0+len*(i+.5)/n,m.w-.36,.5+roll*.16,len/n-.12,HEDGE[Math.floor(roll*2.99)],{back:true});
   }
+  solid.surf=SURF.plain;
   for(const [on,z] of [[m.first,-h],[m.last,h]])if(on)for(let i=0;i<4;i++)box(solid,at,-w+m.w*(i+.5)/4,.3,z-Math.sign(z)*.18,m.w/4,.6,.36,i%2?0x26282a:0xe0b030);
-}
-// A Madagascar almond: straight bare trunk, loose tufts of small leaves in storeys, leaning out
-// now to one side, now to the other.
-export function stripTree(solid,at,z,k,seed,lite){
-  box(solid,at,0,2.4*k,z,.19,4.8*k,.19,TRUNK,{top:false});
-  const tufts=[[3.9,1.35,.5],[4.7,1.5,.62],[5.6,1.15,.7],[6.4,.7,.6]];
-  for(const [s,[y,r,h]] of tufts.entries()){
-    if(lite&&s===2)continue;const a=wobble(seed,s)*6.28,o=r*.38;
-    blob(solid,at,Math.cos(a)*o,y*k,z-Math.sin(a)*o,r*k*(.9+.3*wobble(s,seed)),h*1.5*k,LEAF[s>1?1:s%2],lite?5:7,!lite||s<2);
-  }
 }
 // Two lamps on one post.
 export function drawMast(solid,lit,p){
@@ -39,7 +30,7 @@ export function drawMast(solid,lit,p){
 export function drawBank(solid,w){
   const at=frame(w),a=-w.w/2,b=w.w/2,f=w.d/2,H=5.2,D=10.5;
   box(solid,at,0,.45,f-.2,w.w,.9,.4,0xb5b1a6,{back:false});
-  solid.quad([at(a,.8,f-.4),at(b,.8,f-.4),at(b,H,f-D),at(a,H,f-D)],0x6a8752);
+  solid.surf=SURF.grass;solid.quad([at(a,.8,f-.4),at(b,.8,f-.4),at(b,H,f-D),at(a,H,f-D)],0x6a8752);solid.surf=SURF.plain;
   solid.quad([at(a,H,f-D),at(b,H,f-D),at(b,H,f-D-3.4),at(a,H,f-D-3.4)],0xa7a498);
   front(solid,at,a,b,H,H+.9,f-D-.1,0x9aa3a1);front(solid,(x,y,z)=>at(-x,y,-z),a,b,H,H+.9,-(f-D-.12),0x9aa3a1);
   solid.quad([at(b,H,f-D-3.4),at(a,H,f-D-3.4),at(a,-.1,f-D-13),at(b,-.1,f-D-13)],0x5f8a4b);

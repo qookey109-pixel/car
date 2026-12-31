@@ -1,51 +1,74 @@
-// Draws the street life of town.js: one instanced mesh for each model of vehicle,
-// plus one for every signal lamp. People on foot: crowd.js.
+// Draws the street life of town.js: every vehicle in one mesh (pool.js), whatever its model,
+// plus one instanced mesh for the signal lamps. People on foot: crowd.js.
 import * as THREE from 'three';
-import {PART,box,frame} from '../sanchong/meshKit.js';
+import {PART,PEDAL,box,frame} from '../sanchong/meshKit.js';
+import {makePool} from './pool.js';
 
 // Part kinds carried in the vertex alpha; the vehicles themselves are in vehicles.js.
-const {PAINT,HEAD,TAIL,TAXI,COAT,CAPE,STRIPE,RIDER,JACKET,BLINK_L,BLINK_R,LAMP_A,LAMP_B}=PART;
+const {PAINT,HEAD,TAIL,TAXI,COAT,CAPE,STRIPE,RIDER,JACKET,HELMET,BLINK_L,BLINK_R,LAMP_A,LAMP_B,CRANK,THIGH,SHIN}=PART,COLS=5;
 // Raincoats as seen on every rainy street: yellow, navy, pink, green, purple, red, pale blue.
 const COATS=[0xf2c12b,0x27478f,0xe77fa6,0x2f8f63,0x7a5aa8,0xcf3b34,0xa9d4e6];
+const f=v=>Number(v).toFixed(3),vec=([a,b])=>`vec2(${f(a)},${f(b)})`;
 
 function agentMaterial(uniforms){
   const material=new THREE.MeshLambertMaterial({vertexColors:true});
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms);
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
-attribute vec3 tint;attribute vec4 act;varying vec3 vTone;varying float vGlow;uniform float uNight;uniform float uRain;uniform float uClock;uniform vec3 uCoats[${COATS.length}];`)
-      .replace('#include <begin_vertex>',`#include <begin_vertex>
-int part=int(color.a*255.+.5);
-// A scooter lying down has lost its rider, coat and all.
-if(act.w>.5&&(part==${RIDER}||part==${JACKET}||part==${COAT}||part==${CAPE}||part==${STRIPE}))transformed=vec3(0.);
-if(uRain<.5&&(part==${COAT}||part==${CAPE}||part==${STRIPE})||part==${CAPE}&&act.x<4.)transformed=vec3(0.);
+uniform sampler2D uCars;attribute vec2 person;varying vec3 vTone;varying float vGlow;uniform float uNight;uniform float uRain;uniform float uClock;uniform vec3 uCoats[${COATS.length}];
+vec4 row(int i){return texelFetch(uCars,ivec2(i,int(person.x+.5)),0);}
+vec2 spin(vec2 v,float a){float c=cos(a),s=sin(a);return vec2(v.x*c-v.y*s,v.y*c+v.x*s);}
+// Knee and foot follow the pedal: v and n are (y, z).
+void pedal(inout vec2 v,inout vec2 n,bool shin,float turn){
+  vec2 hip=${vec(PEDAL.hip)},foot=${vec(PEDAL.crank)}+spin(vec2(-${f(PEDAL.arm)},0.),turn),d=foot-hip;float l=min(length(d),${f(PEDAL.thigh+PEDAL.shin-.005)}),a=acos(clamp((${f(PEDAL.thigh**2-PEDAL.shin**2)}+l*l)/(${f(2*PEDAL.thigh)}*l),-1.,1.));
+  // Straight down is (-1, 0); the knee goes forward, to -z.
+  float to=atan(-d.y,-d.x),up=to+a;vec2 knee=hip+spin(vec2(-${f(PEDAL.thigh)},0.),up);
+  if(shin){vec2 low=foot-knee;float b=atan(-low.y,-low.x);v=knee+spin(v-hip+vec2(${f(PEDAL.thigh)},0.),b);n=spin(n,b);}else{v=hip+spin(v-hip,up);n=spin(n,up);}
+}`)
+      .replace('#include <beginnormal_vertex>',`vec3 objectNormal=vec3(normal),bent=vec3(position);
+vec4 at=row(0),way=row(1),skin=row(2),cloth=row(3),cap=row(4);int part=int(color.a*255.+.5);
+if(part==${CRANK}){bent.yz=${vec(PEDAL.crank)}+spin(bent.yz-${vec(PEDAL.crank)},way.z);objectNormal.yz=spin(objectNormal.yz,way.z);}
+if(part==${THIGH}||part==${SHIN}){vec2 v=bent.yz,n=objectNormal.yz;pedal(v,n,part==${SHIN},way.z+(bent.x<0.?PI:0.));bent.yz=v;objectNormal.yz=n;}
+bent.xy=spin(bent.xy,way.x);objectNormal.xy=spin(objectNormal.xy,way.x);bent.yz=spin(bent.yz,way.y);objectNormal.yz=spin(objectNormal.yz,way.y);
+{float c=cos(at.w),s=sin(at.w);bent.xz=vec2(bent.x*c+bent.z*s,bent.z*c-bent.x*s);objectNormal.xz=vec2(objectNormal.x*c+objectNormal.z*s,objectNormal.z*c-objectNormal.x*s);}bent+=at.xyz;`)
+      .replace('#include <begin_vertex>',`vec3 transformed=bent;
+// Two wheels lying down have lost their rider, coat and all.
+if(way.w>.5&&(part==${RIDER}||part==${JACKET}||part==${HELMET}||part==${THIGH}||part==${SHIN}||part==${COAT}||part==${CAPE}||part==${STRIPE}))transformed=vec3(0.,-9.,0.);
+if(uRain<.5&&(part==${COAT}||part==${CAPE}||part==${STRIPE})||part==${CAPE}&&skin.w<4.)transformed=vec3(0.,-9.,0.);
 vTone=pow(color.rgb,vec3(2.2));vGlow=0.;
-if(part==${COAT}||part==${CAPE})vTone*=uCoats[int(act.x+.5)];if(part==${STRIPE})vGlow=.25*uNight;
-if(part==${PAINT}||part==${JACKET})vTone*=tint;
+if(part==${COAT}||part==${CAPE})vTone*=uCoats[int(skin.w+.5)];if(part==${STRIPE})vGlow=.25*uNight;
+if(part==${PAINT})vTone*=skin.rgb;if(part==${JACKET})vTone*=cloth.rgb;if(part==${HELMET})vTone*=cap.rgb;
 if(part==${HEAD}||part==${TAXI})vGlow=.35+uNight*1.1;
-if(part==${TAIL})vGlow=.12+uNight*.5+act.y*1.2;
-// Turn signals (act.z: 1 left, 2 right, 3 both) and the lights of ambulances and patrol cars (act.x).
-if(part==${BLINK_L}||part==${BLINK_R})vGlow=act.w<.5&&(act.z>2.5||act.z>.5&&(act.z<1.5)==(part==${BLINK_L}))&&fract(uClock*1.4)<.5?1.3:.04;
-if(part==${LAMP_A}||part==${LAMP_B})vGlow=act.x>.5&&(fract(uClock*1.2)<.5)==(part==${LAMP_A})?1.6:.08;`);
+if(part==${TAIL})vGlow=.12+uNight*.5+cloth.w*1.2;
+// Turn signals (1 left, 2 right, 3 both) and the lights of ambulances and patrol cars.
+if(part==${BLINK_L}||part==${BLINK_R})vGlow=way.w<.5&&(cap.w>2.5||cap.w>.5&&(cap.w<1.5)==(part==${BLINK_L}))&&fract(uClock*1.4)<.5?1.3:.04;
+if(part==${LAMP_A}||part==${LAMP_B})vGlow=skin.w>.5&&(fract(uClock*1.2)<.5)==(part==${LAMP_A})?1.6:.08;`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vTone;varying float vGlow;')
       .replace('#include <color_fragment>','diffuseColor.rgb*=vTone;')
       .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=vTone*vGlow;');
   };
-  material.customProgramCacheKey=()=>'street-agents-5';
+  material.customProgramCacheKey=()=>'street-agents-6';
   return material;
 }
+// A model as one body of the pool: corners shared where they are the same, and for farther off a
+// second list without the triangles nobody can make out there.
+export function asBody(b,small=.013){
+  const position=[],normal=[],color=[],near=[],far=[],seen=new Map(),P=b.position,N=b.normal,C=b.color;
+  for(let t=0;t<P.length/9;t++){
+    const ids=[0,1,2].map(k=>{const i=t*3+k,key=[P[i*3],P[i*3+1],P[i*3+2]].map(v=>Math.round(v*2000)).join()+'|'+[N[i*4],N[i*4+1],N[i*4+2]].map(Math.round).join()+'|'+C.slice(i*4,i*4+4).join();let j=seen.get(key);if(j===undefined){j=position.length/3;seen.set(key,j);position.push(P[i*3],P[i*3+1],P[i*3+2]);normal.push(N[i*4],N[i*4+1],N[i*4+2],0);color.push(...C.slice(i*4,i*4+4));}return j;});
+    const [a,q,r]=ids.map(j=>position.slice(j*3,j*3+3)),u=q.map((v,i)=>v-a[i]),v=r.map((w,i)=>w-a[i]),area=Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])/2;if(area<1e-7)continue;
+    near.push(...ids);if(area>small||[HEAD,TAIL,LAMP_A,LAMP_B,THIGH,SHIN].includes(C[t*12+3]))far.push(...ids);
+  }
+  return {position,normal,color,lists:[near,far]};
+}
+const CORNERS=2600;
 
 export function buildAgents(scene,town){
-  const uniforms={uNight:{value:0},uRain:{value:0},uClock:{value:0},uCoats:{value:COATS.map(c=>new THREE.Color(c))}},material=agentMaterial(uniforms),dummy=new THREE.Object3D(),tint=new THREE.Color();dummy.rotation.order='YXZ';
-  const make=(geometry,count)=>{
-    const g=geometry.mesh(material).geometry,mesh=new THREE.InstancedMesh(g,material,count);
-    g.setAttribute('tint',new THREE.InstancedBufferAttribute(new Float32Array(count*3),3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('act',new THREE.InstancedBufferAttribute(new Float32Array(count*4),4).setUsage(THREE.DynamicDrawUsage));
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;mesh.count=0;scene.add(mesh);
-    return mesh;
-  };
-  // One mesh a model; a model nobody drives nearby costs no draw call.
-  const meshes={};for(const [id,build] of Object.entries(town.vehicles??{}))meshes[id]=make(build(),24);
+  const uniforms={uCars:{value:null},uNight:{value:0},uRain:{value:0},uClock:{value:0},uCoats:{value:COATS.map(c=>new THREE.Color(c))}},dummy=new THREE.Object3D(),tint=new THREE.Color();dummy.rotation.order='YXZ';
+  // One stretch of the mesh for each vehicle of the town; its shape is written there when it
+  // comes by as another model.
+  const bodies={},cars=town.life.room??town.life.cars.length,pool=town.vehicles?makePool(scene,{slots:Math.max(1,cars),room:CORNERS,cols:COLS,most:town.touch?20000:60000,name:'vehicles'}):null,model=Array(cars).fill(null);
+  if(pool){uniforms.uCars.value=pool.table;pool.use(agentMaterial(uniforms));}
 
   // Lamps: three per head, lit by colour alone.
   const lamps=[],addSignals=list=>{for(const s of list)for(const head of s.heads)head.lamps.forEach((p,i)=>lamps.push({...p,yaw:head.yaw,i,cluster:s.cluster,group:head.group,size:p.size}));lampAt.x=1e9;};
@@ -64,28 +87,31 @@ export function buildAgents(scene,town){
     dummy.scale.set(1,1,1);lampMesh.count=near.length;lampMesh.instanceMatrix.needsUpdate=true;shown.fill(-1);
   }
 
-  function put(mesh,x,y,z,yaw,scale,hex,a,b,c,tilt=0,d=0,pitch=0){
-    const i=mesh.count;if(i>=mesh.instanceMatrix.count)return;
-    dummy.position.set(x,y,z);dummy.rotation.set(pitch,yaw,tilt);dummy.scale.set(1,scale,1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
-    tint.setHex(hex);mesh.geometry.attributes.tint.setXYZ(i,tint.r,tint.g,tint.b);mesh.geometry.attributes.act.setXYZW(i,a,b,c,d);
-    mesh.count=i+1;
+  // Row by row what agentMaterial reads.
+  const rgb=(o,hex,w)=>{tint.setHex(hex);pool.data[o]=tint.r;pool.data[o+1]=tint.g;pool.data[o+2]=tint.b;pool.data[o+3]=w;};
+  function put(slot,v,x,y,z,yaw,tilt,pitch,two){
+    const o=slot*COLS*4,d=pool.data;d[o]=x;d[o+1]=y;d[o+2]=z;d[o+3]=yaw;d[o+4]=tilt;d[o+5]=pitch;d[o+6]=v.odo;d[o+7]=v.knock?.rider?1:0;
+    rgb(o+8,v.paint,two?v.id%COATS.length:v.siren?1:0);rgb(o+12,v.shirt??v.paint,v.brake?1:0);rgb(o+16,v.helmet??0xe9e6dc,v.signal??0);
   }
+  let clock=0;const ahead=new THREE.Vector3();
   return {
-    meshes,lampMesh,addSignals,
-    update(camera,range){
-      const cx=camera.x,cz=camera.z;uniforms.uClock.value=town.life.time%1000;
-      for(const m of Object.values(meshes))m.count=0;
-      for(const v of town.life.cars){
-        if(!v.on||Math.hypot(v.x-cx,v.z-cz)>range)continue;
+    pool,lampMesh,addSignals,
+    // camera: the eye itself; around: draw behind it too, for mirrors.
+    update(camera,range,around=false){
+      camera.getWorldDirection(ahead);const eye=camera.position,cx=eye.x,cz=eye.z,now=town.life.time,dt=Math.max(0,Math.min(.1,now-clock)),shown=[];clock=now;uniforms.uClock.value=now%1000;
+      if(pool)for(const [slot,v] of town.life.cars.entries()){
+        if(!v.on)continue;v.odo=((v.odo??0)+v.v*dt*1.55)%6.2832;const d=Math.hypot(v.x-cx,v.z-cz);if(d>range||slot>=cars||!around&&(v.x-cx)*ahead.x+(v.z-cz)*ahead.z<-8)continue;
+        if(model[slot]!==v.model){model[slot]=v.model;pool.set(slot,bodies[v.model]??=asBody(town.vehicles[v.model]()));}
         const yaw=Math.atan2(-v.fx,-v.fz);
         const two=v.kind==='scooter',lean=two?Math.max(-.35,Math.min(.35,Math.atan2(Math.sin(yaw-(v.seen??yaw)),Math.cos(yaw-(v.seen??yaw)))*5)):0;
         v.lean=(v.lean??0)+((v.knock?0:lean)-(v.lean??0))*.15;v.seen=yaw;
         // Lying on its side a scooter rests on its flank, not on its middle.
         const roll=v.knock?.roll??0,fast=Math.max(3,v.v),slip=Math.atan2(v.latV??0,fast);
-        put(meshes[v.model],v.x,.02+Math.abs(Math.sin(roll))*.13,v.z,yaw-slip,1,v.paint,two?v.id%COATS.length:v.siren?1:0,v.brake?1:0,v.signal??0,v.lean+roll-(two?slip*1.2:0),v.knock?.rider?1:0,Math.max(-.03,Math.min(.022,(v.nod??0)*(two?.003:.0045))));
+        put(slot,v,v.x,.02+Math.abs(Math.sin(roll))*.13,v.z,yaw-slip,v.lean+roll-(two?slip*1.2:0),Math.max(-.03,Math.min(.022,(v.nod??0)*(two?.003:.0045))),two);
+        shown.push([slot,d<(town.touch?26:52)?0:1]);
       }
-      for(const m of Object.values(meshes)){m.instanceMatrix.needsUpdate=true;m.geometry.attributes.tint.needsUpdate=true;m.geometry.attributes.act.needsUpdate=true;}
-      let dirty=false;pickLamps(camera);
+      pool?.draw(shown);
+      let dirty=false;pickLamps(eye);
       near.forEach((l,i)=>{
         const {light}=town.life.signal(l.cluster,l.group),on=light===['red','yellow','green'][l.i]?1:0;
         if(on===shown[i])return;

@@ -3,8 +3,16 @@
 // estimated and what a front looks like is ours.
 export const USES=['house','school','temple','works','office','public'];
 
+// The build sends the houses and shops as one small file of bytes beside the game (vite.config.js).
+export async function fetchBytes(data,from){
+  if(!data.bytes)return data;
+  const [name,cut]=data.bytes,answer=await fetch(from.replace(/[^/]*$/,name));if(!answer.ok)throw new Error('No '+name);
+  const all=new Uint8Array(await answer.arrayBuffer());
+  return {...data,boxes:all.subarray(0,cut),shops:all.subarray(cut)};
+}
+
 export function readPlaces(data){
-  const raw=s=>{const t=atob(s),b=new Uint8Array(t.length);for(let i=0;i<t.length;i++)b[i]=t.charCodeAt(i);return new DataView(b.buffer);};
+  const raw=s=>{if(s.buffer)return new DataView(s.buffer,s.byteOffset,s.byteLength);const t=atob(s),b=new Uint8Array(t.length);for(let i=0;i<t.length;i++)b[i]=t.charCodeAt(i);return new DataView(b.buffer);};
   const b=raw(data.boxes),s=raw(data.shops),boxes=[],shops=[];
   for(let i=0;i<b.byteLength;i+=9){
     const turn=b.getUint16(i+4,true),size=b.getUint16(i+6,true)|b.getUint8(i+8)<<16;

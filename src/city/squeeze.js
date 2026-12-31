@@ -1,7 +1,7 @@
 // The map files hold thousands of outlines as plain numbers, which is easy to read and to compare but
 // big to send. The build writes each run of points as the short steps from one point to the next, and
 // the game turns them back into exactly the same numbers. The files in data/ stay as they are.
-// Long base64 texts (the houses and shops, rows of the same few bytes each) are coded again by how
+// Long Z85 texts (the houses and shops, rows of the same few bytes each) are coded again by how
 // often each byte turns up in its place in the row, and written with 91 plain characters.
 const MARK='~',ROWS='^',SIGNS=Array.from({length:95},(_,i)=>String.fromCharCode(32+i)).filter(c=>!'"\'`\\'.includes(c)).join('');
 
@@ -36,10 +36,12 @@ function unpackRows(code,width,length){
 // 13 bits in two characters.
 function toSigns(bytes){let s='',held=0,n=0;const put=()=>{const v=held&8191;s+=SIGNS[v%91]+SIGNS[Math.floor(v/91)];held>>>=13;n-=13;};for(const b of bytes){held|=b<<n;n+=8;if(n>=13)put();}if(n>0)put();return s;}
 function fromSigns(s){const out=[],sign={};for(let i=0;i<91;i++)sign[SIGNS[i]]=i;let held=0,n=0;for(let i=0;i<s.length;i+=2){held|=(sign[s[i]]+sign[s[i+1]]*91)<<n;n+=13;while(n>=8){out.push(held&255);held>>>=8;n-=8;}}return out;}
-const bytesOf=t=>{const s=atob(t),b=new Uint8Array(s.length);for(let i=0;i<b.length;i++)b[i]=s.charCodeAt(i);return b;};
-const textOf=b=>{let s='';for(let i=0;i<b.length;i+=4096)s+=String.fromCharCode(...b.subarray(i,i+4096));return btoa(s);};
+// The same text places.js reads: five characters for four bytes.
+const Z85='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!/*?&<>()[]{}@%$#';
+const bytesOf=t=>{const o=new Uint8Array(t.length/5*4),v=new DataView(o.buffer);for(let i=0;i<t.length;i+=5){let n=0;for(let k=0;k<5;k++)n=n*85+Z85.indexOf(t[i+k]);v.setUint32(i/5*4,n);}return o;};
+const textOf=b=>{const v=new DataView(b.buffer),o=[];for(let i=0;i<b.length;i+=4){let n=v.getUint32(i),s='';for(let k=0;k<5;k++){s=Z85[n%85]+s;n=Math.floor(n/85);}o.push(s);}return o.join('');};
 function rows(text){
-  if(text.length<4000||!/^[A-Za-z0-9+/]+=*$/.test(text))return text;
+  if(text.length<4000||text.length%5||[...text].some(c=>!Z85.includes(c)))return text;
   const bytes=bytesOf(text);let best=null;for(let w=1;w<=12;w++){const c=packRows(bytes,w);if(!best||c.length<best.c.length)best={w,c};}
   return ROWS+best.w+','+bytes.length+','+toSigns(best.c);
 }

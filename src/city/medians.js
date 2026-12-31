@@ -68,6 +68,8 @@ export function laneLine(points,roads,{closed=false}={}){
       if(g.off===h.off)return out.push(beside(p,{x:(g.x+h.x)/2,z:(g.z+h.z)/2,off:g.off}));
       return out.push(beside(p,g,-Math.min(6,g.l*.3)),beside(p,h,Math.min(6,h.l*.3)));
     }
+    // A sharp turn to the right has no room between the two strips: it goes round behind them.
+    if(turn>0&&g.x*h.x+g.z*h.z<-.5&&g.off&&h.off)return out.push(beside(p,g,-Math.min(14,g.l*.4)),beside(p,{...g,off:-3}),beside(p,{...h,off:-3}),beside(p,h,Math.min(14,h.l*.4)));
     // Where the two lanes cross. Round the outside of a hairpin that is too far away.
     const a=beside(p,g),b=beside(p,h),t=turn?((b.x-a.x)*h.z-(b.z-a.z)*h.x)/turn:0,q={x:a.x+g.x*t,z:a.z+g.z*t},d=distance(q,p),k=Math.min(1,Math.min(g.l,h.l)*.6/(d||1));
     if(turn<0&&d>5)return out.push(a,b);

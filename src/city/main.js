@@ -125,7 +125,7 @@ const skating=()=>rides.id==='skate';
 const crowd=()=>LEVELS[choice.traffic]*WEATHER[sky].crowd,refill=()=>{life.restart(readPlayer(),crowd());};
 function place(position,yaw){
   // Nobody is set down on the strip in the middle of the street.
-  if(wallsNear(position.x,position.z,2).some(w=>w.strip&&inside(w,position,1.3))){const r=router.snap(position).road,off=r.half*.47;position={x:position.x+Math.cos(yaw)*off,z:position.z-Math.sin(yaw)*off};}
+  if(wallsNear(position.x,position.z,2).some(w=>w.strip&&inside(w,position,1.3))){const {road:{a,b,half}}=router.snap(position),l=distance(a,b)||1,off=half*.47*((a.x-b.x)*Math.sin(yaw)+(a.z-b.z)*Math.cos(yaw)<0?-1:1)/l;position={x:position.x+(a.z-b.z)*off,z:position.z-(a.x-b.x)*off};}
   layout.work(position,touch?330:460);car.reset({x:position.x,y:1.2,z:position.z},yaw);streamWalls(position);
   for(let i=0;i<50;i++)physics.step(FIXED_DT);
   car.velocity.setZero();chase.aim(yaw);settle=true;flipped=0;collider.reset();spill=0;dropTricks();city.settle(position);

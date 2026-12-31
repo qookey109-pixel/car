@@ -41,6 +41,8 @@ Examples currently treated as references rather than copied assets:
 - Grounds of schools and parks, and open land (car parks, building sites, lawns, fields, pitches, ponds, depot tracks; Overture themes land, land use, water and infrastructure): © OpenStreetMap contributors, ODbL 1.0. Houses that fill gaps in the building data are made up and are not in the file.
 - Shops: Overture Maps places theme, CDLA-Permissive 2.0, with parts under Apache 2.0 and CC0. Only position and kind are kept; the names of the businesses are not in the file or in the game.
 
+`src/city/medians.js` holds a short list of which streets have a planted strip in the middle, worked out from streets that OpenStreetMap draws as two one-way carriageways (© OpenStreetMap contributors, ODbL 1.0, from the same Overture release).
+
 The derived file is offered under ODbL 1.0. Overture Maps and OpenStreetMap are credited on the open city page.
 
 Building, temple, station and shop-sign models in the open city are drawn in code for this project; no photograph, map imagery, logo or sign artwork is used. The order of halls at 湧蓮寺 follows the description published by the 蘆洲 district office (https://www.luzhou.ntpc.gov.tw/userfiles/3081300/files/lc21.pdf); its proportions are estimates. The two schools 五華國小 and 碧華國小 were modelled after looking at public street pictures; no picture is copied. Street, station, temple, school, hospital and night-market names are real; every shop name is invented; chain shops get a playful made-up name with our own colours and artwork.

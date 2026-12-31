@@ -42,6 +42,14 @@ for(const [a,b] of [[[806,356],[645,265]],[[645,265],[868,352]],[[784,433],[599,
 const masts=layout.poles.filter(p=>p.mast);assert(masts.length>5&&masts.every(p=>hit(p,0)&&!p.next),'a mast beside its strip');
 const flanked=layout.buildings.filter(b=>b.flank).length;assert(flanked>40,'corner houses '+flanked);
 assert(layout.walls.filter(w=>w.turf).length>60&&layout.walls.some(w=>!w.turf));
+// Where a strip bars the other lanes, traffic still gets past a player who stands in the way.
+for(const lat of [-.8,0,.8])for(const [kind,width,length] of [['car',1.86,4.6],['bus',2.36,9.8]]){
+  const road={a:{x:0,z:400},b:{x:0,z:-400},half:7.4,look:'main',name:'x',median:.8},life=buildTown({roads:[road]},{traffic:makeTraffic,hits:makeKnocks,vehicles:0,people:0,reach:300});life.restart({x:0,z:300,vx:0,vz:0,fx:0,fz:-1});
+  const lane=life.graph.lanes.find(l=>l.out.z<0),x=lane.path.points[0].x+lat;
+  const v={id:0,kind,model:kind==='bus'?'bus':'sedan',width,length,top:8,accel:2,solid:true,paint:0,on:true,lane,plan:lane.next[0],s:lane.path.points[0].z-150,v:0,stun:0,dodge:0,shift:0,blocked:0,patience:0,missed:0,hx:0,hz:0,lat:0,latV:0,goal:0,bored:0,lag:0,hushed:0,yields:0,errand:Infinity,x:lane.path.points[0].x,z:150,fx:0,fz:-1};life.cars.push(v);
+  let i=0;for(;i<60*60&&v.z>85;i++){life.step(1/60,{x,z:100,vx:0,vz:0,fx:0,fz:-1,yaw:0,width:.5});assert(v.x-width/2>.55,`${kind} on the strip, ${v.x.toFixed(2)}`);if(Math.abs(v.z-100)<length/2)assert(Math.abs(v.x-x)>width/2+.2,`${kind} drives through the player at ${lat}: ${(v.x-x).toFixed(2)}, z ${v.z.toFixed(1)}, shift ${v.shift.toFixed(2)} ${v.past}, lat ${v.lat.toFixed(2)}`);}
+  assert(i<60*60,`${kind} waits for ever behind a player at ${lat}`);
+}
 // Drawing stays cheap.
 const count=f=>{const s=new Buffer(),l=new Buffer();f(s,l);return (s.position.length+l.position.length)/9;};
 const long=strips.reduce((a,b)=>b.d>a.d?b:a);

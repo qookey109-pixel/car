@@ -127,6 +127,13 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     v.on=false;return false;
   }
 
+  // Past a parked player where a planted strip bars the other lanes: on the side with more room, if need
+  // be with two wheels up on the pavement.
+  function squeeze(v,player,[a,b]){
+    const at=v.lat+v.other,need=(v.width+(player.width??1.86))/2+.3,free=q=>Math.abs(q-v.lat)<.5||open(v,q,3,6),off=q=>Math.max(0,a-q,q-b);
+    return [at-need,at+need].filter((q,i)=>off(q)<(i?1.4:.25)&&free(q)).sort((p,q)=>off(p)-off(q)||Math.abs(p-v.lat)-Math.abs(q-v.lat))[0]??null;
+  }
+
   // ---- What is in front: the distance to stop within, that thing's speed, and what it is.
   function ahead(v,player){
     let gap=60,lead=0,who=null;
@@ -234,9 +241,11 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     // Pull round a parked player over the other lane once it is clear, where there is no room beside.
     if(v.held&&v.v<.5&&!v.link&&Math.hypot(player.vx,player.vz)<1.5){
       v.patience+=dt;
-      if(v.patience>2+way.bored*.4&&!cars.some(o=>o.on&&o!==v&&o.lane===v.lane.reverse&&!o.link&&distance(o,v)<26))v.passing=true;
+      if(v.lane.road.median&&wide(v.lane)){if(v.patience>2+way.bored*.4&&!v.passing){const to=squeeze(v,player,limits);if(to!==null){v.past=to;v.passing=true;}}}
+      else if(v.patience>2+way.bored*.4&&!cars.some(o=>o.on&&o!==v&&o.lane===v.lane.reverse&&!o.link&&distance(o,v)<26))v.passing=true;
     }else if(!v.passing)v.patience=0;
     if(v.passing&&(player.x-v.x)*v.fx+(player.z-v.z)*v.fz<-v.length){v.passing=false;v.patience=0;}
+    if(!v.passing&&v.shift<.02)v.past=undefined;
     v.shift+=((v.passing?1:0)-v.shift)*Math.min(1,dt*1.8);
     // The horn: cut up, stuck behind the player, or behind someone asleep at a green light.
     if(v.held&&a<-6&&v.v>4&&way.heat>.45&&v.hushed<=0&&honk(v,events,way.heat>.8))v.hushed=7;
@@ -257,7 +266,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     const k=Math.min(1,dt*9);v.fx=x+(v.fx-x)*k;v.fz=z+(v.fz-z)*k;const l=Math.hypot(v.fx,v.fz)||1;v.fx/=l;v.fz/=l;
     // Restless riders weave, the absent-minded wander a little.
     const swing=(v.kind==='scooter'?way.sway:0)||way.drift,sway=swing?Math.sin(time()*(way.drift?.7:1.7)+(v.beat??0))*swing*Math.min(1,v.v/5)*(v.link?.3:1):0;
-    let side=v.lat+sway-v.shift*v.lane.road.half*.95;
+    let side=v.lat+sway+v.shift*(v.past===undefined?-v.lane.road.half*.95:v.past-v.lat);
     // Scooters swerve to the kerb when a fast car bears down on them.
     if(!v.solid){
       const dx=v.x-player.x,dz=v.z-player.z,sp=Math.hypot(player.vx,player.vz),d=Math.hypot(dx,dz);

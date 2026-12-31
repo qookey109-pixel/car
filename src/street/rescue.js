@@ -6,7 +6,7 @@
 // Plain numbers only, so it runs under node.
 import {distance,distanceToSegment} from '../sanchong/courses.js';
 
-export const CALL=Object.freeze({after:2.2,wait:75,near:32,walk:45,each:3,far:300});   // s before it sets off, s someone lies at most, m from a street, m the crew walk, people a trip, m of driving
+export const CALL=Object.freeze({after:2.2,wait:75,near:32,walk:80,each:3,far:300});   // s before it sets off, s someone lies at most, m from a street, m the crew walk, people a trip, m of driving
 const TREAT=2.4,LIFT=.9,HIGH=.64,BACK=[1.5,.15,-.12,.12,-.35];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const CREW=[{skin:0xdca680,hair:'short',hairHex:0x1d1816},{woman:true,skin:0xe6b48f,hair:'pony',hairHex:0x241c1a}].map(o=>({top:0xe8642a,bottom:0x26324a,shoe:0x1c1e22,sleeve:'long',cuffs:0xdfe6e8,gloves:0x9fc8dc,mask:0xd6e8ee,hat:['cap',0x26324a],gear:[['vest',0xe8642a,0xe6ecee],['belt',0x1c1e22]],...o}));
@@ -65,7 +65,7 @@ export function makeRescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,
   // The two walk at either end of the stretcher.
   function flank(u,dt){
     let late=0;const b=u.bed,fx=-Math.sin(b.yaw),fz=-Math.cos(b.yaw);
-    u.crew.forEach((c,i)=>{const e=i?-1.38:1.38,x=b.x+fx*e,z=b.z+fz*e,d=Math.hypot(x-c.x,z-c.z),q=Math.min(1,dt*9,4*dt/(d||1)),v=d*q/dt;late=Math.max(late,d);c.x+=(x-c.x)*q;c.z+=(z-c.z)*q;c.yaw+=wrap(b.yaw-c.yaw)*Math.min(1,dt*8);c.phase+=v*dt*4.2;c.moves=v>.25?null:{name:'look',t:time};});return late;
+    u.crew.forEach((c,i)=>{const e=i?-1.38:1.38,x=b.x+fx*e,z=b.z+fz*e,d=Math.hypot(x-c.x,z-c.z),q=Math.min(1,dt*9,6*dt/(d||1)),v=d*q/dt;late=Math.max(late,d);c.x+=(x-c.x)*q;c.z+=(z-c.z)*q;c.yaw+=wrap(b.yaw-c.yaw)*Math.min(1,dt*8);c.phase+=v*dt*4.2;c.moves=v>.25?null:{name:'look',t:time};});return late;
   }
   function roll(u,goal,dt,pace){
     const b=u.bed,to=round(u.v,b,goal),x=b.x,z=b.z;
@@ -88,7 +88,7 @@ export function makeRescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,
     if(v.call!==u.call){if(u.stage==='drive'&&w&&++u.tries<4){next(u,'call');return;}return off(u);}
     if(u.stage==='drive'){
       if(!w)return off(u);const d=distance(v,w);u.slow=v.v<.4&&!v.knock?u.slow+dt:0;
-      if(!v.link&&!v.knock&&u.slow>(d<16?.4:d<24?2.5:7)&&d<CALL.walk){
+      if(!v.link&&!v.knock&&u.slow>(d<16?.4:d<24?2.5:d<45?6:11)&&d<CALL.walk){
         v.halt={stage:'stand',t:0,stay:1e9};const q=door(v);
         u.bed={on:true,...q,y:0,yaw:Math.atan2(v.fx,v.fz),tilt:0,phase:0,wears:{prop:'stretcher'}};props.push(u.bed);
         u.crew=CREW.map((wears,i)=>({rider:true,crew:true,on:true,x:q.x+(i?.7:-.7)*v.fz,z:q.z-(i?.7:-.7)*v.fx,yaw:u.bed.yaw,wears,tint:0xffffff,tall:i?.95:1.02,phase:i,pace:1.5,mode:'crew',still:false,fall:null,mind:{}}));knocks.riders.push(...u.crew);next(u,'go');
@@ -100,7 +100,7 @@ export function makeRescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,
     if(u.stage==='go'){
       if(!w)return next(u,'home');
       const dx=u.bed.x-w.x,dz=u.bed.z-w.z,d=Math.hypot(dx,dz)||1,to={x:w.x+dx/d*1.15,z:w.z+dz/d*1.15};
-      if(d<1.35||roll(u,to,dt,3)){u.axis=w.yaw;u.side=[0,1].map(i=>{const c=u.crew[i];return {x:c.x,z:c.z,yaw:c.yaw};});if(cast)cast.tell(u.crew[0],SAY[Math.floor(rand()*SAY.length)]);next(u,'treat');}
+      if(d<1.35||roll(u,to,dt,d>15?4.4:3)){u.axis=w.yaw;u.side=[0,1].map(i=>{const c=u.crew[i];return {x:c.x,z:c.z,yaw:c.yaw};});if(cast)cast.tell(u.crew[0],SAY[Math.floor(rand()*SAY.length)]);next(u,'treat');}
     }else if(u.stage==='treat'){
       if(!w)return next(u,'home');
       const f=w.fall,k=ease(u.t/.7),hx=Math.sin(u.axis),hz=Math.cos(u.axis);f.hurt=true;f.vx=f.vz=0;
@@ -113,14 +113,14 @@ export function makeRescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,
       const k=ease(u.t/LIFT),b=u.bed,o=u.from;w.x=o.x+(b.x-o.x)*k;w.z=o.z+(b.z-o.z)*k;w.yaw=o.yaw+wrap(b.yaw-o.yaw)*k;w.fall.pose=o.pose.map((q,i)=>q+(BACK[i]-q)*k);w.fall.y=HIGH*Math.min(1,k*1.25);
       u.crew.forEach((c,i)=>{const s=u.side[i];c.x=s.x+(b.x-o.x)*k*.45;c.z=s.z+(b.z-o.z)*k*.45;c.moves={name:'heave',t:u.t,len:LIFT};});if(k>=1)next(u,'home');
     }else if(u.stage==='home'){
-      const held=w?.fall.stage==='held',there=roll(u,door(v),dt,held?2.1:3);if(held)carry(u,w);
+      const held=w?.fall.stage==='held',there=roll(u,door(v),dt,distance(u.bed,v)>18?held?3.2:4.4:held?2.1:3);if(held)carry(u,w);
       if(there)next(u,'in');
     }else if(u.stage==='in'||u.stage==='out'){
       // Up into the back, feet first; and out again when there is somebody else to fetch.
       const into=u.stage==='in',b=u.bed,k=ease(into?u.t/.8:1-u.t/.8),q=door(v),held=into&&w?.fall.stage==='held',pull=Math.min(1,dt*7);b.yaw+=wrap(Math.atan2(-v.fx,-v.fz)-b.yaw)*Math.min(1,dt*6);b.x+=(q.x+v.fx*k*1.7-b.x)*pull;b.z+=(q.z+v.fz*k*1.7-b.z)*pull;b.y=.28*k;flank(u,dt);
       if(held){carry(u,w);w.fall.y=HIGH+b.y;}if(u.t<1)return;if(!into)return next(u,'go');
       if(held){w.fall=null;w.y=0;u.taken++;gone(w,player);u.patients.shift();events.push({type:'taken'});}
-      if(u.taken<CALL.each&&u.patients[0]&&distance(u.patients[0],v)<CALL.walk)next(u,'out');else off(u);
+      if(u.taken<CALL.each&&u.patients[0]&&distance(u.patients[0],v)<45)next(u,'out');else off(u);
     }
   }
   return {
@@ -133,7 +133,7 @@ export function makeRescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,
         if(f.hurt===undefined){
           // Whoever plays in a park has the others there to help them up.
           f.hurt=f.thrown&&!w.play&&cars.some(v=>v.kind==='car')&&lanes.some(l=>touching(l.path.points,w)<CALL.near);f.waits=0;
-        }else if(f.hurt&&(f.waits+=dt)>CALL.wait&&f.stage!=='held')release(w);
+        }else if(f.hurt&&(f.waits+=dt)>CALL.wait&&!units.some(u=>u.bed&&u.patients[0]===w))release(w);
         if(f.hurt&&f.waits>.6&&!units.some(u=>u.patients.includes(w))){
           const u=units.find(u=>u.taken+u.patients.length<CALL.each&&u.stage!=='in'&&distance(w,u.patients[0]??u.v??w)<32);
           if(u)u.patients.push(w);else if(units.length<most)units.push({patients:[w],crew:[],bed:null,v:null,call:null,stage:'call',t:0,age:0,slow:0,tries:0,taken:0});

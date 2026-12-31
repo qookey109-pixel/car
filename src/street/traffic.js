@@ -170,6 +170,8 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
         if(red&&!v.siren&&v.v<.4&&line<9){v.waits=true;v.lag=way.lag;}
       }
       if(!stop&&v.lag>0&&line<9)stop=true;
+      // An ambulance on call has the junction to itself: nobody drives in who can still stop.
+      if(!stop&&!v.siren&&line>v.v*v.v/9&&sirens.some(o=>o.call&&!o.link&&!o.halt&&o.lane.to===c&&o.lane!==v.lane&&o.lane.path.length-o.s<26))stop=true;
       if(!stop&&line<9){
         for(const o of c.inside)if(v.plan.clash.has(o.link))stop=true;
         // Left turns give way to traffic still coming the other way.

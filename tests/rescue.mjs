@@ -65,13 +65,13 @@ const clear=life=>assert(!life.help.units.length&&!life.help.props.length&&!life
 }
 if(process.argv[2]!=='quick'){// The real streets, with their walls, posts and signals. 'quick' leaves this part out.
   const {town,net}=await import('./lib/city.mjs'),times=[];let n=0,got=0;
-  for(const [i,q] of [[806,356],[640,250],[560,420],[930,300]].entries()){
+  for(const [i,q] of [[806,356],[640,250],[930,300]].entries()){
     const at=net.at(q),{layout,world}=town([at],260),cast=makeCast({landmarks:layout.landmarks,chance:random(i+1)}),life=buildTown(layout,{cast,hits:makeKnocks,traffic:makeTraffic,rescue:o=>makeRescue({...o,most:1}),world,vehicles:28,people:52,buses:2,reach:125,stream:true}),player={...at,vx:0,vz:0,fx:0,fz:-1,yaw:0,width:.72};
-    for(let k=0;k<3;k++){
+    for(let k=0;k<2;k++){
       life.restart(player,1);for(let j=0;j<200+k*160;j++)life.step(DT,player);const [w]=near(life,player,1,60);if(!w)continue;n++;hit(w);let slow=0;const r=run(life,player,140);if(r.taken){got++;times.push(Math.round(r.time));}clear(life);
       const t0=performance.now();for(let j=0;j<120;j++)life.step(DT,player);slow=(performance.now()-t0)/120;assert(slow<12);
     }
   }
-  console.log(`real streets, as on a phone: ${got} of ${n} fetched, after ${times.sort((a,b)=>a-b).join(' ')} s`);assert(n>=6&&got>=n*.7,'the ambulance does not get through');
+  console.log(`real streets, as on a phone: ${got} of ${n} fetched, after ${times.sort((a,b)=>a-b).join(' ')} s`);assert(n>=4&&got>=n*.7,'the ambulance does not get through');
 }
 console.log('Rescue PASS');

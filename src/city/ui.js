@@ -54,7 +54,7 @@ const HTML=`
     <button id="roam" type="button" class="go">繼續逛</button><button id="again" type="button">再來一次</button><button id="otherRace" type="button">換一條路線</button>
   </section>
 </div>
-<div id="credit">道路參考 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · ODbL，建築外形與店面位置來自 <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a> · 樓層取自新北市門牌（<a href="https://openaddresses.io" target="_blank" rel="noopener">OpenAddresses</a>，CC BY 4.0） · 店名與立面為虛構</div>`;
+<div id="credit">道路參考 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · ODbL，建築外形與店面位置來自 <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a> · 樓層取自新北市政府民政局門牌（<a href="https://openaddresses.io" target="_blank" rel="noopener">OpenAddresses</a>，CC BY 4.0） · 店名與立面為虛構</div>`;
 
 export function buildUI(root){
   root.insertAdjacentHTML('beforeend',HTML);

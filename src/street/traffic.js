@@ -7,7 +7,7 @@ import {distance} from '../sanchong/courses.js';
 import {temperOf} from './temper.js';
 import {MODELS} from './models.js';
 
-// culvert: buses and whatever else is over 2.7 m do not fit below 永安涵洞 (bank.js).
+// culvert: buses, and models with a 0 of their own, are too tall to fit below 永安涵洞 (bank.js).
 const APPEAL={car:{main:5,market:.5,street:1.2,lane:.3,culvert:3},truck:{main:4,market:.7,street:1.2,lane:.3,culvert:2},scooter:{main:3,market:2.2,street:1.6,lane:1,culvert:3},bus:{main:5,market:.001,street:.02,lane:.001,culvert:0}};
 // What riders wear: jackets, and helmets.
 const SHIRTS=[0xd9628a,0x3f6fb0,0xe8e2d5,0x4b4f57,0xd8a53a,0x5b9a8b,0xb0463b,0x8f7fb6,0xf0c9b8,0x6fa3c8,0x2b2d33,0x6a7f58],HELMETS=[0xe9e6dc,0xe9e6dc,0x24272c,0xc8322f,0x2f5fa8,0xf0a7b5,0xf2c12b,0x7a8288];

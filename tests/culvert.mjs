@@ -46,13 +46,13 @@ for(const id of Object.keys(RIDES))for(const list of [way,[...way].reverse()])fo
 for(const e of [-1,1]){rides.use('car');const p=tube.point(e*9,-BANK.foot-14),q=tube.point(e*9,0);car.reset({x:p.x,y:.75,z:p.z},Math.atan2(p.x-q.x,p.z-q.z));walls.stream(p);for(let t=0;t<180;t++){car.setInput({throttle:1});car.update(FIXED_DT,false);env.physics.step(FIXED_DT);}const d=car.position,v=-(d.x-tube.x)*tube.F.z+(d.z-tube.z)*tube.F.x;assert(Math.abs(v)>BANK.foot-1.5,`into the bank by ${v}`);}
 
 // ---- Traffic goes through by itself; what is too tall never does.
-for(const [id,m] of Object.entries(MODELS)){const p=VEHICLES[id]().position;let top=0;for(let i=1;i<p.length;i+=3)top=Math.max(top,p[i]);if(top>CULVERT.limit)assert(['bus'].includes(m.kind),`${id} is ${top.toFixed(2)} m high and may go into the culvert`);}
-const through={car:0,truck:0,scooter:0},life=buildTown({...layout,roads:net.roads.filter(r=>distance(r.a,tube)<330)},{traffic:makeTraffic,hits:makeKnocks,vehicles:44,people:40,buses:4,reach:170}),still={...tube.point(0,-60),vx:0,vz:0,fx:0,fz:1};
+const tall=new Set();for(const [id,m] of Object.entries(MODELS)){const p=VEHICLES[id]().position;let top=0;for(let i=1;i<p.length;i+=3)top=Math.max(top,p[i]);if(top>CULVERT.limit)tall.add(id);if(top>CULVERT.limit)assert(m.kind==='bus'||m.at?.culvert===0,`${id} is ${top.toFixed(2)} m high and may go into the culvert`);}
+assert(tall.size>2&&tall.has('camper'));const through={car:0,truck:0,scooter:0},life=buildTown({...layout,roads:net.roads.filter(r=>distance(r.a,tube)<330)},{traffic:makeTraffic,hits:makeKnocks,vehicles:44,people:40,buses:4,reach:170}),still={...tube.point(0,-60),vx:0,vz:0,fx:0,fz:1};
 life.restart(still);const met=new Map(),at=c=>{const dx=c.x-tube.x,dz=c.z-tube.z;return {a:dx*tube.A.z-dz*tube.A.x,v:-dx*tube.F.z+dz*tube.F.x};};let walked=0;
 for(let t=0;t<60*60*7;t++){
   life.step(1/60,still);if(t%6)continue;
   for(const c of life.cars){const {a,v}=at(c);if(!c.on||Math.abs(a)>12||Math.abs(v)>34){met.delete(c.id);continue;}
-    if(Math.abs(v)<BANK.foot){assert(c.kind!=='bus','a bus in the culvert');assert(Math.abs(a)<CULVERT.half+.3,`${c.model} beside the road by ${a}`);}
+    if(Math.abs(v)<BANK.foot){assert(!tall.has(c.model),`${c.model} in the culvert`);assert(Math.abs(a)<CULVERT.half+.3,`${c.model} beside the road by ${a}`);}
     const s=Math.abs(v)>26?Math.sign(v):0,m=met.get(c.id);if(!s)continue;if(m&&m!==s)through[c.kind]++;met.set(c.id,s);}
 }
 assert(through.car>2&&through.scooter>2&&through.truck>0,'through the culvert: '+JSON.stringify(through));

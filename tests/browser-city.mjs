@@ -280,7 +280,8 @@ try{
     for(const kind of ['car','scooter']){fresh();const v=near(t.life.cars,v=>v.kind===kind&&!v.link&&v.s>14&&v.lane.path.length-v.s>18);v.stun=99;const at={x:v.x,z:v.z};send(v,v.fx,v.fz,13,v.length/2+5);out[kind]={...watch(v,()=>v.knock),moved:+Math.hypot(v.x-at.x,v.z-at.z).toFixed(1),down:v.knock?.down};}
     // A grown-up: children are only ever pushed aside (tests/play.mjs).
     fresh();const w=near(t.life.walkers,w=>w.mode==='walk'&&!w.nimble&&w.path.look!=='main'&&w.path.length>20&&w.s>8&&w.s<w.path.length-8),[a,b]=w.path.line.points,l=Math.hypot(b.x-a.x,b.z-a.z);w.alert=99;send(w,(b.x-a.x)/l,(b.z-a.z)/l,12,5,-w.path.side*.75);out.person={...watch(w,()=>w.fall),stage:w.fall?.stage};
-    for(let i=0;i<600;i++)t.step({...idle,brakeOnly:true});out.person.up=!w.fall;
+    // Down until the ambulance has been, or for as long as it may take to get through.
+    for(let i=0;i<60*110&&(i<600||w.fall);i++)t.step({...idle,brakeOnly:true});if(t.job)t.endJob();out.person.up=!w.fall;
     // On a wide road: in the lanes the poles stand flush with the houses, with no room for a run-up.
     const wide=t.places.find(p=>p.id==='real-south');fresh(wide);for(let i=0;i<40;i++)t.render(1/60);const p=t.layout.poles.filter(p=>p.next&&p.span>7).sort((a,b)=>Math.hypot(a.x-wide.x,a.z-wide.z)-Math.hypot(b.x-wide.x,b.z-wide.z))[0],m=Math.hypot(p.next.x-p.x,p.next.z-p.z),ux=(p.next.x-p.x)/m,uz=(p.next.z-p.z)/m;clear(p);send(p,(ux+p.nx*.22)/1.024,(uz+p.nz*.22)/1.024,24,6);out.pole={...watch(p,()=>t.city.loose.bent.get(p)),lean:+Math.hypot(t.city.loose.bent.get(p)?.tx,t.city.loose.bent.get(p)?.tz).toFixed(2)};
     // The same pole on a 檔車, seen by the rider: down on the road with the bike, then up again.

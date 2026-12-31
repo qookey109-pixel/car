@@ -6,7 +6,7 @@ import {makeIndex} from './layout.js';
 export function makeWalls(physics,reach=34){
   const index=makeIndex(48),live=new Map();
   return {
-    live,wall:(b,h)=>index.addRect({x:b.x,z:b.z,yaw:b.yaw,w:b.w,d:b.d,h}),near:(x,z,r)=>index.near(x,z,r),
+    live,wall:(b,h)=>index.addRect({x:b.x,z:b.z,yaw:b.yaw,w:b.w,d:b.d,h,strip:Boolean(b.trees)}),near:(x,z,r)=>index.near(x,z,r),
     stream(p){
       const want=new Set(index.near(p.x,p.z,reach));
       for(const [w,body] of live)if(!want.has(w)){physics.removeBody(body);live.delete(w);}

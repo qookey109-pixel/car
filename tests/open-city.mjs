@@ -155,7 +155,7 @@ for(const r of act.routes){
   for(let i=8;i<path.length-8;i++){const a=path[i-8],b=path[i],c=path[i+8],k=((b.x-a.x)*(c.x-b.x)+(b.z-a.z)*(c.z-b.z))/((distance(a,b)*distance(b,c))||1);assert(k>-.9,r.name+' turns straight back at '+JSON.stringify(b));}
   assert(gates.length>4);
 }
-for(const p of act.routes)assert(router.snap(p).d<.5&&!gone(p));
+for(const p of act.routes){const s=router.snap(p);assert((s.d<.5||s.road.half>5&&s.d<4)&&!gone(p));};
 // Anywhere to anywhere: the navigator always finds a street route.
 let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
 for(let i=0;i<60;i++){const a=net.nodes[Math.floor(rnd()*net.nodes.length)],b=net.nodes[Math.floor(rnd()*net.nodes.length)];if(a===b)continue;const g=makeGuide(smooth(router.route(a,b)));assert(g.total>=distance(a,b)*.95&&g.total<distance(a,b)*3+400);}

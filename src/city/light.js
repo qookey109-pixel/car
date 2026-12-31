@@ -14,7 +14,7 @@ export function buildCityLight(layout,{size=1024,cover}={}){
   const at={x:1e9,z:1e9,mode:''},lamps=makeIndex(48),houses=makeIndex(48),sky=makeSky();
   // Lamps and houses arrive block by block.
   const addBlock=({poles,buildings,props},landmarks=[])=>{
-    for(const p of poles)if(p.lamp){const x=p.x-p.nx*2,z=p.z-p.nz*2,lane=p.road.look==='lane';lamps.add({x,z,r:lane?9:12,hex:'255,206,140',a:lane?.7:.85,lamp:true},x,z,x,z);}
+    for(const p of poles)if(p.lamp){const k=p.mast?0:2,x=p.x-p.nx*k,z=p.z-p.nz*k,lane=p.road.look==='lane';lamps.add({x,z,r:p.mast?17:lane?9:12,hex:'255,206,140',a:lane?.7:.85,lamp:true},x,z,x,z);}
     for(const s of glowSpots({poles:[],buildings:buildings.map(b=>b.look==='arcade'?{...b,look:'street'}:b),landmarks}))lamps.add(s,s.x,s.z,s.x,s.z);
     for(const b of [...buildings,...props])houses.add(b,b.x,b.z,b.x,b.z);at.mode='';
   };

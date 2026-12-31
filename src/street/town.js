@@ -54,7 +54,7 @@ export function buildGraph(roads,{quiet=false,lights=null}={}){
     n.links.push({road,q});nodes.set(k,n);
   }
   // Bends are not junctions: join segments of one street into a single run.
-  const same=(r,o)=>r.half===o.half&&lookOf(r)===lookOf(o);
+  const same=(r,o)=>r.half===o.half&&lookOf(r)===lookOf(o)&&(r.median||0)===(o.median||0);
   const isEnd=n=>n.links.length!==2||!same(n.links[0].road,n.links[1].road);
   const runs=[],used=new Set();
   const follow=(start,link)=>{
@@ -64,7 +64,7 @@ export function buildGraph(roads,{quiet=false,lights=null}={}){
       const next=n.links.find(l=>!used.has(l.road));if(!next)break;
       road=next.road;used.add(road);n=nodes.get(key(next.q));points.push(n.p);
     }
-    const run={points,half:link.road.half,look:lookOf(link.road),name:link.road.minor?'':link.road.name,length:polyline(points).length,from:start,to:n};
+    const run={points,half:link.road.half,median:link.road.median||0,look:lookOf(link.road),name:link.road.minor?'':link.road.name,length:polyline(points).length,from:start,to:n};
     runs.push(run);
     start.arms.push({run,road:run,p:points[0],q:points[1]});n.arms.push({run,road:run,p:points.at(-1),q:points.at(-2)});
   };

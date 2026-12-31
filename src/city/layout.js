@@ -6,6 +6,7 @@
 import {zhongshan} from './zhongshan.js';
 import {planStations,styleOf} from './fuel.js';
 import {planStops} from './stops.js';
+import {planMedians} from './medians.js';
 import {distance,distanceToSegment} from '../sanchong/courses.js';
 import {corners,inside,overlaps,random,solidFootprint} from '../sanchong/layout.js';
 import {STRIP} from '../luzhou/layout.js';
@@ -112,6 +113,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
   const free=rect=>!taken.near(rect.x,rect.z,(rect.w+rect.d)/2).some(t=>distance(t,rect)<(Math.hypot(t.w,t.d)+Math.hypot(rect.w,rect.d))/2&&overlaps(t,rect));
   const take=rect=>taken.addRect(rect),dry=rect=>!network.pools.length||![rect,...corners(rect)].some(inPool);
 
+  const stopNear=p=>{let best=null;for(const r of streets.near(p.x,p.z,30)){const d=distanceToSegment(p,r.a,r.b)-r.half;if(!best||d<best.d)best={d,r};}return best?.r;};
   const outline=network.outline,outer=(r,side)=>{
     const len=distance(r.a,r.b)||1,nx=-(r.b.z-r.a.z)/len*side,nz=(r.b.x-r.a.x)/len*side;
     return !insideOutline({x:(r.a.x+r.b.x)/2+nx*(r.half+4),z:(r.a.z+r.b.z)/2+nz*(r.half+4)},outline);
@@ -194,6 +196,9 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
       }
     }
   }
+  // Along the flood channel the levee is a broad grass bank, 30 m wide and some 5 m high in the
+  // government's terrain model; along the 淡水河 and the 新店溪 it is a wall.
+  for(const w of walls)if(w.bank!==false){const r=stopNear(w);w.turf=r?.name==='環堤大道'||r?.name==='水漾路'&&w.x<-900;}
   // A grass bank that would reach across a bridge approach is left out.
   for(const w of walls){
     const s=Math.sin(w.yaw),c=Math.cos(w.yaw);
@@ -238,6 +243,9 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
       run+=len;
     }
   }
+  // The junction of 中山二路 has a plan of its own and stays free of planted strips.
+  const heart=network.at([615.8,315.8]),medians=planMedians(roads,m=>distance(m,heart)>125&&!taken.near(m.x,m.z,m.d/2+2).some(o=>overlaps(o,{...m,w:m.w+2.4,d:m.d+1}))),medianAt=makeIndex();
+  for(const m of medians)medianAt.addRect(m);
 
   const lot=(road,side,s,w,depth,gap)=>{
     const len=distance(road.a,road.b),ux=(road.b.x-road.a.x)/len,uz=(road.b.z-road.a.z)/len,ox=-uz*side,oz=ux*side,offset=road.half+gap+depth/2,m=s+w/2;
@@ -294,6 +302,8 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
   }
   const junction=zhongshan(network);
   for(const lot of junction.lots)take(lot);
+  // The steel mast on its pillar: from two photographs taken 20 m apart, moved 5 m to free ground.
+  const lattice={x:-1152,z:-345,yaw:.8,w:3.6,d:3.6,h:7,lattice:true};if(clear(lattice,.2)&&free(lattice)){take(lattice);junction.lattice=lattice;}
   for(const b of junction.walls)standing.addRect(b);
   // Filling stations at their real spots, so no row of houses can grow there.
   const known=[{...junction,look:styleOf(0)},junction.near];for(const l of junction.near.lots)take(l);
@@ -373,7 +383,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
   // The house a temple, church or office on record belongs to: the first one its spot falls on,
   // or stands right in front of or behind.
   const OFFICE=/派出所|分局|分隊|消防隊|圖書館|閱覽室|活動中心|事務所|稽徵處/;
-  const moveIn=(h,rect,m=nameOf({...rect,d:rect.d+9},.5))=>{if(m&&!m.used){m.used=true;h.mark=m;if(m.kind==='temple'||m.kind==='public'){h.sign=h.sign2=h.blade=h.blade2=h.up=-1;h.shutter=false;h.curb=0;h.awning=-1;if(h.floors>6)h.floors=6;if(h.strip==='tree'||h.strip==='rail')h.strip='none';}}};
+  const moveIn=(h,rect,m=nameOf({...rect,d:rect.d+9},.5))=>{if(m&&!m.used){m.used=true;h.mark=m;if(m.kind==='temple'||m.kind==='public'){h.sign=h.sign2=h.blade=h.blade2=h.up=-1;h.shutter=false;h.curb=0;h.awning=-1;if(h.floors>6)h.floors=6;if(h.strip==='tree'||h.strip==='bare')h.strip='none';}}};
   const EVERYDAY=[1,2,3,3,3,4,6,7,9,12,13,14,15,17,19,21,22,25,30,30,31,34];
   // 巷, 弄 and unnamed lanes; a narrow 街 with a name of its own is a shopping street.
   const alley=road=>road.look==='lane'&&(!road.name||/[巷弄]/.test(road.name));
@@ -390,7 +400,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     return {...rect,id,look,floors,gable:look==='market'&&floors===1,...facade(tone),shops:list,
       sign:first,sign2:rect.w>8.4?second:-1,blade:second>=0&&rect.w<=8.4?second:first>=0&&rand()<(look==='street'?.35:.85)?first:-1,blade2:third,up:list.length>1&&look==='main'&&floors>3?hang(list.length-1):-1,
       canopy:Math.floor(rand()*7),stall:Math.floor(rand()*5),shutter:first<0&&rand()<.6,grille:rand()<.7,balcony:rand()<.3,shed:rand()<.4,tank:rand()<.5,
-      strip:greenery&&rand()<.45?'tree':pick(['scooters','scooters','rail','tree','rail'])};
+      strip:greenery&&rand()<.45?'tree':pick(['scooters','scooters','bare','tree','bare'])};
   };
   // The strip of kerb where scooters stand, without the house behind it.
   const kerb=(step,b)=>({x:step.x+Math.sin(b.yaw)*(b.d/2+.05),z:step.z+Math.cos(b.yaw)*(b.d/2+.05),yaw:b.yaw,w:b.w,d:step.d-b.d-.05});
@@ -581,16 +591,30 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     for(const road of inBlock.get(k)??[]){
       const len=distance(road.a,road.b),ux=(road.b.x-road.a.x)/len,uz=(road.b.z-road.a.z)/len,side=rim.get(road)===1?-1:1,off=side*(road.half+(STRIP[road.look].apron?.62:.6)),step=road.look==='main'?28:road.look==='lane'?34:24;
       let last=null,n=road.id;
+      // A divided street is lit from its middle, without wires: one mast with two arms.
+      const strip=medianAt.near((road.a.x+road.b.x)/2,(road.a.z+road.b.z)/2,len/2).filter(m=>m.road===road);
+      if(strip.length){strip.forEach((m,i)=>{if(i%2===0||m.d>18)block.poles.push({x:m.x,z:m.z,nx:-uz,nz:ux,span:0,road,lamp:true,mast:true,next:null});});continue;}
       for(let s=9;s<len-6;s+=step){
         const p={x:road.a.x+ux*s-uz*off,z:road.a.z+uz*s+ux*off};
         if(roadNear(p,.3)||busy({...p,yaw:0,w:.7,d:.7})||standing.near(p.x,p.z,.5).some(l=>l.look===undefined&&overlaps(l,{...p,yaw:0,w:.6,d:.6})))continue;
         const pole={...p,nx:-uz*side,nz:ux*side,span:Math.abs(off)*2,road,lamp:n++%2===0,next:null};if(last)last.next=pole;last=pole;block.poles.push(pole);
       }
     }
+    for(const b of block.buildings)b.flank=flanks(b);
     filled.set(k,block);buildings.push(...block.buildings);props.push(...block.props);beds.push(...block.corners);poles.push(...block.poles);trees.push(...block.trees);
     for(const f of listeners)f(block);
   }
   for(const l of landmarks)standing.addRect(l);
+  // Side walls of a house that look onto a street: 1 the right one, 2 the left one, 3 both.
+  function flanks(b){
+    if(b.look==='tower'||b.look==='market'||b.floors<2)return 0;const s=Math.sin(b.yaw),c=Math.cos(b.yaw);let out=0;
+    for(const e of [1,-1]){
+      const nx=c*e,nz=-s*e,m={x:b.x+nx*b.w/2,z:b.z+nz*b.w/2};
+      const r=streets.near(m.x,m.z,18).find(r=>{const l=distance(r.a,r.b),k=distanceToSegment(m,r.a,r.b)-r.half;return k<(r.look==='main'?8.5:3.8)&&Math.abs((r.b.x-r.a.x)*nx+(r.b.z-r.a.z)*nz)<l*.62&&distanceToSegment({x:m.x+nx*2,z:m.z+nz*2},r.a,r.b)<distanceToSegment(m,r.a,r.b);});
+      if(r&&![-.3,0,.3].some(t=>{const p={x:m.x+nx*1.1+s*b.d*t,z:m.z+nz*1.1+c*b.d*t};return standing.near(p.x,p.z,.3).some(o=>o!==b&&(o.look||o.kind)&&inside(o,p));}))out|=e>0?1:2;
+    }
+    return out;
+  }
   let job=null;
   const farOf=(i,j,p)=>Math.hypot((i+.5)*BLOCK-p.x,(j+.5)*BLOCK-p.z);
   // Fill blocks whose middle is within range, nearest first, for at most so many
@@ -626,7 +650,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     }
   }
   const surfaces=roads.filter(r=>STRIP[r.look].apron).map(r=>({a:r.a,b:r.b,inner:r.half,outer:r.half+STRIP[r.look].gap,look:r.look,skip:rim.get(r)}));
-  return {junction,shade,stations,stops,lights:places?.lights??null,roads,buildings,landmarks,props,corners:beds,poles,trees,barriers,walls,freeway,rail,surfaces,blocks:[],parked:[],landmark:null,outline,greens:network.greens,pools:network.pools,inPool,lost,grounds,tracks:places?.tracks??[],fences,marks,groundOf,streets,roadNear,
+  return {junction,medians,shade,stations,stops,lights:places?.lights??null,roads,buildings,landmarks,props,corners:beds,poles,trees,barriers,walls,freeway,rail,surfaces,blocks:[],parked:[],landmark:null,outline,greens:network.greens,pools:network.pools,inPool,lost,grounds,tracks:places?.tracks??[],fences,marks,groundOf,streets,roadNear,
     // Blocks: work() fills them near a point, all() everywhere, onBlock() hears of each.
     work,all,onBlock(f){listeners.push(f);},filled:(i,j)=>!onMap(i,j)||filled.has(keyOf(i,j)),
     stands:(p,grow=0)=>standing.near(p.x,p.z,grow+.1).some(b=>inside(b,p,grow)),

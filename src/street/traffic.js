@@ -49,7 +49,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   const offOf=r=>r.half*(r.look==='main'?.44:.5),wide=l=>l.look==='main';
   function room(v,lane){
     const r=lane.road,off=offOf(r),w=v.width/2;
-    if(wide(lane))return [-off+w+.3,r.half-off-w-.3];
+    if(wide(lane))return [Math.min(0,-off+w+.3+(r.median||0)),r.half-off-w-.3];
     return v.solid?[-.12,.12]:[-.2,Math.max(0,r.half-off-w-1)];
   }
   const span=v=>{

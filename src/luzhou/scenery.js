@@ -359,7 +359,7 @@ export function paveStrips(buffer,surfaces,clear){
     for(const side of [1,-1])for(let k=0;k<len;k+=3){
       const m=Math.min(k+1.5,len),off=side*(s.inner+s.outer)/2,p={x:s.a.x+ux*m-uz*off,z:s.a.z+uz*m+ux*off};
       if(!clear(p,(s.outer-s.inner)/2-.1))continue;
-      buffer.surf=SURF.pave;flat(buffer,p.x,p.z,yaw,s.outer-s.inner,3.02,.012,s.look==='main'?0xb58a78:0xa79c90);
+      buffer.surf=SURF.pave;flat(buffer,p.x,p.z,yaw,s.outer-s.inner,3.02,.012,s.look==='main'?0xa49d93:0xa09a90);
       buffer.surf=SURF.plain;const e=side*(s.inner+.08);flat(buffer,s.a.x+ux*m-uz*e,s.a.z+uz*m+ux*e,yaw,.16,3.02,.022,0xc9c7bd);
     }
   }

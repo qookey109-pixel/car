@@ -77,7 +77,7 @@ function head(f,{skin,hair,hairHex,woman,glasses,lens=0xbfd3dc,mask,beard}){
   else if(hair==='bald'){back(1.55,1.01,{from:.24,to:.76});}
 }
 // Hats; each sits on the hair.
-const HATS={
+export const HATS={
   cap(f,hex,{brim=hex,flip=false,badge}={}){const s=flip?-1:1;f.tube(J.head,[[1.635,.116,.135,0,.004],[1.71,.112,.13,0,.004],[1.77,.074,.086,0,.004],[1.79,0,0,0,.004]],hex,{n:10});f.box(J.head,[0,1.645,-.175*s],[.17,.014,.125],brim,{turn:[.14*s,0,0]});if(badge&&f.fine)f.box(J.head,[0,1.7,-.132*s],[.05,.045,.012],badge);},
   cone(f,hex){f.tube(J.head,[[1.62,.29,.29],[1.7,.17,.17],[1.84,0,0]],hex,{n:12});f.tube(J.head,[[1.62,.29,.29],[1.68,.1,.1]],shade(hex,.62),{n:12});if(f.fine)for(const s of [-1,1])f.rod(J.head,[.1*s,1.66,0],[.03*s,1.47,-.04],.004,.004,0xb23a34,{n:3});},
   hard(f,hex){f.tube(J.head,[[1.65,.13,.148],[1.72,.126,.144],[1.785,.08,.095],[1.805,0,0]],hex,{n:11});f.tube(J.head,[[1.645,.148,.185,0,-.012],[1.655,.13,.148]],shade(hex,.9),{n:11});if(f.fine)f.box(J.head,[0,1.775,0],[.03,.05,.2],shade(hex,1.06));},
@@ -100,7 +100,7 @@ const HATS={
 };
 // ---- Clothes. The trunk as rings; whatever is worn over it follows the same rings, a little
 // wider, so nothing pokes through.
-const trunk=({woman:w,belly=0,loose:g=0,untucked})=>[[untucked?.78:.84,.19+g,.128+g+belly*.3],[.92,.186+g,.124+g+belly*.8,0,-belly*.3],[1.04,(w?.146:.164)+g,(w?.106:.11)+g+belly,0,-belly*.5],[1.2,(w?.156:.182)+g,.122+g+belly*.4+(w?.012:0),0,-.004-belly*.2-(w?.01:0)],[1.34,(w?.166:.196)+g,.108+g],[1.41,w?.134:.164,.086,0,.004],[1.455,.06,.058,0,.01]];
+export const trunk=({woman:w,belly=0,loose:g=0,untucked})=>[[untucked?.78:.84,.19+g,.128+g+belly*.3],[.92,.186+g,.124+g+belly*.8,0,-belly*.3],[1.04,(w?.146:.164)+g,(w?.106:.11)+g+belly,0,-belly*.5],[1.2,(w?.156:.182)+g,.122+g+belly*.4+(w?.012:0),0,-.004-belly*.2-(w?.01:0)],[1.34,(w?.166:.196)+g,.108+g],[1.41,w?.134:.164,.086,0,.004],[1.455,.06,.058,0,.01]];
 const ringAt=(rows,y)=>{let i=1;while(i<rows.length-1&&rows[i][0]<y)i++;const a=rows[i-1],b=rows[i],t=(y-a[0])/(b[0]-a[0]);return [1,2,3,4].map(k=>(a[k]??0)+((b[k]??0)-(a[k]??0))*t);};
 function over(f,joint,y0,y1,hex,{grow=.016,flare=0,...o}={}){
   const rows=f.trunk,ys=[y0,...rows.map(q=>q[0]).filter(y=>y>y0+.02&&y<y1-.02),y1];

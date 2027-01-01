@@ -1,0 +1,66 @@
+// Independent slider gains. Source trims and cabin acoustics are separate from saved preferences.
+export const MIX_DEFAULTS=Object.freeze({ride:.85,road:.75,street:.65,weather:.45,cue:.9});
+export const MIX_LABELS=Object.freeze({ride:'引擎與滑板',road:'胎噪與碰撞',street:'街道與車流',weather:'風雨與雷聲',cue:'提示與喇叭'});
+const groups=Object.keys(MIX_DEFAULTS);
+export function readMix(saved){
+  const mix={...MIX_DEFAULTS};
+  for(const key of groups)if(Number.isFinite(saved?.[key]))mix[key]=Math.min(1,Math.max(0,saved[key]));
+  return mix;
+}
+export function sideOf(p,x,z){
+  const dx=x-p.x,dz=z-p.z;
+  return Math.max(-.86,Math.min(.86,(dz*p.fx-dx*p.fz)/Math.max(3,Math.hypot(dx,dz))));
+}
+
+// Fade entire buses, including one-shots already in progress. A muted group cannot be
+// brought back by a scene change, a warning or a pending release envelope.
+export class CityMix{
+  constructor(ctx,master,levels,scene){
+    this.ctx=ctx;this.buses={};this.gates={};this.shapes={};this.ducks={};
+    for(const key of groups){
+      const bus=this.buses[key]=ctx.createGain(),gate=this.gates[key]=ctx.createGain();
+      bus.gain.value=levels[key];bus.connect(gate);
+      let tail=gate;
+      if(key==='street'||key==='weather'||key==='road'){
+        const filter=this.shapes[key]=ctx.createBiquadFilter();
+        filter.type='lowpass';filter.frequency.value=Math.min(20000,ctx.sampleRate*.47);filter.Q.value=-3;
+        gate.connect(filter);tail=filter;
+      }
+      if(key!=='cue'){
+        const duck=this.ducks[key]=ctx.createGain();tail.connect(duck);tail=duck;
+      }
+      tail.connect(master);
+    }
+    this.scene(scene,false,true);
+  }
+  set(levels){
+    for(const k of groups)this.buses[k].gain.setTargetAtTime(levels[k],this.ctx.currentTime,.022);
+  }
+  scene(view,cabin=false,initial=false){
+    if(!initial&&this.view===view&&this.cabin===cabin)return;
+    this.view=view;this.cabin=cabin;
+    const t=this.ctx.currentTime;
+    for(const k of groups){
+      const gain=this.gates[k].gain;
+      const on=view==null||view==='result'&&k==='cue';
+      const target=on?(cabin&&k==='street'?.72:cabin&&k==='weather'?.78:1):0;
+      if(initial)gain.value=target;
+      else gain.setTargetAtTime(target,t,on?.045:.012);
+      const f=this.shapes[k];
+      if(f)f.frequency.setTargetAtTime(cabin?(k==='road'?3800:2300):Math.min(20000,this.ctx.sampleRate*.47),t,.075);
+    }
+  }
+  // Give an important cue space without boosting it. Only one envelope per group.
+  focus(seconds){
+    const t=this.ctx.currentTime,until=t+seconds;
+    if(until<=(this.until??-1))return;
+    this.until=until;
+    for(const [k,node] of Object.entries(this.ducks)){
+      const p=node.gain;
+      if(p.cancelAndHoldAtTime)p.cancelAndHoldAtTime(t);
+      else{const v=p.value;p.cancelScheduledValues(t);p.setValueAtTime(v,t);}
+      p.setTargetAtTime(k==='ride'?.81:k==='road'?.76:.6,t,.018);
+      p.setTargetAtTime(1,until,.14);
+    }
+  }
+}

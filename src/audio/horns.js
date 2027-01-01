@@ -44,7 +44,8 @@ export function makeTurns(names,random=Math.random){
   };
 }
 
-// urls: clip name to address; volumes: a clip's own level where it differs.
+// Fixed trims for the six shipped recordings. Leave future takes at unity.
+const voiceTrim={coming:1.3,'fuck-1':.84,'fuck-2':.96,'fuck-3':1.09,'fuck-4':1.06,'watch-out':1.2};
 export function makeHorn(audio,urls={},{voice=.2}={}){
   const next=makeTurns(Object.keys(urls)),clips=new Map();let until=0,talking=null,asked=0;
   const clip=name=>{
@@ -54,15 +55,16 @@ export function makeHorn(audio,urls={},{voice=.2}={}){
   const ready=()=>audio.ctx&&audio.enabled;
   return {
     said:null,sound,
+    cancel(){asked++;until=0;try{talking?.stop();}catch{}talking=null;},
     warm(){if(ready())for(const n of Object.keys(urls))clip(n);},
     async press(id){
       if(!ready())return false;const c=audio.ctx;
-      if(id!=='skate'){if(c.currentTime<until)return false;until=sound(c,audio.master,id)-.05;return true;}
+      if(id!=='skate'){if(c.currentTime<until)return false;audio.focus(hornLength(id)*.75);until=sound(c,audio.bus.cue,id)-.05;return true;}
       this.warm();const name=next(),mine=++asked,at=performance.now(),buffer=name&&await clip(name);
       // A shout that took too long to arrive is no use any more.
       if(!buffer||mine!==asked||performance.now()-at>1200)return false;
       try{talking?.stop();}catch{/* had ended */}
-      const s=c.createBufferSource(),g=c.createGain();s.buffer=buffer;g.gain.value=voice;s.connect(g);g.connect(audio.master);s.start();talking=s;this.said=name;return true;
+      const s=c.createBufferSource(),g=c.createGain();s.buffer=buffer;g.gain.value=voice*(voiceTrim[name]??1);s.connect(g);g.connect(audio.bus.cue);audio.focus(Math.min(1,buffer.duration));s.start();talking=s;this.said=name;return true;
     }
   };
 }

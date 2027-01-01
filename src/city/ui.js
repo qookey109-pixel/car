@@ -1,3 +1,5 @@
+import {MIX_DEFAULTS,MIX_LABELS} from '../audio/mix.js';
+const slider=(id,title)=>`<label class="mixRow"><span>${title}</span><input id="${id}" type="range" min="0" max="100" step="5" aria-label="${title}"><output id="${id}Value" for="${id}"></output></label>`;
 // Screen furniture of the open city. Holds no game state.
 const HTML=`
 <div id="view"></div>
@@ -14,6 +16,7 @@ const HTML=`
   <div id="combo" class="panel" hidden><small id="comboNames"></small><b id="comboScore"></b><i id="comboTime"></i></div>
   <div id="keys"><span class="skate"><kbd>空白鍵</kbd> 跳　按兩下 翻板　按住 轉板</span><span><kbd>W</kbd> <span class="drive">油門</span><span class="skate">往前滑</span></span><span><kbd>S</kbd> 煞車倒車</span><span><kbd>A</kbd><kbd>D</kbd> 轉向</span><span class="drive"><kbd>空白鍵</kbd> 煞車／甩尾</span><span><kbd>Shift</kbd> <span class="drive">氮氣</span><span class="skate">衝刺</span></span><span class="drive"><kbd>H</kbd> 喇叭</span><span id="gearKeys" hidden><kbd>Z</kbd> 降檔 <kbd>X</kbd> 升檔</span></div>
   <div id="controls">
+    <button type="button" id="soundHorn"><span class="drive">喇叭</span><span class="skate">喊聲</span></button>
     <div><button type="button" data-control="left" aria-label="左轉">◀</button><button type="button" data-control="right" aria-label="右轉">▶</button></div>
     <div><button type="button" data-control="nitro"><span class="drive">N₂O</span><span class="skate">衝刺</span></button><button type="button" data-control="drift"><span class="drive">煞車／甩尾<em>直行煞車 · 轉彎甩尾</em></span><span class="skate">煞車</span></button><button type="button" data-control="gas"><span class="drive">油門</span><span class="skate">前進</span></button></div>
     <div id="tricks"><button type="button" data-control="jump">跳<em>點兩下翻板 · 按住轉板</em></button></div>
@@ -31,7 +34,12 @@ const HTML=`
     <div class="options">
       <label>時間<select id="timeOfDaySelect"><option value="">跟著時鐘走</option><option value="morning">早上</option><option value="evening">傍晚</option><option value="night">晚上</option></select></label>
       <label>車流<select id="trafficSelect"><option value="full">多</option><option value="light">少</option><option value="off">無</option></select></label>
-      <label>音量<input id="volume" type="range" min="0" max="100" step="5"></label>
+      ${slider('volume','總音量')}
+      <details id="mixPanel"><summary>音效比例</summary>
+        ${Object.entries(MIX_LABELS).map(([k,title])=>slider('mix-'+k,title)).join('')}
+        <div class="mixActions"><button type="button" id="testMix" aria-pressed="false">試聽 3 秒</button>
+        <button type="button" id="resetMix">重設比例</button></div>
+      </details>
     </div>
     <a href="../">回首頁</a>
   </section>
@@ -59,10 +67,27 @@ const HTML=`
 export function buildUI(root){
   root.insertAdjacentHTML('beforeend',HTML);
   const $=id=>document.getElementById(id),handlers={},on=(name,fn)=>{handlers[name]=fn;};
-  for(const id of ['openMap','recover','pause','prompt','clearNav','closeMap','resume','quit','roam','again','openRides','closeRides','openWeather','closeWeather','openRaces','closeRaces','seat','shiftUp','shiftDown'])$(id).addEventListener('click',e=>{e.currentTarget.blur();handlers[id]?.();});
+  for(const id of ['soundHorn','testMix','openMap','recover','pause','prompt','clearNav','closeMap','resume','quit','roam','again','openRides','closeRides','openWeather','closeWeather','openRaces','closeRaces','seat','shiftUp','shiftDown'])$(id).addEventListener('click',e=>{e.currentTarget.blur();handlers[id]?.();});
   for(const [id,name] of [['timeOfDaySelect','time'],['flashSelect','flash'],['trafficSelect','traffic'],['gearSelect','gears']])$(id).addEventListener('change',e=>{handlers[name]?.(e.target.value);e.target.blur();});
   $('pickWeather').addEventListener('click',()=>handlers.openWeather?.());for(const id of ['mapRaces','pauseRaces','otherRace'])$(id).addEventListener('click',()=>handlers.openRaces?.());
-  $('volume').addEventListener('input',e=>handlers.volume?.(Number(e.target.value)/100));
+  const keys=Object.keys(MIX_DEFAULTS);
+  const showValue=(id,v)=>{
+    const percent=Math.round(100*v);
+    $(id).value=String(percent);$(id+'Value').value=percent+'%';
+  };
+  const showMix=levels=>{for(const k of keys)showValue('mix-'+k,levels[k]);};
+  const emitMix=()=>handlers.mix?.(Object.fromEntries(keys.map(k=>[k,Number($('mix-'+k).value)/100])));
+  $('volume').addEventListener('input',e=>{
+    const v=Number(e.target.value)/100;showValue('volume',v);handlers.volume?.(v);
+  });
+  for(const k of keys)$('mix-'+k).addEventListener('input',e=>{
+    showValue('mix-'+k,Number(e.target.value)/100);emitMix();
+  });
+  $('resetMix').addEventListener('click',()=>{showMix(MIX_DEFAULTS);emitMix();});
+  $('mixPanel').addEventListener('toggle',()=>{
+    $('pauseView').classList.toggle('mixOpen',$('mixPanel').open);
+    if(!$('mixPanel').open)handlers.stopPreview?.();
+  });
   let toastUntil=0,arriveTimer=0;
   return {
     $,on,
@@ -103,7 +128,11 @@ export function buildUI(root){
       $('weatherList').replaceChildren(...[['',{name:'跟著時鐘走',icon:'🕒',note:'每三小時換一次，下午會打雷'}],...Object.entries(all)].map(([id,w])=>{
         const b=document.createElement('button'),i=document.createElement('i'),n=document.createElement('b'),t=document.createElement('small');b.type='button';b.dataset.weather=id;b.setAttribute('aria-pressed',String(id===current));i.textContent=w.icon;i.setAttribute('aria-hidden','true');n.textContent=w.name;t.textContent=w.note;b.append(i,n,t);b.addEventListener('click',()=>handlers.weather?.(id));return b;}));
     },
-    setChoices({time,traffic,volume,busy}){$('timeOfDaySelect').value=time;$('trafficSelect').value=traffic;$('volume').value=String(Math.round(volume*100));$('quit').hidden=!busy;},
+    previewing(playing){
+      $('testMix').textContent=playing?'停止試聽':'試聽 3 秒';
+      $('testMix').setAttribute('aria-pressed',String(playing));
+    },
+    setChoices({time,traffic,volume,mix=MIX_DEFAULTS,busy}){$('timeOfDaySelect').value=time;$('trafficSelect').value=traffic;showValue('volume',volume);showMix(mix);$('quit').hidden=!busy;},
     result({title,rank,main,rows,fresh}){
       $('resultTitle').textContent=title;$('rank').textContent=rank;$('resultMain').textContent=main;$('resultView').classList.toggle('fresh',Boolean(fresh));
       $('resultList').replaceChildren(...rows.flatMap(([k,v])=>{const t=document.createElement('dt'),d=document.createElement('dd');t.textContent=k;d.textContent=v;return [t,d];}));

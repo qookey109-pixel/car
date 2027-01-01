@@ -3,7 +3,7 @@ export class WeatherSounds{
   constructor(audio){this.audio=audio;this.layers=null;this.now='';this.rolls=0;}
 
   _start(){
-    const a=this.audio,c=a.ctx,layer=(type,hz,q)=>{const n=a._loopNoise(),f=c.createBiquadFilter(),g=c.createGain();f.type=type;f.frequency.value=hz;f.Q.value=q;g.gain.value=0;n.connect(f);f.connect(g);g.connect(a.master);n.start(c.currentTime,Math.random()*1.5);return {f,g};};
+    const a=this.audio,c=a.ctx,layer=(type,hz,q)=>{const n=a._loopNoise(),f=c.createBiquadFilter(),g=c.createGain();f.type=type;f.frequency.value=hz;f.Q.value=q;g.gain.value=0;n.connect(f);f.connect(g);g.connect(a.bus.weather);n.start(c.currentTime,Math.random()*1.5);return {f,g};};
     // A light hiss, the deeper drumming of a downpour, and a howl that follows the gusts.
     this.layers={hiss:layer('highpass',1500,.7),roar:layer('bandpass',520,.45),wind:layer('bandpass',420,3.2)};
   }
@@ -22,11 +22,11 @@ export class WeatherSounds{
   // The loudest thing there is, though not by so much that one turns the phone down.
   thunder(near){
     const a=this.audio,c=a.ctx;if(!c||!a.enabled)return;this.rolls++;
-    const t=c.currentTime,last=2.6+(1-near)*2.2,part=(type,from,to,level,rise,ring,bumps=0)=>{level*=.4;
+    const t=c.currentTime,last=2.6+(1-near)*2.2,part=(type,from,to,level,rise,ring,bumps=0)=>{level*=.28;
       const n=a._loopNoise(),f=c.createBiquadFilter(),g=c.createGain();f.type=type;f.frequency.setValueAtTime(from,t);f.frequency.exponentialRampToValueAtTime(to,t+ring);
       g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(level,t+rise);
       for(let i=1;i<=bumps;i++)g.gain.linearRampToValueAtTime(level*(1-i/(bumps+1))*(.45+Math.random()*.75),t+rise+(ring-rise)*i/(bumps+1));
-      g.gain.linearRampToValueAtTime(.0001,t+ring);n.connect(f);f.connect(g);g.connect(a.master);n.start(t,Math.random()*1.5);n.stop(t+ring+.05);
+      g.gain.linearRampToValueAtTime(.0001,t+ring);n.connect(f);f.connect(g);g.connect(a.bus.weather);n.start(t,Math.random()*1.5);n.stop(t+ring+.05);
     };
     part('lowpass',240+near*420,85,1.5+near*2.2,.05+(1-near)*.5,last,9);
     part('bandpass',420,160,.28+near*.5,.04+(1-near)*.4,last*.8,6);

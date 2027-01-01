@@ -47,7 +47,7 @@ export function guess({touch=false,gpu='',cores,memory}={}){
 export const SLOW=1/42,WINDOW=120,SMOOTH=18;
 export function makePace({level,touch=false,auto=true,tooHeavy=null}){
   let spec=specOf(level,touch),scale=1,sum=0,n=0,squares=0,slow=0,smooth=0,rest=3,locked=false,trial=null;
-  const fresh=()=>{sum=n=squares=slow=0;},heavy=()=>tooHeavy&&ORDER.indexOf(tooHeavy);
+  const down=()=>{tooHeavy=level;level=ORDER[ORDER.indexOf(level)-1];spec=specOf(level,touch);scale=1;rest=3;slow=0;trial=null;return {level};},fresh=()=>{sum=n=squares=slow=0;},heavy=()=>tooHeavy&&ORDER.indexOf(tooHeavy);
   return {
     get level(){return level;},get scale(){return scale;},get tooHeavy(){return tooHeavy;},get locked(){return locked;},
     get ready(){const i=ORDER.indexOf(level);return auto&&!locked&&smooth>=SMOOTH&&i<2&&!(tooHeavy&&i+1>=heavy());},
@@ -65,12 +65,14 @@ export function makePace({level,touch=false,auto=true,tooHeavy=null}){
       // Some phones hold every page at thirty frames a second to save the battery. Then a coarser
       // picture changes nothing: put it back and leave it.
       if(trial&&steady&&Math.abs(mean-trial.mean)<trial.mean*.04&&Math.abs(mean-1/30)<1/400){scale=trial.scale;locked=true;trial=null;return {ratio:scale};}
+      // Far too slow for a coarser picture to help: straight on to the plainer level.
+      if(auto&&level!=='low'&&mean>1/26&&++slow>1)return down();
       const least=auto&&level!=='low'?spec.floor:specOf('low',touch).floor;
       if(scale*spec.ratio>least*1.001){trial=steady?{mean,scale}:null;scale=Math.max(least/spec.ratio,scale*.85);return {ratio:scale};}
       trial=null;
       // Two slow stretches in a row at the coarsest picture: this level is too much here.
       if(!auto||level==='low'||++slow<2)return null;
-      tooHeavy=level;level=ORDER[ORDER.indexOf(level)-1];spec=specOf(level,touch);scale=1;rest=3;slow=0;return {level};
+      return down();
     }
   };
 }

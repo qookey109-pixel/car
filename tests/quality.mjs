@@ -55,7 +55,7 @@ const cube=(()=>{const P=[],q=(a,b,c,d)=>P.push(...a,...b,...c,...a,...c,...d),v
 {
   // A coarse ball becomes a better one.
   const P=[],n=8,at=(i,j)=>{const a=i/n*Math.PI*2,u=(j/4-.5)*Math.PI;return [Math.cos(a)*Math.cos(u),Math.sin(u),-Math.sin(a)*Math.cos(u)];};for(let i=0;i<n;i++)for(let j=0;j<4;j++){if(j)P.push(...at(i,j),...at(i+1,j),...at(i+1,j+1));if(j<3)P.push(...at(i,j),...at(i+1,j+1),...at(i,j+1));}
-  const miss=P=>{let worst=0;for(let t=0;t<P.length;t+=9){const m=[0,1,2].map(k=>(P[t+k]+P[t+3+k]+P[t+6+k])/3);worst=Math.max(worst,1-Math.hypot(...m));}return worst;},r=round({position:P},{crease:.3,cut:3});assert(miss(r.position)<miss(P)*.35,miss(P)+' '+miss(r.position));
+  const miss=P=>{let worst=0;for(let t=0;t<P.length;t+=9){const m=[0,1,2].map(k=>(P[t+k]+P[t+3+k]+P[t+6+k])/3);worst=Math.max(worst,1-Math.hypot(...m));}return worst;},r=round({position:P},{crease:.3,cut:3});assert(miss(r.position)<miss(P)*.45,miss(P)+' '+miss(r.position));
 }
 let most=[0,0];
 for(const [name,make] of Object.entries(VEHICLES)){

@@ -64,3 +64,18 @@ export function unpack(v){
   for(let i=0;i<text.length;){let n=0,s=0,c;do{c=text.charCodeAt(i++);n|=(c&127)<<s;s+=7;}while(c>127);out.push((n&1?-(n+1)/2:n/2)+(out.length>=from+2?out[out.length-2]:0));}
   return out;
 }
+
+// The coded rows are bytes, so the build sends them as a file of their own (vite.config.js), a fifth
+// smaller than as text. apart() takes them out of a packed file, together() puts them back.
+export function apart(v){
+  const rest={...v},parts=[],all=[];
+  for(const [k,x] of Object.entries(v))if(typeof x==='string'&&x[0]===ROWS){const at=x.indexOf(',',x.indexOf(',')+1)+1,b=fromSigns(x.slice(at));parts.push([k,x.slice(0,at),b.length]);for(const q of b)all.push(q);delete rest[k];}
+  return {rest:{...rest,parts},bytes:Uint8Array.from(all)};
+}
+export async function together({parts,file,...v},from){
+  if(!file)return v;
+  const answer=await fetch(from.replace(/[^/]*$/,file));if(!answer.ok)throw new Error('No '+file);
+  const all=new Uint8Array(await answer.arrayBuffer());let i=0;
+  for(const [k,head,n] of parts)v[k]=head+toSigns(all.subarray(i,i+=n));
+  return v;
+}

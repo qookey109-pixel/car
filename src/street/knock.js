@@ -60,9 +60,10 @@ export function knockDown(w,s,dx,dz,rand=Math.random){
   w.fall={stage:'drop',t:0,thrown,front,turn:front?Math.atan2(-dx,-dz):Math.atan2(dx,dz),vx:dx*speed*(thrown?.92:.5),vz:dz*speed*(thrown?.92:.5),y:0,vy:thrown?Math.min(3.1,.9+speed*.24):0,rest:(thrown?1.5:1)+rand()*.9,pose:STAND};
   w.hx=w.hz=0;w.run=false;w.brisk=0;
 }
-// Returns true once they stand again. free(x,z,r) pushes a round thing out of the walls.
+// Returns true once they stand again. Someone hurt stays down until rescue.js has been.
+// free(x,z,r) pushes a round thing out of the walls.
 function stepFall(w,dt,free){
-  const f=w.fall;f.t+=dt;w.yaw+=wrap(f.turn-w.yaw)*Math.min(1,dt*14);
+  const f=w.fall;f.t+=dt;if(f.stage==='held')return false;w.yaw+=wrap(f.turn-w.yaw)*Math.min(1,dt*14);
   const slide=()=>{const v=Math.hypot(f.vx,f.vz),k=v?Math.max(0,v-SKID.person*dt)/v:0;f.vx*=k;f.vz*=k;return v;};
   const move=()=>{
     const n=Math.max(1,Math.ceil(Math.hypot(f.vx,f.vz)*dt/.15)),far=.62*Math.abs(Math.sin(f.pose[0])),ux=Math.sin(w.yaw),uz=Math.cos(w.yaw);
@@ -77,7 +78,7 @@ function stepFall(w,dt,free){
       if(f.y<=0){f.y=0;f.vy=0;slide();}
       move();if(f.t>.42&&f.y<=0&&Math.hypot(f.vx,f.vz)<.12)next('rest');
     }else{f.pose=blend(STAND,SIT,f.t/.4);slide();move();if(f.t>.4)next('rest');}
-  }else if(f.stage==='rest'){slide();move();f.pose=f.from;if(f.t>f.rest)next(f.thrown&&!f.front?'sit':'squat');}
+  }else if(f.stage==='rest'){slide();move();f.pose=f.from;if(f.t>f.rest&&!f.hurt)next(f.thrown&&!f.front?'sit':'squat');}
   else if(f.stage==='sit'){f.pose=blend(f.from,SIT,f.t/.7);if(f.t>.95)next('squat');}
   else if(f.stage==='squat'){f.pose=blend(f.from,SQUAT,f.t/.55);if(f.t>.6)next('rise');}
   else if(f.stage==='rise'){f.pose=blend(f.from,BOW,f.t/.5);if(f.t>.75)next('done');}
@@ -254,18 +255,18 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
     },
     stepRiders(dt){
       for(const w of riders){
-        if(w.fall){if(stepFall(w,dt,free))w.mode='return';continue;}
+        if(w.crew)continue;if(w.fall){if(stepFall(w,dt,free))w.mode='return';continue;}
         const v=cars.find(o=>o.knock?.rider===w);if(!v){w.gone=true;continue;}
         if(w.mode==='return'&&v.knock.stage==='wait')walkTo(w,v.x,v.z,dt);
       }
       for(let i=riders.length-1;i>=0;i--)if(riders[i].gone)riders.splice(i,1);
     },
     // After the driven box has moved: me is {x,z,px,pz,yaw,vx,vz,spin,hw,hl,mass}, changed in
-    // place. px and pz are where it stood before, so that nothing is jumped over at speed.
+    // place; pass, if any, holds the vehicles a jump clears. px and pz are where it stood before, so that nothing is jumped over at speed.
     impact(me){
       const dx=me.x-me.px,dz=me.z-me.pz,far=Math.hypot(dx,dz),n=far>4?1:Math.max(1,Math.ceil(far/.18)),r=Math.hypot(me.hw,me.hl),felled=new Set();
       const close=(o,q)=>Math.abs(o.x-me.x)+Math.abs(o.z-me.z)<(r+q+far)*1.45;
-      const solid=cars.filter(v=>v.on&&close(v,v.length*.55)),poles=(world?.poles?.(me.x,me.z,r+far+.3)??[]).filter(p=>close(p,.3)),people=[...walkers,...riders].filter(w=>w.on&&close(w,1));
+      const solid=cars.filter(v=>v.on&&!me.pass?.has(v)&&close(v,v.length*.55)),poles=(world?.poles?.(me.x,me.z,r+far+.3)??[]).filter(p=>close(p,.3)),people=[...walkers,...riders].filter(w=>w.on&&close(w,1));
       me.jolt=0;me.hard=false;if(!solid.length&&!poles.length&&!people.length){pushing.clear();return me;}
       let leaning=false;
       for(let i=1;i<=n;i++){

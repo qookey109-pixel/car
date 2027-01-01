@@ -59,7 +59,7 @@ export class StreetSounds{
       set(voice.o.frequency,small?74+e.v.v*9:44+e.v.v*4.5,.08);set(voice.f.frequency,small?900:420,.1);set(voice.g.gain,gain*(small?.8:1),.1);
       if(voice.pan)set(voice.pan.pan,Math.max(-.85,Math.min(.85,side)),.1);
     });
-    let wail=1e9;for(const v of cars)if(v.on&&v.siren&&!v.knock)wail=Math.min(wail,Math.hypot(v.x-player.x,v.z-player.z));
+    let wail=1e9;for(const v of cars)if(v.on&&v.siren&&!v.knock&&!v.halt)wail=Math.min(wail,Math.hypot(v.x-player.x,v.z-player.z));
     l.siren=quiet?0:.022*near(wail,8,110)**2;set(this.sirenGain.gain,l.siren,.15);if(l.siren)set(this.siren.frequency,t%1.3<.65?770:960,.01);
     const temple=this.places.temple;
     if(!quiet&&temple){

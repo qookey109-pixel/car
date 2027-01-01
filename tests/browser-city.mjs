@@ -222,6 +222,32 @@ try{
     await place();await tab.keyboard.down('Space');const long=await tab.evaluate(STEPS,62);await tab.keyboard.up('Space');await seen();
     assert.deepEqual([one,two,long].map(r=>r.names.join()),['跳','翻板','轉板']);await tab.evaluate(()=>document.activeElement.blur());
   }
+  // Over a car standing in the way; without a jump it is a crash.
+  const over=await tab.evaluate(()=>{
+    const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:false},s=t.router.snap(t.network.at([806,356])).road,l=Math.hypot(s.b.x-s.a.x,s.b.z-s.a.z),fx=(s.b.x-s.a.x)/l,fz=(s.b.z-s.a.z)/l,yaw=Math.atan2(-fx,-fz),out=[];
+    t.place({x:s.a.x,z:s.a.z},yaw);t.life.restart({x:s.a.x,z:s.a.z,vx:0,vz:0,fx,fz},1);const v=t.life.cars.find(v=>v.kind==='car');
+    for(const jumps of [true,false]){
+      for(const o of t.life.cars)o.on=false;for(const w of t.life.walkers)w.on=false;Object.assign(v,{on:true,model:'sedan',length:4.5,width:1.78,mass:1350,knock:null,stun:1e9,v:0,call:null,link:null,fx,fz,x:s.a.x+fx*16,z:s.a.z+fz*16});
+      t.place({x:s.a.x,z:s.a.z},yaw);t.car.velocity.x=fx*9;t.car.velocity.z=fz*9;let pressed=false,names='',bail=false,gap=9;
+      for(let i=0;i<240&&gap>-6;i++){const p=t.car.position;gap=(v.x-p.x)*fx+(v.z-p.z)*fz;const jump=jumps&&!pressed&&gap<5;pressed||=jump;t.step({...idle,jump});names=t.tricks.chain.map(c=>c.name).join()||names;bail||=t.tricks.mode==='bail';}
+      out.push({names,bail,past:gap<-3,left:t.leap.pass.size});
+    }
+    return out;
+  });
+  console.log(`::notice title=City over a car::${JSON.stringify(over)}`);assert(over[0].names.includes('跳車')&&!over[0].bail&&over[0].past&&over[1].bail&&!over[1].names.includes('跳車')&&over.every(o=>!o.left),JSON.stringify(over));
+  // Somebody knocked down hard: the ambulance comes, its crew fetch them, and it leaves nothing behind.
+  const saved=await tab.evaluate(()=>{
+    const t=__CITY__,idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true},stages=new Set(),p=t.car.position,out={taken:0,calls:0,triangles:0};
+    for(let go=0;go<3&&!out.taken;go++){
+      const q=t.router.snap(t.network.at([806,356])).road;t.place({x:(q.a.x+q.b.x)/2,z:(q.a.z+q.b.z)/2},0);t.life.restart({x:p.x,z:p.z,vx:0,vz:0,fx:0,fz:-1},1);for(let i=0;i<120+go*200;i++)t.step(idle);
+      const w=t.life.walkers.filter(w=>w.on&&!w.fall&&!w.nimble&&!w.play&&w.mode==='walk').sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0];if(!w)continue;
+      t.life.impact({x:w.x-.7,z:w.z,px:w.x-.7,pz:w.z,yaw:-Math.PI/2,vx:8,vz:0,spin:0,hw:.36,hl:.92,mass:190,over:0});out.fell=Boolean(w.fall?.thrown);
+      for(let i=0;i<60*110;i++){t.step(idle);const u=t.life.help.units[0];if(u)stages.add(u.stage);if(i%60===0&&u?.bed){t.render(1/60);drained();const r=t.renderer.info.render;out.calls=Math.max(out.calls,r.calls);out.triangles=Math.max(out.triangles,r.triangles);}if(u?.stage==='in')out.taken=1;if(!t.life.help.units.length&&!w.fall&&i>300)break;}
+    }
+    // Standing about may have set off a race.
+    if(t.job)t.endJob();return {...out,stages:[...stages],left:t.life.help.props.length+t.life.riders.filter(r=>r.crew).length};
+  });
+  console.log(`::notice title=City ambulance::${JSON.stringify(saved)}`);assert(saved.fell&&saved.taken>0&&saved.left===0&&saved.calls<=190&&saved.triangles<=260000,JSON.stringify(saved));
   assert(await tab.locator('#scoreBox').isVisible()&&await tab.locator('#keys').isVisible());await fits(tab,['#keys','#dash'],1280,720);
   await tab.keyboard.press('KeyV');await tab.locator('#rideList button[data-ride="car"]').click();assert.equal(await tab.locator('#scoreBox').isVisible(),false);
   // In a car the same key is still the brake and the drift.
@@ -254,7 +280,8 @@ try{
     for(const kind of ['car','scooter']){fresh();const v=near(t.life.cars,v=>v.kind===kind&&!v.link&&v.s>14&&v.lane.path.length-v.s>18);v.stun=99;const at={x:v.x,z:v.z};send(v,v.fx,v.fz,13,v.length/2+5);out[kind]={...watch(v,()=>v.knock),moved:+Math.hypot(v.x-at.x,v.z-at.z).toFixed(1),down:v.knock?.down};}
     // A grown-up: children are only ever pushed aside (tests/play.mjs).
     fresh();const w=near(t.life.walkers,w=>w.mode==='walk'&&!w.nimble&&w.path.look!=='main'&&w.path.length>20&&w.s>8&&w.s<w.path.length-8),[a,b]=w.path.line.points,l=Math.hypot(b.x-a.x,b.z-a.z);w.alert=99;send(w,(b.x-a.x)/l,(b.z-a.z)/l,12,5,-w.path.side*.75);out.person={...watch(w,()=>w.fall),stage:w.fall?.stage};
-    for(let i=0;i<600;i++)t.step({...idle,brakeOnly:true});out.person.up=!w.fall;
+    // Down until the ambulance has been, or for as long as it may take to get through.
+    for(let i=0;i<60*110&&(i<600||w.fall);i++)t.step({...idle,brakeOnly:true});if(t.job)t.endJob();out.person.up=!w.fall;
     // On a wide road: in the lanes the poles stand flush with the houses, with no room for a run-up.
     const wide=t.places.find(p=>p.id==='real-south');fresh(wide);for(let i=0;i<40;i++)t.render(1/60);const p=t.layout.poles.filter(p=>p.next&&p.span>7).sort((a,b)=>Math.hypot(a.x-wide.x,a.z-wide.z)-Math.hypot(b.x-wide.x,b.z-wide.z))[0],m=Math.hypot(p.next.x-p.x,p.next.z-p.z),ux=(p.next.x-p.x)/m,uz=(p.next.z-p.z)/m;clear(p);send(p,(ux+p.nx*.22)/1.024,(uz+p.nz*.22)/1.024,24,6);out.pole={...watch(p,()=>t.city.loose.bent.get(p)),lean:+Math.hypot(t.city.loose.bent.get(p)?.tx,t.city.loose.bent.get(p)?.tz).toFixed(2)};
     // The same pole on a 檔車, seen by the rider: down on the road with the bike, then up again.

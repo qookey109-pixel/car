@@ -1,8 +1,11 @@
 // Everything about running into things in one parcel, and the people
 // on foot, fetched while the town is laid out.
 export {makeKnocks} from '../street/knock.js';
+// The ambulance for whoever was knocked down hard.
+export {makeRescue} from '../street/rescue.js';
 export {makeLoose} from './loose.js';
 export {makeCollider} from './collide.js';
+export {makeLeap} from './leap.js';
 // Who drives round town, and what they drive.
 export {makeTraffic} from '../street/traffic.js';
 export {VEHICLES} from '../street/vehicles.js';

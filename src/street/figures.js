@@ -230,6 +230,7 @@ const PROPS={
   swing(f,a){for(const s of [-1,1])f.rod(J.loose,[.22*s,0,0],[.22*s,-1.78,0],.011,.011,0x7d8385,{n:4});f.box(J.loose,[0,-1.79,0],[.5,.05,.24],a);},
   shuttle(f){f.tube(J.loose,[[0,.012,.012],[.09,.05,.05]],0xe0483a,{n:6});f.rod(J.loose,[0,-.02,0],[0,.005,0],.022,.022,0xc9a24a,{n:7});},
   speaker(f){f.box(J.loose,[0,.35,0],[.34,.7,.3],0x24282b);f.rod(J.loose,[0,.24,-.15],[0,.24,-.17],.12,.1,0x4a5054,{n:10});f.rod(J.loose,[0,.52,-.15],[0,.52,-.17],.06,.05,0x4a5054,{n:8});},
+  stretcher(f){const q=J.loose;f.box(q,[0,.56,0],[.5,.09,1.85],0xf2f4f4);f.box(q,[0,.63,.72],[.4,.07,.3],0xdfe9ee);f.box(q,[0,.615,-.25],[.52,.02,1.05],0x3f7fb0);for(const s of [-1,1]){f.rod(q,[.27*s,.52,-1.02],[.27*s,.52,1.02],.018,.018,0xb9c0c4,{n:5});for(const z of [-.7,.7]){f.rod(q,[.24*s,.5,z],[.24*s,.1,z*.82],.014,.014,0x8d9499,{n:4});f.rod(q,[.215*s,.09,z*.82],[.265*s,.09,z*.82],.09,.09,0x24282b,{n:7});}}},
   bird(f){f.ball(J.loose,[0,.12,0],[.05,.055,.1],0x7f8a96,{n:6,m:4});f.ball(J.loose,[0,.2,-.08],[.03,.032,.035],0x4f6a6a,{n:6,m:4});f.box(J.loose,[0,.12,.12],[.05,.012,.09],0x5a636c);f.rod(J.loose,[0,0,0],[0,.08,0],.021,.01,0xc9685a,{n:3});}
 };
 // Draws one person. look: what dress() and head() take, hat: [name, colour, options] and

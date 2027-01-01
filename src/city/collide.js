@@ -5,9 +5,9 @@ export function makeCollider(car,life){
   return {
     me,reset(){kick=0;},
     // from: where the box stood before this step. spec: the ride (half sizes and weight).
-    step(from,spec,yaw,dt,over=0){
+    step(from,spec,yaw,dt,over=0,pass=null){
       const p=car.position,v=car.velocity,q=car.quaternion,[hw,,hl]=spec.half;
-      Object.assign(me,{x:p.x,z:p.z,px:from.x,pz:from.z,yaw,vx:v.x,vz:v.z,spin:0,hw,hl,mass:spec.mass,over});
+      Object.assign(me,{x:p.x,z:p.z,px:from.x,pz:from.z,yaw,vx:v.x,vz:v.z,spin:0,hw,hl,mass:spec.mass,over,pass});
       const events=life.impact(me);
       p.x=me.x;p.z=me.z;v.x=me.vx;v.z=me.vz;if(me.jolt>1)kick=Math.max(-2.4,Math.min(2.4,kick+me.spin));
       if(Math.abs(kick)>.02){

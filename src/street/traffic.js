@@ -39,9 +39,9 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     if(!pile.length){for(const [id,m] of Object.entries(MODELS))if(m.kind===kind)for(let i=0;i<m.share;i++)pile.push(id);for(let i=pile.length-1;i>0;i--){const j=Math.floor(own()*(i+1));[pile[i],pile[j]]=[pile[j],pile[i]];}}
     return pile.pop();
   }
-  function cast(v){
-    const id=draw(v.kind),m=MODELS[id],way=wayOf(temperOf(++serial,m.odds)),base=v.base;
-    Object.assign(v,{model:id,length:m.length,width:m.width,mass:m.mass,paint:m.paints[Math.floor(own()*m.paints.length)],way,siren:Boolean(m.siren&&own()<m.siren),quiet:Boolean(m.quiet),slim:Boolean(m.slim),shirt:SHIRTS[Math.floor(own()*SHIRTS.length)],helmet:HELMETS[Math.floor(own()*HELMETS.length)],
+  function cast(v,as){
+    const id=as??draw(v.kind),m=MODELS[id],way=wayOf(temperOf(++serial,m.odds)),base=v.base;
+    Object.assign(v,{model:id,length:m.length,width:m.width,mass:m.mass,paint:m.paints[Math.floor(own()*m.paints.length)],way,call:null,siren:Boolean(m.siren&&(as||own()<m.siren)),quiet:Boolean(m.quiet),slim:Boolean(m.slim),shirt:SHIRTS[Math.floor(own()*SHIRTS.length)],helmet:HELMETS[Math.floor(own()*HELMETS.length)],
       top:base.speed*m.top*way.speed*(.95+own()*.1),accel:base.accel*way.pull,errand:m.errand?ERRANDS[m.errand][0]*own()+3:Infinity,side:own(),beat:own()*6.28});
     if(v.siren)v.top=base.speed*1.45;
   }
@@ -106,6 +106,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     return list[0];
   };
   const chooseLink=(lane,v)=>{
+    const known=v.call?.way.get(lane);if(known)return known;
     const kind=v.kind??v,big=kind==='bus'&&lane.next.some(l=>l.to.look==='main');
     let total=0;const w=lane.next.map(l=>{const k=(big&&l.to.look!=='main'?0:v.kind?likes(v,l.to.look):APPEAL[kind][l.to.look])*(Math.abs(l.turn)<.5?kind==='bus'?9:2.2:1)*(l.to.dead?.12:1);total+=k;return k;});
     let pick=rand()*total;for(let i=0;i<w.length;i++){pick-=w[i];if(pick<=0)return lane.next[i];}
@@ -120,12 +121,20 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
       if(d>reach)continue;
       if(opening?(d<16||front>.8&&d<48):d<(front>.55?reach*.86:reach*.42))continue;
       if(cars.some(o=>o!==v&&o.on&&distance(o,p)<(o.length+v.length)/2+3.8))continue;
-      Object.assign(v,p,{on:true,lane,link:null,plan:chooseLink(lane,v),s,v:v.top*.7,stun:0,dodge:0,blocked:0,brake:false,missed:0,shift:0,hx:0,hz:0,passing:false,patience:0,knock:null,
-        latV:0,bored:0,lag:0,waits:false,halt:null,mood:null,signal:0,nod:0,yields:0,hushed:0,struck:false});
-      v.lat=v.goal=home(v,room(v,lane));v.x-=v.fz*v.lat;v.z+=v.fx*v.lat;
-      return true;
+      return setDown(v,lane,s,p);
     }
     v.on=false;return false;
+  }
+  function setDown(v,lane,s,p){
+    Object.assign(v,p,{on:true,lane,link:null,plan:chooseLink(lane,v),s,v:v.top*.7,stun:0,dodge:0,blocked:0,brake:false,missed:0,shift:0,hx:0,hz:0,passing:false,patience:0,knock:null,
+      latV:0,bored:0,lag:0,waits:false,halt:null,mood:null,signal:0,nod:0,yields:0,hushed:0,struck:false,past:undefined});
+    v.lat=v.goal=home(v,room(v,lane));v.x-=v.fz*v.lat;v.z+=v.fx*v.lat;
+    return true;
+  }
+  // On call: v becomes this model with its lights on, on this lane, and drives to call.lane, call.s.
+  function send(v,model,lane,s,call){
+    const p=sample(lane.path,s,{}),long=MODELS[model].length;if(cars.some(o=>o!==v&&o.on&&distance(o,p)<(o.length+long)/2+2.5))return false;
+    leave(v);cast(v,model);v.knock=null;v.call=call;return setDown(v,lane,s,p);
   }
 
   // Past a parked player where a planted strip bars the other lanes: on the side with more room, if need
@@ -140,7 +149,10 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     let gap=60,lead=0,who=null;
     const way=v.way??CALM,see=(g,speed,o=null)=>{if(g<gap){gap=g;lead=speed;who=o;}},path=v.link?v.link.path:v.lane.path,left=path.length-v.s;
     for(const o of cars){
-      if(o===v||!o.on||still(o))continue;const g=between(v,o,left);if(g===null||g>gap||apart(v,o))continue;see(g,o.v,o);
+      if(o===v||!o.on||still(o))continue;
+      // On call and on the other side of the road: past the queue, but not into whoever comes the other way.
+      if(v.call&&v.shift>.5&&!v.link&&!o.link){if(o.lane===v.lane)continue;if(o.lane===v.lane.reverse){const a=(o.x-v.x)*v.fx+(o.z-v.z)*v.fz-(o.length+v.length)/2;if(a>-2&&a<30)see(Math.max(0,a),0,o);continue;}}
+      const g=between(v,o,left);if(g===null||g>gap||apart(v,o))continue;see(g,o.v,o);
     }
     // The player's car, seen in this vehicle's own frame.
     const dx=player.x-v.x,dz=player.z-v.z,along=dx*v.fx+dz*v.fz,aside=-dx*v.fz+dz*v.fx,across=Math.abs(aside);
@@ -157,6 +169,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
       const wx=w.x-v.x,wz=w.z-v.z,a=wx*v.fx+wz*v.fz;
       if(a>0&&a<(v.link?7+v.length/2:14)&&Math.abs(-wx*v.fz+wz*v.fx)<(v.link?1.5:2.2))see(a-v.length/2-1.2,0,w);
     }
+    if(v.call&&!v.link&&v.lane===v.call.lane)see(Math.max(0,v.call.s-v.s),0);
     v.waits=false;
     if(!v.link&&v.lane.to.junction){
       const c=v.lane.to,line=left-(v.kind==='scooter'?.2:c.signal?2.9:.6)-v.length/2+.9;let stop=false,red=false;
@@ -167,6 +180,8 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
         if(red&&!v.siren&&v.v<.4&&line<9){v.waits=true;v.lag=way.lag;}
       }
       if(!stop&&v.lag>0&&line<9)stop=true;
+      // An ambulance on call has the junction to itself: nobody drives in who can still stop.
+      if(!stop&&!v.siren&&line>v.v*v.v/9&&sirens.some(o=>o.call&&!o.link&&!o.halt&&o.lane.to===c&&o.lane!==v.lane&&o.lane.path.length-o.s<26))stop=true;
       if(!stop&&line<9){
         for(const o of c.inside)if(v.plan.clash.has(o.link))stop=true;
         // Left turns give way to traffic still coming the other way.
@@ -247,7 +262,13 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
       if(v.lane.road.median&&wide(v.lane)){if(v.patience>2+way.bored*.4&&!v.passing){const to=squeeze(v,player,limits);if(to!==null){v.past=to;v.passing=true;}}}
       else if(v.patience>2+way.bored*.4&&!cars.some(o=>o.on&&o!==v&&o.lane===v.lane.reverse&&!o.link&&distance(o,v)<26))v.passing=true;
     }else if(!v.passing)v.patience=0;
-    if(v.passing&&(player.x-v.x)*v.fx+(player.z-v.z)*v.fz<-v.length){v.passing=false;v.patience=0;}
+    // An ambulance on its way goes round a queue as soon as the other side is free and no strip bars it, and back in where there is room.
+    if(v.call&&!v.link&&!v.halt&&v.lane.reverse&&!v.lane.road.median){
+      const mine=cars.filter(o=>o!==v&&o.on&&!o.link&&o.lane===v.lane),room=(a,b)=>!mine.some(o=>o.s>v.s-a-o.length/2&&o.s<v.s+b+o.length/2);
+      if(v.passing){if(room(v.length/2+1,v.length/2+9))v.passing=false;}
+      else if(who&&who!=='player'&&who.lane===v.lane&&v.v<2.5&&(v.stuck=(v.stuck??0)+dt)>.8&&!cars.some(o=>o.on&&o!==v&&o.lane===v.lane.reverse&&!o.link&&(o.x-v.x)*v.fx+(o.z-v.z)*v.fz>-8&&distance(o,v)<34)){v.passing=true;v.stuck=0;}
+    }else if(v.call&&v.link)v.passing=false;
+    if(v.passing&&!v.call&&(player.x-v.x)*v.fx+(player.z-v.z)*v.fz<-v.length){v.passing=false;v.patience=0;}
     if(!v.passing&&v.shift<.02)v.past=undefined;
     v.shift+=((v.passing?1:0)-v.shift)*Math.min(1,dt*1.8);
     // The horn: cut up, stuck behind the player, or behind someone asleep at a green light.
@@ -289,7 +310,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   }
 
   return {
-    add,leave,choose:chooseLink,place,cast,
+    add,leave,choose:chooseLink,place,cast,send,
     clear(){for(const v of cars)leave(v);cars.length=0;serial=0;seed=1;piles={};horn=0;sirens=[];},
     step(dt,player,events,knocks){
       horn-=dt;sirens=cars.filter(v=>v.on&&v.siren&&!v.knock);const now=time();

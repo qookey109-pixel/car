@@ -105,7 +105,7 @@ gl_FragColor=vec4(mix(c,vec3(1.),.12),uK*vB.y*smoothstep(0.,.16,u)*smoothstep(1.
       eye.copy(camera.position);cap=camera.far*.9;n=c=0;for(const k in batches)batches[k].count=0;
       const loud=aloft.draw(eye,put,light,string,mode==='night');this.worth=loud.worth;
       // By day the sun here stands higher than the 42 degrees a bow needs, so it counts as lower.
-      if(bow.visible=aloft.bow>.01){bow.position.copy(eye);bow.scale.setScalar(cap);bow.rotation.set(-.3,Math.atan2(to[0],to[2]),0,'YXZ');bow.material.uniforms.uK.value=aloft.bow*.5*(1-g*.35);}
+      if(bow.visible=aloft.bow>.01){bow.position.copy(eye);bow.scale.setScalar(cap);bow.rotation.set(-.42,Math.atan2(to[0],to[2]),0,'YXZ');bow.material.uniforms.uK.value=aloft.bow*.5*(1-g*.35);this.worth||=aloft.bow>.5&&-(player.fx*to[0]+player.fz*to[2])>.75*Math.hypot(to[0],to[2]);}
       for(const k in batches){const m=batches[k];m.visible=m.count>0;if(m.visible){m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=m.geometry.attributes.state.needsUpdate=true;}}
       lights.visible=n>0;dots.setDrawRange(0,n);if(n)for(const k of ['position','tone','wide']){const q=dots.attributes[k];q.clearUpdateRanges();q.addUpdateRange(0,n*q.itemSize);q.needsUpdate=true;}
       cord.visible=c>0;cord.geometry.setDrawRange(0,c*SEG*2);if(c)cord.geometry.attributes.position.needsUpdate=true;

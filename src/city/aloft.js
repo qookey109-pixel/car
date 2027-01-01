@@ -75,7 +75,7 @@ export function makeAloft({spots=[],who=()=>null,tops=()=>[],small=false,random=
       if(heli&&((heli.s+=46*dt)>heli.l||!can.heli&&level.heli===0))heli=null;
       if(egrets&&((egrets.s+=10.5*dt)>egrets.l||!can.egret&&level.egret===0))egrets=null;
       if(drone&&((drone.t+=dt)>26||!can.drone&&level.drone===0))drone=null;
-      if(show){show.t+=dt;if((show.next-=dt)<=0&&show.left>0&&can.fire){burst(show);if(random()<.35)burst(show);show.left--;show.next=r(.5,1.5);}if(show.left<=0&&!shells.length||!can.fire)show=null;}
+      if(show){show.t+=dt;if((show.next-=dt)<=0&&show.left>0&&can.fire&&shells.length<4){burst(show);if(random()<.35)burst(show);show.left--;show.next=r(.5,1.5);}if(show.left<=0&&!shells.length||!can.fire)show=null;}
       for(let i=shells.length-1;i>=0;i--){const s=shells[i];s.t+=dt;const d=Math.hypot(s.x-p.x,s.z-p.z,s.h);if(!s.loud&&s.t>s.up+d/343){s.loud=true;heard.push({type:'boom',d,long:s.kind===3});}if(s.t>s.up+s.T)shells.splice(i,1);}
       for(let i=stars.length-1;i>=0;i--)if((stars[i].t+=dt)>stars[i].T+.35)stars.splice(i,1);
       if(ufo){

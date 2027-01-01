@@ -1,9 +1,10 @@
 import {sideOf} from './mix.js';
+import {RealSounds,TRIM} from './real.js';
 
 // One shared channel for pictured characters. Rhythm and dialogue starts come
 // from the simulation, never from an independent clock or a music loop.
 export class CharacterSounds{
-  constructor(audio){this.audio=audio;this.next={};this.rider=null;}
+  constructor(audio,street,more){this.audio=audio;this.next={};this.rider=null;if(street)this.real=new RealSounds(audio,street,more);}
   play(e,player){
     const a=this.audio,c=a.ctx;
     if(!c||!a.enabled||!a.mix.people||!a.volume||a.view!=null)return false;
@@ -19,8 +20,8 @@ export class CharacterSounds{
     if(pan){pan.pan.value=sideOf(player,e.x,e.z);pan.connect(a.bus.people);}
     const k=(1-d/reach)**2;
     if(hit){a.impact(Math.min(.56,e.force/14)*k,'fist',out);return true;}
-    if(talk)this.murmur(out,t,k,e.who??0);
-    else this.drum(out,t,k,e.n,e.troupe==='lions');
+    if(talk){if(!this.real?.chat(out,k))this.murmur(out,t,k,e.who??0);}
+    else if(!this.real?.drum(out,k,e.n,e.troupe==='lions'))this.drum(out,t,k,e.n,e.troupe==='lions');
     return true;
   }
 
@@ -67,7 +68,7 @@ export class CharacterSounds{
   // Only the closest moving half-helmet rider gets this voice. Ordinary
   // scooters remain on the traffic bus. Reuse one oscillator, including on mobile.
   update(dt,p,cars,quiet){
-    const a=this.audio,c=a.ctx;if(!c||!a.enabled)return;
+    const a=this.audio,c=a.ctx;if(!c||!a.enabled)return;this.real?.update(dt,p,cars,quiet);
     let v=null,d=30;
     if(!quiet&&a.mix.people&&a.volume)for(const car of cars){
       if(!car.on||car.model!=='melon'||car.v<.6||car.knock||car.halt)continue;
@@ -81,10 +82,12 @@ export class CharacterSounds{
       o.start();this.rider={o,g,f,pan};
     }
     const r=this.rider,t=c.currentTime;
+    if(!r.run&&this.real?.has('kinetic')){r.f.disconnect();r.air=c.createBiquadFilter();r.air.type='lowpass';r.air.frequency.value=3400;r.air.connect(r.g);r.run=this.real.round('kinetic',r.air,TRIM.rider);}
     if(!v){if(r.v)r.g.gain.setTargetAtTime(0,t,.075);r.v=null;return;}
     const radial=r.v===v&&dt>.001?(d-r.d)/dt:0;
     const shift=1-Math.max(-.07,Math.min(.07,radial/343));
     r.o.frequency.setTargetAtTime((91+Math.min(132,v.v*8.5))*shift,t,.066);
+    r.run?.s.playbackRate.setTargetAtTime((.95+Math.min(.9,v.v*.055))*shift,t,.07);
     r.f.frequency.setTargetAtTime(510+Math.min(620,v.v*36),t,.1);
     r.g.gain.setTargetAtTime(.082*(1-d/30)**2,t,.075);
     if(r.pan)r.pan.pan.setTargetAtTime(sideOf(p,v.x,v.z),t,.07);

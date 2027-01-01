@@ -96,7 +96,7 @@ export class AudioManager{
     const nitroGain=boost?.062+.022*clamp(s/120,0,1):0;
     this.nitroGain.gain.setTargetAtTime(nitroGain,t,.045);
     this.nitroFilter.frequency.setTargetAtTime(820+Math.min(700,s*4.5),t,.07);
-    this.state={initialized:true,engineHz,engineGain,skidGain,nitroGain,windGain,tyreGain,drift};
+    this.state={id,kmh:s,load,rpm,initialized:true,engineHz,engineGain,skidGain,nitroGain,windGain,tyreGain,drift};
   }
 
   setScene(view,position=this.position){this.view=view;this.position=position;this.mixer?.scene(view,position);}
@@ -110,6 +110,7 @@ export class AudioManager{
     // Blows in a fight and crashes further off each keep their own gap, so neither hides the other.
     const fist=kind==='fist',out=fist?(spatial??this.bus.people):kind==='street'?this.bus.street:this.bus.road;
     if(fist||out===this.bus.street){if(t<(this.nextHit[kind]??0))return;this.nextHit[kind]=t+.09;}
+    if(this.real?.impact(k,kind,out))return;
     const o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.setValueAtTime(kind==='pole'?240:105+k*35,t);o.frequency.exponentialRampToValueAtTime(31,t+.16);g.gain.setValueAtTime(KNOCK*(.012+.083*k),t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g);g.connect(out);o.start(t);o.stop(t+.19);
     if(this.noiseBuffer){const n=c.createBufferSource(),f=c.createBiquadFilter(),ng=c.createGain();n.buffer=this.noiseBuffer;f.type='lowpass';f.frequency.value=kind==='pole'?3600:700+k*1500;ng.gain.setValueAtTime(KNOCK*(.01+.075*k),t);ng.gain.exponentialRampToValueAtTime(.0001,t+.11);n.connect(f);f.connect(ng);ng.connect(out);n.start(t);n.stop(t+.12);
       // A phone's speaker has next to nothing below 400 Hz: the crack on top is what is heard there.

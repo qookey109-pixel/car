@@ -128,7 +128,7 @@ function makeSounds(audio){
       const t=c.currentTime,k=quiet?0:1,j=Math.min(1,l.jet);on.jet.g.gain.setTargetAtTime(k*.2*j,t,.3);on.jet.f.frequency.setTargetAtTime(180+520*j,t,.4);on.chop.g.gain.setTargetAtTime(k*.13*l.heli,t,.2);on.beat.gain.setTargetAtTime(k*.13*l.heli,t,.2);on.hum.gain.setTargetAtTime(k*.018*l.ufo,t,.2);
     },
     boom(d,long){
-      const c=audio.ctx;if(!c||!audio.enabled||!audio.noiseBuffer)return;this.booms++;const t=c.currentTime,k=Math.min(1,300/d);
+      const c=audio.ctx;if(!c||!audio.enabled||!audio.noiseBuffer)return;this.booms++;const t=c.currentTime,k=Math.min(1,300/d);if(audio.real?.rocket(long,k,out()))return;
       for(const [type,hz,level,len] of [['lowpass',170,.5,.9],['bandpass',900,long?.05:.02,long?1.6:.5]]){const s=audio._loopNoise(),f=c.createBiquadFilter(),g=c.createGain();f.type=type;f.frequency.value=hz;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(level*k,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+len);s.connect(f);f.connect(g);g.connect(out());s.start(t,Math.random()*1.5);s.stop(t+len+.05);}
     }
   };

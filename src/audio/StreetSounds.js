@@ -20,7 +20,7 @@ export class StreetSounds{
     // Many voices at once: a band of noise that swells unevenly.
     this.talk=[[430,1.6,2.7],[720,2.2,3.9]].map(([f,q,rate])=>{const l=layer('bandpass',f,q),o=c.createOscillator(),g=c.createGain();o.frequency.value=rate;g.gain.value=0;o.connect(g);g.connect(l.g.gain);o.start();return {...l,swell:g};});
     this.cricket=c.createOscillator();this.cricket.frequency.value=4350;
-    const beat=c.createOscillator(),depth=c.createGain(),chirp=c.createGain();this.cricketGain=c.createGain();this.cricketGain.gain.value=0;
+    const beat=c.createOscillator(),depth=c.createGain(),chirp=this.chirp=c.createGain();this.cricketGain=c.createGain();this.cricketGain.gain.value=0;
     beat.type='square';beat.frequency.value=17;depth.gain.value=.5;chirp.gain.value=.5;beat.connect(depth);depth.connect(chirp.gain);
     this.cricket.connect(chirp);chirp.connect(this.cricketGain);this.cricketGain.connect(a.bus.street);this.cricket.start();beat.start();
     this.voices=Array.from({length:3},()=>{
@@ -106,11 +106,11 @@ export class StreetSounds{
   // several at once would add up to one very loud one.
   horn({d=0,big=false,small=false,long=false,x,z}={},player){
     const c=this.audio.ctx,k=.036/(1+d*d/160),off=.985+Math.random()*.03;if(!c||!this.audio.enabled||k<.001)return;
+    const pan=player&&Number.isFinite(x)&&Number.isFinite(z)&&c.createStereoPanner?.(),out=pan||this.audio.bus.cue;
+    if(pan){pan.pan.value=sideOf(player,x,z);pan.connect(this.audio.bus.cue);}
+    if(this.audio.real?.honk(k,{big,small,long},out))return;
     const t=c.currentTime,f=c.createBiquadFilter(),g=c.createGain(),stay=long?.7:.24;f.type='lowpass';f.frequency.value=1700;
-    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(k,t+.02);g.gain.setValueAtTime(k,t+stay);g.gain.exponentialRampToValueAtTime(.0001,t+stay+.08);f.connect(g);
-    const pan=player&&Number.isFinite(x)&&Number.isFinite(z)&&c.createStereoPanner?.();
-    if(pan){pan.pan.value=sideOf(player,x,z);g.connect(pan);pan.connect(this.audio.bus.cue);}
-    else g.connect(this.audio.bus.cue);
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(k,t+.02);g.gain.setValueAtTime(k,t+stay);g.gain.exponentialRampToValueAtTime(.0001,t+stay+.08);f.connect(g);g.connect(out);
     for(const hz of big?[196,247]:small?[523,554]:[392,494]){const o=c.createOscillator();o.type='sawtooth';o.frequency.value=hz*off;o.connect(f);o.start(t);o.stop(t+stay+.1);}
   }
 }

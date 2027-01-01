@@ -59,7 +59,7 @@ export function makeHorn(audio,urls={},{voice=.2}={}){
     warm(){if(ready())for(const n of Object.keys(urls))clip(n);},
     async press(id){
       if(!ready())return false;const c=audio.ctx;
-      if(id!=='skate'){if(c.currentTime<until)return false;audio.focus(hornLength(id)*.75);until=sound(c,audio.bus.cue,id)-.05;return true;}
+      if(id!=='skate'){if(c.currentTime<until)return false;audio.focus(hornLength(id)*.75);until=(audio.real?.horn(id)||sound(c,audio.bus.cue,id))-.05;return true;}
       this.warm();const name=next(),mine=++asked,at=performance.now(),buffer=name&&await clip(name);
       // A shout that took too long to arrive is no use any more.
       if(!buffer||mine!==asked||performance.now()-at>1200)return false;

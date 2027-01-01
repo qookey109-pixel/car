@@ -13,14 +13,16 @@ const frameOf=t=>{const c=Math.cos(t.yaw),s=Math.sin(t.yaw);return (x,z)=>({x:t.
 // ---- Places. Looked for once somebody comes near, when the houses around already stand.
 // layout: the town's; world: its walls and poles, as in knock.js; kids: where children play.
 const CLOSED=['school','yard','track','pitch','water','ball','park','works','depot','farm','industry'];
+// Is there room for something round: no wall, no pole, still inside the town?
+export const clearIn=world=>(x,z,r)=>{
+  if(world.inside&&!world.inside({x,z})||world.poles?.(x,z,r)?.some(o=>Math.hypot(o.x-x,o.z-z)<r))return false;
+  return !world.near(x,z,r).some(b=>{const c=Math.cos(b.yaw??0),n=Math.sin(b.yaw??0),dx=x-b.x,dz=z-b.z;return Math.hypot(Math.max(0,Math.abs(dx*c-dz*n)-(b.hw??b.w/2)),Math.max(0,Math.abs(dx*n+dz*c)-(b.hl??b.d/2)))<r;});
+};
 export function makeTurf({layout,world,kids=[]}){
   // Besides temples and car parks, a street corner every so often.
   const corners=[],o=layout.outline;if(o?.length){const X=o.map(p=>p.x),Z=o.map(p=>p.z);for(let x=Math.min(...X)+70;x<Math.max(...X);x+=150)for(let z=Math.min(...Z)+70;z<Math.max(...Z);z+=150)if(!world.inside||world.inside({x,z}))corners.push({x,z,name:'',kind:'corner'});}
   const sites=[...(layout.marks??[]).filter(m=>m.kind==='temple'),...(layout.landmarks??[]).filter(l=>l.kind==='palace'||l.kind==='temple'),...(layout.grounds??[]).filter(g=>g.kind==='parking'&&g.area>260),...corners].map((site,i)=>({site,i,spots:null}));
-  const clear=(x,z,r)=>{
-    if(world.inside&&!world.inside({x,z})||world.poles?.(x,z,r)?.some(o=>Math.hypot(o.x-x,o.z-z)<r))return false;
-    return !world.near(x,z,r).some(b=>{const c=Math.cos(b.yaw??0),n=Math.sin(b.yaw??0),dx=x-b.x,dz=z-b.z;return Math.hypot(Math.max(0,Math.abs(dx*c-dz*n)-(b.hw??b.w/2)),Math.max(0,Math.abs(dx*n+dz*c)-(b.hl??b.d/2)))<r;});
-  };
+  const clear=clearIn(world);
   // Off the road but in sight of it, and not on ground that belongs to children or behind a fence.
   const good=(x,z,r)=>{const p={x,z};return layout.roadNear(p,r+9)&&!layout.roadNear(p,r-.25)&&!layout.groundOf?.(p,CLOSED)&&clear(x,z,r)&&!trees.some(t=>Math.hypot(t.x-x,t.z-z)<r+.5)&&!kerbs.some(b=>{
     const c=Math.cos(b.yaw),n=Math.sin(b.yaw),dx=x-b.x,dz=z-b.z,u=Math.abs(dx*c-dz*n)-b.w/2,v=Math.abs(dx*n+dz*c-b.d/2-b.at)-b.deep;return Math.max(u,v)<r;});};

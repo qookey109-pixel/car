@@ -135,7 +135,7 @@ function place(position,yaw){
   {const s=markets.at(position.x,position.z);if(s){const off=(position.x-s.road.a.x)*-s.uz+(position.z-s.road.a.z)*s.ux,k=off*-.85;position={x:position.x-s.uz*k,z:position.z+s.ux*k};}}
   car.reset({x:position.x,y:1.2,z:position.z},yaw);streamWalls(position);
   for(let i=0;i<50;i++)physics.step(FIXED_DT);
-  car.velocity.setZero();chase.aim(yaw);settle=true;flipped=0;collider.reset();spill=0;dropTricks();city.settle(position);fair.update(0,position,{dark:city.view.dark,now:true});
+  car.velocity.setZero();chase.aim(yaw);settle=true;flipped=0;collider.reset();spill=0;dropTricks();city.settle(position);fair.update(0,position,{dark:city.view.dark,now:true,facing:{fx:-Math.sin(yaw),fz:-Math.cos(yaw)}});
 }
 // ---- Skateboard tricks: tricks.js keeps the rules, this passes them on to the box, the screen
 // and the ear.
@@ -339,7 +339,7 @@ function look(dt){
 }
 function render(dt){
   car._syncVisuals();rides.sync(view===null||manual?dt:0,{braking:stopping,trick:skating()?tricks.pose:null,push:kicking,spill:spillAt(SPILL-spill)*spillSide});beam?.update(view===null||manual?dt:0,{steer:car.drive.steer??0,spill:spillAt(SPILL-spill)*spillSide,speed:Math.hypot(car.velocity.x,car.velocity.z)});city.loose.update(view==='pause'?0:dt,player);railScene.update(car.position,skating(),touch?95:130);look(dt);setSky(false);const rush=city.ready(car.position)?1:7;layout.work(car.position,city.reach,(touch?2:3)*rush);
-  city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera,range*1.1,Boolean(seated()));folk.update(camera,range*.88,seated(),life.help.props.length?[...life.games.props,...life.help.props]:life.games?.props);counts.update(car.position);weather(dt);fair.update(view==='pause'?0:dt,car.position,{dark:city.view.dark,high:renderer.domElement.height});
+  city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera,range*1.1,Boolean(seated()));folk.update(camera,range*.88,seated(),life.help.props.length?[...life.games.props,...life.help.props]:life.games?.props);counts.update(car.position);weather(dt);fair.update(view==='pause'?0:dt,car.position,{dark:city.view.dark,high:renderer.domElement.height,facing:player});city.market=fair.stats.tris;
   if(guide)guide.update(car.position);
   const t=goal();marker.visible=Boolean(t);if(t)marker.position.set(t.x,1.2,t.z);
   places.forEach((q,i)=>{const b=beacons[i];b.visible=!job&&q!==t&&distance(q,car.position)<range;if(b.visible)b.position.set(q.x,1.2,q.z);});

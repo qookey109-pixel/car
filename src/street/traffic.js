@@ -207,12 +207,15 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   // ---- Stopping at the kerb: a fare for the taxi, a parcel, a bus stop, the bins. Only on
   // streets wide enough for the rest to get by.
   function errand(v,dt,left,[,b]){
-    const h=v.halt;
+    const h=v.halt,bus=reach=>cars.some(o=>o.on&&o.kind==='bus'&&!o.link&&o.lane===v.lane&&o.s<v.s&&v.s-o.s<reach);
     if(!h){
-      v.errand-=dt;if(v.chore==='park'&&cars.filter(o=>o.on&&o.halt&&o.chore==='park').length>(v.id%2?1:3))return 1;if(v.errand>0||v.link||!wide(v.lane)||v.s<9||left<34+v.length||v.mood||v.yields>0||v.siren)return 1;
+      v.errand-=dt;if(v.chore==='park'&&cars.filter(o=>o.on&&o.halt&&o.chore==='park').length>(v.id%2?1:3))return 1;
+      // Nobody double parks right in front of a bus.
+      if(v.chore==='park'&&v.errand<=0&&bus(70))return 1;
+      if(v.errand>0||v.link||!wide(v.lane)||v.s<9||left<34+v.length||v.mood||v.yields>0||v.siren)return 1;
       const [p,q,r,s]=ERRANDS[v.chore]??ERRANDS[MODELS[v.model].errand]??ERRANDS.park;v.halt={stage:'in',t:0,stay:mix(r,s,own())};v.errand=mix(p,q,own());return 1;
     }
-    h.t+=dt;
+    h.t+=dt;if(v.chore==='park'&&h.stay>h.t+1.5&&bus(30))h.stay=h.t+1.5;
     if(h.stage==='in'){
       v.goal=b;v.signal=2;if(v.link||left<12||h.t>9){v.halt=null;return 1;}
       if(Math.abs(v.lat-b)<.16){h.stage='stand';h.t=0;}return .42;

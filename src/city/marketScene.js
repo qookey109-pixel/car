@@ -54,7 +54,7 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
       for(const s of [-1,1]){post(S,at,s*(w/2-.06),.42,2.15,STEEL);post(S,at,s*(w/2-.06),-.4,2.15,STEEL);box(S,at,s*(w/2-.35),.2,.1,.1,.4,.4,0x1e2022,{top:false});}
       sheetTop(S,at,-w/2-.1,w/2+.1,.62,2.12,-.55,2.4,T);sign(G,at,k,-w/2-.05,w/2+.05,2.12,2.12+Math.min(.62,w*.27),.64,false);
       glowing(G,[at(w*.36,2.0,.06),at(w*.36,2.0,.14),at(-w*.36,2.0,.14),at(-w*.36,2.0,.06)],0xfff6df);glowing(G,[at(-w*.36,2.0,.14),at(w*.36,2.0,.14),at(w*.36,2.07,.14),at(-w*.36,2.07,.14)],0xfff6df);
-      P.push({...at3(at(0,1.95,.2)),hex:0xffd9a0,size:1.5,a:.2});return;
+      P.push({...at3(at(0,1.95,.2)),hex:0xffd9a0,size:2.4,a:.3});return;
     }
     // A board on trestles with a cloth; by day under a parasol, in the evening under a tarp and tubes.
     const cloth=[0xd8d2c2,0x3f6fb0,0xc9473b,0x3f8a5c,0xe0d9c8][Math.floor(r*83)%5];S.surf=SURF.canvas;box(S,at,0,.36,0,w-.06,.72,1,cloth,{top:false});S.surf=0;box(S,at,0,.74,0,w,.05,1.08,k==='fish'||k==='meat'?0xcfd6d8:WOOD,{back:true});
@@ -66,7 +66,7 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
     }
     // From farther off the goods are only their colours.
     if(PILE[k])for(let i=0,n=4;i<n;i++)S.quad([at(-w/2+.06+i*w/n,.78,.5),at(-w/2+w/n+i*w/n-.03,.78,.5),at(-w/2+w/n+i*w/n-.03,.96,-.44),at(-w/2+.06+i*w/n,.96,-.44)],dim(PILE[k][(i+Math.floor(r*50))%PILE[k].length],.82));
-    if(lit){sign(G,at,k,-w/2,w/2,2.1,2.1+Math.min(.5,w*.25),.8,false);glowing(G,[at(-w*.4,2.02,.3),at(w*.4,2.02,.3),at(w*.4,2.09,.3),at(-w*.4,2.09,.3)],0xf4fbff);glowing(G,[at(-w*.4,2.02,.22),at(-w*.4,2.02,.3),at(w*.4,2.02,.3),at(w*.4,2.02,.22)].reverse(),0xf4fbff);P.push({...at3(at(0,1.95,.4)),hex:0xffeccc,size:1.5,a:.16});}
+    if(lit){sign(G,at,k,-w/2,w/2,2.1,2.1+Math.min(.5,w*.25),.8,false);glowing(G,[at(-w*.4,2.02,.3),at(w*.4,2.02,.3),at(w*.4,2.09,.3),at(-w*.4,2.09,.3)],0xf4fbff);glowing(G,[at(-w*.4,2.02,.22),at(-w*.4,2.02,.3),at(w*.4,2.02,.3),at(w*.4,2.02,.22)].reverse(),0xf4fbff);P.push({...at3(at(0,1.95,.4)),hex:0xffeccc,size:2.4,a:.24});}
     else if(r>.45&&BOARDS[k])sign(G,at,k,-w*.34,w*.34,.16,.16+w*.17,.56,false);
   }
   const at3=p=>({x:p[0],y:p[1],z:p[2]});
@@ -127,7 +127,7 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
     if(s.market.when.length>1||lit)for(let m=7;m<s.len-4;m+=touch?12:9){
       const mid={x:r.a.x+ux*m,z:r.a.z+uz*m},half=r.half+1.1,n=touch?6:9;let last=null;
       for(let i=0;i<=n;i++){const t=i/n*2-1,y=4.9-.55*(1-t*t),p=cross(mid,ux,uz,t*half,y);if(last)S.quad([last,p,[p[0],p[1]+.025,p[2]],[last[0],last[1]+.025,last[2]]],0x23272b),S.quad([p,last,[last[0],last[1]+.025,last[2]],[p[0],p[1]+.025,p[2]]],0x23272b);last=p;
-        if(i&&i<n){const f=frame({x:p[0],z:p[2],yaw:Math.atan2(ux,uz)}),hex=lit?[0xffd9a0,0xff7a4a,0xffe7c0][(i+Math.round(m))%3]:0xd8d4c6;if(i%3===1)blob({quad:(q,h)=>glowing(G,q,h)},f,0,y-.2,0,.15,.3,lit?0xff4a26:0xb02a1c,6);else lamp(G,f,0,y-.11,0,.05,hex);if(lit&&i%3===1)P.push({x:p[0],y:p[1]-.2,z:p[2],hex:0xff8a50,size:1.3,a:.3});}}
+        if(i&&i<n){const f=frame({x:p[0],z:p[2],yaw:Math.atan2(ux,uz)}),hex=lit?[0xffd9a0,0xff7a4a,0xffe7c0][(i+Math.round(m))%3]:0xd8d4c6;if(i%3===1)blob({quad:(q,h)=>glowing(G,q,h)},f,0,y-.2,0,.15,.3,lit?0xff4a26:0xb02a1c,6);else lamp(G,f,0,y-.11,0,.05,hex);if(lit&&i%3===1)P.push({x:p[0],y:p[1]-.2,z:p[2],hex:0xff7a44,size:2.1,a:.6});}}
     }
     for(const g of s.gates){
       const at=frame(g),h=g.half;for(const e of [-1,1]){box(S,at,e*h,2.9,0,.26,5.8,.26,0xb3261d);box(S,at,e*h,.25,0,.42,.5,.42,0x8d8a82);}
@@ -216,27 +216,29 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
   }
 
   const wide=touch?78:135,close=touch?22:36,late=touch?40:70;let clock=0,built=0;
-  function wanted(p){
+  // Nothing wholly behind the one who looks: what: its middle and how far it reaches from there.
+  function wanted(p,facing){
+    const seen=(x,z,r)=>!facing||(x-p.x)*facing.fx+(z-p.z)*facing.fz>-9-r,piece=list=>{const a=list[0],b=list.at(-1);return seen((a.x+b.x)/2,(a.z+b.z)/2,Math.hypot(a.x-b.x,a.z-b.z)/2+1.5);};
     const out=[],lights=markets.minute,late_=openAt('supper',lights);
     for(const s of markets.near(p,wide))if(s.open&&s.stalls){
-      out.push(['f'+s.id+s.open,(S,G,P)=>{for(const o of s.stalls)stallFar(o,s.open,S,G,P);overhead(s,S,G,P);}]);
-      // The goods come in pieces of a dozen stalls.
-      for(let i=0;i<s.stalls.length;i+=10){const some=s.stalls.slice(i,i+10);if(some.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<close))out.push(['n'+s.id+':'+i+s.open,(S,G,P)=>{for(const o of some)stallNear(o,s.open,S,G,P);}]);}
+      if(seen(s.x,s.z,s.len/2+3))out.push(['o'+s.id+s.open,(S,G,P)=>overhead(s,S,G,P)]);
+      // The stalls come in pieces of eight, near ones with their goods.
+      for(let i=0;i<s.stalls.length;i+=8){const some=s.stalls.slice(i,i+8);if(!piece(some))continue;out.push(['f'+s.id+':'+i+s.open,(S,G,P)=>{for(const o of some)stallFar(o,s.open,S,G,P);}]);if(some.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<close))out.push(['n'+s.id+':'+i+s.open,(S,G,P)=>{for(const o of some)stallNear(o,s.open,S,G,P);}]);}
     }
-    if(late_)for(const o of markets.houses.suppers(p,late))out.push(['s'+o.id,(S,G,P)=>supper(o,S,G,P)]);
-    const open=openAt('works',lights);for(const o of markets.houses.workshops(p,late))out.push(['w'+o.id+open,(S,G,P)=>workshop(o,open,S,G,P)]);
+    if(late_)for(const o of markets.houses.suppers(p,late))if(seen(o.x,o.z,5))out.push(['s'+o.id,(S,G,P)=>supper(o,S,G,P)]);
+    const open=openAt('works',lights);for(const o of markets.houses.workshops(p,late))if(seen(o.x,o.z,5))out.push(['w'+o.id+open,(S,G,P)=>workshop(o,open,S,G,P)]);
     return out;
   }
   return {
     get stats(){return {parts:parts.size,tris,points};},
     // now: everything at once, behind a loading screen.
-    update(dt,p,{dark=0,high=600,now=false}={}){
+    update(dt,p,{dark=0,high=600,now=false,facing=null}={}){
       clock+=dt;if(now||(built+=dt)>.16||!shown){
-        built=0;const want=wanted(p),keys=new Set(want.map(w=>w[0]));let fresh=now?1e9:touch?1:3;
+        built=0;const want=wanted(p,facing),keys=new Set(want.map(w=>w[0]));let fresh=now?1e9:touch?3:5;
         for(const [k,draw] of want)if(!parts.has(k)&&fresh-->0)parts.set(k,make(draw));
         const list=want.filter(w=>parts.has(w[0])).map(w=>w[0]),id=list.join();
         if(id!==shown){shown=id;tris=0;vapour.length=0;const use=list.map(k=>parts.get(k));for(const o of use)vapour.push(...o.P);solid=mesh(solid,use,materials.solid,o=>o.S);glow=mesh(glow,use,shine,o=>o.G);}
-        if(parts.size>want.length+(touch?12:30))for(const k of parts.keys())if(!keys.has(k))parts.delete(k);
+        if(parts.size>want.length+(touch?24:60))for(const k of parts.keys())if(!keys.has(k))parts.delete(k);
       }
       breathe(clock,p,dark,high);shine.color.setScalar(dark>.5?1:dark>.1?.95:.86);
     },

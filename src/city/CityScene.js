@@ -449,7 +449,8 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     stats:()=>({cells:cells.size,tiles:tiles.size,buildings:layout.buildings.length,stock:stock.size}),
     // Finish everything around a point, for arrivals behind a loading screen.
     settle(p){for(let n=0;n<4000&&!work(p,50);n++);this.update(p,null,0);},
-    update(p,facing,budget=touch?3:4){
+    // What a market nearby draws comes off the allowance of the fronts and the small things.
+    market:0,update(p,facing,budget=touch?3:4){
       if(budget)work(p,budget);
       light.move(p,mode);
       light.sky.position.set(p.x,0,p.z);horizon.mesh.position.set(p.x,0,p.z);if(facing)light.uniforms.uCar.value.set(p.x,p.z,facing.fx,facing.fz);
@@ -462,7 +463,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
       // The fronts near the car share one allowance, and the small things on them another: where
       // the streets are densest, the cells farthest ahead show the plain town behind them.
       {
-        const least=touch?20000:80000;let room=touch?60000:150000;const ahead=[],size=m=>m.geometry.index?m.geometry.index.count/3:m.geometry.attributes.position.count/3;
+        const least=touch?20000:80000;let room=(touch?60000:150000)-this.market;const ahead=[],size=m=>m.geometry.index?m.geometry.index.count/3:m.geometry.attributes.position.count/3;
         for(const c of cells.values()){
           if(!c.group.visible)continue;
           // Wholly behind the camera, but still inside its generous bounds: no small things there.
@@ -471,7 +472,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
         }
         ahead.sort((a,b)=>a[0]-b[0]);
         for(const [d,c] of ahead)for(const m of c.group.children)if(m.name==='solid'){room-=size(m);if(room<least&&d>CELL*1.3){c.group.visible=false;room+=size(m);}}
-        room=Math.min(touch?26000:90000,room);
+        room=Math.min((touch?26000:90000)-this.market*.5,room);
         for(const [d,c] of ahead)for(const m of c.group.children)if(m.name==='detail'&&m.visible){room-=size(m);if(room<0&&d>CELL*.45)m.visible=false;}
       }
       const r=Math.ceil(farRange/TILE),ci=Math.floor(p.x/TILE),cj=Math.floor(p.z/TILE);let made=0;

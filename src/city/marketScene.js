@@ -115,7 +115,7 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
     }else if(k==='sausage'||k==='corn'||k==='squid'){
       box(S,at,0,y+.07,.05,w*.8,.14,.46,0x3a3330);glowing(G,[at(-w*.38,y+.15,.24),at(w*.38,y+.15,.24),at(w*.38,y+.15,-.14),at(-w*.38,y+.15,-.14)],0xd8480f);const hex={sausage:0xa83a26,corn:0xe8b83a,squid:0xd98a62}[k];
       for(let i=0;i<8;i++)box(S,at,-w*.34+i*w*.097,y+.19,.05,.055+(k==='squid'?.05:0),.05,.4,dim(hex,.85+r(i)*.3),{back:false});P.push({...at3(at(-w*.2,y+.3,0)),steam:1.3,seed:r(1)},{...at3(at(w*.2,y+.3,0)),steam:1.3,seed:r(2)});
-    }else if(k==='drink'||k==='ice'||k==='fruit'){for(let i=0;i<(touch?5:9);i++)box(S,at,-w*.4+i%5*w*.2,y+.14,.2-Math.floor(i/5)*.3,.15,.26,.15,[0xe8a13a,0xd8452e,0x8ac04a,0xe6cf4a,0xe8487c][Math.floor(r(i)*5)],{back:false});if(k==='drink')for(let i=0;i<5;i++)box(S,at,-w*.42+i*.07,1.2,-.56,.045,1.7,.045,[0x6a8a3a,0x8a5a3a][i%2],{top:true});}
+    }else if(k==='drink'||k==='ice'){for(let i=0;i<(touch?5:9);i++){const x=-w*.4+i%5*w*.2,z=.24-Math.floor(i/5)*.3;if(k==='ice'){box(S,at,x,y+.03,z,.2,.06,.2,0xf0f4f4,{back:false});dome(S,at,x,y+.05,z,.11,.11,.17,0xf6f2e6);dome(S,at,x,y+.14,z+.02,.075,.075,.1,[0xf2b02a,0xd8452e,0x8a5a3a][i%3],5);}else{box(S,at,x,y+.09,z,.085,.18,.085,[0xc8b45a,0x9a7a3a,0xd8c88a][i%3],{back:false});box(S,at,x,y+.19,z,.1,.02,.1,0xf4f4f0,{back:false});}}if(k==='drink')for(let i=0;i<5;i++)box(S,at,-w*.42+i*.07,1.2,-.56,.045,1.7,.045,[0x6a8a3a,0x8a5a3a][i%2],{top:true});}
     else if(k==='candied'){for(let i=0;i<9;i++){const x=-w*.4+i*w*.1,z=i%2*.14;box(S,at,x,y+.2,z,.02,.4,.02,0xe0d0a0,{back:false,top:false});for(let j=0;j<3;j++)dome(S,at,x,y+.2+j*.1,z,.045,.045,.09,0xc8182c,5);}}
     // Gas bottle and a bin at the back; a strip of bulbs under the roof's edge.
     if(r(8)<.7){blob(S,at,w/2-.25,.34,-.72,.16,.62,0x5f8a9a,7);}box(S,at,-w/2+.25,.25,-.72,.34,.5,.3,0x3a6a4a);
@@ -218,16 +218,16 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
   const wide=touch?78:135,close=touch?22:36,late=touch?40:70;let clock=0,built=0;
   // Nothing wholly behind the one who looks: what: its middle and how far it reaches from there.
   function wanted(p,facing){
-    const seen=(x,z,r)=>!facing||(x-p.x)*facing.fx+(z-p.z)*facing.fz>-9-r,piece=list=>{const a=list[0],b=list.at(-1);return seen((a.x+b.x)/2,(a.z+b.z)/2,Math.hypot(a.x-b.x,a.z-b.z)/2+1.5);};
+    const away=list=>Math.min(...list.map(o=>Math.hypot(o.x-p.x,o.z-p.z))),seen=(x,z,r)=>!facing||(x-p.x)*facing.fx+(z-p.z)*facing.fz>-9-r,piece=list=>{const a=list[0],b=list.at(-1);return seen((a.x+b.x)/2,(a.z+b.z)/2,Math.hypot(a.x-b.x,a.z-b.z)/2+1.5);};
     const out=[],lights=markets.minute,late_=openAt('supper',lights);
     for(const s of markets.near(p,wide))if(s.open&&s.stalls){
-      if(seen(s.x,s.z,s.len/2+3))out.push(['o'+s.id+s.open,(S,G,P)=>overhead(s,S,G,P)]);
+      if(seen(s.x,s.z,s.len/2+3))out.push(['o'+s.id+s.open,(S,G,P)=>overhead(s,S,G,P),Math.hypot(s.x-p.x,s.z-p.z)*.5]);
       // The stalls come in pieces of eight, near ones with their goods.
-      for(let i=0;i<s.stalls.length;i+=8){const some=s.stalls.slice(i,i+8);if(!piece(some))continue;out.push(['f'+s.id+':'+i+s.open,(S,G,P)=>{for(const o of some)stallFar(o,s.open,S,G,P);}]);if(some.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<close))out.push(['n'+s.id+':'+i+s.open,(S,G,P)=>{for(const o of some)stallNear(o,s.open,S,G,P);}]);}
+      for(let i=0;i<s.stalls.length;i+=8){const some=s.stalls.slice(i,i+8);if(!piece(some))continue;out.push(['f'+s.id+':'+i+s.open,(S,G,P)=>{for(const o of some)stallFar(o,s.open,S,G,P);},away(some)*.5]);if(away(some)<close)out.push(['n'+s.id+':'+i+s.open,(S,G,P)=>{for(const o of some)stallNear(o,s.open,S,G,P);},away(some)]);}
     }
-    if(late_)for(const o of markets.houses.suppers(p,late))if(seen(o.x,o.z,5))out.push(['s'+o.id,(S,G,P)=>supper(o,S,G,P)]);
-    const open=openAt('works',lights);for(const o of markets.houses.workshops(p,late))if(seen(o.x,o.z,5))out.push(['w'+o.id+open,(S,G,P)=>workshop(o,open,S,G,P)]);
-    return out;
+    if(late_)for(const o of markets.houses.suppers(p,late))if(seen(o.x,o.z,5))out.push(['s'+o.id,(S,G,P)=>supper(o,S,G,P),away([o])*.6]);
+    const open=openAt('works',lights);for(const o of markets.houses.workshops(p,late))if(seen(o.x,o.z,5))out.push(['w'+o.id+open,(S,G,P)=>workshop(o,open,S,G,P),away([o])*.8]);
+    return out.sort((a,b)=>a[2]-b[2]);
   }
   return {
     get stats(){return {parts:parts.size,tris,points};},
@@ -236,7 +236,8 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
       clock+=dt;if(now||(built+=dt)>.16||!shown){
         built=0;const want=wanted(p,facing),keys=new Set(want.map(w=>w[0]));let fresh=now?1e9:touch?3:5;
         for(const [k,draw] of want)if(!parts.has(k)&&fresh-->0)parts.set(k,make(draw));
-        const list=want.filter(w=>parts.has(w[0])).map(w=>w[0]),id=list.join();
+        // What matters most first, until the allowance is used up.
+        let room=touch?20000:52000;const list=want.filter(w=>{const o=parts.get(w[0]);if(!o)return false;const n=(o.S.p.length+o.G.p.length)/9;if(n>room)return false;room-=n;return true;}).map(w=>w[0]),id=list.join();
         if(id!==shown){shown=id;tris=0;vapour.length=0;const use=list.map(k=>parts.get(k));for(const o of use)vapour.push(...o.P);solid=mesh(solid,use,materials.solid,o=>o.S);glow=mesh(glow,use,shine,o=>o.G);}
         if(parts.size>want.length+(touch?24:60))for(const k of parts.keys())if(!keys.has(k))parts.delete(k);
       }
@@ -244,7 +245,7 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
     },
     // Pools of light for the street's own map of lamps (light.js).
     lamps(p,r){
-      const out=[],m=markets.minute;for(const s of markets.near(p,r))if(s.open&&s.open!=='morning'&&s.stalls)for(let i=0;i<s.stalls.length;i+=2){const o=s.stalls[i];out.push({x:o.x,z:o.z,r:5.2,hex:'255,214,160',a:.62});}
+      const out=[],m=markets.minute;for(const s of markets.near(p,r))if(s.open&&s.open!=='morning'&&s.stalls)for(let i=0;i<s.stalls.length;i+=2){const o=s.stalls[i];out.push({x:o.x,z:o.z,r:5.4,hex:'255,208,150',a:.44});}
       if(openAt('supper',m))for(const o of markets.houses.suppers(p,r))out.push({x:o.x+Math.sin(o.yaw),z:o.z+Math.cos(o.yaw),r:5,hex:'255,150,84',a:.16});return out;
     }
   };

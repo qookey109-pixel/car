@@ -13,7 +13,7 @@ export function makeWalls(physics,reach=34){
     // Takes one wall out of the way of everything, or puts it back.
     open(w,on){if(on)gone.add(w);else gone.delete(w);const b=live.get(w);if(b)shut(b,!on);},
     stream(p){
-      const want=new Set(index.near(p.x,p.z,reach).filter(w=>!w.off));
+      const want=new Set(index.near(p.x,p.z,reach).filter(w=>!w.off&&(!w.stall||Math.hypot(w.x-p.x,w.z-p.z)<20)));
       for(const [w,body] of live)if(!want.has(w)){physics.removeBody(body);live.delete(w);}
       for(const w of want)if(!live.has(w)){
         const body=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(w.w/2,w.h/2,w.d/2)),position:new CANNON.Vec3(w.x,w.h/2,w.z)});

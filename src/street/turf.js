@@ -11,9 +11,9 @@ export const CREW=['bro','slipper','troupe','boss','inked','sis'];
 const frameOf=t=>{const c=Math.cos(t.yaw),s=Math.sin(t.yaw);return (x,z)=>({x:t.x+x*c+z*s,z:t.z-x*s+z*c});};
 
 // ---- Places. Looked for once somebody comes near, when the houses around already stand.
-// layout: the town's; world: its walls and poles, as in knock.js.
+// layout: the town's; world: its walls and poles, as in knock.js; kids: where children play.
 const CLOSED=['school','yard','track','pitch','water','ball','park','works','depot','farm','industry'];
-export function makeTurf({layout,world}){
+export function makeTurf({layout,world,kids=[]}){
   // Besides temples and car parks, a street corner every so often.
   const corners=[],o=layout.outline;if(o?.length){const X=o.map(p=>p.x),Z=o.map(p=>p.z);for(let x=Math.min(...X)+70;x<Math.max(...X);x+=150)for(let z=Math.min(...Z)+70;z<Math.max(...Z);z+=150)if(!world.inside||world.inside({x,z}))corners.push({x,z,name:'',kind:'corner'});}
   const sites=[...(layout.marks??[]).filter(m=>m.kind==='temple'),...(layout.landmarks??[]).filter(l=>l.kind==='palace'||l.kind==='temple'),...(layout.grounds??[]).filter(g=>g.kind==='parking'&&g.area>260),...corners].map((site,i)=>({site,i,spots:null}));
@@ -32,10 +32,11 @@ export function makeTurf({layout,world}){
     look(o.site);const {site,i}=o,out=[],want=site.kind==='parking'?i%2?'brawl':'hangout':site.kind==='palace'?'brawl':((l=site.kind==='corner'?['brawl','hangout','hangout','brawl','hangout']:['hangout','parade','brawl','parade','hangout'])=>l[Math.floor(i*.618%1*l.length)])();
     const find=(r,test=()=>true)=>{for(let d=0;d<=26;d+=1.3)for(let k=0,n=d?Math.ceil(d*3)+3:1;k<n;k++){const a=k/n*TAU+i,x=site.x+Math.sin(a)*d,z=site.z+Math.cos(a)*d;if(good(x,z,r)&&!taken.some(s=>distance(s,{x,z})<s.r+r+5)){const q=test(x,z);if(q)return {x,z,...q};}}return null;};
     const put=(kind,p,more)=>{const s={...p,kind,id:900000+i*40+out.length,name:site.name,weight:1,...more};out.push(s);taken.push(s);};
-    let p=null,R=2.9;
+    // No fights within sight of a playground.
+    let p=null,R=2.9;const calm=(x,z)=>kids.some(k=>distance(k,{x,z})<34)?null:{};
     if(want==='parade')p=find(1.15,(x,z)=>{for(let k=0;k<6;k++){const l=lineFrom(x,z,k*Math.PI/6);if(l.to-l.from>=9)return {line:l};}return null;});
     if(p)put('parade',p,{r:1.2,yaw:0});
-    else if(want==='brawl'&&(p=find(R)??find(R=2.45)))put('brawl',p,{r:R,yaw:i*1.3%TAU,weight:0});
+    else if(want==='brawl'&&(p=find(R,calm)??find(R=2.45,calm)))put('brawl',p,{r:R,yaw:i*1.3%TAU,weight:0});
     else if(p=find(1.75)){const c=distance(p,site)>.5?Math.atan2(p.x-site.x,p.z-site.z):i;put('hangout',p,{r:1.75,yaw:c});}
     return out;
   }

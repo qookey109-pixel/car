@@ -184,7 +184,7 @@ export function makeCast({landmarks=[],chance=Math.random,talk=true,small=false}
   const spill=(w,dx,dz,force,y=1.42)=>{if(!w.nimble)gore.spill(w.x,(w.y??0)+y*(w.tall??1),w.z,dx,dz,force);};
   // Somebody fights close by: most turn round and walk away fast, the curious film it from afar.
   function shun(w){
-    const m=w.mind,q=trouble.find(o=>Math.hypot(o.x-w.x,o.z-w.z)<o.r+10);if(!q)return;const dx=q.x-w.x,dz=q.z-w.z,d=Math.hypot(dx,dz),near=d<q.r+3,inward=-Math.sin(w.yaw)*dx-Math.cos(w.yaw)*dz>0;
+    const m=w.mind,far=w.nimble?24:10,q=trouble.find(o=>Math.hypot(o.x-w.x,o.z-w.z)<o.r+far);if(!q)return;const dx=q.x-w.x,dz=q.z-w.z,d=Math.hypot(dx,dz),near=d<q.r+(w.nimble?18:3),inward=-Math.sin(w.yaw)*dx-Math.cos(w.yaw)*dz>0;
     if(m.shunned>time&&!(near&&(w.still||w.mode==='wait'||inward&&m.shunned-time<8)))return;part(w);
     if(!near&&(w.still||m.temper.name==='nosy'&&!w.nimble)){m.shunned=time+6+chance()*4;act(w,m.temper.name==='nosy'?'film':'gasp',5,{face:q});say(w,'trouble',.6);return;}
     // No way out on this side: over the road, looking or not.
@@ -210,7 +210,7 @@ export function makeCast({landmarks=[],chance=Math.random,talk=true,small=false}
     },
     // Would this person stand or walk here? Asked again and again until a place suits.
     suits(w,path,p){
-      const k=KINDS[w.mind.kind];if(k.spot==='market'&&path.look!=='market')return chance()<.04;if(w.still&&k.spot!=='market'&&(path.look==='market'?chance()<.75:path.look==='main'&&chance()<.35))return false;
+      const k=KINDS[w.mind.kind];if(k.kid&&trouble.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<o.r+34))return false;if(k.spot==='market'&&path.look!=='market')return chance()<.04;if(w.still&&k.spot!=='market'&&(path.look==='market'?chance()<.75:path.look==='main'&&chance()<.35))return false;
       if(!k.near)return true;return chance()<.3||landmarks.some(l=>k.near.includes(l.kind)&&Math.hypot(l.x-p.x,l.z-p.z)<170);
     },
     corner:w=>KINDS[w.mind.kind].corner,

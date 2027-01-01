@@ -191,7 +191,7 @@ export function hoopsOf(g){
 
 // walkers: the town's own list, joined by whoever plays. most: how many at once.
 export function makePlay({grounds,walkers,cast,reach,layout=null,world=null,most=60,small=false}){
-  const turf=layout?.marks&&layout.roadNear&&world?makeTurf({layout,world}):null,events=[],spots=playSpots(grounds),live=new Map(),props=[];let key=0,time=0,near=[],looked=-1,level=1,dark=false,knocks=null;
+  const spots=playSpots(grounds),turf=layout?.marks&&layout.roadNear&&world?makeTurf({layout,world,kids:spots.filter(s=>['swing','slide','track'].includes(s.kind)||s.what==='tag')}):null,events=[],live=new Map(),props=[];let key=0,time=0,near=[],looked=-1,level=1,dark=false,knocks=null;
   function open(spot){
     const r=dice(spot.id),s={t:0,r,small,dark,spot,cast:[],props:[],fright:0,pick:l=>l[Math.floor(r()*l.length)],say:(w,text)=>cast.tell(w,text),fall:(w,v,dx,dz)=>{if(w.nimble)return;w.mind.tumble=true;knockDown(w,v,dx,dz,r);},
       wear:cast.wear,harm:cast.harm,spill:cast.spill,bleed:w=>{s.pools.push({w,t:1.1});},pools:[],sound:(p,force)=>events.push({type:'whack',x:p.x,z:p.z,force}),

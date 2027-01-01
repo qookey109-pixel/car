@@ -4,12 +4,11 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {apart,pack} from './src/city/squeeze.js';
 
-// The two map files go out with their outlines packed small; main.js unpacks them. The houses and
-// shops go beside them as a file of bytes.
+// The two map files go out as files of bytes, packed small (squeeze.js); main.js unpacks them.
 const packMap=()=>{let build=false;return {name:'pack-map',enforce:'pre',configResolved(c){build=c.command==='build';},load(id){
   const name=/\/data\/sanlu\/(open-map|real-places)\.json$/.exec(id)?.[1];if(!name)return;
-  const small=pack(JSON.parse(readFileSync(id,'utf8')));if(!build||name==='open-map')return JSON.stringify(small);
-  const {rest,bytes}=apart(small),file='places-'+createHash('sha256').update(bytes).digest('hex').slice(0,8)+'.bin';
+  const small=pack(JSON.parse(readFileSync(id,'utf8')));if(!build)return JSON.stringify(small);
+  const {rest,bytes}=apart(small),file=name+'-'+createHash('sha256').update(bytes).digest('hex').slice(0,8)+'.bin';
   this.emitFile({type:'asset',fileName:'assets/'+file,source:bytes});return JSON.stringify({...rest,file});
 }};};
 

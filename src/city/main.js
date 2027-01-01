@@ -67,7 +67,7 @@ await breathe();
 // The real buildings come as a file of their own; without it the town falls back to made-up rows.
 // The street map and what a hit does have no stand-in, so they get a second try.
 const twice=get=>get().catch(()=>new Promise(r=>setTimeout(r,900)).then(get)),fetched=twice(()=>import('./hits.js')),signature=twice(()=>import('./signature.js')).catch(()=>null);
-const [MAP,real,grounds]=await Promise.all([twice(()=>import('../../data/sanlu/open-map.json').then(m=>unpack(m.default))).catch(error=>{say('遊戲沒有載入完整，請重新整理頁面');throw error;}),import('../../data/sanlu/real-places.json').then(async m=>readPlaces(unpack(await together(m.default,import.meta.url)))).catch(()=>null),import('./campus.js').catch(()=>null)]);
+const [MAP,real,grounds]=await Promise.all([twice(()=>import('../../data/sanlu/open-map.json').then(async m=>unpack(await together(m.default,import.meta.url)))).catch(error=>{say('遊戲沒有載入完整，請重新整理頁面');throw error;}),import('../../data/sanlu/real-places.json').then(async m=>readPlaces(unpack(await together(m.default,import.meta.url)))).catch(()=>null),import('./campus.js').catch(()=>null)]);
 const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪三重和蘆洲的街道…');await breathe();
 const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
 // What is solid: walls join the physics world only while the car is close to them, utility

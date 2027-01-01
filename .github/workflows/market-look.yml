@@ -1,0 +1,36 @@
+name: Market look (scratch)
+on:
+  push:
+    branches: ['scratch/market-look','scratch/market-base']
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ["fine-mid","fine-high","phone-night","n1","play"]
+    env:
+      BASE_URL: http://127.0.0.1:4173/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build && (node tests/asset-size-smoke.mjs 2>&1 | grep -o "Asset size PASS.*\|\"totalBytes\":[0-9]*,\"initialGzipBytes\":[0-9]*" | head -3 || true)
+      - run: |
+          npx playwright install chromium
+          for i in 1 2 3 4; do sudo timeout 150 apt-get update -qq && sudo timeout 240 apt-get install -y -qq fonts-noto-cjk ffmpeg >/dev/null && break; sleep 5; done; which ffmpeg
+      - name: Pictures
+        env:
+          JOB: ${{ matrix.job }}
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/p.log 2>&1 &
+          for n in {1..40}; do curl -fsS "$BASE_URL" -o /dev/null && break; sleep 1; done
+          node tests/market-look.mjs

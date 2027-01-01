@@ -1,4 +1,5 @@
 // 三蘆 as one open city: no menu, the page opens with the car on the street. Races are
+import {kindOf} from './shops.js';
 // picked from a list or by driving up to their start; landmarks are places to drive up to.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
@@ -493,7 +494,7 @@ toast(touch?'隨便開，想比賽按「比賽」':'隨便開，按 B 挑路線�
 if(params.has('race')){const q=routeNamed(places,params.get('race'));if(q)startJob(q);else openRaces();}
 // Test-only hook, available with ?qa.
 if(qa)await Promise.all([loadAir(),loadAloft(),loadAnimals()]);else setTimeout(()=>{loadAloft();loadAnimals();},900);
-if(qa)window.__CITY__={markets,fair,quality,pace,setLevel:async l=>{pace.use(l,{by:false});await setLevel(l,true);render(FIXED_DT);},get finish(){return finer;},get load(){return finer?.load??renderer.info.render;},car,renderer,scene,camera,network,layout,router,life,get animals(){return animals;},signals,agents,cast,folk,counts,city,activities,stamps,places,choice,maps,me,get spill(){return spill;},audio,sounds:street,stats,
+if(qa)window.__CITY__={shopKind:kindOf,markets,fair,quality,pace,setLevel:async l=>{pace.use(l,{by:false});await setLevel(l,true);render(FIXED_DT);},get finish(){return finer;},get load(){return finer?.load??renderer.info.render;},car,renderer,scene,camera,network,layout,router,life,get animals(){return animals;},signals,agents,cast,folk,counts,city,activities,stamps,places,choice,maps,me,get spill(){return spill;},audio,sounds:street,stats,
   get dry(){return dry;},weatherNow:()=>WEATHER[sky],storm,get air(){return air;},get aloft(){return aloft;},get skySounds(){return skySounds;},strike:()=>strike(storm.strike()),chooseWeather,openWeather,openRaces,closeRaces,
   step,render,recover,startJob,endJob,setNav,openMap,closeMap,setSky,
   get job(){return job;},get nav(){return nav;},get guide(){return guide;},get view(){return view;},get near(){return near;},get mode(){return mode;},get sky(){return sky;},get minute(){return minute;},set minute(v){minute=v;},

@@ -39,6 +39,8 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
   // Something round lying there: a dome rx wide and rz deep.
   const tri=(b,p,hex)=>{const n=b.position.length;b.quad([p[0],p[1],p[2],p[2]],hex);b.position.length=n+9;b.normal.length=(n/3+3)*4;b.color.length=(n/3+3)*4;};
   const dome=(b,at,x,y,z,rx,rz,h,hex,n=touch?5:6)=>{const ring=(k,u)=>Array.from({length:n},(_,i)=>{const a=i/n*Math.PI*2+x*9;return at(x+Math.cos(a)*rx*k,y+h*u,z-Math.sin(a)*rz*k);}),low=ring(1,.12),mid=ring(.74,.72),top=at(x,y+h,z);for(let i=0;i<n;i++){const j=(i+1)%n;b.quad([low[i],low[j],mid[j],mid[i]],dim(hex,.84));tri(b,[mid[i],mid[j],top],hex);}};
+  // A drum or a gas bottle: upright, n-sided.
+  const drum=(b,at,x,y,z,r,h,hex,n=8)=>{const ring=q=>Array.from({length:n},(_,i)=>{const a=(i+.5)/n*Math.PI*2;return at(x+Math.cos(a)*r,q,z-Math.sin(a)*r);}),low=ring(y),high=ring(y+h),top=at(x,y+h,z);for(let i=0;i<n;i++){const j=(i+1)%n;b.quad([low[i],low[j],high[j],high[i]],hex);tri(b,[high[i],high[j],top],dim(hex,1.15));}};
   const glowing=(b,p,hex)=>b.quad(p,hex,WHITE),lamp=(b,at,x,y,z,r,hex)=>{for(const [dx,dz] of [[r,0],[0,r]]){const a=at(x-dx,y,z-dz),c=at(x+dx,y,z+dz);glowing(b,[a,c,at(x+dx,y+r*1.5,z+dz),at(x-dx,y+r*1.5,z-dz)],hex);glowing(b,[c,a,at(x-dx,y+r*1.5,z-dz),at(x+dx,y+r*1.5,z+dz)],hex);}};
   const sign=(b,at,k,x0,x1,y0,y1,z,both)=>{front(b,at,x0,x1,y0,y1,z,0xffffff,uvOf(k));if(both)b.quad([at(x1,y0,z-.03),at(x0,y0,z-.03),at(x0,y1,z-.03),at(x1,y1,z-.03)],0xffffff,uvOf(k));};
   const sheetTop=(b,at,x0,x1,z0,y0,z1,y1,hex)=>{b.surf=SURF.canvas;b.quad([at(x0,y0,z0),at(x1,y0,z0),at(x1,y1,z1),at(x0,y1,z1)],hex);b.quad([at(x0,y1,z1),at(x1,y1,z1),at(x1,y0,z0),at(x0,y0,z0)],dim(hex,.62));b.surf=0;};
@@ -118,7 +120,7 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
     }else if(k==='drink'||k==='ice'){for(let i=0;i<(touch?5:9);i++){const x=-w*.4+i%5*w*.2,z=.24-Math.floor(i/5)*.3;if(k==='ice'){box(S,at,x,y+.03,z,.2,.06,.2,0xf0f4f4,{back:false});dome(S,at,x,y+.05,z,.11,.11,.17,0xf6f2e6);dome(S,at,x,y+.14,z+.02,.075,.075,.1,[0xf2b02a,0xd8452e,0x8a5a3a][i%3],5);}else{box(S,at,x,y+.09,z,.085,.18,.085,[0xc8b45a,0x9a7a3a,0xd8c88a][i%3],{back:false});box(S,at,x,y+.19,z,.1,.02,.1,0xf4f4f0,{back:false});}}if(k==='drink')for(let i=0;i<5;i++)box(S,at,-w*.42+i*.07,1.2,-.56,.045,1.7,.045,[0x6a8a3a,0x8a5a3a][i%2],{top:true});}
     else if(k==='candied'){for(let i=0;i<9;i++){const x=-w*.4+i*w*.1,z=i%2*.14;box(S,at,x,y+.2,z,.02,.4,.02,0xe0d0a0,{back:false,top:false});for(let j=0;j<3;j++)dome(S,at,x,y+.2+j*.1,z,.045,.045,.09,0xc8182c,5);}}
     // Gas bottle and a bin at the back; a strip of bulbs under the roof's edge.
-    if(r(8)<.7){blob(S,at,w/2-.25,.34,-.72,.16,.62,0x5f8a9a,7);}box(S,at,-w/2+.25,.25,-.72,.34,.5,.3,0x3a6a4a);
+    if(r(8)<.7){drum(S,at,w/2-.25,.02,-.72,.14,.6,0x5f8a9a,7);}box(S,at,-w/2+.25,.25,-.72,.34,.5,.3,0x3a6a4a);
     for(let i=0;i<(touch?4:7);i++)lamp(G,at,-w/2+.1+i*(w-.2)/(touch?3:6),2.0,.6,.035,0xffe2a0);price(w*.36,.44,5,.06);
   }
   // ---- Lights across the street and the gate with the market's name.
@@ -174,7 +176,7 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
       else if(o.kind==='lathe'){box(S,at,x,.42,z,1.7,.84,.5,0x4a6a7a);box(S,at,x-.58,1.05,z,.5,.5,.46,0x4a6a7a);box(S,at,x+.1,1.05,z,.95,.1,.1,STEEL);box(S,at,x+.62,1,z,.26,.34,.3,0x3a5260);lamp(G,at,x-.05,1.45,z+.1,.05,0xfff0c0);}
       else{box(S,at,x,.55,z,1.2,.08,.7,0x55585a,{bottom:true});for(const e of [-1,1])box(S,at,x+e*.5,.26,z,.07,.52,.6,0x55585a);box(S,at,x,.7,z,.5,.2,.1,0x8a8f92);box(S,at,x-.85,.35,z,.34,.62,.5,0xc2452f);}
       P.push({...at3(at(x+(o.kind==='weld'?.05:.2),o.kind==='weld'?.8:1.05,z+.15)),spark:o.kind==='weld'?1:o.kind==='lathe'?.35:0,seed:r(4)});
-      for(let i=0;i<2;i++)blob(S,at,w/2-.35-i*.5,.42,back+.35,.24,.8,[0x2f62b0,0xc2452f][i],8);
+      for(let i=0;i<2;i++)drum(S,at,w/2-.35-i*.5,.06,back+.35,.23,.8,[0x2f62b0,0xc2452f][i]);
     }
     // Bars, plates and finished parts out by the kerb, day and night.
     for(let i=0;i<5;i++)box(S,at,w/2-.3+(i%2)*.07,.1+Math.floor(i/2)*.07,face*.35,.06,.06,1.5,[0x8a8f92,0x7a5a44][i%2]);

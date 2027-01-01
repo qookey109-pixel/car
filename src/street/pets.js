@@ -147,7 +147,7 @@ export function makePets({life,layout,world,small=false,perches=null}){
   const flock=(x,z,r=chance)=>({id:serial++,kind:'sparrows',look:{build:'sparrows',show:.34},x,y:0,z,yaw:0,clock:r()*40,fly:0,birds:Array.from({length:5},()=>({x:x+(r()-.5)*1.6,y:0,z:z+(r()-.5)*1.6,yaw:r()*6.3,peck:0,next:r()*2,look:0,hop:0,ox:(r()-.5)*1.8,oz:(r()-.5)*1.8}))});
 
   // ---- What one does with an idle moment, by kind and temper.
-  const DOZE={dog:['flat','flat','lie','doze','ball'],cat:['ball','lie','lie','doze']},FUSS={dog:['scratch','sit','look','bow','shake','sit'],cat:['wash','wash','sit','bow','scratch','look']};
+  const DOZE={dog:['flat','flat','lie','doze','doze'],cat:['ball','lie','lie','doze']},FUSS={dog:['scratch','sit','look','bow','shake','sit'],cat:['wash','wash','sit','bow','scratch','look']};
   const LAST={flat:[18,60],lie:[10,30],doze:[14,40],ball:[20,70],scratch:[2,3.6],sit:[6,16],look:[2,5],bow:[1.5,1.9],shake:[1.3,1.3],wash:[7,15],wee:[3,3],sniff:[1.6,4.2],eat:[5,9],howl:[3,4],bark:[1.3,2.6],up:[1.5,3],cower:[2,5]};
   const does=(a,name)=>tone(a,name,between(...(LAST[name]??[2,4])));
   function rest(a,first=false){

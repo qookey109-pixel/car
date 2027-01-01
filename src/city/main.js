@@ -73,7 +73,7 @@ const learned=saved.cityPace?.gpu===gpu&&Date.now()-saved.cityPace.at<14*864e5?s
 const firstLevel=()=>{const known=preferences().cityPace,l=known?.gpu===gpu&&ranked.includes(known.level)?known.level:guess({touch,gpu,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory});return l;};
 if(saved.cityPace&&!learned)remember({cityPace:null});
 quality.touch=touch;
-const pace=makePace({level:choice.quality!=='auto'?choice.quality:qa&&!params.has('quality')?'low':firstLevel(),touch,auto:choice.quality==='auto',tooHeavy:ranked.includes(learned?.tooHeavy)?learned.tooHeavy:null});
+const pace=makePace({dots:devicePixelRatio||1,level:choice.quality!=='auto'?choice.quality:qa&&!params.has('quality')?'low':firstLevel(),touch,auto:choice.quality==='auto',tooHeavy:ranked.includes(learned?.tooHeavy)?learned.tooHeavy:null});
 const points=()=>renderer.setPixelRatio(Math.min(quality.spec.ratio,devicePixelRatio||1)*pace.scale);
 // What 中 and 高 add is a file of its own, fetched when one of them is used.
 let finer=null,finishing=null;const loadFinish=()=>finishing??=import('./finish.js').catch(error=>{finishing=null;throw error;});
@@ -457,13 +457,13 @@ function engineSound(intent){
   const c=audio.ctx,k={moto:1.35,scooter:1.5,van:.72}[id];if(c&&k&&audio.engineFundamental)for(const [o,m] of [[audio.engineFundamental,1],[audio.engineHarmonic,2.015],[audio.engineSub,.5]])o.frequency.setTargetAtTime(audio.state.engineHz*m*k,c.currentTime,.03);
 }
 function frame(now){
-  const elapsed=Math.min(.25,Math.max(0,(now-last)/1000));last=now;
+  const real=Math.max(0,(now-last)/1000),elapsed=Math.min(.25,real);last=now;
   if(!manual&&view!=='map'){
     if(view===null){
       acc=Math.min(.25,acc+elapsed);const intent=input.sample();while(view===null&&acc+1e-9>=FIXED_DT){step(intent);intent.jump=input.taps.jump=false;acc=Math.max(0,acc-FIXED_DT);}
       engineSound(intent);wheels.update(skating(),{speed:Math.hypot(car.velocity.x,car.velocity.z),mode:tricks.mode});
     }else{input.taps.jump=false;audio.update(0,0,false,0);wheels.update(false);if(view==='result'){acc=Math.min(.1,acc+elapsed);while(acc>=FIXED_DT){life.step(FIXED_DT,readPlayer());acc-=FIXED_DT;}}}
-    street.update(elapsed,readPlayer(),life.cars,mode,view==='pause');adapt(elapsed);render(elapsed);
+    street.update(elapsed,readPlayer(),life.cars,mode,view==='pause');adapt(Math.min(2,real));render(elapsed);
   }else if(view==='map'){input.taps.jump=false;audio.update(0,0,false,0);wheels.update(false);}
   requestAnimationFrame(frame);
 }

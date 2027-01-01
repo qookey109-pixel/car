@@ -57,7 +57,7 @@ export function makeMarkets({layout,world}){
   function roomFor(r){
     const reach=(r.w+r.d)/2+1,c=Math.cos(r.yaw),s=Math.sin(r.yaw);
     for(const o of world.poles?.(r.x,r.z,reach)??[]){const q=turned(r,o.x,o.z);if(Math.abs(q.u)<r.w/2+.24&&Math.abs(q.v)<r.d/2+.24)return false;}
-    const walls=world.near(r.x,r.z,reach).filter(b=>!b.stall),dots=[];for(const u of [-.5,-.17,.17,.5])for(const v of [-.5,0,.5])dots.push([r.x+u*r.w*c+v*r.d*s,r.z-u*r.w*s+v*r.d*c]);
+    const walls=world.near(r.x,r.z,reach).filter(b=>!b.booth),dots=[];for(const u of [-.5,-.17,.17,.5])for(const v of [-.5,0,.5])dots.push([r.x+u*r.w*c+v*r.d*s,r.z-u*r.w*s+v*r.d*c]);
     for(const b of walls){const k=Math.cos(b.yaw??0),n=Math.sin(b.yaw??0);for(const [x,z] of dots){const dx=x-b.x,dz=z-b.z;if(Math.abs(dx*k-dz*n)<b.w/2+.05&&Math.abs(dx*n+dz*k)<b.d/2+.05)return false;}}
     return true;
   }
@@ -82,7 +82,7 @@ export function makeMarkets({layout,world}){
     }
     // Who sells what.
     for(const when of s.market.when){const pile=GOODS[when];const last=[];out.forEach((o,i)=>{let k=Math.floor(hash(s.id*7+i,when.length)*pile.length);for(let n=0;n<pile.length&&last.includes(pile[k]);n++)k=(k+1)%pile.length;last.push((o.sells??={})[when]=pile[k]);if(last.length>3)last.shift();});}
-    out.forEach((o,i)=>{o.id=2e6+s.id*200+i;o.stretch=s;o.h=1.9;o.stall=true;});
+    out.forEach((o,i)=>{o.id=2e6+s.id*200+i;o.stretch=s;o.h=1.9;o.booth=true;});
     s.gates=s.gates.filter(g=>{const p={x:r.a.x+ux*g.at,z:r.a.z+uz*g.at};g.x=p.x;g.z=p.z;g.yaw=Math.atan2(ux*-g.d,uz*-g.d);g.half=r.half+.35;return [-1,1].every(k=>!(world.poles?.(p.x-uz*k*g.half,p.z+ux*k*g.half,.5)??[]).some(o=>Math.hypot(o.x-p.x+uz*k*g.half,o.z-p.z-ux*k*g.half)<.45));});
     return out;
   }

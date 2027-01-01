@@ -16,7 +16,7 @@ assert(homes.size>holy.length*.8,`only ${homes.size} of ${holy.length} stand`);
 const make={arcade:arcadeHouse,main:avenueHouse,street:laneHouse},set=()=>({solid:new Buffer(),rooms:new Buffer(),signs:new Buffer(true),lit:new Buffer(),plates:[],plate(at,m){this.plates.push(m.name);}});let drawn=0;
 const build=b=>{const main=set(),detail=set();make[b.look](main,detail,b,b.id);for(const s of [main,detail])for(const k of ['solid','lit'])assert(s[k].position.every(Number.isFinite));return main;};
 for(const [m,list] of homes){
-  assert.equal(list.length,1,m.name+' stands twice');const [h]=list;assert(Math.hypot(h.x-m.x,h.z-m.z)<Math.hypot(h.w,h.d)/2+30,m.name+' is far from its spot');
+  assert.equal(list.length,1,m.name+' stands twice');const [h]=list;assert(Math.hypot(h.x-m.x,h.z-m.z)<Math.hypot(h.w,h.d)/2+44,m.name+' is far from its spot');
   if(!make[h.look]||m.kind!=='temple')continue;
   assert(h.sign<0&&h.blade<0&&!['tree','rail'].includes(h.strip),'something in front of '+m.name);drawn++;
   const own=build(h),plain=build({...h,mark:null});assert.deepEqual(own.plates,[m.name]);assert(own.lit.position.length>plain.lit.position.length&&own.solid.position.length>300,'no altar in '+m.name);

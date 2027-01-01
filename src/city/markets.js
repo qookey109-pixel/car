@@ -4,7 +4,7 @@
 // 長壽街 among them. It gives no hours for most, so the clock here is partly ours. Who sells what, and
 // every name on a stall, is made up. Plain numbers only, so it runs under node.
 import {distance,distanceToSegment} from '../sanchong/courses.js';
-import {makeIndex} from './layout.js';
+import {BLOCK,makeIndex} from './layout.js';
 import {kindOf,supperOf} from './shops.js';
 import {arcadeDepth} from './cover.js';
 
@@ -81,7 +81,7 @@ export function makeMarkets({layout,world}){
       }
     }
     // Who sells what.
-    for(const when of s.market.when){const pile=GOODS[when];let last='';out.forEach((o,i)=>{let k=Math.floor(hash(s.id*7+i,when.length)*pile.length);if(pile[k]===last)k=(k+1)%pile.length;last=pile[k];(o.sells??={})[when]=last;});}
+    for(const when of s.market.when){const pile=GOODS[when];const last=[];out.forEach((o,i)=>{let k=Math.floor(hash(s.id*7+i,when.length)*pile.length);for(let n=0;n<pile.length&&last.includes(pile[k]);n++)k=(k+1)%pile.length;last.push((o.sells??={})[when]=pile[k]);if(last.length>3)last.shift();});}
     out.forEach((o,i)=>{o.id=2e6+s.id*200+i;o.stretch=s;o.h=1.9;o.stall=true;});
     s.gates=s.gates.filter(g=>{const p={x:r.a.x+ux*g.at,z:r.a.z+uz*g.at};g.x=p.x;g.z=p.z;g.yaw=Math.atan2(ux*-g.d,uz*-g.d);g.half=r.half+.35;return [-1,1].every(k=>!(world.poles?.(p.x-uz*k*g.half,p.z+ux*k*g.half,.5)??[]).some(o=>Math.hypot(o.x-p.x+uz*k*g.half,o.z-p.z-ux*k*g.half)<.45));});
     return out;
@@ -90,11 +90,12 @@ export function makeMarkets({layout,world}){
   // ---- Late kitchens and workshops, house by house as the blocks fill. Both live in the arcade,
   // behind the kerb, where nothing drives.
   const suppers=[],workshops=[];
+  const supperAt=makeIndex(48),workAt=makeIndex(48);
   const industrial=b=>Boolean(layout.groundOf?.(b,['industry']))||works.near(b.x,b.z,34).some(o=>distance(o,b)<34+Math.hypot(o.w,o.d)/3);
   const works=makeIndex(48),waiting=[];
   function addBlock(block){
     for(const p of block.props)if(p.use==='works')works.addRect(p);
-    for(const b of block.buildings){houses.add(b,b.x,b.z,b.x,b.z);waiting.push(b);}
+    for(const b of block.buildings){houses.add(b,b.x,b.z,b.x,b.z);if(b.sign>=0&&supperOf(b.sign))open(b);else waiting.push(b);}
   }
   function open(b){
     const deep=arcadeDepth(b);if(!deep||b.w<3.6||b.mark)return;const s=Math.sin(b.yaw),c=Math.cos(b.yaw),lot=(z,x=0)=>({x:b.x+x*c+z*s,z:b.z-x*s+z*c});
@@ -110,13 +111,12 @@ export function makeMarkets({layout,world}){
       const o={house:b,kind:['press','weld','lathe'][Math.floor(key*997)%3],x:lot(b.d/2-deep*.55).x,z:lot(b.d/2-deep*.55).z,yaw:b.yaw,w:b.w,deep,id:4e6+workshops.length,name:Math.floor(key*7919)%8};b.busy='works';workshops.push(o);workAt.add(o,o.x,o.z,o.x,o.z);
     }
   }
-  const supperAt=makeIndex(48),workAt=makeIndex(48);
 
   // ---- Opening and closing. want: what the clock says; a stretch changes over while nobody looks,
   // or after a while in any case.
   let minute=0,version=0,clock=0;const listeners=[];
   const due=s=>s.kept?'':s.market.when.find(w=>openAt(w,minute))??'';
-  const ready=s=>{const m=(p)=>[Math.floor(p.x/240),Math.floor(p.z/240)];return [s.road.a,s.road.b].every(p=>{const [i,j]=m(p);for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)if(!layout.filled(a,b))return false;return true;});};
+  const ready=s=>[s.road.a,s.road.b].every(p=>{for(const dx of [-60,60])for(const dz of [-60,60])if(!layout.filled(Math.floor((p.x+dx)/BLOCK),Math.floor((p.z+dz)/BLOCK)))return false;return true;});
   const gapTo=(s,p)=>distanceToSegment(p,s.road.a,s.road.b);
   function turn(s,to){if(s.open===to)return;s.open=to;s.wait=0;version++;for(const f of listeners)f(s);}
   return {

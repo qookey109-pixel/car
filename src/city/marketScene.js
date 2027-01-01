@@ -36,8 +36,9 @@ const PILE={veg:[0x4f9a3a,0x86b84a,0xe6e9d8,0x3d7f36,0xe2732c],fruit:[0xd8452e,0
 
 export function makeMarketScene(scene,{markets,materials,touch=false}){
   const shine=new THREE.MeshBasicMaterial({map:sheet(),vertexColors:true}),WHITE=uvOf('white');
-  // A knob of something: four sides to a point, for heaps.
-  const nub=(b,at,x,y,z,r,h,hex)=>{const q=[[-r,-r],[r,-r],[r,r],[-r,r]].map(([i,k])=>at(x+i,y,z+k)),top=at(x,y+h,z);for(let i=0;i<4;i++)b.quad([q[(i+1)%4],q[i],top,top],hex);};
+  // Something round lying there: a dome rx wide and rz deep.
+  const tri=(b,p,hex)=>{const n=b.position.length;b.quad([p[0],p[1],p[2],p[2]],hex);b.position.length=n+9;b.normal.length=(n/3+3)*4;b.color.length=(n/3+3)*4;};
+  const dome=(b,at,x,y,z,rx,rz,h,hex,n=touch?5:6)=>{const ring=(k,u)=>Array.from({length:n},(_,i)=>{const a=i/n*Math.PI*2+x*9;return at(x+Math.cos(a)*rx*k,y+h*u,z-Math.sin(a)*rz*k);}),low=ring(1,.12),mid=ring(.74,.72),top=at(x,y+h,z);for(let i=0;i<n;i++){const j=(i+1)%n;b.quad([low[i],low[j],mid[j],mid[i]],dim(hex,.84));tri(b,[mid[i],mid[j],top],hex);}};
   const glowing=(b,p,hex)=>b.quad(p,hex,WHITE),lamp=(b,at,x,y,z,r,hex)=>{for(const [dx,dz] of [[r,0],[0,r]]){const a=at(x-dx,y,z-dz),c=at(x+dx,y,z+dz);glowing(b,[a,c,at(x+dx,y+r*1.5,z+dz),at(x-dx,y+r*1.5,z-dz)],hex);glowing(b,[c,a,at(x-dx,y+r*1.5,z-dz),at(x+dx,y+r*1.5,z+dz)],hex);}};
   const sign=(b,at,k,x0,x1,y0,y1,z,both)=>{front(b,at,x0,x1,y0,y1,z,0xffffff,uvOf(k));if(both)b.quad([at(x1,y0,z-.03),at(x0,y0,z-.03),at(x0,y1,z-.03),at(x1,y1,z-.03)],0xffffff,uvOf(k));};
   const sheetTop=(b,at,x0,x1,z0,y0,z1,y1,hex)=>{b.surf=SURF.canvas;b.quad([at(x0,y0,z0),at(x1,y0,z0),at(x1,y1,z1),at(x0,y1,z1)],hex);b.quad([at(x0,y1,z1),at(x1,y1,z1),at(x1,y0,z0),at(x0,y0,z0)],dim(hex,.62));b.surf=0;};
@@ -63,6 +64,8 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
     }else{
       for(const s of [-1,1]){post(S,at,s*(w/2-.04),.5,2.1);post(S,at,s*(w/2-.04),-.5,2.35);}sheetTop(S,at,-w/2-.12,w/2+.12,.78,2.08,-.62,2.42,T);
     }
+    // From farther off the goods are only their colours.
+    if(PILE[k])for(let i=0,n=4;i<n;i++)S.quad([at(-w/2+.06+i*w/n,.78,.5),at(-w/2+w/n+i*w/n-.03,.78,.5),at(-w/2+w/n+i*w/n-.03,.96,-.44),at(-w/2+.06+i*w/n,.96,-.44)],dim(PILE[k][(i+Math.floor(r*50))%PILE[k].length],.82));
     if(lit){sign(G,at,k,-w/2,w/2,2.1,2.1+Math.min(.5,w*.25),.8,false);glowing(G,[at(-w*.4,2.02,.3),at(w*.4,2.02,.3),at(w*.4,2.09,.3),at(-w*.4,2.09,.3)],0xf4fbff);glowing(G,[at(-w*.4,2.02,.22),at(-w*.4,2.02,.3),at(w*.4,2.02,.3),at(w*.4,2.02,.22)].reverse(),0xf4fbff);P.push({...at3(at(0,1.95,.4)),hex:0xffeccc,size:1.5,a:.16});}
     else if(r>.45&&BOARDS[k])sign(G,at,k,-w*.34,w*.34,.16,.16+w*.17,.56,false);
   }
@@ -74,12 +77,19 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
     const pot=(x,z,q=.22,h=.3,hex=0xaab2b5,inside=0x8a4a1c)=>{blob(S,at,x,y+h*.5,z,q,h*.9,hex,7,false);const n=6,c=at(x,y+h*.92,z);for(let i=0;i<n;i+=2){const p=a=>at(x+Math.cos(a)*q*.8,y+h*.92,z-Math.sin(a)*q*.8);S.quad([c,p(i/n*6.283),p((i+1)/n*6.283),p((i+2)/n*6.283)],inside);}P.push({...at3(at(x,y+h,z)),steam:1,seed:r(7+x*9)});};
     if(PILE[k]&&!cart||k==='veg'){
       // Trays leaning to the customer, each with one kind of thing heaped on it.
-      const n=Math.max(3,Math.round(w/.5)),step=(w-.1)/n,list=PILE[k]??PILE.veg,flatly=k==='fish'||k==='meat';
+      const n=Math.max(3,Math.round(w/.5)),step=(w-.1)/n,list=PILE[k]??PILE.veg,flatly=!['veg','fruit','flower'].includes(k),many=touch?3:5;
       for(let row=0;row<(flatly?1:2);row++)for(let i=0;i<n;i++){
         const x=-w/2+.05+step*(i+.5),z=row?-.24:.26,lift=row?.2:.04,hex=list[Math.floor(r(i*3+row*17)*list.length)],d=flatly?.8:.44;
-        if(flatly){S.quad([at(x-step*.46,y+.03,z+.24),at(x+step*.46,y+.03,z+.24),at(x+step*.46,y+.1,-.44),at(x-step*.46,y+.1,-.44)],k==='fish'?0xe6f0f4:0xf0ece4);for(let j=0;j<(touch?2:4);j++)k==='fish'?nub(S,at,x-step*.2+j%2*step*.4,y+.07,-.3+j*.19,.085,.07,hex):box(S,at,x+(j%2-.5)*step*.4,y+.11,-.3+j*.19,step*.36,.09,.16,list[(i+j)%list.length],{back:false});continue;}
+        if(flatly){
+          // Ice, steel trays or basketwork, and what lies on it in rows.
+          S.quad([at(x-step*.46,y+.05,z+.24),at(x+step*.46,y+.05,z+.24),at(x+step*.46,y+.24,-.46),at(x-step*.46,y+.24,-.46)],{fish:0xe6f0f4,meat:0xf0ece4,egg:0x8a8f86,bread:0xb98a52,dumpling:0xc9a876,poultry:0xc4cacc}[k]);front(S,at,x-step*.46,x+step*.46,y,y+.05,z+.24,0x9aa1a4);
+          const rows=k==='egg'||k==='dumpling'?(touch?3:5):touch?3:4,cols=k==='egg'||k==='dumpling'?(touch?2:3):k==='poultry'?1:2;
+          for(let a=0;a<rows;a++)for(let c=0;c<cols;c++){const px=x+((c+.5)/cols-.5)*step*.86,pz=.36-a*.74/(rows-.5),py=y+.06+(.44-pz)*.2,tone=dim(list[(i+a*c)%list.length],.92+r(a*5+c+i*3)*.16),wide=step*.86/cols/2;
+            if(k==='meat')box(S,at,px,py+.04,pz,wide*1.7,.09,.15,tone,{back:false});else if(k==='fish'){dome(S,at,px,py,pz,wide*.5,.16,.07,tone,5);tri(S,[at(px-.045,py+.03,pz-.2),at(px+.045,py+.03,pz-.2),at(px,py+.04,pz-.12)],dim(tone,.8));}else if(k==='poultry'){dome(S,at,px,py,pz,wide*.72,.11,.15,tone);for(const e of [-1,1])box(S,at,px+e*wide*.3,py+.05,pz+.11,.035,.04,.1,dim(tone,.85),{back:false});}else dome(S,at,px,py,pz,wide*(k==='bread'?.9:.82),k==='bread'?.075:.06,k==='bread'?.09:.075,tone,5);}
+          continue;
+        }
         box(S,at,x,y+lift/2+.03,z,step*.92,lift+.06,d,[0xc4453a,0x3f6fb0,0x7c6a4c,0xe0ddd2][Math.floor(r(i+60)*4)],{back:false});
-        for(let j=0;j<(touch?2:4);j++){const px=x+(j%2-.5)*step*.44,pz=z+(j<2?.1:-.1);if(k==='veg'&&i%3===0){box(S,at,px,y+lift+.12,pz,step*.3,.13,.2,hex,{back:false});}else if(k==='flower'){box(S,at,px,y+lift+.16,pz,.05,.26,.05,0x3d7f36,{back:false,top:false});nub(S,at,px,y+lift+.28,pz,.1,.14,hex);}else nub(S,at,px,y+lift+.06,pz,step*.22,.13+r(i+j)*.05,dim(hex,.9+j*.07));}
+        for(let j=0;j<many;j++){const px=x+(j<4?(j%2-.5)*step*.44:0),pz=z+(j<4?(j<2?.1:-.1):0);if(k==='veg'&&(i+row)%3===0){for(const e of [-.05,0,.05])box(S,at,px+e,y+lift+.1,pz,.03,.07,.3,e?hex:0xe6e9d8,{back:false});}else if(k==='flower'){box(S,at,px,y+lift+.16,pz,.05,.26,.05,0x3d7f36,{back:false,top:false});dome(S,at,px,y+lift+.26,pz,.1,.1,.13,hex,5);}else dome(S,at,px,y+lift+(j<4?.05:.13),pz,step*.235,step*.23,.16+r(i+j)*.03,dim(hex,.9+j*.05));}
       }
       price(-w*.25,.3,1);price(w*.28,.1,2,.42);if(k==='meat')for(let i=0;i<3;i++)box(S,at,-w*.3+i*w*.28,1.62,-.3,.16,.5,.08,i%2?0xc4524c:0xe0b0a0,{top:false});
       // Crates and a stool beside it.
@@ -95,18 +105,18 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
     if(k==='ring'){for(let i=0;i<(touch?8:18);i++)box(S,at,-w*.4+i%6*w*.16,.37,.35-Math.floor(i/6)*.34,.09,.26,.09,[0x2f7a3a,0xc4453a,0xe8b83a,0xe0ddd2][i%4],{back:false});return;}
     if(k==='balloon'){
       // A board of balloons at the back, toy guns on the counter.
-      box(S,at,0,1.5,-.36,w-.14,1.0,.05,0x1d3f7a);for(let j=0;j<(touch?3:4);j++)for(let i=0;i<7;i++)nub(S,(x,q,z)=>at(x,1.15+j*.22-z,-.3+q),-w*.38+i*w*.127,0,0,.085,.12,[0xe8487c,0xf2c318,0x3f8fd0,0x4fb070,0xf08030][(i*2+j)%5]);for(const s of [-1,1])box(S,at,s*w*.2,y+.05,.3,.05,.06,.5,DARK,{back:false});return;
+      box(S,at,0,1.5,-.36,w-.14,1.0,.05,0x1d3f7a);for(let j=0;j<(touch?3:4);j++)for(let i=0;i<7;i++)dome(S,(x,q,z)=>at(x,1.15+j*.22-z,-.32+q),-w*.38+i*w*.127,0,0,.085,.1,.14,[0xe8487c,0xf2c318,0x3f8fd0,0x4fb070,0xf08030][(i*2+j)%5]);for(const s of [-1,1])box(S,at,s*w*.2,y+.05,.3,.05,.06,.5,DARK,{back:false});return;
     }
     // ---- Things cooked on the spot.
     if(k==='soup'||k==='tofu'||k==='oyster'||k==='dumpling'&&cart){pot(-w*.28,-.1,.26,.34);pot(w*.02,-.1,.22,.3,0x8d9698,0xc9a05a);for(let i=0;i<4;i++)box(S,at,w*.3,y+.05+i*.06,.1,.2,.05,.2,[0xf0ece0,0xe0584a][i%2],{back:false});}
     else if(k==='cutlet'||k==='potato'||k==='bread'||k==='poultry'||k==='egg'){
       box(S,at,-w*.24,y+.14,-.12,w*.38,.28,.5,0x9aa3a6);S.quad([at(-w*.4,y+.285,.1),at(-w*.08,y+.285,.1),at(-w*.08,y+.285,-.34),at(-w*.4,y+.285,-.34)],0x6a3a12);P.push({...at3(at(-w*.24,y+.35,-.1)),steam:1,seed:r(3)});
-      for(let i=0;i<(touch?5:10);i++)nub(S,at,w*.08+i%5*w*.085,y+.02+Math.floor(i/5)*.05,.28-Math.floor(i/5)*.22,.075,.1,dim(0xd9932f,.85+r(i)*.3));box(S,at,w*.26,y+.01,.14,w*.44,.03,.6,0xe8e4d8,{back:false});
+      for(let i=0;i<(touch?5:10);i++)dome(S,at,w*.08+i%5*w*.085,y+.02+Math.floor(i/5)*.05,.28-Math.floor(i/5)*.22,w*.046,.085,.1,dim(0xd9932f,.85+r(i)*.3));box(S,at,w*.26,y+.01,.14,w*.44,.03,.6,0xe8e4d8,{back:false});
     }else if(k==='sausage'||k==='corn'||k==='squid'){
       box(S,at,0,y+.07,.05,w*.8,.14,.46,0x3a3330);glowing(G,[at(-w*.38,y+.15,.24),at(w*.38,y+.15,.24),at(w*.38,y+.15,-.14),at(-w*.38,y+.15,-.14)],0xd8480f);const hex={sausage:0xa83a26,corn:0xe8b83a,squid:0xd98a62}[k];
       for(let i=0;i<8;i++)box(S,at,-w*.34+i*w*.097,y+.19,.05,.055+(k==='squid'?.05:0),.05,.4,dim(hex,.85+r(i)*.3),{back:false});P.push({...at3(at(-w*.2,y+.3,0)),steam:1.3,seed:r(1)},{...at3(at(w*.2,y+.3,0)),steam:1.3,seed:r(2)});
     }else if(k==='drink'||k==='ice'||k==='fruit'){for(let i=0;i<(touch?5:9);i++)box(S,at,-w*.4+i%5*w*.2,y+.14,.2-Math.floor(i/5)*.3,.15,.26,.15,[0xe8a13a,0xd8452e,0x8ac04a,0xe6cf4a,0xe8487c][Math.floor(r(i)*5)],{back:false});if(k==='drink')for(let i=0;i<5;i++)box(S,at,-w*.42+i*.07,1.2,-.56,.045,1.7,.045,[0x6a8a3a,0x8a5a3a][i%2],{top:true});}
-    else if(k==='candied'){for(let i=0;i<9;i++){const x=-w*.4+i*w*.1,z=i%2*.14;box(S,at,x,y+.2,z,.02,.4,.02,0xe0d0a0,{back:false,top:false});for(let j=0;j<3;j++)nub(S,at,x,y+.2+j*.1,z,.045,.09,0xc8182c);}}
+    else if(k==='candied'){for(let i=0;i<9;i++){const x=-w*.4+i*w*.1,z=i%2*.14;box(S,at,x,y+.2,z,.02,.4,.02,0xe0d0a0,{back:false,top:false});for(let j=0;j<3;j++)dome(S,at,x,y+.2+j*.1,z,.045,.045,.09,0xc8182c,5);}}
     // Gas bottle and a bin at the back; a strip of bulbs under the roof's edge.
     if(r(8)<.7){blob(S,at,w/2-.25,.34,-.72,.16,.62,0x5f8a9a,7);}box(S,at,-w/2+.25,.25,-.72,.34,.5,.3,0x3a6a4a);
     for(let i=0;i<(touch?4:7);i++)lamp(G,at,-w/2+.1+i*(w-.2)/(touch?3:6),2.0,.6,.035,0xffe2a0);price(w*.36,.44,5,.06);
@@ -138,7 +148,7 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
       if(touch&&n>1)continue;
       // A little stove with the pot, or dishes; green bottles, glasses, a dish of peanuts.
       if(duck||r(n+5)<.35){box(S,at,0,.78,0,.26,.12,.26,0x3a3d3f);blob(S,at,0,.9,0,.2,.24,duck?0x6a4a34:0xaab2b5,8,false);const t=at(0,.965,0);S.quad([at(-.14,.965,.14),at(.14,.965,.14),at(.14,.965,-.14),at(-.14,.965,-.14)],duck?0x5a2a10:0xc86a2a);glowing(G,[at(-.1,.735,.14),at(.1,.735,.14),at(.1,.765,.14),at(-.1,.765,.14)],0x58a0ff);P.push({x:t[0],y:t[1]+.05,z:t[2],steam:1.5,seed:r(n+2)});}
-      else for(let i=0;i<4;i++){const x=Math.sin(i*1.57+.5)*.2,z=Math.cos(i*1.57+.5)*.2;box(S,at,x,.735,z,.2,.03,.2,0xf0ece0,{back:true});nub(S,at,x,.75,z,.07,.07,[0x4f9a3a,0xc86a2a,0xd8a53a,0xa83a26][Math.floor(r(i+n*5)*4)]);}
+      else for(let i=0;i<4;i++){const x=Math.sin(i*1.57+.5)*.2,z=Math.cos(i*1.57+.5)*.2;box(S,at,x,.735,z,.2,.03,.2,0xf0ece0,{back:true});dome(S,at,x,.75,z,.085,.085,.07,[0x4f9a3a,0xc86a2a,0xd8a53a,0xa83a26][Math.floor(r(i+n*5)*4)]);}
       const m=2+Math.floor(r(n+20)*3);for(let i=0;i<m;i++){const x=Math.sin(i*1.4+n)*.36,z=Math.cos(i*1.4+n)*.36;box(S,at,x,.84,z,.06,.24,.06,0x2c6a34);box(S,at,x,1,z,.028,.1,.028,0x2c6a34,{top:true});}
       if(r(n+30)<.6)for(let i=0;i<3;i++)box(S,at,.62+i*.08,.13,-.5+i*.03,.07,.26,.07,0x2c6a34);
     }
@@ -198,14 +208,14 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
     for(const q of vapour){
       const d=Math.hypot(q.x-eye.x,q.z-eye.z);if(d>far)continue;const near=Math.min(1,(far-d)/10);
       if(q.size){if(dark>.1){tone.setHex(q.hex);put(q.x,q.y,q.z,tone.r,tone.g,tone.b,q.a*near*Math.min(1,dark*1.3),q.size);}continue;}
-      if(q.steam){const m=d<16?4:2;for(let i=0;i<m;i++){const k=(t*.42+q.seed+i/m)%1,w=Math.sin(t*1.3+i*2.1+q.seed*9)*.1*k,c=.62+.3*(1-dark);put(q.x+w+k*.1,q.y+k*1.05*q.steam**.4,q.z+w*.6,c,c,c,(1-k)*Math.min(1,k*6)*.34*near,(.16+k*.5)*q.steam);}continue;}
+      if(q.steam){const m=d<16?4:2;for(let i=0;i<m;i++){const k=(t*.42+q.seed+i/m)%1,w=Math.sin(t*1.3+i*2.1+q.seed*9)*.1*k,c=.62+.3*(1-dark);put(q.x+w+k*.1,q.y+k*1.05*q.steam**.4,q.z+w*.6,c,c,c,(1-k)*Math.min(1,k*6)*.5*near,(.2+k*.55)*q.steam);}continue;}
       // Welding comes in bursts: a hard blue-white point with sparks falling from it.
       if(q.spark){const on=(t*.31+q.seed)%1<.62&&Math.sin(t*37+q.seed*50)>-.55;if(!on)continue;if(q.spark===1)put(q.x,q.y,q.z,.75,.9,1,.95*near,.55+.25*Math.sin(t*61));for(let i=0;i<(touch?4:9);i++){const k=(t*2.1+i*.137+q.seed)%1,a=i*2.4+Math.floor(t*2.1+i*.137)*1.7;put(q.x+Math.cos(a)*k*.55,q.y+.25*k-1.2*k*k*.6,q.z+Math.sin(a)*k*.55,1,.72-.3*k,.3,(1-k)*near*q.spark**.5,.045);}}
     }
     points=n;geometry.setDrawRange(0,n);air.visible=n>0;air.material.uniforms.uHigh.value=high;if(n)for(const k of ['position','tint','size'])geometry.attributes[k].needsUpdate=true;
   }
 
-  const wide=touch?78:135,close=touch?34:62,late=touch?40:70;let clock=0,built=0;
+  const wide=touch?78:135,close=touch?22:36,late=touch?40:70;let clock=0,built=0;
   function wanted(p){
     const out=[],lights=markets.minute,late_=openAt('supper',lights);
     for(const s of markets.near(p,wide))if(s.open&&s.stalls){
@@ -233,7 +243,7 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
     // Pools of light for the street's own map of lamps (light.js).
     lamps(p,r){
       const out=[],m=markets.minute;for(const s of markets.near(p,r))if(s.open&&s.open!=='morning'&&s.stalls)for(let i=0;i<s.stalls.length;i+=2){const o=s.stalls[i];out.push({x:o.x,z:o.z,r:5.2,hex:'255,214,160',a:.62});}
-      if(openAt('supper',m))for(const o of markets.houses.suppers(p,r))out.push({x:o.x+Math.sin(o.yaw),z:o.z+Math.cos(o.yaw),r:5,hex:'255,170,110',a:.6});return out;
+      if(openAt('supper',m))for(const o of markets.houses.suppers(p,r))out.push({x:o.x+Math.sin(o.yaw),z:o.z+Math.cos(o.yaw),r:5,hex:'255,150,84',a:.16});return out;
     }
   };
 }

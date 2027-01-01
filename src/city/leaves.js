@@ -5,7 +5,7 @@ import {PART,SURF} from '../sanchong/meshKit.js';
 const wobble=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v);};
 // Called by trees.js with each crown it has drawn: centre, width, height, colour.
 export function leafyTree(buffer,at,cx,cy,cz,r,h,hex,seed,fine){
-  const n=Math.round((fine>1?420:150)*Math.min(1.5,r*r/3.2)),c=at(cx,cy,cz),surf=SURF.leaf,size=fine>1?.2:.3;
+  const n=Math.round((150+270*(fine-1))*Math.min(1.5,r*r/3.2)*(h<r*.35?.55:1)),c=at(cx,cy,cz),surf=SURF.leaf,size=fine>1?.2:.3;
   for(let i=0;i<n;i++){
     // Even over the crown, fewer below.
     const up=1-1.75*(i+.5)/n,a=i*2.39996+seed,s=Math.sqrt(Math.max(0,1-up*up)),k=.84+.3*wobble(seed+i,3),out=[Math.cos(a)*s,up,-Math.sin(a)*s],p=at(cx+out[0]*r*k,cy+out[1]*h*k,cz+out[2]*r*k);

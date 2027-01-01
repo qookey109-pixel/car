@@ -74,14 +74,15 @@ No files from others. `src/city/finish.js` uses two published formulas: a film c
 | Rain on a car's roof | 73260 jakobhandersen |
 | Crashes and blows | 151624 qubodup; 545692 Feed_; 566117 SpeedyVelcro; 405655 apinasaundi; 703248 xkeril; 504626 leonelmail; 653107 roisin.gleeson |
 | Breaking glass | 336425 221Beimesche; 244238 chewiesmissus; 276938 gladkiy; 321139 jsbarrett; 273647 qyxs |
-| Street, market, talk, night insects, birds, a dog | 753835, 748852, 570164, 757445, 744053, 883754 SieuAmThanh (recorded in Vietnam) |
-| More dogs | 344955 darranambler; 393828 fantasma; 411664 felix.blume; 274471 nick121087 |
+| Market: pan, cups, bags, cleaver, steps | 194806 Hannebu; 394057 Escarielle; 366205 Holly6674; 278121 and 278122 gmodeath; 101733 helenacm; 272380 danhelbling |
+| Night insects, birds | 757445, 744053 SieuAmThanh (only what lies above 1,500 Hz) |
+| Dogs | 344955 darranambler; 393828 fantasma; 411664 felix.blume; 274471 nick121087 |
 | Cats | 418153 14FPanskaZummer_Jakub; 414042 nekoninja; 97892 sagetyrtle |
 | Rain, wind, thunder | 856405 kijjaz; 883752 SieuAmThanh; 171981 conleec; 528328 JSilverSound; 840628 loganzsound; 717890 TRP |
 | Fireworks | 552699 jakubp.jp; 455453 richwise |
 | Procession drum, rim and cymbals | VCSL: Bass Drum 1, Frame Drum, Woodblock, Clash Cymbals 1 |
 
-Changed: mixed to one channel, trimmed, made to go round, brought to one level, encoded as MP3. Still generated in code: wind and tyres rolling, nitro, sirens, the skateboard's wheels, the temple bell, aircraft and the signal tones.
+Changed: mixed to one channel, trimmed, made to go round, brought to one level, encoded as MP3. No recording in which people talk is used: the street, market and talk recordings of the first version held Vietnamese speech and were taken out the same day. Still generated in code: the murmur of markets and passers-by, distant traffic, wind and tyres rolling, nitro, sirens, the skateboard's wheels, the temple bell, aircraft and the signal tones.
 
 ## Voices
 

@@ -58,7 +58,10 @@ async function town(answer){
 }
 {
   const t=await town(async u=>({ok:true,arrayBuffer:async()=>u}));await t.go(6,[{on:true,v:9,x:6,z:0,kind:'scooter',id:1},{on:true,v:9,x:9,z:0,kind:'car',id:2}]);
-  assert.deepEqual(t.asked,['ride','town']);assert.deepEqual(t.a.engineFilter.outs,[]);assert(!t.street.bed.f.outs.includes(t.street.bed.g));
+  assert.deepEqual(t.asked,['ride','town']);assert.deepEqual(t.a.engineFilter.outs,[]);
+  // A market: pans and cups come in with the crowd, the murmur stays made up. No recording of people talking.
+  assert(t.street.talk.every(l=>l.f.outs.includes(l.g)));assert.equal(t.street.bed.f.outs[0],t.street.bed.g);for(const gone of ['road','chat'])assert(!(gone in TAKES.town));
+  assert.equal(t.real.stalls.g.gain.value,0);t.street.levels.crowd=.08;t.real.update(.1,player,[],false);assert(t.real.stalls.g.gain.value>.05);
   assert.equal(t.real.loops.length,5);assert(t.real.loops.every(l=>l.s.loop&&l.s.loopEnd>l.s.loopStart));
   // Another ride: the old loops end, the new ones start.
   const old=t.real.loops;t.a.update(40,.5,false,0,1,{id:'moto',rpm:.5});t.real.update(.1,player,[],false);assert(old.every(l=>l.s.over));assert.equal(t.real.loops.length,4);

@@ -538,7 +538,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
     for(const m of marks)if(!m.used&&(m.kind==='temple'||m.kind==='church'||m.kind==='public'&&OFFICE.test(m.name))&&keyOf(...blockAt(m))===k){
       // Its own big building, here or next door, keeps the name.
       let own=false;const look=(a,c)=>{for(const b of boxesIn.get(keyOf(a,c))??[])if(b.w*b.d>90&&distance(b,m)<60&&nameOf(b,1)===m&&sides(b).length)own=true;};look(i,j);near8(i,j,look);if(own)continue;
-      let best=null;for(const h of out){if(h.mark||h.look==='market'||h.look==='tower')continue;const d=distance(h,m)-h.d/2+(h.shops?.length?5:0);if(d<25&&(!best||d<best.d))best={d,h};}
+      let best=null;for(const h of out){if(h.mark||h.look==='market'||h.look==='tower')continue;const d=distance(h,m)-h.d/2+(h.shops?.length?5:0);if(d<(m.kind==='temple'?40:25)&&(!best||d<best.d))best={d,h};}
       if(best)moveIn(best.h,best.h,m);
     }
     fronts.set(k,out);

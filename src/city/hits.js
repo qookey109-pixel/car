@@ -13,3 +13,6 @@ export {makeCast} from '../street/cast.js';
 export {makeCrowd} from '../street/crowd.js';
 // What goes on in the parks and on the sports grounds.
 export {makePlay} from '../street/play.js';
+// The markets, the late kitchens and the workshops in the lanes.
+export {clockOf,makeMarkets,marketList} from './markets.js';
+export {makeMarketScene} from './marketScene.js';

@@ -219,6 +219,8 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
         // Small things on the house fronts are lost at this size, and on a phone the shops farther
         // back too: the plain houses behind them stay.
         const kept=hidden.length,[,ry,rz]=c.spec.rear,fog=scene.fog,near=fog.near,far=fog.far;back.position.set(car.position.x-p.fx*rz,ry,car.position.z-p.fz*rz);
+        // On a phone only what lies ahead of a market is there, none of which the mirror sees.
+        if(touch)for(const o of scene.children)if(o.name==='markets'||o.name==='market air')hide(o);
         for(const o of scene.children)if(o.isGroup&&o.visible){
           for(const m of o.children)if(m.name==='detail'||m.name==='rooms')hide(m);
           const b=touch&&o.children.find(m=>m.name==='solid')?.geometry;if(b){b.boundingSphere??b.computeBoundingSphere();const q=b.boundingSphere.center,x=q.x-back.position.x,z=q.z-back.position.z;if(Math.hypot(x,z)>58||x*p.fx+z*p.fz>45)hide(o);}

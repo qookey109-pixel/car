@@ -12,7 +12,7 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),any=l=>l[Math.floor(Math.rand
 const series=id=>Object.entries(TAKES.ride).filter(([n])=>n.startsWith(id)&&n.length===id.length+1).map(([name,[,,m]])=>({name,base:m.rpm,mid:m.mid??m.rpm}));
 export const ENGINES=Object.freeze({car:series('car'),van:series('van'),moto:series('moto'),scooter:series('scooter')});
 // What brings each recording to the level of the made-up sound it stands for.
-export const TRIM={car:2.6,van:2,moto:1.95,scooter:2.45,skid:1.2,road:.35,market:1,insects:3.2,hiss:3.2,roar:1,wind:.6,traffic:2,rider:2.4,horn:.22,honk:4,crash:.27,fist:.42,thunder:.8,drum:.24,rim:.15,cymbal:.15,chat:.3,dog:.2,cat:.15,bird:.05,rocket:.3};
+export const TRIM={car:2.6,van:2,moto:1.95,scooter:2.45,skid:1.2,road:.35,market:2.2,insects:3.2,hiss:3.2,roar:1,wind:.6,traffic:2,rider:2.4,horn:.22,honk:4,crash:.27,fist:.42,thunder:.8,drum:.24,rim:.15,cymbal:.15,chat:.4,dog:.3,cat:.22,bird:.05,rocket:.3};
 
 // How fast the engine turns. km/h in, turns a minute out; s remembers the gear between calls.
 const TOPS={car:[38,68,105,150,215],van:[16,30,48,74]};

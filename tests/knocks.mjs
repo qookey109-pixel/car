@@ -62,11 +62,12 @@ if(part('basic')){// People: a nudge moves them, a light hit sits them down, a h
     if(!part(i))continue;
     const {circuit}=routes.find(r=>r.id===id),{path}=circuit,{layout,world}=town(path.filter((_,i)=>i%60===0),180),[hw,hl,mass]=RIDE[ride];
     const life=buildTown(layout,{traffic:makeTraffic,hits:makeKnocks,vehicles:44,people:72,buses:4,reach:165,stream:true,world}),me={x:path[0].x,z:path[0].z,yaw:0,vx:0,vz:0,spin:0,hw,hl,mass},p={x:me.x,z:me.z,vx:0,vz:0,fx:0,fz:-1,yaw:0,width:hw*2};life.restart(p,1);
-    const count={fall:0,bump:0,pole:0,moved:0},longest=new Map();let index=0,held=0,resets=0,worstMs=0,spent=0;const N=60*150;
+    const count={fall:0,bump:0,pole:0,moved:0},longest=new Map();let index=0,held=0,resets=0,calm=0,worstMs=0,spent=0;const N=60*150;
     for(let i=0;i<N;i++){
-      // Aims at whatever is close and ahead, otherwise follows the route.
+      // Aims at whatever is close and ahead, otherwise follows the route; after a reset it drives on a little,
+      // or it would chase something behind a planted strip for ever.
       for(let j=index+1;j<index+14;j++)if(distance(me,path[j%path.length])<distance(me,path[index%path.length]))index=j;
-      let aim=path[(index+5)%path.length];const prey=[...life.walkers,...life.cars].filter(o=>o.on&&!o.fall&&!o.knock&&distance(o,me)<14&&(o.x-me.x)*p.fx+(o.z-me.z)*p.fz>1&&layout.roadNear(o,1.4)).sort((a,b)=>distance(a,me)-distance(b,me))[0];if(prey&&i%600<430)aim=prey;
+      let aim=path[(index+5)%path.length];const prey=[...life.walkers,...life.cars].filter(o=>o.on&&!o.fall&&!o.knock&&distance(o,me)<14&&(o.x-me.x)*p.fx+(o.z-me.z)*p.fz>1&&layout.roadNear(o,1.4)).sort((a,b)=>distance(a,me)-distance(b,me))[0];if(prey&&i%600<430&&i>calm)aim=prey;
       const want=Math.atan2(me.x-aim.x,me.z-aim.z);me.yaw+=Math.max(-.05,Math.min(.05,Math.atan2(Math.sin(want-me.yaw),Math.cos(want-me.yaw))));p.fx=-Math.sin(me.yaw);p.fz=-Math.cos(me.yaw);
       let f=me.vx*p.fx+me.vz*p.fz;f+=Math.max(-20*DT,Math.min(12*DT,top-f));me.vx=p.fx*f;me.vz=p.fz*f;
       me.px=me.x;me.pz=me.z;me.x+=me.vx*DT;me.z+=me.vz*DT;me.spin=0;
@@ -74,7 +75,7 @@ if(part('basic')){// People: a nudge moves them, a light hit sits them down, a h
       if(solid()){me.x=me.px;me.z=me.pz;me.vx*=-.3;me.vz*=-.3;}
       const t0=performance.now(),events=life.impact(me);Object.assign(p,{x:me.x,z:me.z,vx:me.vx,vz:me.vz,yaw:me.yaw});events.push(...life.step(DT,p));const ms=performance.now()-t0;spent+=ms;
       for(const e of events)if(e.type in count)count[e.type]++;
-      held=distance(me,{x:me.px,z:me.pz})<.01?held+1:0;if(held>90||distance(me,path[index%path.length])>25){const q=path[index%path.length];me.x=me.px=q.x;me.z=me.pz=q.z;me.vx=me.vz=0;held=0;resets++;}
+      held=distance(me,{x:me.px,z:me.pz})<.01?held+1:0;if(held>90||distance(me,path[index%path.length])>25){const q=path[index%path.length];me.x=me.px=q.x;me.z=me.pz=q.z;me.vx=me.vz=0;held=0;resets++;calm=i+240;}
       assert(Number.isFinite(me.x+me.z+me.vx),'lost the player');
       for(const v of life.cars){
         if(!v.on||!v.knock){longest.delete(v);continue;}count.moved++;

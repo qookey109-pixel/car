@@ -27,7 +27,7 @@ export function drawMast(solid,lit,p){
   }
 }
 // The levee as a bank of grass rising away from the street, with a low wall at its foot.
-export function drawBank(solid,w){
+export function drawLevee(solid,w){
   const at=frame(w),a=-w.w/2,b=w.w/2,f=w.d/2,H=5.2,D=10.5;
   box(solid,at,0,.45,f-.2,w.w,.9,.4,0xb5b1a6,{back:false});
   solid.surf=SURF.grass;solid.quad([at(a,.8,f-.4),at(b,.8,f-.4),at(b,H,f-D),at(a,H,f-D)],0x6a8752);solid.surf=SURF.plain;
@@ -36,7 +36,7 @@ export function drawBank(solid,w){
   solid.quad([at(b,H,f-D-3.4),at(a,H,f-D-3.4),at(a,-.1,f-D-13),at(b,-.1,f-D-13)],0x5f8a4b);
 }
 // Panels on the edge of the freeway: x across the deck, from its frame.
-export function drawBarrier(solid,quadAt,x,length,hex){
+export function drawNoiseWall(solid,quadAt,x,length,hex){
   const y0=1.05,y1=3.1,n=Math.max(1,Math.round(length/8));solid.surf=SURF.rib;
   for(const s of [1,-1]){const v=(z,y)=>quadAt(x+s*.05,y,z);const p=[v(1,y0),v(-1,y0),v(-1,y1),v(1,y1)];solid.quad(s>0?p:[p[1],p[0],p[3],p[2]],hex);}
   solid.surf=SURF.plain;

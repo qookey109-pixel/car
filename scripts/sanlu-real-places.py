@@ -3,7 +3,9 @@
 Source: Overture Maps, release below. Buildings come from OpenStreetMap (ODbL 1.0) and from
 "280 million buildings in East Asia" (Shi et al., Zenodo 8174931, CC BY 4.0); shop fronts
 from the places theme (Meta, Foursquare, Microsoft and others; CDLA-Permissive 2.0,
-Apache 2.0, CC0); school grounds, parks and pitches from OpenStreetMap (ODbL 1.0).
+Apache 2.0, CC0); school grounds, parks and pitches from OpenStreetMap (ODbL 1.0); how many
+storeys a house has from the register of house numbers, which names the floor of every flat
+(New Taipei City through OpenAddresses, CC BY 4.0).
 
 The game's streets were traced from a picture, so everything is first laid over them: one
 affine fit for the whole town, then a smooth local shift that follows the nearest streets.
@@ -15,7 +17,7 @@ become a number that the game shows under a made-up name.
   python3 scripts/sanlu-real-places.py fetch folder
   python3 scripts/sanlu-real-places.py build folder
 """
-import base64, collections, json, math, os, pathlib, re, struct, sys, urllib.parse
+import collections, json, math, os, pathlib, re, struct, sys, urllib.parse
 import numpy as np
 
 RELEASE = '2026-12-16.0'
@@ -26,7 +28,7 @@ LAT, LON = 25.07, 121.485
 KX, KY = 111320*math.cos(math.radians(LAT)), 110770
 # 蘆洲站, 三重站, 台北橋站: a rough start for the fit, picture point -> longitude, latitude.
 PINS = {(585, 173): (121.4646, 25.0916), (768, 507): (121.4843, 25.0557), (906, 439): (121.5004, 25.0631)}
-LAYERS = {'segment': 'transportation', 'building': 'buildings', 'place': 'places', 'land_use': 'base', 'infrastructure': 'base', 'land': 'base', 'water': 'base'}
+LAYERS = {'segment': 'transportation', 'building': 'buildings', 'place': 'places', 'land_use': 'base', 'infrastructure': 'base', 'land': 'base', 'water': 'base', 'address': 'addresses'}
 # Half street width and the least distance from the kerb to a wall, as in src/city.
 HALF = {'a': 7.4, 'b': 5.6, 'm': 4.1, 'c': 4.2, 'd': 3.2}
 SET_BACK = {'a': 2.75, 'b': 2.75, 'm': 2.35, 'c': .95, 'd': .95}
@@ -129,6 +131,45 @@ class Fit:
         from shapely import transform
         g = transform(geometry, lambda c: self.rough(metres(c)))
         return transform(g, lambda c: c+self.shift(np.array(g.centroid.coords[0])))
+
+
+# ---- Storeys from the register of house numbers: "三樓" is a flat on the third floor.
+DIGIT = dict(zip('一二三四五六七八九', range(1, 10)))
+FLOOR = re.compile('(地下)?([一二三四五六七八九十０-９0-9]+)樓')
+
+
+def number(s):
+    s = s.translate(str.maketrans('０１２３４５６７８９', '0123456789'))
+    if s.isdigit():
+        return int(s)
+    m = re.fullmatch('([一二三四五六七八九]?)十([一二三四五六七八九]?)', s)
+    return 10*DIGIT.get(m[1], 1)+DIGIT.get(m[2], 0) if m else DIGIT.get(s, 0)
+
+
+def storeys(rows):
+    """Every house number: longitude, latitude and its highest floor, 0 where no flat has a floor."""
+    from shapely import wkb
+    out = collections.defaultdict(int)
+    for r in rows:
+        g = wkb.loads(r['geometry'])
+        m = FLOOR.search((r['number'] or '')+(r['unit'] or ''))
+        n = number(m[2]) if m and not m[1] else 0
+        k = (round(g.x, 6), round(g.y, 6))
+        out[k] = max(out[k], n if n <= 45 else 0)
+    return [(*k, n) for k, n in out.items()]
+
+
+# How often a house without flats of its own has one, two, ... storeys, where both are known.
+LOW = [2, 2, 3, 3, 2, 4, 3, 2, 3, 4, 1, 3, 2, 4, 3]
+# The filler houses ask a coarse map: the middle storey count of the numbers in every square.
+CELL, STEPS = 30, [0, 1, 4, 5, 6, 8, 12, 16]
+Z85 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!/*?&<>()[]{}@%$#'
+
+
+def pack85(b):
+    """Four bytes in five plain characters: a tenth less to load than base64."""
+    b = bytes(b)+bytes(-len(b) % 4)
+    return ''.join(Z85[v//85**k % 85] for v in struct.unpack(f'>{len(b)//4}I', b) for k in (4, 3, 2, 1, 0))
 
 
 # ---- Outlines to boxes.
@@ -388,14 +429,30 @@ def build(folder):
                 continue
             found.append({'shape': s, 'full': s.area, 'floors': r['num_floors'], 'class': r['class'], 'name': (r['names'] or {}).get('primary'), 'osm': r['sources'][0]['dataset'] == 'OpenStreetMap'})
     print(len(found), 'outlines on the map')
-    # Heights: the source's own count where it has one; otherwise the usual height of
-    # outlines of the same size around it.
-    known = [b for b in found if b['floors']]
+    # Heights: the source's own count where it has one, then the floors of the flats inside;
+    # otherwise the usual height of outlines of the same size around it.
+    doors = [(*fit.point((x, y)), n) for x, y, n in storeys(read('address')) if BOX[0] < x < BOX[2] and BOX[1] < y < BOX[3]]
+    doors = [d for d in doors if inside.contains(Point(d[:2]))]
+    door_tree = STRtree([Point(d[:2]) for d in doors])
+    most = lambda v: max(set(v), key=lambda x: (v.count(x), x))
+    at_doors = lambda s, reach: [doors[i][2] for i in door_tree.query(s.buffer(reach), 'intersects')]
+    for n, b in enumerate(found):
+        b['from'] = 'count' if b['floors'] else None
+        if b['from'] or b['class'] in ('temple', 'industrial', 'warehouse', 'school', 'university'):
+            continue
+        v = at_doors(b['shape'], .5) or at_doors(b['shape'], 2.5)
+        high = [q for q in v if q]
+        if high:
+            b['floors'], b['from'], b['mixed'] = most(high), 'flats', max(high)-min(high) > 1
+        elif v:
+            b['floors'], b['from'] = LOW[n % len(LOW)], 'house'
+    print('heights:', collections.Counter(b['from'] for b in found))
+    known = [b for b in found if b['from'] in ('count', 'flats')]
     from scipy.spatial import cKDTree
     spots = cKDTree([b['shape'].centroid.coords[0] for b in known])
     for n, b in enumerate(found):
-        b['told'] = bool(b['floors'])
-        if b['told']:
+        b['told'] = b['from'] in ('count', 'flats')
+        if b['from']:
             continue
         ring = np.array(b['shape'].minimum_rotated_rectangle.exterior.coords)
         long_, short = sorted((math.dist(ring[0], ring[1]), math.dist(ring[1], ring[2])))[::-1]
@@ -433,7 +490,13 @@ def build(folder):
             for x, z, a, w, d in boxes(part.simplify(.4)):
                 if min(w, d) < 2.6:
                     continue
-                out.append({'x': x, 'z': z, 'a': a, 'w': w, 'd': d, 'floors': int(min(45, b['floors'])), 'told': b['told'], 'class': b['class'], 'campus': home, 'of': n, 'name': b['name']})
+                floors = b['floors']
+                if b.get('mixed'):
+                    # Several houses under one outline: each part goes by its own doors.
+                    c, u = math.cos(a), math.sin(a)
+                    v = [q for q in at_doors(Polygon([(x+c*p*w/2-u*q*d/2, z+u*p*w/2+c*q*d/2) for p, q in ((-1, -1), (1, -1), (1, 1), (-1, 1))]), 1) if q]
+                    floors = most(v) if v else floors
+                out.append({'x': x, 'z': z, 'a': a, 'w': w, 'd': d, 'floors': int(min(45, floors)), 'told': b['told'], 'class': b['class'], 'campus': home, 'of': n, 'name': b['name']})
     out = tidy(out, kerbs, kerb_tree)
     print(len(out), 'boxes,', round(sum(o['w']*o['d'] for o in out)/1e4, 1), 'hectares')
     # Shops: every spot moves to a place of its own along the nearest kerb, on its own
@@ -558,6 +621,20 @@ def build(folder):
     lights = signals(read('infrastructure'), fit, inside)
     stops, bikes = waiting(read('infrastructure'), fit, inside)
 
+    # The coarse map for the houses no source has an outline of, two squares to a character.
+    xs, zs = [d[0] for d in doors], [d[1] for d in doors]
+    x0, z0 = math.floor(min(xs)/CELL), math.floor(min(zs)/CELL)
+    wide, deep = math.floor(max(xs)/CELL)-x0+1, math.floor(max(zs)/CELL)-z0+1
+    square = collections.defaultdict(list)
+    for x, z, n in doors:
+        square[(math.floor(z/CELL)-z0)*wide+math.floor(x/CELL)-x0].append(n)
+    level = lambda v: 0 if not v else 1 if sum(q > 0 for q in v)*3 < len(v) else max(i for i, q in enumerate(STEPS) if q <= max(2, sorted(q for q in v if q)[sum(q > 0 for q in v)//2]))
+    steps = [level(square.get(i)) for i in range(wide*deep+wide*deep % 2)]
+    text = ''.join(Z85[steps[i]*8+steps[i+1]] for i in range(0, len(steps), 2))
+    # A run of empty squares is a | and its length.
+    text = re.sub('0{3,85}', lambda m: '|'+Z85[len(m[0])-1], text)
+    print('storey map', wide, 'by', deep, len(text), 'characters', collections.Counter(steps))
+
     pack = bytearray()
     for o in sorted(out, key=lambda o: (o['x']//240, o['z']//240)):
         kind = 1 if o['campus'] >= 0 else {'temple': 2, 'industrial': 3, 'warehouse': 3, 'commercial': 4, 'retail': 4, 'office': 4, 'public': 5, 'library': 5}.get(o['class'], 0)
@@ -567,8 +644,8 @@ def build(folder):
         pack += size.to_bytes(3, 'little')
     spots_ = b''.join(struct.pack('<hhB', round(x*10), round(z*10), t) for x, z, t, _ in shops)
     OUT.write_text(json.dumps({
-        'source': f'Overture Maps {RELEASE}. Buildings and grounds: OpenStreetMap contributors (ODbL 1.0) and Shi et al., East Asian buildings, Zenodo 8174931 (CC BY 4.0). Shop spots and trades: Overture places (CDLA-Permissive 2.0, Apache 2.0, CC0 1.0). Cut and simplified for the game; heights are partly estimated; names of shops are not kept.',
-        'kinds': KINDS, 'chains': len(CHAINS), 'boxes': base64.b64encode(pack).decode(), 'shops': base64.b64encode(spots_).decode(), 'grounds': keep, 'marks': marks, 'fuel': fuel, 'freeway': decks, 'signals': lights, 'stops': stops, 'bikes': bikes}, ensure_ascii=False, separators=(',', ':')))
+        'source': f'Overture Maps {RELEASE}. Buildings and grounds: OpenStreetMap contributors (ODbL 1.0) and Shi et al., East Asian buildings, Zenodo 8174931 (CC BY 4.0). Shop spots and trades: Overture places (CDLA-Permissive 2.0, Apache 2.0, CC0 1.0). Storeys: house numbers of New Taipei City through OpenAddresses (CC BY 4.0). Cut and simplified for the game; heights are partly estimated; names of shops are not kept.',
+        'kinds': KINDS, 'chains': len(CHAINS), 'boxes': pack85(pack), 'shops': pack85(spots_), 'storeys': [x0, z0, wide, CELL, text], 'grounds': keep, 'marks': marks, 'fuel': fuel, 'freeway': decks, 'signals': lights, 'stops': stops, 'bikes': bikes}, ensure_ascii=False, separators=(',', ':')))
     print(OUT.stat().st_size, 'bytes')
     return fit, city, found, out, shops, keep, campus, streets, town
 

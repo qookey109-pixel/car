@@ -8,5 +8,8 @@ for(const name of ['open-map','real-places']){
   assert.ok(small.length<JSON.stringify(data).length*.93,name+' gets smaller');
 }
 for(const v of [[],[1,2],[1,2,3,4,5,6],[1,2,3,4,5,6,7],['a',5,-1,0,3e6,-4e6,9,9],['x',null,[[0,0,-1,-1,1,1]]],{a:[.5,1,2,3,4,5,6]}])assert.deepStrictEqual(unpack(JSON.parse(JSON.stringify(pack(v)))),v);
-assert.throws(()=>pack(['~AAAA']));
+// Rows of bytes, from all the same to pure noise, of every length and width.
+{const Z='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!/*?&<>()[]{}@%$#',z85=b=>{let o='';for(let i=0;i+4<=b.length;i+=4){let n=b.readUInt32BE(i),t='';for(let k=0;k<5;k++){t=Z[n%85]+t;n=Math.floor(n/85);}o+=t;}return o;};let seed=5;const r=()=>(seed=seed*48271%2147483647)/2147483647;
+  for(let n=0;n<60;n++){const w=1+n%11,b=Buffer.from(Array.from({length:3300+Math.floor(r()*2000)},(_,i)=>n<4?[0,255,128,1][n]:Math.floor(r()**(i%w)*256))),v={a:z85(b)};assert.deepStrictEqual(unpack(JSON.parse(JSON.stringify(pack(v)))),v);}}
+assert.throws(()=>pack(['~AAAA']));assert.throws(()=>pack(['^AAAA']));
 console.log('Map pack PASS');

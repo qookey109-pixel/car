@@ -19,9 +19,10 @@ export class WeatherSounds{
   }
 
   // near 1 cracks overhead, near 0 only rolls in from far away.
+  // The loudest thing there is, though not by so much that one turns the phone down.
   thunder(near){
     const a=this.audio,c=a.ctx;if(!c||!a.enabled)return;this.rolls++;
-    const t=c.currentTime,last=2.6+(1-near)*2.2,part=(type,from,to,level,rise,ring,bumps=0)=>{
+    const t=c.currentTime,last=2.6+(1-near)*2.2,part=(type,from,to,level,rise,ring,bumps=0)=>{level*=.4;
       const n=a._loopNoise(),f=c.createBiquadFilter(),g=c.createGain();f.type=type;f.frequency.setValueAtTime(from,t);f.frequency.exponentialRampToValueAtTime(to,t+ring);
       g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(level,t+rise);
       for(let i=1;i<=bumps;i++)g.gain.linearRampToValueAtTime(level*(1-i/(bumps+1))*(.45+Math.random()*.75),t+rise+(ring-rise)*i/(bumps+1));

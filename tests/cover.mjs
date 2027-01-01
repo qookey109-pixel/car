@@ -9,7 +9,7 @@ import {CEILING,DECK,TALL,THICK,arcadeDepth,deckPieces,makeCover} from '../src/c
 import {WEATHER,gustAt,leanOf} from '../src/city/weather.js';
 
 const read=f=>JSON.parse(fs.readFileSync(new URL('../data/sanlu/'+f,import.meta.url))),net=buildNetwork(read('open-map.json')),layout=buildCityLayout(net,{places:readPlaces(read('real-places.json'))}),cover=makeCover(layout);
-const low=DECK-THICK,path=layout.freeway.path,half=layout.freeway.half,roofs=[low,...layout.freeway.decks.map(d=>d.y-THICK)];
+const low=DECK-THICK,path=layout.freeway.path,half=layout.freeway.half,roofs=[low,layout.bank.roof.h,...layout.freeway.decks.map(d=>d.y-THICK)];
 // The narrow viaducts beside it, one storey higher, keep the ground dry as well.
 assert.equal(layout.freeway.decks.length,2);for(const d of layout.freeway.decks)for(let i=1;i<d.path.length;i++)for(const k of [.1,.5,.9]){const x=d.path[i-1].x+(d.path[i].x-d.path[i-1].x)*k,z=d.path[i-1].z+(d.path[i].z-d.path[i-1].z)*k;assert(Math.abs(cover.over(x,z)-(d.y-THICK))<.01,'gap under a viaduct');}
 // All along the freeway the middle and both lanes below are dry, and past the edge is not.

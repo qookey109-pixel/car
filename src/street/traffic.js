@@ -7,7 +7,8 @@ import {distance} from '../sanchong/courses.js';
 import {temperOf} from './temper.js';
 import {MODELS} from './models.js';
 
-const APPEAL={car:{main:5,market:.5,street:1.2,lane:.3},truck:{main:4,market:.7,street:1.2,lane:.3},scooter:{main:3,market:2.2,street:1.6,lane:1},bus:{main:5,market:.001,street:.02,lane:.001}};
+// culvert: buses, and models with a 0 of their own, are too tall to fit below 永安涵洞 (bank.js).
+const APPEAL={car:{main:5,market:.5,street:1.2,lane:.3,culvert:3},truck:{main:4,market:.7,street:1.2,lane:.3,culvert:2},scooter:{main:3,market:2.2,street:1.6,lane:1,culvert:3},bus:{main:5,market:.001,street:.02,lane:.001,culvert:0}};
 // What riders wear: jackets, and helmets.
 const SHIRTS=[0xd9628a,0x3f6fb0,0xe8e2d5,0x4b4f57,0xd8a53a,0x5b9a8b,0xb0463b,0x8f7fb6,0xf0c9b8,0x6fa3c8,0x2b2d33,0x6a7f58],HELMETS=[0xe9e6dc,0xe9e6dc,0x24272c,0xc8322f,0x2f5fa8,0xf0a7b5,0xf2c12b,0x7a8288];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,k)=>a+(b-a)*k;
@@ -144,7 +145,9 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     // The player's car, seen in this vehicle's own frame.
     const dx=player.x-v.x,dz=player.z-v.z,along=dx*v.fx+dz*v.fz,aside=-dx*v.fz+dz*v.fx,across=Math.abs(aside);
     v.held=false;
-    if(along>0&&along<22&&across<v.width/2+1.15&&v.shift<.6){const g=along-v.length/2-2.3;if(g<gap)v.held=true;see(g,Math.max(0,player.vx*v.fx+player.vz*v.fz),'player');v.other=aside;}
+    // Beside the player already: no drifting back before it is past.
+    if(Math.abs(along)<v.length/2+1.5&&across<(v.width+(player.width??1.86))/2+1)v.hold=Math.max(v.hold||0,.3);
+    if(along>0&&along<22&&across<(v.width+(player.width??1.86))/2+.22&&v.shift<.6){const g=along-v.length/2-2.3;if(g<gap)v.held=true;see(g,Math.max(0,player.vx*v.fx+player.vz*v.fz),'player');v.other=aside;}
     // Whatever lies or slides on the road.
     for(const h of hazards()){
       const hx=h.x-v.x,hz=h.z-v.z,a=hx*v.fx+hz*v.fz;if(a<=0||a>26)continue;const s=-hx*v.fz+hz*v.fx,w=h.lane?Math.max(h.width/2,h.length*.3):.55;

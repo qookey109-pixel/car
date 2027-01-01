@@ -18,6 +18,10 @@ export function buildCityLight(layout,{size=1024,cover}={}){
     for(const s of glowSpots({poles:[],buildings:buildings.map(b=>b.look==='arcade'?{...b,look:'street'}:b),landmarks}))lamps.add(s,s.x,s.z,s.x,s.z);
     for(const b of [...buildings,...props])houses.add(b,b.x,b.z,b.x,b.z);at.mode='';
   };
+  // The tubes in the culvert and the lamps on the posts below the freeway.
+  const cool=(p,r,a)=>lamps.add({x:p.x,z:p.z,r,hex:'222,232,226',a,lamp:true},p.x,p.z,p.x,p.z);
+  if(layout.bank)for(let v=-22;v<=22;v+=5.5)cool(layout.bank.culvert.point(0,v),9,.45);
+  for(const q of layout.siwei?.sets??[])if(q.under&&q.id%2===0)cool({x:q.x+Math.sin(q.yaw)*-2.5,z:q.z+Math.cos(q.yaw)*-2.5},9,.75);
   // One soft disc per colour, drawn once and stamped.
   const discs=new Map(),disc=hex=>{
     if(!discs.has(hex)){
@@ -47,7 +51,8 @@ export function buildCityLight(layout,{size=1024,cover}={}){
     if(uniforms.uWet.value>0){
       // Roofs from above; where two lie over each other the higher one counts.
       const g=roof.g;g.globalCompositeOperation='source-over';g.fillStyle='#000';g.fillRect(0,0,size,size);g.globalCompositeOperation='lighten';
-      for(const r of cover.near(p.x,p.z,SPAN/2)){const s=Math.sin(r.yaw),c=Math.cos(r.yaw);g.setTransform(c*k,-s*k,s*k,c*k,(r.x-x0)*k,(r.z-z0)*k);g.fillStyle=`rgb(${Math.round(r.h/TALL*255)},255,0)`;g.fillRect(-r.w/2,-r.d/2,r.w,r.d);}
+      // The culvert comes last and counts instead of the deck above it, a little wider, for its walls keep the wind out.
+      for(const r of cover.near(p.x,p.z,SPAN/2).sort((a,b)=>(a.low?1:0)-(b.low?1:0))){if(r.low)g.globalCompositeOperation='source-over';const s=Math.sin(r.yaw),c=Math.cos(r.yaw);g.setTransform(c*k,-s*k,s*k,c*k,(r.x-x0)*k,(r.z-z0)*k);g.fillStyle=`rgb(${Math.round(r.h/TALL*255)},255,0)`;const w=r.w+(r.low?6:0);g.fillRect(-w/2,-r.d/2,w,r.d);}
       g.setTransform(1,0,0,1,0,0);roofMap.needsUpdate=true;
     }
   }

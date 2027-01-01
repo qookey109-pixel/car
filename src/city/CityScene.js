@@ -472,7 +472,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
         }
         ahead.sort((a,b)=>a[0]-b[0]);
         for(const [d,c] of ahead)for(const m of c.group.children)if(m.name==='solid'){room-=size(m);if(room<least&&d>CELL*1.3){c.group.visible=false;room+=size(m);}}
-        room=Math.min((touch?25000:80000)-this.market*.5,room);
+        room=Math.min((touch?25000:80000)-this.market*(touch?1:.5),room);
         for(const [d,c] of ahead)for(const m of c.group.children)if(m.name==='detail'&&m.visible){room-=size(m);if(room<0&&d>CELL*.45)m.visible=false;}
       }
       const r=Math.ceil(farRange/TILE),ci=Math.floor(p.x/TILE),cj=Math.floor(p.z/TILE);let made=0;

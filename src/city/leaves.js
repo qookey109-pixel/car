@@ -5,7 +5,7 @@ import {PART,SURF} from '../sanchong/meshKit.js';
 const wobble=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v);};
 // Called by trees.js with each crown it has drawn: centre, width, height, colour.
 export function leafyTree(buffer,at,cx,cy,cz,r,h,hex,seed,fine){
-  const n=Math.round((150+270*(fine-1))*Math.min(1.5,r*r/3.2)*(h<r*.35?.55:1)),c=at(cx,cy,cz),surf=SURF.leaf,size=fine>1?.2:.3;
+  const n=Math.round((150+270*(fine-1))*Math.min(1.5,r*r/3.2)*(h<r*.35?.55:1)),c=at(cx,cy,cz),surf=SURF.leaf,size=fine>1?.3:.3;
   for(let i=0;i<n;i++){
     // Even over the crown, fewer below.
     const up=1-1.75*(i+.5)/n,a=i*2.39996+seed,s=Math.sqrt(Math.max(0,1-up*up)),k=.84+.3*wobble(seed+i,3),out=[Math.cos(a)*s,up,-Math.sin(a)*s],p=at(cx+out[0]*r*k,cy+out[1]*h*k,cz+out[2]*r*k);
@@ -14,8 +14,10 @@ export function leafyTree(buffer,at,cx,cy,cz,r,h,hex,seed,fine){
     const t=wobble(i,seed)*6.283,q=.5+wobble(i*3.1,seed+1),tilt=(wobble(i*5.3,seed+2)-.5)*1.5,ux=-N[2],uz=N[0],m=Math.hypot(ux,uz)||1,U=[ux/m,0,uz/m],W=[N[1]*U[2],N[2]*U[0]-N[0]*U[2],-N[1]*U[0]],ca=Math.cos(t),sa=Math.sin(t),e=size*q;
     const A=[0,1,2].map(j=>(U[j]*ca+W[j]*sa)*e+N[j]*e*tilt),B=[0,1,2].map(j=>(W[j]*ca-U[j]*sa)*e*.62),shade=(.78+.34*(out[1]*.5+.5))*(.82+.4*wobble(i*1.7,seed+4)),paint=[16,8,0].map(b=>Math.max(0,Math.min(255,Math.round((hex>>b&255)*shade))));
     const corner=[[-1,0],[0,-1],[1,0],[0,1]].map(([x,y])=>p.map((v,j)=>v+A[j]*x+B[j]*y));
-    // Seen from both sides.
-    for(const list of [[0,1,2,0,2,3],[0,2,1,0,3,2]])for(const j of list){buffer.position.push(...corner[j]);buffer.normal.push(N[0]*110,N[1]*110,N[2]*110,0);buffer.color.push(...paint,surf);}
+    // Seen from both sides. How long the normal is, and its fourth number, tell where on the spray a
+    // point is: on 高 single leaves are cut out of it (finish.js).
+    const o=Math.hypot(...N);
+    for(const list of [[0,1,2,0,2,3],[0,2,1,0,3,2]])for(const j of list){buffer.position.push(...corner[j]);const g=j%2?60:110;buffer.normal.push(N[0]*g/o,N[1]*g/o,N[2]*g/o,j%2?0:j?120:-120);buffer.color.push(...paint,surf);}
   }
 }
 
@@ -41,8 +43,8 @@ export function finerBlob(buffer,at,cx,cy,cz,r,h,hex,base){
   if(G>R+18&&G>B+18&&r>.15){
     const n=Math.round(Math.min(60,14+r*70)),seed=Math.abs(cx*13.7+cz*7.3+cy*3.1),e=Math.min(.2,.07+r*.16);
     for(let i=0;i<n;i++){
-      const up=1-1.5*(i+.5)/n,a=i*2.39996+seed,s=Math.sqrt(Math.max(0,1-up*up)),k=.55+.5*wobble(seed+i,3),x=cx+Math.cos(a)*s*r*k,y=cy+up*h*.62*k,z=cz-Math.sin(a)*s*r*k,t=wobble(i,seed)*6.283,c=Math.cos(t)*e,d=Math.sin(t)*e,f=(.72+.5*(up*.5+.5))*(.8+.4*wobble(i*1.7,seed)),tone=[R,G,B].map(v=>Math.min(255,Math.round(v*f))),q=[at(x-c,y-e*.3,z-d),at(x+d*.5,y-e*.7,z-c*.5),at(x+c,y+e*.5,z+d),at(x-d*.5,y+e*.9,z+c*.5)],o=at(0,0,0),p=at(Math.cos(a)*s,0,-Math.sin(a)*s),N=[(p[0]-o[0])*100,(up*.8+.3)*100,(p[2]-o[2])*100];
-      for(const list of [[0,1,2,0,2,3],[0,2,1,0,3,2]])for(const j of list){buffer.position.push(...q[j]);buffer.normal.push(...N,0);buffer.color.push(...tone,SURF.leaf);}
+      const up=1-1.5*(i+.5)/n,a=i*2.39996+seed,s=Math.sqrt(Math.max(0,1-up*up)),k=.55+.5*wobble(seed+i,3),x=cx+Math.cos(a)*s*r*k,y=cy+up*h*.62*k,z=cz-Math.sin(a)*s*r*k,t=wobble(i,seed)*6.283,c=Math.cos(t)*e,d=Math.sin(t)*e,f=(.72+.5*(up*.5+.5))*(.8+.4*wobble(i*1.7,seed)),tone=[R,G,B].map(v=>Math.min(255,Math.round(v*f))),q=[at(x-c,y-e*.3,z-d),at(x+d*.5,y-e*.7,z-c*.5),at(x+c,y+e*.5,z+d),at(x-d*.5,y+e*.9,z+c*.5)],o=at(0,0,0),p=at(Math.cos(a)*s,0,-Math.sin(a)*s),N=[(p[0]-o[0])*100,(up*.8+.3)*100,(p[2]-o[2])*100],o_=Math.hypot(...N);
+      for(const list of [[0,1,2,0,2,3],[0,2,1,0,3,2]])for(const j of list){buffer.position.push(...q[j]);const g=(j%2?60:110)/o_;buffer.normal.push(N[0]*g,N[1]*g,N[2]*g,j%2?0:j?120:-120);buffer.color.push(...tone,SURF.leaf);}
     }
     return true;
   }

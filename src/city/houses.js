@@ -18,10 +18,13 @@ const HOODS=[0x2f7a5c,0x3b6d9a,0x9aa19d,0x8f4a3e,0xb9bcb4],SHUTTERS=[0x9aa3a8,0x
 const pick=(list,rand)=>list[Math.floor(rand()*list.length)];
 const shade=(hex,k)=>[16,8,0].reduce((s,b)=>s|Math.min(255,Math.round((hex>>b&255)*k))<<b,0);
 
+// Real thickness for all that hangs on a wall, brought by finish.js (fineHouses.js) for 中 and 高.
+let finer=null;export const useHouse=f=>{finer=f;};const fine=buffer=>buffer.fine&&!buffer.lite?finer:null;
 function tank(solid,at,x,y,z){
+  if(fine(solid))return finer.tank(solid,at,x,y,z);
   box(solid,at,x,y+.4,z,.8,.8,.8,0x777d7e,{top:false,back:false});blob(solid,at,x,y+1.42,z,.68,1.55,0xcdd5d9,6,false);
 }
-function unit(buffer,at,x,y,z){box(buffer,at,x,y,z,.78,.54,.3,0xdedfd9,{bottom:true,back:false});front(buffer,at,x-.28,x+.08,y-.18,y+.18,z+.16,0x3d4347);}
+function unit(buffer,at,x,y,z){if(fine(buffer))return finer.unit(buffer,at,x,y,z);box(buffer,at,x,y,z,.78,.54,.3,0xdedfd9,{bottom:true,back:false});front(buffer,at,x-.28,x+.08,y-.18,y+.18,z+.16,0x3d4347);}
 function cage(buffer,at,x0,x1,y0,y1,z,deep,iron,hood){
   const f=z+deep,n=Math.max(4,Math.round((x1-x0)/(buffer.lite?.6:.36)));
   for(let i=0;i<=n;i++){const x=x0+(x1-x0)*i/n;front(buffer,at,x-.018,x+.018,y0,y1,f,iron);}
@@ -42,7 +45,7 @@ function bay(main,detail,at,b,s){
     const x0=cx-w/2+.08,x1=cx+w/2-.08,out=.85,z=face+out,wall=shade(b.wall,1.04);
     solid.surf=b.surf;box(solid,at,cx,y+.47,face+out/2,x1-x0,.98,out,wall,{back:false,top:false});solid.surf=SURF.plain;
     solid.quad([at(x0,y-.02,face),at(x1,y-.02,face),at(x1,y-.02,z),at(x0,y-.02,z)],0x8c867b);front(solid,at,x0,x1,y+.9,y+.97,z+.01,0xb5afa2);solid.quad([at(x0,y+.96,z),at(x1,y+.96,z),at(x1,y+.96,z-.14),at(x0,y+.96,z-.14)],0xb5afa2);
-    const roll=rand();
+    const roll=rand();fine(d)?.balcony(d,at,x0,x1,y,face,z,wall,roll<.55);
     if(roll<.55){
       window_(x0+.04,x1-.04,y+.95,y+2.62,z-.08,roll<.35,Math.max(1,Math.round((x1-x0)/1.7)));
       for(const e of [x0,x1]){solid.surf=SURF.glass;const s1=e<cx?[at(e,y+.95,face),at(e,y+.95,z-.08),at(e,y+2.62,z-.08),at(e,y+2.62,face)]:[at(e,y+.95,z-.08),at(e,y+.95,face),at(e,y+2.62,face),at(e,y+2.62,z-.08)];solid.quad(s1,0x4a565b);solid.surf=SURF.plain;}
@@ -63,8 +66,8 @@ function bay(main,detail,at,b,s){
   }
   const half=Math.min(w/2-.28,.82+rand()*.45),caged=kind==='cage'&&rand()<.9,x0=cx-half,x1=cx+half;
   window_(x0,x1,y+.9,y+2.3,face+.03,caged,half>1.05&&rand()<.55?2:1);
-  front(solid,at,x0-.08,x1+.08,y+.8,y+.9,face+.06,0xa49e92);
-  if(caged)cage(d,at,x0-.14,x1+.14,y+.68,y+2.42,face,.46,iron,pick(HOODS,rand));
+  front(solid,at,x0-.08,x1+.08,y+.8,y+.9,face+.06,0xa49e92);fine(d)?.window(d,at,x0,x1,y+.9,y+2.3,face,frameHex);
+  if(caged){cage(d,at,x0-.14,x1+.14,y+.68,y+2.42,face,.46,iron,pick(HOODS,rand));fine(d)?.cage(d,at,x0-.14,x1+.14,y+.68,y+2.42,face,.46,iron,b.id+y);}
   else if(rand()<.6){d.surf=SURF.sheet;d.quad([at(x0-.12,y+2.4,face+.5),at(x1+.12,y+2.4,face+.5),at(x1+.12,y+2.62,face),at(x0-.12,y+2.62,face)],pick(HOODS,rand));d.surf=SURF.plain;}
   if(!low&&rand()<.62)unit(d,at,cx+(rand()<.5?-1:1)*Math.max(0,half-.3),y+.38,face+(caged?.62:.2));
 }
@@ -189,8 +192,8 @@ export function signage(main,detail,at,b,{w,face,top}){
   const {solid,signs}=main;
   if(b.mark)main.plate(at,b.mark,-w/2+.1,w/2-.1,2.85,Math.min(3.9,2.85+(w-.2)/4),face+.28);
   else if(b.sign>=0){
-    if(b.sign2>=0)for(const [x0,x1,id] of [[-w/2+.15,-.08,b.sign],[.08,w/2-.15,b.sign2]])front(signs,at,x0,x1,2.95,3.95,face+.28,0xffffff,boardUV(id));
-    else front(signs,at,-w/2+.1,w/2-.1,2.95,3.9,face+.28,0xffffff,boardUV(b.sign));
+    if(b.sign2>=0)for(const [x0,x1,id] of [[-w/2+.15,-.08,b.sign],[.08,w/2-.15,b.sign2]]){front(signs,at,x0,x1,2.95,3.95,face+.28,0xffffff,boardUV(id));fine(detail.solid)?.board(detail.solid,at,x0,x1,2.95,3.95,face+.28,b.id+id);}
+    else{front(signs,at,-w/2+.1,w/2-.1,2.95,3.9,face+.28,0xffffff,boardUV(b.sign));fine(detail.solid)?.board(detail.solid,at,-w/2+.1,w/2-.1,2.95,3.9,face+.28,b.id);}
   }
 
   let blade = b.blade;
@@ -208,10 +211,10 @@ export function signage(main,detail,at,b,{w,face,top}){
     for(const y of [y0+.4,y1-.4])box(detail.solid,at,x,y,face+.18,.06,.06,.38,0x55585a,{back:false});
     signs.quad([at(x+t,y0,z1),at(x+t,y0,z0),at(x+t,y1,z0),at(x+t,y1,z1)],0xffffff,uv);signs.quad([at(x-t,y0,z0),at(x-t,y0,z1),at(x-t,y1,z1),at(x-t,y1,z0)],0xffffff,uv);
   }
-  if(b.up>=0){const y=GROUND+3+(b.id%2)*3,l=Math.min(w-.8,6.4);front(signs,at,-l/2,l/2,y+2.3,y+2.3+l/8,face+.24,0xffffff,boardUV(b.up));}
+  if(b.up>=0){const y=GROUND+3+(b.id%2)*3,l=Math.min(w-.8,6.4);front(signs,at,-l/2,l/2,y+2.3,y+2.3+l/8,face+.24,0xffffff,boardUV(b.up));fine(detail.solid)?.board(detail.solid,at,-l/2,l/2,y+2.3,y+2.3+l/8,face+.24,b.id+.5);}
   else if(b.sign>=0 && !b.lane && w>6.8 && (b.id%6===2)){
     const y=GROUND+3+(b.id%2)*3,l=Math.min(w-.8,5.8);
-    front(signs,at,-l/2,l/2,y+2.25,y+2.25+l/8,face+.22,0xffffff,boardUV(b.sign));
+    front(signs,at,-l/2,l/2,y+2.25,y+2.25+l/8,face+.22,0xffffff,boardUV(b.sign));fine(detail.solid)?.board(detail.solid,at,-l/2,l/2,y+2.25,y+2.25+l/8,face+.22,b.id+.5);
   }
 }
 
@@ -254,7 +257,7 @@ function flank(main,detail,at,b,{e,w,d,deep,floors,top,rim,rand,iron,frameHex}){
     const y=GROUND+f*3;if(f)front(solid,q,-d/2,d/2,y-.09,y+.06,z+.012,shade(b.wall,.78));
     for(let c=0;c<n;c++){
       const roll=rand(),x=-d/2+span*(c+.5),half=Math.min(span/2-.3,.7+roll*.55),caged=b.grille&&roll>.45;
-      solid.surf=caged?SURF.caged:SURF.window;solid.columns=half>1.05?2:1;front(solid,q,x-half,x+half,y+.9,y+2.3,z+.03,caged?iron:frameHex);solid.columns=1;solid.surf=SURF.plain;
+      solid.surf=caged?SURF.caged:SURF.window;solid.columns=half>1.05?2:1;front(solid,q,x-half,x+half,y+.9,y+2.3,z+.03,caged?iron:frameHex);solid.columns=1;solid.surf=SURF.plain;fine(detail.solid)?.window(detail.solid,q,x-half,x+half,y+.9,y+2.3,z,frameHex);
       if(roll>.3){solid.surf=SURF.sheet;solid.quad([q(x-half-.12,y+2.4,z+.5),q(x+half+.12,y+2.4,z+.5),q(x+half+.12,y+2.62,z),q(x-half-.12,y+2.62,z)],HOODS[Math.floor(roll*50)%HOODS.length]);solid.surf=SURF.plain;}
       if(roll<.5)unit(detail.solid,q,x+half*.5,y+.42,z+.2);
     }
@@ -305,6 +308,7 @@ function house(main,detail,b,index,{deep}){
   }
   if(floors){const x=(index%2?-1:1)*(w/2-.1);box(detail.solid,at,x,top/2,face+.06,.09,top,.09,0x9aa09c,{back:false,top:false});front(detail.solid,at,-w/2,w/2,GROUND-.02,GROUND+.05,face+.05,0x33383b);}
   if(b.flank)for(const e of [1,-1])if(b.flank&(e>0?1:2))flank(main,detail,at,b,{e,w,d,deep,floors,top,rim,rand,iron,frameHex});
+  fine(detail.solid)?.house(detail.solid,at,b,{w,d,face,inner,deep,floors,top,rim,index});
   roof(main,detail,at,b,{w,d,top,rand});signage(main,detail,at,b,{w,face,top});
   return {at,w,d,face,inner,rand};
 }

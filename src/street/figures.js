@@ -56,14 +56,14 @@ export class Figure{
 
 const J=JOINT,shade=(hex,k)=>[16,8,0].reduce((o,s)=>o|Math.max(0,Math.min(255,Math.round((hex>>s&255)*k)))<<s,0);
 // ---- Head and hair.
-function head(f,{skin,hair,hairHex,woman,glasses,mask,beard}){
+function head(f,{skin,hair,hairHex,woman,glasses,lens=0xbfd3dc,mask,beard}){
   f.tube(J.head,[[1.4,.052,.052,0,.012],[1.5,.05,.05,0,.008]],shade(skin,.9),{n:7});
   f.tube(J.head,[[1.468,.0,.0,0,-.03],[1.476,.045,.05,0,-.03],[1.515,woman?.08:.088,.096,0,-.012],[1.59,.101,.118],[1.66,.102,.12],[1.72,.08,.095],[1.752,0,0]],skin,{n:10});
   if(f.fine){
     f.ball(J.head,[0,1.578,-.122],[.014,.024,.018],shade(skin,.95),{n:5,m:3});
     for(const s of [-1,1]){f.box(J.head,[.04*s,1.612,-.111],[.026,.018,.012],0x1d1a1c);f.box(J.head,[.041*s,1.64,-.112],[.034,.007,.01],shade(hairHex,.8));f.ball(J.head,[.102*s,1.6,.012],[.013,.028,.018],shade(skin,.93),{n:5,m:3});}
     if(mask)f.tube(J.head,[[1.485,.06,.075,0,-.03],[1.53,.092,.108,0,-.012],[1.585,.1,.128,0,-.006]],mask,{n:10,from:-.2,to:.2});else f.box(J.head,[0,1.534,-.107],[.044,.009,.014],0xa8584f);
-    if(glasses){for(const s of [-1,1]){f.box(J.head,[.042*s,1.612,-.128],[.056,.04,.004],0xbfd3dc);f.box(J.head,[.042*s,1.634,-.129],[.062,.007,.007],glasses);f.box(J.head,[.102*s,1.622,-.06],[.005,.008,.13],glasses);}f.box(J.head,[0,1.622,-.13],[.024,.006,.006],glasses);}
+    if(glasses){for(const s of [-1,1]){f.box(J.head,[.042*s,1.612,-.128],[.056,.04,.004],lens);f.box(J.head,[.042*s,1.634,-.129],[.062,.007,.007],glasses);f.box(J.head,[.102*s,1.622,-.06],[.005,.008,.13],glasses);}f.box(J.head,[0,1.622,-.13],[.024,.006,.006],glasses);}
     if(beard)f.tube(J.head,[[1.47,.03,.03,0,-.035],[1.5,.08,.092,0,-.018],[1.545,.096,.108,0,-.006]],beard,{n:10,from:-.24,to:.24});
   }
   const H=(rings,o)=>f.tube(J.head,rings,hairHex,{n:10,...o}),top=(k=1)=>H([[1.645,.108*k,.127*k,0,.006],[1.7,.1*k,.118*k,0,.006],[1.752,.066*k,.08*k,0,.004],[1.774,0,0,0,.004]]),back=(low,k=1,o={})=>H([[low,.085*k,.09*k,0,.03],[1.58,.108*k,.118*k,0,.018],[1.66,.11*k,.127*k,0,.008]],{from:.2,to:.8,...o});
@@ -220,6 +220,30 @@ export const GEAR={
   paddle(f,a){f.rod(J.handR,[.2,.83,.1],[.2,.83,-.05],.014,.014,0x2a2d30,{n:4});f.rod(J.handR,[.2,.82,-.16],[.2,.84,-.16],.09,.09,a,{n:9});},
   guards(f,a){// What a catcher wears.
     over(f,J.upper,.98,1.4,a,{grow:.045,from:-.22,to:.22});for(const [j,s] of [[J.legL,-1],[J.legR,1]])f.tube(j,[[.1,.055,.05,.092*s,-.03],[.5,.066,.06,.092*s,-.03]],a,{n:6,from:-.28,to:.28});f.tube(J.head,[[1.5,.12,.17],[1.6,.13,.18]],0x2a2d30,{n:7,from:-.2,to:.2});},
+  // What the 8+9 wear and hold.
+  chain(f,a,big=1){const p=[[-.085,1.45,-.01],[-.075,1.37,-.108],[-.035,1.29,-.14],[0,1.265,-.146],[.035,1.29,-.14],[.075,1.37,-.108],[.085,1.45,-.01]],g=(f.trunk[4][2]-.108)+.012;for(let i=1;i<p.length;i++)f.rod(J.upper,...[p[i-1],p[i]].map(([x,y,z])=>[x,y,z-(z<-.05?g:0)]),.011*big,.011*big,a,{n:4});f.box(J.upper,[0,1.24,-.156-g],[.045*big,.05*big,.014],a);},
+  ink(f,a,b,woman=0,both=1){for(const [j,s] of both?[[J.armL,-1],[J.armR,1]]:[[J.armR,1]]){const x=X(woman)*s,r=(y,q)=>[y,q,q,x,0];f.tube(j,[r(.9,.033),r(1.0,.041),r(1.08,.041)],a,{n:7});f.tube(j,[r(1.11,.041),r(1.17,.045)],b,{n:7});f.tube(j,[r(1.185,.045),r(1.29,.051)],a,{n:7});}},
+  backprint(f,a,b){const z=.112+f.trunk[4][2]-.096;f.ball(J.upper,[0,1.24,z],[.088,.088,.016],a,{n:10,m:3});f.ball(J.upper,[0,1.24,z+.008],[.058,.058,.014],b,{n:8,m:3});if(f.fine)for(const s of [-1,0,1])f.box(J.upper,[s*.055,1.11,z+.004],[.042,.046,.012],a);},
+  waistbag(f,a,b){over(f,J.body,.93,.965,shade(a,.7),{grow:.022});f.box(J.body,[.07,.935,-.185-(f.trunk[1][2]-.124)],[.19,.11,.07],a);if(f.fine)f.box(J.body,[.07,.95,-.223-(f.trunk[1][2]-.124)],[.15,.012,.006],b);},
+  clutch(f,a){f.box(J.handL,[-.25,.86,-.03],[.05,.15,.24],a);if(f.fine)f.box(J.handL,[-.278,.86,-.03],[.006,.05,.07],0xe0b83a);},
+  blade(f){f.rod(J.handR,[.2,.83,.06],[.2,.83,-.07],.016,.015,0x2a211b,{n:5});f.box(J.handR,[.2,.836,-.08],[.03,.07,.018],0x6d7276);f.box(J.handR,[.2,.84,-.3],[.008,.062,.43],0xd3dade);f.box(J.handR,[.2,.812,-.31],[.004,.012,.43],0xf4f8fa);},
+  pole(f,a=0xb98d55){f.rod(J.handR,[.2,.83,.2],[.2,.83,-.86],.02,.018,a,{n:6});},
+  lid(f,a=0xc8322f){f.ball(J.handR,[.2,.74,-.05],[.13,.115,.15],a,{n:9,m:5});f.ball(J.handR,[.2,.67,-.05],[.1,.06,.12],0x24282b,{n:7,m:3});},
+  slipper(f){f.box(J.handR,[.2,.82,-.13],[.09,.022,.26],0xf1f3f3);f.box(J.handR,[.2,.845,-.17],[.088,.03,.06],0x2b62b8);},
+  // After a fight. How bad: 1 a bloody nose, 2 a split brow and a stained shirt, 3 all over; cut: by a blade.
+  hurt(f,n,cut=0){
+    const B=0x9c1012,D=0x6e0c10,g=f.trunk[4][2]-.108,b=f.trunk[2][2]-.11;
+    if(f.fine){f.box(J.head,[.012,1.538,-.126],[.014,.05,.012],B);f.ball(J.head,[-.045,1.607,-.112],[.032,.027,.012],0x5d3a66,{n:7,m:3});}
+    if(n>1){f.tube(J.head,[[1.5,.083,.1,0,-.014],[1.6,.104,.122],[1.69,.1,.117]],B,{n:10,from:.055,to:.115});f.ball(J.head,[-.07,1.55,-.085],[.034,.032,.03],0xc2605a,{n:6,m:4});over(f,J.upper,1.2,1.4,B,{grow:.007,from:-.09,to:.1});if(f.fine){over(f,J.upper,1.09,1.2,B,{grow:.007,from:0,to:.07});f.box(J.head,[.058,1.665,-.117],[.05,.012,.012],D);}}
+    if(n>2){over(f,J.upper,.98,1.16,B,{grow:.008,from:-.2,to:-.06});f.tube(J.armL,[[.9,.04,.04,-.195,0],[1.08,.05,.05,-.195,0]],B,{n:7,from:-.1,to:.45});f.tube(J.legR,[[.4,.078,.078,.092,0],[.58,.092,.092,.092,0]],D,{n:7,from:-.18,to:.2});for(const [j,s] of [[J.handL,-1],[J.handR,1]])f.ball(j,[.198*s,.835,-.012],[.028,.04,.036],B,{n:6,m:3});}
+    if(cut)for(const [x,y,w] of n>2?[[-.02,1.28,.2],[.05,1.1,.15]]:[[-.02,1.28,.17]]){f.box(J.upper,[x,y,-.134-(y>1.2?g:b)],[w,.02,.014],D,{turn:[0,0,-.5]});if(f.fine)f.box(J.upper,[x,y,-.14-(y>1.2?g:b)],[w*.86,.007,.012],0xe0605a,{turn:[0,0,-.5]});}
+  },
+  // Seen to: a bandage round the head, one on the arm, a plaster on the cheek, a black eye.
+  patch(f,n){
+    const W=0xf1efe6;if(f.fine){f.ball(J.head,[-.045,1.607,-.112],[.03,.025,.012],0x6a4a72,{n:7,m:3});f.box(J.head,[.062,1.56,-.108],[.046,.016,.01],0xe2bd94,{turn:[0,-.5,.4]});f.box(J.head,[.062,1.56,-.11],[.046,.016,.01],0xe2bd94,{turn:[0,-.5,-.7]});}
+    if(n>1){f.tube(J.head,[[1.655,.114,.134,0,.004],[1.715,.108,.126,0,.004]],W,{n:10});if(f.fine)f.ball(J.head,[.05,1.685,-.118],[.02,.016,.008],0xb0383a,{n:6,m:3});}
+    if(n>2)f.tube(J.armL,[[.93,.045,.045,-.195,0],[1.1,.055,.055,-.195,0]],W,{n:7});
+  },
   // Rain things: shown only while it rains.
   umbrella(f,a,b){f.rod(J.wet,[-.16,1.08,-.2],[-.12,2.06,-.05],.011,.011,0x54595d,{n:4});const n=f.fine?8:6,c=[-.12,2.12,-.05],y=1.84;f.tube(J.wet,[[y,.56,.56,c[0],c[2]],[1.98,.4,.4,c[0],c[2]],[2.09,.18,.18,c[0],c[2]],[2.12,0,0,c[0],c[2]]],a,{n:n/ (f.fine?1:.6)});f.tube(J.wet,[[y,.56,.56,c[0],c[2]],[2.05,.12,.12,c[0],c[2]]].map(r=>[r[0]-.006,...r.slice(1)]),shade(a,.6),{n:n/(f.fine?1:.6)});},
   poncho(f,a,b){f.tube(J.wet,[[.62,.29,.2,0,.01],[1.0,.27,.18,0,.01],[1.3,.245,.15],[1.43,.13,.1],[1.47,.085,.085]],a,{n:11});f.tube(J.wet,[[1.46,.1,.11,0,.012],[1.58,.128,.14,0,.02],[1.7,.125,.142,0,.012],[1.79,.07,.08,0,.01],[1.815,0,0]],a,{n:10,from:.17,to:.83});}
@@ -231,6 +255,15 @@ const PROPS={
   shuttle(f){f.tube(J.loose,[[0,.012,.012],[.09,.05,.05]],0xe0483a,{n:6});f.rod(J.loose,[0,-.02,0],[0,.005,0],.022,.022,0xc9a24a,{n:7});},
   speaker(f){f.box(J.loose,[0,.35,0],[.34,.7,.3],0x24282b);f.rod(J.loose,[0,.24,-.15],[0,.24,-.17],.12,.1,0x4a5054,{n:10});f.rod(J.loose,[0,.52,-.15],[0,.52,-.17],.06,.05,0x4a5054,{n:8});},
   stretcher(f){const q=J.loose;f.box(q,[0,.56,0],[.5,.09,1.85],0xf2f4f4);f.box(q,[0,.63,.72],[.4,.07,.3],0xdfe9ee);f.box(q,[0,.615,-.25],[.52,.02,1.05],0x3f7fb0);for(const s of [-1,1]){f.rod(q,[.27*s,.52,-1.02],[.27*s,.52,1.02],.018,.018,0xb9c0c4,{n:5});for(const z of [-.7,.7]){f.rod(q,[.24*s,.5,z],[.24*s,.1,z*.82],.014,.014,0x8d9499,{n:4});f.rod(q,[.215*s,.09,z*.82],[.265*s,.09,z*.82],.09,.09,0x24282b,{n:7});}}},
+  // A done-up scooter at the kerb: low nose, high tail, fat pipe, a strip of light along the floor.
+  ride(f,a,b){const q=J.loose,K=0x1d2024,C=0xc9ced2;
+    for(const z of [-.66,.64]){f.rod(q,[-.06,.27,z],[.06,.27,z],.27,.27,0x17191b,{n:11});f.rod(q,[-.065,.27,z],[.065,.27,z],.17,.17,0xe0b030,{n:8});}
+    f.box(q,[0,.62,-.56],[.34,.58,.14],a,{turn:[.28,0,0]});f.box(q,[0,.5,-.74],[.2,.1,.34],a,{turn:[-.2,0,0]});f.box(q,[0,.3,-.1],[.3,.1,.62],K);f.box(q,[0,.245,-.1],[.34,.022,.66],b);f.box(q,[0,.56,.46],[.3,.34,.66],a,{turn:[-.14,0,0]});f.box(q,[0,.79,.42],[.27,.09,.72],K,{turn:[-.14,0,0]});f.box(q,[0,.95,.84],[.34,.03,.16],a,{turn:[-.3,0,0]});
+    f.rod(q,[.2,.3,.3],[.24,.5,.98],.045,.07,C,{n:8});f.rod(q,[-.31,1.0,-.5],[.31,1.0,-.5],.018,.018,K,{n:5});for(const s of [-1,1]){f.rod(q,[.22*s,1.0,-.5],[.3*s,1.2,-.5],.008,.008,C,{n:3});f.box(q,[.33*s,1.22,-.5],[.13,.07,.02],K);f.box(q,[.12*s,.3,.66],[.02,.03,.3],b);}f.box(q,[0,.9,-.66],[.2,.1,.06],0xfff3cf);f.box(q,[0,.8,.82],[.2,.06,.04],0xe0261c);f.rod(q,[-.14,.3,.1],[-.24,.02,.14],.012,.012,C,{n:4});},
+  // A small god's chair with its two long poles, at the height of a shoulder.
+  chair(f,a){const q=J.loose,G=0xe0b83a;for(const s of [-1,1])f.rod(q,[.42*s,1.43,-1.5],[.42*s,1.43,1.5],.038,.038,0x8a4a2a,{n:7});for(const z of [-.38,.38])f.box(q,[0,1.44,z],[.92,.06,.07],0x8a4a2a);
+    f.box(q,[0,1.52,0],[.66,.1,.72],G);f.box(q,[0,1.66,0],[.6,.18,.66],a);for(const s of [-1,1])for(const z of [-.28,.28])f.rod(q,[.26*s,1.74,z],[.26*s,2.18,z],.022,.022,G,{n:5});f.box(q,[0,1.95,.26],[.5,.4,.04],a);f.box(q,[0,1.86,.06],[.3,.24,.24],0xf2c65a);f.ball(q,[0,2.04,.04],[.075,.09,.075],0x2a1a14,{n:7,m:4});
+    f.tube(q,[[2.16,.5,.52],[2.24,.34,.36],[2.4,.08,.1],[2.5,0,0]],a,{n:4});f.tube(q,[[2.15,.52,.54],[2.18,.52,.54]],G,{n:4});f.ball(q,[0,2.52,0],[.05,.07,.05],G,{n:6,m:4});for(const s of [-1,1])for(const z of [-.34,.34]){f.ball(q,[.34*s,2.06,z],[.05,.065,.05],0xff6a3c,{n:6,m:4});if(f.fine)f.rod(q,[.34*s,2.0,z],[.34*s,1.88,z],.006,.014,G,{n:3});}},
   bird(f){f.ball(J.loose,[0,.12,0],[.05,.055,.1],0x7f8a96,{n:6,m:4});f.ball(J.loose,[0,.2,-.08],[.03,.032,.035],0x4f6a6a,{n:6,m:4});f.box(J.loose,[0,.12,.12],[.05,.012,.09],0x5a636c);f.rod(J.loose,[0,0,0],[0,.08,0],.021,.01,0xc9685a,{n:3});}
 };
 // Draws one person. look: what dress() and head() take, hat: [name, colour, options] and

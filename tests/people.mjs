@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {makeCast,KINDS,WORDS,kindAt} from '../src/street/cast.js';
 import {drawFigure,JOINT} from '../src/street/figures.js';
 import {ACTS,CARRY,P,SIZE,idle,place,stand,walk} from '../src/street/poses.js';
+import {CREW} from '../src/street/turf.js';
 import {TEMPERS,temperOf} from '../src/street/temper.js';
 import {buildTown} from '../src/street/town.js';
 import {knockDown,makeKnocks} from '../src/street/knock.js';
@@ -26,9 +27,9 @@ for(const w of people){
 assert(most<1800&&far<640,`triangles ${most} near, ${far} far`);
 const acts=Object.keys(ACTS);
 for(const w of first.values()){
-  // Only the catcher crouches (and the ambulance crew kneel). What people push, pull or lead along does not bend with them.
+  // Only the catcher and the 8+9 crouch (and the ambulance crew kneel). What people push, pull or lead along does not bend with them.
   const f=drawFigure(w.wears,true),corners=[];for(let i=0;i<f.position.length/3;i+=5)corners.push([f.position.slice(i*3,i*3+3),f.normal[i*4+3]]);
-  for(const act of ['',...acts])if(act!=='crouch'&&act!=='tend'||w.mind.kind==='baseball')for(const t of [.1,.9,2.3]){
+  for(const act of ['',...acts])if(!['crouch','tend','squat'].includes(act)||act==='squat'&&CREW.includes(w.mind.kind)||act!=='squat'&&w.mind.kind==='baseball')for(const t of [.1,.9,2.3]){
     const q=new Float32Array(SIZE);q[P.tall]=w.tall;if(t<1)walk(q,t*7,1.4,w.mind.gait);else idle(q,t,w.mind.gait);CARRY[w.mind.carry]?.(q);ACTS[act]?.(q,t,t/3);assert(q.every(Number.isFinite),act);
     for(const [p,joint] of corners){if(joint===JOINT.wet||joint===JOINT.loose||joint===JOINT.rigid)continue;const v=stand(place(p,joint,q),q,0,0,0,0);assert(v.every(Number.isFinite)&&Math.hypot(v[0],v[2])<1.75&&v[1]>-.32&&v[1]<3.1,`${w.mind.kind} ${act} ${v}`);}
   }

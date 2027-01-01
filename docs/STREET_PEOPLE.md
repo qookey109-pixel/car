@@ -12,5 +12,16 @@ uniforms, teams and companies are invented.
 - `src/street/crowd.js`: draws everybody with one draw call and shows at most four speech bubbles (two on a phone).
 - `src/street/town.js` moves them: it asks `cast` who stands where, and people look a step ahead and walk round posts and house fronts.
 
+## The 8+9
+
+Six kinds (`bro`, `slipper`, `troupe`, `boss`, `inked`, `sis`) walk the streets like everybody else. `src/street/turf.js`
+finds places for them off the road near the temples on record and on car parks, and holds three scenes: hanging
+out by their scooters, carrying a god's chair, and a fight between two groups with bats, sticks, helmets,
+slippers and watermelon knives. All groups are made up, all of them are grown-ups, children are never near, hit or hurt.
+
+- `src/street/gore.js`: drops, stains and pools as numbers; stains fade after 46 s, sooner in the rain. `goreScene.js` draws them (two draw calls, none while nobody bleeds).
+- `cast.wear`, `cast.harm`: what somebody holds, how hurt they look, and the bandages afterwards. People hit hard by a vehicle bleed too.
+- The front page says 18+.
+
 A new kind: add an entry to `KINDS`, put its name in `DECK`, run `node tests/people.mjs`.
 A phone has 44 people about, a computer 100. Everything but town.js loads after the first page (`hits.js`).

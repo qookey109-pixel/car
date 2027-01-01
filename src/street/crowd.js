@@ -5,10 +5,11 @@
 import * as THREE from 'three';
 import {drawFigure,drawProp} from './figures.js';
 import {makePool} from './pool.js';
+import {makeGoreScene} from './goreScene.js';
 import {ACTS,CARRY,P,SHADER,SIZE,fallen,idle,walk} from './poses.js';
 
 // Deeds that take the whole body, even on the move.
-const FULL=new Set(['swing','slide','climb','dance','kick','stride','pitch','grab','dunk']);
+const FULL=new Set(['squat','jab','smash','slash','reel','swing','slide','climb','dance','kick','stride','pitch','grab','dunk']);
 const COLS=8,NEAR=24,ROOM=3500,smooth=(q,to,k)=>{for(let i=0;i<SIZE;i++)q[i]+=(to[i]-q[i])*k;};
 function material(uniforms){
   const m=new THREE.MeshLambertMaterial({vertexColors:true});
@@ -62,7 +63,7 @@ export function makeCrowd(scene,{walkers,riders,cast,touch=false}){
     // A ball in the hand does not lag behind it.
     if(m.idle==='dribble'&&ball[1])for(let i=P.looseX;i<=P.looseZ;i++)q[i]=want[i];q[P.pitch]=w.tilt??0;q[P.wet]=m.wet?1:0;return q;
   }
-  const loose=new Float32Array(SIZE);
+  const loose=new Float32Array(SIZE),blood=cast.gore?makeGoreScene(scene,cast.gore,{touch}):null;
   // ---- Words.
   const bubbles=Array.from({length:touch?2:4},()=>{const c=document.createElement('canvas');c.width=512;c.height=112;const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.generateMipmaps=false;map.minFilter=THREE.LinearFilter;const s=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,fog:false}));s.visible=false;s.renderOrder=6;s.center.set(.5,0);scene.add(s);return {s,c,map,said:null};});
   function letter(b,text){
@@ -76,7 +77,7 @@ export function makeCrowd(scene,{walkers,riders,cast,touch=false}){
     for(const b of bubbles){const o=b.said;if(!o)continue;const w=o.w,d=Math.hypot(w.x-at.x,w.z-at.z),k=.62+d*.062,a=Math.min(1,(cast.time-o.from)*7,(o.to-cast.time)*4);b.s.visible=a>0;b.s.position.set(w.x,(w.y??0)+(w.fall?.9:1.86*w.tall)+.04,w.z);b.s.scale.set(k*2.6*Math.max(.01,a),k*.57*Math.max(.01,a),1);b.s.material.opacity=Math.max(0,a);}
   }
   return {
-    pool,get mesh(){return pool.mesh;},get shown(){return drawn.size;},bubbles,pose,
+    pool,blood,get mesh(){return pool.mesh;},get shown(){return drawn.size;},bubbles,pose,
     setRain(on){cast.rain=on;},
     // camera: the eye itself; around: draw behind it too, for mirrors. props: balls and empty swings.
     update(camera,range,around=false,props=[]){
@@ -93,14 +94,14 @@ export function makeCrowd(scene,{walkers,riders,cast,touch=false}){
         left--;if(!s.ready)continue;const f=w.fall;
         // Far ones a little plainer when it is crowded, so that nobody has to go missing.
         let level=d<(touch?NEAR*.7:NEAR)?0:d<FAR?1:2;while(level<2&&pool.count(s.slot,level)>room-left*190)level++;const n=pool.count(s.slot,level);if(n>room)continue;room-=n;list.push([s.slot,level]);drawn.set(w,level);
-        if(kind===2){loose.fill(0);loose[P.tall]=1;loose[P.pitch]=w.tilt??0;write(s.slot,w.x,w.y??0,w.z,w.yaw??0,loose,0xffffff);continue;}
+        if(kind===2){loose.fill(0);loose[P.tall]=1;loose[P.pitch]=w.tilt??0;loose[P.roll]=w.roll??0;write(s.slot,w.x,w.y??0,w.z,w.yaw??0,loose,0xffffff);continue;}
         const back=f?.85*Math.sin(f.pose[0]):0,y=.02+(f?f.pose[1]+f.y:w.y??0),x=w.x-Math.sin(w.yaw)*back,z=w.z-Math.cos(w.yaw)*back;
         if(kind===0){const q=pose(w,dt);write(s.slot,x,y,z,w.yaw,q,0xffffff,!f&&(w.mind.act==='phone'||w.mind.act==='film')?1:0);continue;}
         loose.fill(0);
         if(f)fallen(loose,f.pose);else if(w.moves){idle(loose,0,CALM);ACTS[w.moves.name](loose,w.moves.t,Math.min(1,w.moves.t/(w.moves.len??3)));}else if(w.mode==='lift'){idle(loose,0,CALM);loose[P.bend]=.75;loose[P.swingL]=loose[P.swingR]=1;loose[P.kneeL]=loose[P.kneeR]=.5;loose[P.legL]=loose[P.legR]=.45;loose[P.lift]=-.08;}else walk(loose,w.phase,w.crew?2.2:1.4,CALM);
         loose[P.tall]=w.tall;write(s.slot,x,y,z,w.yaw,loose,w.tint);
       }
-      pool.draw(list);speak(at,range);
+      pool.draw(list);speak(at,range);blood?.update(at);
     }
   };
 }

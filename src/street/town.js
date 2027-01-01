@@ -302,18 +302,19 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
 
   const lanesNear=p=>lanes.filter(l=>touches(l.path.points,p,12));
   const drivers=(traffic??EMPTY)({cars,walkers,lanes,sample,signalState,rand:()=>rand(),reach,time:()=>time,pool:()=>pool,hazards:()=>knocks.hazards,stepAside});
+  const bleeding=[];
   const knocks=(hits??PEACE)({cars,walkers,sample,world,lanesNear,leave:drivers.leave,choose:drivers.choose,rand:()=>chance(),
-    replace:(v,player)=>drivers.place(v,player,false),replaceWalker:(w,player)=>{cast?.renew(w);placeWalker(w,player,false);},aside:cast&&pickSide});
+    replace:(v,player)=>drivers.place(v,player,false),replaceWalker:(w,player)=>{cast?.renew(w);placeWalker(w,player,false);},aside:cast&&pickSide,hurt:(w,force,dx,dz)=>{if(!cast?.spill)return;cast.harm(w,force>6.5?3:2);cast.spill(w,dx,dz,1+force*.3,1.1);if(force>5)bleeding.push({w,t:1});}});
 
   // What goes on in the parks: play.js, with whom it needs.
-  const games=play&&cast?play({grounds:layout.grounds??[],walkers,cast,reach}):null;
-  const help=rescue&&traffic&&hits?rescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,rand:()=>chance(),gone:(w,player)=>{cast?.renew(w);placeWalker(w,player,false);}}):null;
+  const games=play&&cast?play({grounds:layout.grounds??[],layout,world,walkers,cast,reach}):null;
+  const help=rescue&&traffic&&hits?rescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,rand:()=>chance(),gone:(w,player)=>{if(w.play)return w.play.gone(w);cast?.renew(w);placeWalker(w,player,false);}}):null;
   return {
     help,graph,paths,cars,walkers,knocks,games,room:vehicles+buses,riders:knocks.riders,
     get time(){return time;},
     // amount 0..1 scales how many vehicles and people there are.
     restart(player,amount=1){
-      rand=random(seed);chance=random(seed+1);time=0;help?.clear();knocks.clear();populate(amount);if(games)games.level=amount;poolAt=null;gather(player);
+      rand=random(seed);chance=random(seed+1);time=0;help?.clear();knocks.clear();bleeding.length=0;populate(amount);if(games)games.level=amount;poolAt=null;gather(player);
       for(const v of cars)drivers.place(v,player,true);
       for(const w of walkers)placeWalker(w,player,true);
     },
@@ -329,7 +330,9 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
         cast?.step(w,dt,player,walkers,w.id);if(knocks.stepPerson(w,dt,player))continue;
         stepWalker(w,dt,player);stepAside(w,dt,player,.32);
       }
-      help?.step(dt,player);if(help)events.push(...help.drain());knocks.stepRiders(dt);events.push(...knocks.drain());return events;
+      help?.step(dt,player);if(help)events.push(...help.drain());knocks.stepRiders(dt);events.push(...knocks.drain(),...games?.drain()??[]);
+      // A pool under whoever was hit hard, once they lie still.
+      for(let i=bleeding.length-1;i>=0;i--){const b=bleeding[i];if((b.t-=dt)>0)continue;bleeding.splice(i,1);if(b.w.fall)cast.gore.pool(b.w.x,b.w.z,.5);}return events;
     },
     // The player's horn: people crossing nearby hurry on.
     hoot(player){

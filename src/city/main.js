@@ -5,7 +5,7 @@ import * as CANNON from 'cannon-es';
 import '../street/page.css';
 import './city.css';
 import {readPlaces} from './places.js';
-import {unpack} from './squeeze.js';
+import {together,unpack} from './squeeze.js';
 import {VehicleController} from '../vehicle/VehicleController.js';
 import {Input} from '../core/Input.js';
 import {FIXED_DT} from '../vehicle/VectorDrive.js';
@@ -66,14 +66,14 @@ await breathe();
 // The real buildings come as a file of their own; without it the town falls back to made-up rows.
 // The street map and what a hit does have no stand-in, so they get a second try.
 const twice=get=>get().catch(()=>new Promise(r=>setTimeout(r,900)).then(get)),fetched=twice(()=>import('./hits.js')),signature=twice(()=>import('./signature.js')).catch(()=>null);
-const [MAP,real,grounds]=await Promise.all([twice(()=>import('../../data/sanlu/open-map.json').then(m=>unpack(m.default))).catch(error=>{say('遊戲沒有載入完整，請重新整理頁面');throw error;}),import('../../data/sanlu/real-places.json').then(m=>readPlaces(unpack(m.default))).catch(()=>null),import('./campus.js').catch(()=>null)]);
+const [MAP,real,grounds]=await Promise.all([twice(()=>import('../../data/sanlu/open-map.json').then(m=>unpack(m.default))).catch(error=>{say('遊戲沒有載入完整，請重新整理頁面');throw error;}),import('../../data/sanlu/real-places.json').then(async m=>readPlaces(unpack(await together(m.default,import.meta.url)))).catch(()=>null),import('./campus.js').catch(()=>null)]);
 const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪三重和蘆洲的街道…');await breathe();
 const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
 // What is solid: walls join the physics world only while the car is close to them, utility
 // poles are left to the street's own collisions (street/knock.js).
 const {wall,live,open:openWall,stream:streamWalls,near:wallsNear}=makeWalls(physics),posts=makeIndex(48);
 let hits;try{hits=await fetched;}catch(error){say('遊戲沒有載入完整，請重新整理頁面');throw error;}
-const cast=hits.makeCast({landmarks:layout.landmarks}),life=buildTown(layout,{cast,hits:hits.makeKnocks,traffic:hits.makeTraffic,play:o=>hits.makePlay({...o,most:touch?28:84,small:touch}),rescue:o=>hits.makeRescue({...o,most:touch?1:2}),world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?28:54,people:touch?52:130,buses:touch?2:4,reach:range,stream:true});
+const cast=hits.makeCast({landmarks:layout.landmarks,small:touch}),life=buildTown(layout,{cast,hits:hits.makeKnocks,traffic:hits.makeTraffic,play:o=>hits.makePlay({...o,most:touch?28:84,small:touch}),rescue:o=>hits.makeRescue({...o,most:touch?1:2}),world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?28:54,people:touch?52:130,buses:touch?2:4,reach:range,stream:true});
 const signals=[],city=buildCityScene(scene,network,layout,{touch,grounds,loose:hits.makeLoose(CELL)}),agents=buildAgents(scene,{life,signals,vehicles:hits.VEHICLES,growing:true,touch}),folk=hits.makeCrowd(scene,{walkers:life.walkers,riders:life.riders,cast,touch}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
 street.setPlaces(layout);
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});

@@ -1,7 +1,7 @@
 // The build sends the map packed; what the game unpacks must be the very numbers in data/.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {pack,unpack} from '../src/city/squeeze.js';
+import {apart,pack,together,unpack} from '../src/city/squeeze.js';
 for(const name of ['open-map','real-places']){
   const text=fs.readFileSync(new URL(`../data/sanlu/${name}.json`,import.meta.url),'utf8'),data=JSON.parse(text),small=JSON.stringify(pack(data));
   assert.deepStrictEqual(unpack(JSON.parse(small)),data,name+' comes back exactly');
@@ -12,4 +12,11 @@ for(const v of [[],[1,2],[1,2,3,4,5,6],[1,2,3,4,5,6,7],['a',5,-1,0,3e6,-4e6,9,9]
 {const Z='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!/*?&<>()[]{}@%$#',z85=b=>{let o='';for(let i=0;i+4<=b.length;i+=4){let n=b.readUInt32BE(i),t='';for(let k=0;k<5;k++){t=Z[n%85]+t;n=Math.floor(n/85);}o+=t;}return o;};let seed=5;const r=()=>(seed=seed*48271%2147483647)/2147483647;
   for(let n=0;n<60;n++){const w=1+n%11,b=Buffer.from(Array.from({length:3300+Math.floor(r()*2000)},(_,i)=>n<4?[0,255,128,1][n]:Math.floor(r()**(i%w)*256))),v={a:z85(b)};assert.deepStrictEqual(unpack(JSON.parse(JSON.stringify(pack(v)))),v);}}
 assert.throws(()=>pack(['~AAAA']));assert.throws(()=>pack(['^AAAA']));
+{// The houses and shops travel as bytes and come back the same.
+  const data=JSON.parse(fs.readFileSync(new URL('../data/sanlu/real-places.json',import.meta.url),'utf8')),{rest,bytes}=apart(JSON.parse(JSON.stringify(pack(data)))),real=globalThis.fetch;let asked='';
+  assert.ok(bytes.length>50000&&JSON.stringify(rest).length<150000);
+  globalThis.fetch=async url=>(asked=url,{ok:true,arrayBuffer:async()=>bytes.buffer});
+  assert.deepStrictEqual(unpack(await together({...rest,file:'places-1.bin'},'http://x/assets/sanlu.js')),data);assert.equal(asked,'http://x/assets/places-1.bin');
+  globalThis.fetch=async()=>({ok:false});await assert.rejects(together({...rest,file:'places-1.bin'},'http://x/a.js'));globalThis.fetch=real;
+}
 console.log('Map pack PASS');

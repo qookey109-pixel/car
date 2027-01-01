@@ -1,6 +1,6 @@
 // Running into things on the street, worked out flat on the ground: a car that is hit is
 // shoved away and drives back into its lane, a scooter goes down with its rider, someone on
-// foot falls and gets up again, a cement pole does not give way. Nobody is hurt.
+// foot falls and bleeds if it was a hard one, a cement pole does not give way.
 // Plain numbers only, so it runs under node; main.js hands the result on to the driven box.
 import {distance} from '../sanchong/courses.js';
 
@@ -87,7 +87,7 @@ function stepFall(w,dt,free){
 }
 
 // cars and walkers are the town's own lists. world: {near(x,z,r) -> walls, inside(p), poles(x,z,r)}.
-export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,replace,replaceWalker,rand,aside=null}){
+export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,replace,replaceWalker,rand,aside=null,hurt=null}){
   let events=[];const riders=[],hazards=[],pushing=new Map();
   const half=v=>({hw:v.width/2-(v.kind==='scooter'?0:.02),hl:v.length/2-.03});
   const yawOf=v=>Math.atan2(-v.fx,-v.fz),boxOf=v=>({x:v.x,z:v.z,yaw:v.knock?v.knock.yaw:yawOf(v),...half(v)});
@@ -119,7 +119,7 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
     if(k.down)return;
     const side=nx*Math.cos(k.yaw)-nz*Math.sin(k.yaw);k.down=side>0?-1:1;k.mass=120;
     const w={rider:true,helmet:true,on:true,x:v.x,z:v.z,yaw:k.yaw,tint:v.shirt??v.paint,coat:v.id,tall:1,phase:0,pace:1.5,mode:'fall',still:false};
-    const l=Math.hypot(k.vx,k.vz)||1;knockDown(w,Math.max(FALL.thrown,Math.min(FALL.most,l*.95+s*.12)),k.vx/l,k.vz/l,rand);k.rider=w;riders.push(w);
+    const l=Math.hypot(k.vx,k.vz)||1;knockDown(w,Math.max(FALL.thrown,Math.min(FALL.most,l*.95+s*.12)),k.vx/l,k.vz/l,rand);k.rider=w;riders.push(w);if(s>4)hurt?.(w,s,k.vx/l,k.vz/l);
   }
   // Carries a blow from one body over to a vehicle of the town.
   function shove(v,b,t,closing){
@@ -169,7 +169,7 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
     // Children are always quick enough: they are never knocked down, only out of the way.
     if(closing<FALL.sit||w.nimble){w.hx=(w.hx??0)+t.nx*(t.depth+.04);w.hz=(w.hz??0)+t.nz*(t.depth+.04);w.x+=t.nx*t.depth;w.z+=t.nz*t.depth;return false;}
     const side=.35*(vx*-t.nz+vz*t.nx),x=t.nx*closing-t.nz*side,z=t.nz*closing+t.nx*side,l=Math.hypot(x,z)||1;
-    knockDown(w,l,x/l,z/l,rand);w.x+=t.nx*t.depth;w.z+=t.nz*t.depth;events.push({type:'fall',x:w.x,z:w.z,force:l});return true;
+    knockDown(w,l,x/l,z/l,rand);w.x+=t.nx*t.depth;w.z+=t.nz*t.depth;events.push({type:'fall',x:w.x,z:w.z,force:l});if(l>=FALL.thrown)hurt?.(w,l,x/l,z/l);return true;
   }
   // The way back: a gentle curve from where it came to rest into a lane that points the same way.
   function wayBack(v,player){

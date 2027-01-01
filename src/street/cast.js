@@ -5,6 +5,7 @@
 // Uniforms, team and company colours are made up; nobody here is a real person.
 import {temperOf} from './temper.js';
 import {strideRate} from './poses.js';
+import {makeGore} from './gore.js';
 
 const SKIN=[0xf0c4a4,0xe8b693,0xdca983,0xf4d0b5,0xcf9a76],DARK=[0x1d1816,0x241c1a,0x2f221c,0x191a1f],DYED=[0x6b4228,0x8a5a33,0x4a2c3c,0x2f221c,0x1d1816],GREY=[0x9a9a98,0xc4c3bf,0x6f6d6b,0xdad8d2];
 const COATS=[0xf2c12b,0x27478f,0xe77fa6,0x2f8f63,0x7a5aa8,0xcf3b34,0xa9d4e6],BROLLY=[0x2b2f36,0x274a86,0xb8323c,0x3f8f7a,0xe5b53a,0x8d6bb0,0xe88fa8,0x5d6468];
@@ -47,6 +48,13 @@ export const KINDS=Object.freeze({
   shopper:{women:.8,pace:1.05,near:['night'],carry:'bags',odds:{nosy:4,cheerful:2,hurried:1.5},look:(r,one,w)=>({hair:w?one(['perm','bob','bun']):'crop',top:one([0xc96f4a,0x7f9a5a,0x9a6fa0,0xe0b04a]),untucked:1,belly:.018,bottom:one(JEANS),shoe:0x8b5a3c,gear:[...(r()<.6?[['flowers',0xf6ead8,0x7a3b46]]:[]),['bags',one([0xd8443c,0xf2f0ea]),one([0xf2f0ea,0x5a9ad0,0xe88fa8]),w?1:0]]}),does:[['look',3,1],['stretch',2.6,1]]},
   stylist:{women:.7,pace:1.25,still:.4,idle:'comb',carry:'pockets',odds:{cheerful:3,nosy:3},look:(r,one,w)=>({hair:w?one(['bob','long']):'short',hairHex:one([0xb03a6a,0x3f7fb0,0xc9a24a,0x7a4fa0]),top:0x26272c,sleeve:'short',bottom:0x26272c,shoe:0xf2f0ea,tight:1,gear:[['apron',0x3a3b42,0x8a5a34],['pouch',0x8a5a34]]}),does:[['phone',5,1]]},
   angler:{women:0,pace:.95,carry:'rod',odds:{calm:5,slow:3,hot:.3},look:(r,one)=>({hair:'crop',hairHex:one([...GREY,...DARK]),top:0x8a9468,sleeve:'long',bottom:0x59604a,shoe:0x3a4a3a,sole:0x3a4a3a,hat:['sun',0x6f7a50,{band:0x3a4030}],gear:[['vest',0xa39a6a,0x7f7850],['rod',0x2f3a46],['cooler',0x2f6fb3]]}),does:[['stretch',3,1],['skyward',3,1]]},
+  // ---- The 8+9: loud shirts, gold chains, blue-and-white slippers. What they get up to: turf.js.
+  bro:{women:0,pace:1.05,strut:1,near:['temple','night','palace'],odds:{hot:7,cheerful:2,nosy:1,timid:0,slow:.3},look:(r,one)=>({hair:one(['short','crop']),hairHex:one([0xc9973a,0x1d1816,0x8a5a33]),top:one([0xb5302c,0x1f5f6a,0x5a2f7a,0x22242a]),loose:.018,untucked:1,bottom:0x1d1f23,shoe:0xf1f3f3,strap:0x2b62b8,sandals:1,glasses:r()<.6?0x15171a:0,lens:0x15171a,gear:[['flowers',0xf2e6c8,0xf0a92c],['shirtfront',0xf3f2ec],['chain',0xe6b422,1.2],...(r()<.6?[['ink',0x35505c,0x8f3a3a,0,0]]:[])]}),does:[['callout',2.4,1],['phone',8,0],['brag',2,1]]},
+  slipper:{women:0,pace:1.15,strut:1,near:['temple','night','mrt'],carry:'pockets',odds:{hot:6,cheerful:3,dreamy:1.5,timid:0},look:(r,one)=>({hair:one(['crop','short']),hairHex:one([0xd9a93a,0xb0482e,0x6fa0c0]),top:one([0xf2f0ea,0x1d1f23]),loose:.02,untucked:1,tight:0,bottom:0x24272c,legs:r()<.5?'short':'long',shoe:0xf1f3f3,strap:0x2b62b8,sandals:1,gear:[['backprint',0xe0b030,0xb5302c],['waistbag',0x24282b,0xe0b030],['chain',0xe6b422,.8]]}),does:[['phone',9,0],['squat',9,1],['callout',2,1]]},
+  troupe:{women:.1,pace:1.2,strut:1,near:['temple','palace'],odds:{hot:5,cheerful:5,timid:0},look:(r,one,w)=>({hair:w?'pony':'crop',hairHex:one([...DARK,0xc9973a]),top:0x17181b,loose:.012,bottom:0x17181b,shoe:0xf4f4f0,gear:[['backprint',0xf2c12b,0x17181b],['belt',0xc8322f,0xc8322f],['towel',0xf2c12b],['ink',0x35505c,0xb0463b,w?1:0,0]]}),does:[['stretch',3,1],['squat',8,1]]},
+  boss:{women:0,pace:.9,strut:1,near:['night','temple','palace'],carry:'clutch',odds:{calm:3,hot:4,timid:0,hurried:.2},look:(r,one)=>{const c=one([0x1d1f26,0x6a1f2a,0x1f3a5f]);return {hair:r()<.5?'bald':'crop',top:c,sleeve:'long',belly:.05,loose:.015,bottom:c,shoe:0xf4f4f0,glasses:0xe0b83a,lens:0x15171a,gear:[['sidestripe',0xe0b83a],['chain',0xe6b422,1.7],['clutch',0x5a3a26]]};},does:[['phone',7,0],['look',2.5,1],['tell',3,1]]},
+  inked:{women:0,pace:1,strut:1,near:['temple','night'],odds:{hot:6,calm:2,cheerful:2,timid:0},tall:1.03,look:(r,one)=>({hair:one(['crop','bald']),top:0xf3f2ec,sleeve:'none',belly:r()<.5?.045:.01,loose:.01,bottom:one([0x24272c,0x35567f]),legs:'short',shoe:0xf1f3f3,strap:0x2b62b8,sandals:1,beard:r()<.4?0x241c1a:0,gear:[['ink',0x2f4a55,0xa03c34],['chain',0xe6b422,1.3]]}),does:[['squat',9,1],['brag',2,1],['callout',2.2,1]]},
+  sis:{women:1,pace:1.15,strut:.6,near:['night','temple','mrt'],carry:'cup',odds:{hot:5,cheerful:4,nosy:2,timid:0},look:(r,one)=>({hair:one(['long','pony']),hairHex:one([0xd9a93a,0xc24a7a,0x8a4fa0]),top:one([0x1d1f23,0xe0457a,0xf2f0ea]),tight:1,bottom:0x3f5f8a,legs:'short',shoe:0xf1f3f3,strap:0xe0457a,sandals:1,gear:[['chain',0xe6b422,.8],['cup',0xe9b7c4,1],['ink',0x4a5a6a,0xc24a7a,1,0]]}),does:[['phone',9,0],['folded',4,1],['laugh',2,1]]},
   // ---- Children: small, quick on their feet, never far from a park or a school.
   kid:{women:.5,pace:1.05,kid:1,tall:.66,near:['park','school'],odds:{cheerful:5,dreamy:3,hot:.3,slow:0,hurried:1.5},look:(r,one,w)=>({hair:w?one(['pony','bob']):'crop',top:one([0xf2c12b,0x5aa0d8,0xe77fa6,0x6fbf73,0xf08a4a]),bottom:one([0x35567f,0xb0463b,0x4a4f57]),legs:w&&r()<.5?'skirt':'short',hem:.5,shoe:one([0xf4f4f0,0xe0483a,0x3f8fd0]),socks:0xf4f4f0,sockTop:.2,hat:r()<.45?['round',0xf2c12b]:null,gear:[r()<.5?['pack',one([0xe0483a,0x3f8fd0,0x6fbf73])]:['stripes',0xf6f4ee]]}),does:[['cheer',1.6,1],['skyward',2,1],['laugh',2,1]]},
   pupil:{women:.5,pace:1.15,kid:1,tall:.78,near:['school','park'],odds:{cheerful:4,dreamy:3,nosy:2,slow:.2},look:(r,one,w)=>({hair:w?one(['pony','bob']):'crop',top:0xf6f6f2,bottom:w?0x9c2f3a:0x2f4a7a,legs:w?'skirt':'short',hem:.5,flare:.21,socks:0xf4f4f0,sockTop:.27,shoe:0xe9e6df,glasses:r()<.4?0x22242a:0,hat:['cap',0xf2c12b],gear:[['collar',w?0x9c2f3a:0x2f4a7a],['pack',one([0xc8322f,0x2f5fa8,0x3f8a5a]),0xf2e6c0]]}),does:[['laugh',2,1],['look',2,0],['cheer',1.4,1]]},
@@ -83,7 +91,7 @@ export const KINDS=Object.freeze({
   prince:{women:.2,pace:1.15,still:.65,idle:'dance',near:['temple','night'],rain:'none',odds:{cheerful:9,hot:1,timid:0,slow:0},look:(r,one)=>{const c=one([0xc8322f,0x2f6fb0,0x7a3fa0]);return {hair:'none',big:1.45,top:c,sleeve:'long',loose:.03,bottom:0xf2c12b,shoe:0xf4f4f0,gloves:0xf6f6f2,hat:['prince',0xe0b83a],gear:[['apron',0xf2c12b,c],['banners',c],['chest',0xf2c12b]]};},does:[['cheer',2,1]]}
 });
 // In the order they join: whoever is on a phone's shorter list still meets every kind.
-const DECK='baseball kid student pupil college parent passer ol dogwalker office elder postie monk passer teacher graduate granny mascot uncle balloons passer vendor magnolia cook tickets drinks firefighter passer runner soldier worker scout nurse coach passer guide chief cleaner muscle tourist yogi passer dancer cheerleader hooper streamer taichi cosplayer passer mechanic shuttler mover striker pilgrim caregiver passer busker painter guard skater shopper recycler passer stylist bride angler barista steward drummer passer prince passer student ol kid office granny passer shopper uncle student passer parent vendor dogwalker passer ol pupil'.split(' ');
+const DECK='baseball kid student slipper pupil college parent passer ol dogwalker office elder bro postie monk passer teacher graduate granny inked mascot uncle balloons passer vendor magnolia cook tickets drinks firefighter sis runner soldier worker scout nurse coach troupe guide chief cleaner muscle tourist yogi boss dancer cheerleader hooper streamer taichi cosplayer passer mechanic shuttler mover striker pilgrim caregiver passer busker painter guard skater shopper recycler bro stylist bride angler barista steward drummer slipper prince troupe student ol kid office granny passer shopper uncle student passer parent vendor dogwalker passer ol pupil passer student'.split(' ');
 export const kindAt=id=>DECK[id%DECK.length];
 
 // ---- What they say, a few words over their head. By what happened and how they are; a kind
@@ -93,21 +101,22 @@ export const WORDS=Object.freeze({
   near:{calm:['開慢一點喔','小心開車'],timid:['好可怕…','嗚哇！'],hot:['會不會開車啊！','看路啦！'],hurried:['差點遲到還差點被撞！','喂！'],slow:['夭壽喔','我的心臟…'],dreamy:['剛剛…發生什麼事？','咦？'],nosy:['有人看到嗎？','車號我記住了'],cheerful:['哇，好險！','差一點點！']},
   fall:{calm:['沒事，我沒事','下次小心'],timid:['不要過來！','我要回家…'],hot:['你給我下車！','有沒有搞錯！'],hurried:['我沒時間跟你計較！','要遲到了啦！'],slow:['哎喲，我的腰','扶我一下好嗎'],dreamy:['我在哪裡？','星星好多…'],nosy:['剛剛誰有錄到？','我要看監視器'],cheerful:['沒事沒事！','我很耐摔的！']},
   see:{calm:['還好嗎？'],timid:['我不敢看…'],hot:['怎麼開車的！'],hurried:['又塞住了…'],slow:['唉喲喂呀'],dreamy:['在拍片嗎？'],nosy:['來喔來喔，快看！','我錄到了！'],cheerful:['加油，站起來！']},
+  trouble:{calm:['繞路好了'],timid:['快走快走！'],hot:['不要在這裡打啦！'],hurried:['借過借過！'],slow:['少年仔火氣真大'],dreamy:['在拍戲嗎？'],nosy:['打起來了！','我錄到了！'],cheerful:['先閃先閃～']},
   chat:['吃飽沒？','最近好嗎？','那家排好久','今天好熱','晚上去夜市？','真的假的！','改天一起吃飯','你要去哪？','聽說又要下雨'],
   quarrel:['你講那什麼話！','不是我啦！','你才奇怪！'],
-  kind:{student:{near:['我還要考試欸！'],fall:['我的作業！'],horn:['等我傳完訊息']},baseball:{near:['安全上壘！'],fall:['觸身球！']},office:{horn:['開會要遲到了'],fall:['我的簡報！']},postie:{near:['掛號信差點飛了'],fall:['信都還在…']},teacher:{near:['同學，要遵守交通規則'],horn:['這位同學，不要急'],fall:['罰你寫一百遍！']},granny:{horn:['我老人家走不快啦'],near:['夭壽喔，開這麼快']},vendor:{horn:['要買什麼？'],see:['先來一碗壓壓驚']},runner:{near:['破紀錄了！'],fall:['我的配速！']},hooper:{near:['晃過去！'],fall:['犯規！罰兩球！']},guide:{horn:['慢！慢！','停車再開喔'],near:['紅單伺候喔']},tourist:{horn:['請問夜市怎麼走？'],near:['好刺激！']},nurse:{fall:['我自己會包紮'],see:['讓一讓，我看看']},cook:{horn:['水餃還要五分鐘'],near:['我的湯！']},taichi:{horn:['心靜，自然涼'],near:['四兩撥千斤'],fall:['下盤不夠穩…']},busker:{horn:['這個音不準喔'],near:['差點變絕唱']},angler:{horn:['噓，魚會跑掉'],near:['好險，竿子沒斷']},mover:{horn:['沒看到我在搬喔！'],fall:['箱子裡是碗盤…']},ol:{near:['我的高跟鞋！'],horn:['催什麼催']},kid:{horn:['哇，好大聲！'],near:['我跳得比較快！']},pupil:{horn:['老師說不能亂按喇叭'],near:['好險好險！']},dogwalker:{horn:['別嚇到牠！'],near:['牠比你會看路']},graduate:{horn:['我畢業了！'],fall:['我的帽子！']},mascot:{horn:['（揮手）'],near:['（抱頭）'],fall:['（躺平）']},monk:{horn:['阿彌陀佛'],near:['施主，慢一點'],fall:['緣分啊…']},chief:{horn:['里民服務，請說'],near:['這裡要裝減速墊！']},streamer:{horn:['各位觀眾，有人按我喇叭'],near:['這段會爆紅！'],fall:['直播中斷！'],see:['觀眾朋友快看！']},tickets:{horn:['要刮一張嗎？'],near:['今天運氣不錯']},magnolia:{horn:['玉蘭花，一串五十'],near:['花都掉了…']},muscle:{horn:['再一下！'],fall:['核心不夠穩']},prince:{horn:['電音，下！'],near:['神明有保庇！']},firefighter:{horn:['救火車才能這樣按'],see:['讓開，我來']},bride:{near:['我的婚紗！'],horn:['謝謝祝福！']},soldier:{horn:['報告，收到！'],fall:['報告，我沒事！']},painter:{horn:['畫歪了！']},parent:{horn:['寶寶在睡！'],near:['有小孩耶！']}}
+  kind:{student:{near:['我還要考試欸！'],fall:['我的作業！'],horn:['等我傳完訊息']},baseball:{near:['安全上壘！'],fall:['觸身球！']},office:{horn:['開會要遲到了'],fall:['我的簡報！']},postie:{near:['掛號信差點飛了'],fall:['信都還在…']},teacher:{near:['同學，要遵守交通規則'],horn:['這位同學，不要急'],fall:['罰你寫一百遍！']},granny:{horn:['我老人家走不快啦'],near:['夭壽喔，開這麼快']},vendor:{horn:['要買什麼？'],see:['先來一碗壓壓驚']},runner:{near:['破紀錄了！'],fall:['我的配速！']},hooper:{near:['晃過去！'],fall:['犯規！罰兩球！']},guide:{horn:['慢！慢！','停車再開喔'],near:['紅單伺候喔']},tourist:{horn:['請問夜市怎麼走？'],near:['好刺激！']},nurse:{fall:['我自己會包紮'],see:['讓一讓，我看看']},cook:{horn:['水餃還要五分鐘'],near:['我的湯！']},taichi:{horn:['心靜，自然涼'],near:['四兩撥千斤'],fall:['下盤不夠穩…']},busker:{horn:['這個音不準喔'],near:['差點變絕唱']},angler:{horn:['噓，魚會跑掉'],near:['好險，竿子沒斷']},mover:{horn:['沒看到我在搬喔！'],fall:['箱子裡是碗盤…']},ol:{near:['我的高跟鞋！'],horn:['催什麼催']},kid:{horn:['哇，好大聲！'],near:['我跳得比較快！']},pupil:{horn:['老師說不能亂按喇叭'],near:['好險好險！']},dogwalker:{horn:['別嚇到牠！'],near:['牠比你會看路']},graduate:{horn:['我畢業了！'],fall:['我的帽子！']},mascot:{horn:['（揮手）'],near:['（抱頭）'],fall:['（躺平）']},monk:{horn:['阿彌陀佛'],near:['施主，慢一點'],fall:['緣分啊…']},chief:{horn:['里民服務，請說'],near:['這裡要裝減速墊！']},streamer:{horn:['各位觀眾，有人按我喇叭'],near:['這段會爆紅！'],fall:['直播中斷！'],see:['觀眾朋友快看！']},tickets:{horn:['要刮一張嗎？'],near:['今天運氣不錯']},magnolia:{horn:['玉蘭花，一串五十'],near:['花都掉了…']},muscle:{horn:['再一下！'],fall:['核心不夠穩']},prince:{horn:['電音，下！'],near:['神明有保庇！']},firefighter:{horn:['救火車才能這樣按'],see:['讓開，我來']},bride:{near:['我的婚紗！'],horn:['謝謝祝福！']},soldier:{horn:['報告，收到！'],fall:['報告，我沒事！']},painter:{horn:['畫歪了！']},parent:{horn:['寶寶在睡！'],near:['有小孩耶！']},bro:{horn:['叭三小！','叭屁喔！'],near:['你給我下來！'],fall:['你知道我混哪的嗎？'],see:['需要喬一下嗎？']},slipper:{horn:['是在叭幾點的？'],near:['我的拖鞋！'],fall:['拖鞋飛去哪了…']},troupe:{horn:['神明先過啦！'],near:['有神明保庇'],fall:['扛轎都沒這麼痛']},boss:{horn:['年輕人，火氣不要大'],near:['車牌我記起來了'],fall:['叫你大哥來講']},inked:{horn:['再叭一次試試看'],near:['衝三小！'],fall:['刺青有沒有刮到？']},sis:{horn:['叭什麼叭，沒看過美女喔'],near:['會不會開車啊你！'],fall:['我的珍奶！']}}
 });
 
 // Which hand is free, 1 the right, -1 the left, 0 none, by how things are carried. Whoever has no
 // hand for it looks instead of filming.
-const FREE={cane:-1,tray:-1,leash:1,cooler:1,pram:0,dumbbells:0,pompoms:0,scrap:0,briefcase:-1,toolbox:-1,trolley:-1,cup:-1,flag:-1,bat:0,bags:0,carton:0,broom:0,guitar:0,rod:0};
+const FREE={cane:-1,clutch:1,tray:-1,leash:1,cooler:1,pram:0,dumbbells:0,pompoms:0,scrap:0,briefcase:-1,toolbox:-1,trolley:-1,cup:-1,flag:-1,bat:0,bags:0,carton:0,broom:0,guitar:0,rod:0};
 const NOHAND={film:'point',phone:'look',hello:'nodding'};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // What a temperament does to the way someone walks: long or short steps, a spring in them,
 // arms close or wide, bent or upright, straight or wandering.
 function gaitOf(t,kind,r){
   const g={off:r()*9,step:.9+r()*.12+t.haste*.12,bounce:r()*.012,swing:.75+t.haste*.5,wide:0,stoop:kind.stoop??0,lean:t.haste*.07,sway:0,nod:0,swagger:1,elbow:0};
-  return Object.assign(g,{calm:{},timid:{step:.74,elbow:.75,stoop:g.stoop+.13,nod:.2,swing:.35},hot:{wide:.2,swagger:2.6,step:1.12,swing:1.35,lean:.05,sway:.02},hurried:{lean:.13,elbow:.55,step:1.08},slow:{step:.76,stoop:g.stoop+.1,swing:.5,sway:.035},dreamy:{sway:.03,nod:.22,swing:.45,step:.88},nosy:{step:.9},cheerful:{bounce:.045,swing:1.45,swagger:1.8,nod:-.07}}[t.name]);
+  return Object.assign(g,{calm:{},timid:{step:.74,elbow:.75,stoop:g.stoop+.13,nod:.2,swing:.35},hot:{wide:.2,swagger:2.6,step:1.12,swing:1.35,lean:.05,sway:.02},hurried:{lean:.13,elbow:.55,step:1.08},slow:{step:.76,stoop:g.stoop+.1,swing:.5,sway:.035},dreamy:{sway:.03,nod:.22,swing:.45,step:.88},nosy:{step:.9},cheerful:{bounce:.045,swing:1.45,swagger:1.8,nod:-.07}}[t.name],kind.strut?{wide:.2*kind.strut,swagger:1+2*kind.strut,sway:.035*kind.strut,stoop:0,nod:-.1,lean:-.03}:{});
 }
 const HORN={calm:['hello',1.5],timid:['cower',1.3],hot:['fist',2.8],hurried:['arms',.8],slow:['confused',2],dreamy:['startle',.8],nosy:['peek',2.6],cheerful:['hello',2.4]};
 const NEAR={calm:['headshake',2],timid:['cower',1.8],hot:['fist',3.6],hurried:['arms',1.1],slow:['chest',3],dreamy:['confused',2.6],nosy:['point',2.8],cheerful:['laugh',2.4]};
@@ -118,7 +127,8 @@ const FLEE={timid:[2.3,5],hurried:[1.7,4]};
 
 // landmarks: [{x, z, kind}]. chance: the die for what happens (people on foot have their own,
 // so the traffic drives as it would without them).
-export function makeCast({landmarks=[],chance=Math.random,talk=true}={}){
+export function makeCast({landmarks=[],chance=Math.random,talk=true,small=false}={}){
+  const gore=makeGore({small}),trouble=[];
   const words=[];let serial=0,rain=false,time=0,quiet=0,fallen=[];
   const pick=l=>l[Math.floor(chance()*l.length)];
   function say(w,what,odds=1){
@@ -166,11 +176,25 @@ export function makeCast({landmarks=[],chance=Math.random,talk=true}={}){
       const len=5+chance()*7;m.chat=o;n.chat=w;m.row=n.row=m.temper.name==='hot'&&n.temper.name==='hot';m.turn=true;n.turn=false;act(w,m.row?'scold':'tell',len,{face:o});act(o,m.row?'arms':'listen',len,{face:w});say(w,m.row?'quarrel':'chat',.8);return;
     }
   }
+  // ---- Blows. Nobody under age is ever hit, whatever asks for it.
+  // What somebody has in the hand and how they look for it: arm (turf.js), harm 0 to 3, cut, patch.
+  function wear(w,more){const m=w.mind;if(!m||w.nimble)return;m.bare??=w.wears.gear;const o=m.outfit=Object.assign(m.outfit??{arm:'',harm:0,cut:false,patch:0},more);m.arm=o.arm;if(more.patch!==undefined){o.patch=more.patch?Math.max(o.patch,o.harm):0;o.harm=0;o.cut=false;}
+    w.wears={...w.wears,gear:[...m.bare,...(o.arm?[o.arm==='bat'?['bat',0xc89a5e]:[o.arm]]:[]),...(o.harm?[['hurt',o.harm,o.cut?1:0]]:[]),...(o.patch?[['patch',o.patch]]:[])]};}
+  function harm(w,level,cut=false){const o=w.mind?.outfit;if(!o||level>o.harm||cut&&!o.cut)wear(w,{harm:Math.max(level,o?.harm??0),cut:cut||o?.cut||false});}
+  const spill=(w,dx,dz,force,y=1.42)=>{if(!w.nimble)gore.spill(w.x,(w.y??0)+y*(w.tall??1),w.z,dx,dz,force);};
+  // Somebody fights close by: most turn round and walk away fast, the curious film it from afar.
+  function shun(w){
+    const m=w.mind,q=trouble.find(o=>Math.hypot(o.x-w.x,o.z-w.z)<o.r+10);if(!q)return;const dx=q.x-w.x,dz=q.z-w.z,d=Math.hypot(dx,dz),near=d<q.r+3,inward=-Math.sin(w.yaw)*dx-Math.cos(w.yaw)*dz>0;
+    if(m.shunned>time&&!(near&&(w.still||w.mode==='wait'||inward&&m.shunned-time<8)))return;part(w);
+    if(!near&&(w.still||m.temper.name==='nosy'&&!w.nimble)){m.shunned=time+6+chance()*4;act(w,m.temper.name==='nosy'?'film':'gasp',5,{face:q});say(w,'trouble',.6);return;}
+    m.shunned=time+9.5;if(m.act)done(w);if(w.still){w.still=false;m.idle='';}if(w.mode==='wait'){w.mode='walk';w.dir*=-1;}else if(inward)w.dir*=-1;m.rush=2.2;m.dash=time+6;w.go=2.2;say(w,'trouble',.5);
+  }
   return {
+    gore,trouble,wear,harm,spill,patch:w=>wear(w,{patch:true}),
     words,get time(){return time;},get rain(){return rain;},set rain(on){rain=on;},say,tell,act,react,
     // Whoever has gone round the corner comes back as somebody else.
     renew(w){part(w);Object.assign(w,this.make(++serial));},
-    reset(n){serial=n;},
+    reset(n){serial=n;gore.clear();trouble.length=0;},
     // Everything about person number id that never changes.
     make(id,as){
       const r=dice(id),one=l=>l[Math.floor(r()*l.length)],kind=as??kindAt(id),k=KINDS[kind],woman=r()<k.women,temper=temperOf(id*7+3,k.odds),still=r()<(k.still??0),cover=k.rain??(['guide','cleaner','worker','courier','mover','runner'].includes(kind)?'poncho':'umbrella');
@@ -187,14 +211,14 @@ export function makeCast({landmarks=[],chance=Math.random,talk=true}={}){
       if(!k.near)return true;return chance()<.3||landmarks.some(l=>k.near.includes(l.kind)&&Math.hypot(l.x-p.x,l.z-p.z)<170);
     },
     corner:w=>KINDS[w.mind.kind].corner,
-    settle(w){part(w);Object.assign(w.mind,{act:null,then:null,face:null,chat:null,row:false,t:0,len:0,x:w.x,z:w.z,v:0,phase:w.mind.off,ran:false,fell:false,spoke:0,social:time+chance()*12,next:time+chance()*8,greet:0,dash:0,rush:1,wet:rain&&w.mind.prepared,wetAt:0,seen:null,home:w.yaw,gaze:0});w.go=1;w.face=undefined;},
+    settle(w){part(w);Object.assign(w.mind,{act:null,then:null,face:null,chat:null,row:false,shunned:0,tumble:false,t:0,len:0,x:w.x,z:w.z,v:0,phase:w.mind.off,ran:false,fell:false,spoke:0,social:time+chance()*12,next:time+chance()*8,greet:0,dash:0,rush:1,wet:rain&&w.mind.prepared,wetAt:0,seen:null,home:w.yaw,gaze:0});w.go=1;w.face=undefined;},
     // Once a step, before anyone moves.
-    begin(dt,walkers,riders){time+=dt;fallen=[...walkers,...riders].filter(w=>w.on&&w.fall);for(let i=words.length-1;i>=0;i--)if(words[i].to<time||!words[i].w.on)words.splice(i,1);},
+    begin(dt,walkers,riders){time+=dt;gore.step(dt,rain);fallen=[...walkers,...riders].filter(w=>w.on&&w.fall);for(let i=words.length-1;i>=0;i--)if(words[i].to<time||!words[i].w.on)words.splice(i,1);},
     step(w,dt,player,walkers,n){
       const m=w.mind,t=m.temper,speed=Math.hypot(player.vx,player.vz),d=Math.hypot(w.x-player.x,w.z-player.z);
       const far=Math.hypot(w.x-m.x,w.z-m.z)/dt;m.x=w.x;m.z=w.z;m.v+=((far<6?far:0)-m.v)*Math.min(1,dt*12);m.phase+=strideRate(m.v,m.gait)*dt;
       if(w.fall){if(!m.fell){part(w);m.act=null;m.then=null;w.go=1;w.face=undefined;m.fell=true;}return;}
-      if(m.fell){m.fell=false;m.ran=false;react(w,UP,'fall',player);}
+      if(m.fell){m.fell=false;m.ran=false;if(m.tumble)m.tumble=false;else react(w,UP,'fall',player);}
       m.t+=dt;if(m.act&&(m.t>=m.len||m.chat&&!m.chat.on)){if(m.chat)part(w);else done(w);}
       if(!m.act&&m.dash&&m.dash<time){m.dash=0;w.go=1;}
       // Out of the way first, the rest afterwards.
@@ -205,6 +229,7 @@ export function makeCast({landmarks=[],chance=Math.random,talk=true}={}){
       if(rain!==m.wet&&(m.prepared||!rain)){m.wetAt||=time+.4+chance()*3;if(time>m.wetAt){m.wet=rain;m.wetAt=0;}}else m.wetAt=0;
       if(rain&&!m.prepared&&!w.still&&!m.act&&(t.haste>.4||t.name==='timid'))w.go=m.soaked=1.7;else if(m.soaked&&!rain){m.soaked=0;w.go=1;}
       if((n+Math.floor(time*60))%12===0){
+        if(trouble.length&&(w.mode==='walk'||w.mode==='wait'))shun(w);
         // Somebody fell over near here.
         const f=fallen.find(o=>o!==w&&Math.hypot(o.x-w.x,o.z-w.z)<14);
         if(f&&m.seen!==f.fall&&w.mode!=='cross'){m.seen=f.fall;if(m.act!=='startle'&&chance()<.35+t.heed*.6)react(w,SEE,'see',f,.35);}

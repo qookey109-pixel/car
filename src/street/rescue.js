@@ -2,7 +2,7 @@
 // see becomes an ambulance some streets away and drives over by the ordinary rules of the road,
 // lights going, everybody else making way. Two of its crew roll a stretcher over, lift the
 // person onto it, roll it back and off they go. Someone who only sat down gets up without help,
-// and so does everybody for whom no ambulance can get through. Nobody is hurt badly: no blood.
+// and so does everybody for whom no ambulance can get through. Whoever bleeds is bandaged first.
 // Plain numbers only, so it runs under node.
 import {distance,distanceToSegment} from '../sanchong/courses.js';
 
@@ -107,7 +107,7 @@ export function makeRescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,
       // One kneels at each side.
       u.crew.forEach((c,i)=>{const e=i?-1:1,g={x:w.x+hz*.72*e,z:w.z-hx*.72*e},p=u.side[i];c.x=p.x+(g.x-p.x)*k;c.z=p.z+(g.z-p.z)*k;const yaw=Math.atan2(-(w.x-c.x),-(w.z-c.z));c.yaw+=wrap(yaw-c.yaw)*Math.min(1,dt*8);if(k<1)c.phase+=dt*8;c.moves=k<1?null:{name:'tend',t:u.t+i};});
       if(u.t>1.1&&f.front){f.front=false;f.turn=w.yaw=wrap(w.yaw+Math.PI);f.pose=f.from=BACK;}
-      if(u.t>TREAT){u.from={x:w.x,z:w.z,yaw:w.yaw,pose:f.pose};f.stage='held';f.y=0;u.side=u.crew.map(c=>({x:c.x,z:c.z}));next(u,'lift');}
+      if(u.t>TREAT){cast?.patch?.(w);u.from={x:w.x,z:w.z,yaw:w.yaw,pose:f.pose};f.stage='held';f.y=0;u.side=u.crew.map(c=>({x:c.x,z:c.z}));next(u,'lift');}
     }else if(u.stage==='lift'){
       if(!w)return next(u,'home');
       const k=ease(u.t/LIFT),b=u.bed,o=u.from;w.x=o.x+(b.x-o.x)*k;w.z=o.z+(b.z-o.z)*k;w.yaw=o.yaw+wrap(b.yaw-o.yaw)*k;w.fall.pose=o.pose.map((q,i)=>q+(BACK[i]-q)*k);w.fall.y=HIGH*Math.min(1,k*1.25);
@@ -132,7 +132,7 @@ export function makeRescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,
         const f=w.fall;if(!w.on||!f)continue;
         if(f.hurt===undefined){
           // Whoever plays in a park has the others there to help them up.
-          f.hurt=f.thrown&&!w.play&&cars.some(v=>v.kind==='car')&&lanes.some(l=>touching(l.path.points,w)<CALL.near);f.waits=0;
+          f.hurt=f.thrown&&(!w.play||w.fetch)&&cars.some(v=>v.kind==='car')&&lanes.some(l=>touching(l.path.points,w)<CALL.near);f.waits=0;
         }else if(f.hurt&&(f.waits+=dt)>CALL.wait&&!units.some(u=>u.bed&&u.patients[0]===w))release(w);
         if(f.hurt&&f.waits>.6&&!units.some(u=>u.patients.includes(w))){
           const u=units.find(u=>u.taken+u.patients.length<CALL.each&&u.stage!=='in'&&distance(w,u.patients[0]??u.v??w)<32);

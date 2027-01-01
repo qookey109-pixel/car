@@ -41,6 +41,7 @@ export const MODELS=Object.freeze({
   scooter:m('scooter',1.9,.75,190,4,[0xc23b32,0x2f6fb3,0x2c2f33,0xe8e4da,0x4f9a6a,0xd98a2b],{name:'機車'}),
   retro:m('scooter',1.85,.75,190,2,[0x8fc7b5,0xf0e3c2,0xd9685a,0x9db8d6],{name:'圓圓復古速克達',top:.88,odds:{dreamy:4,cheerful:4,slow:2}}),
   sport:m('scooter',1.95,.75,195,2,[0x23262a,0xd8322a,0x3558c9,0xe9e9e6],{name:'運動速克達',top:1.18,odds:{hot:5,hurried:4}}),
+  tuned:m('scooter',1.95,.75,190,3,[0xe0457a,0x1f9ad6,0xf2f0ea,0x6a3fb0,0x2fb05a],{name:'改裝機車',top:1.22,odds:{hot:9,cheerful:3,timid:0}}),
   moto:m('scooter',2.1,.75,220,3,[0x1f5fae,0x8c2420,0x2a2d31,0xc9a24a],{name:'檔車',top:1.12,odds:{calm:3,hot:2}}),
   bigbike:m('scooter',2.2,.78,280,1,[0x2f8a3f,0xd8322a,0x24272b],{name:'大重機',top:1.3,odds:{hot:5,calm:2}}),
   escooter:m('scooter',1.8,.72,170,2,[0xf2f2ee,0x9ad1c9,0xf0a7b5,0x3a4148],{name:'電動機車',odds:{calm:2,timid:3},quiet:true}),

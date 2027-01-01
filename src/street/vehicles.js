@@ -261,6 +261,13 @@ function sport(){
   for(const s of [-1,1]){const p=[at(s*.205,.5,-.5),at(s*.2,.56,-.82),at(s*.17,.72,-.78),at(s*.185,.7,-.5)];b.quad(s>0?p:p.reverse(),0xf2c21c);}
   tube(b,at(.18,.34,.3),at(.24,.5,.9),.055,0x3a3f44);spin(b,-.74,.28,.075,0xd9a92b);spin(b,.68,.28,.085,0xd9a92b);bar(b,1.06,-.6);small(b,-.94,.74,.99,.92,.26);return rider(b,{tuck:.12});
 }
+function tuned(){
+  // Done up by its owner: nose down, tail up, gold wheels, a fat pipe, light along the floor.
+  const b=new Buffer();b.surf=PAINT;extrude(b,at,[[-.94,.5],[-.84,.84],[-.6,1.02],[-.5,.98],[-.42,.34],[-.7,.36]],.2,W,.1);extrude(b,at,[[-.05,.44],[.1,.76],[.9,1.04],[1.0,1.0],[.72,.48]],.17,W,.09);box(b,at,0,1.16,.9,.36,.03,.16,W,{bottom:true});b.surf=0;
+  for(const s of [-1,1])box(b,at,s*.14,1.1,.92,.02,.12,.08,CHROME);extrude(b,at,[[.04,.78],[.06,.85],[.48,.88],[.6,.99],[.9,1.07],[.9,1.02]],.14,DARK,.12);box(b,at,0,.35,-.15,.32,.08,.6,DARK);
+  b.surf=HEAD;for(const s of [-1,1])box(b,at,s*.17,.3,-.13,.02,.035,.62,0xff3fd0,{bottom:true});box(b,at,0,.24,.66,.3,.03,.05,0x39f0ff,{bottom:true});b.surf=0;
+  tube(b,at(.18,.32,.3),at(.24,.5,.74),.05,CHROME);tube(b,at(.24,.5,.74),at(.26,.58,1.0),.085,CHROME);spin(b,-.72,.27,.075,0xf0b429);spin(b,.68,.27,.09,0xf0b429);bar(b,1.03,-.6);small(b,-.9,.74,.98,.88,.26);return rider(b,{tuck:.02});
+}
 function motoBody(b,{r=.31,tank=PAINT}={}){
   // Bare geared bike: round lamp, long tank and seat, fins and pipes to be seen.
   b.surf=tank;blob(b,at,0,.86,-.2,.17,.26,W,8);extrude(b,at,[[-.44,.78],[-.34,.94],[.04,.92],[.12,.76]],.15,W,.1);extrude(b,at,[[-.98,.6],[-.8,.7],[-.56,.6],[-.56,.56],[-.8,.64],[-.98,.55]],.07,W);extrude(b,at,[[.42,.74],[.46,.82],[.98,.72],[.98,.66]],.09,W,.07);b.surf=0;
@@ -438,6 +445,6 @@ function trike(){
   const b=bikeBody(new Buffer(),{r:.3,front:-.72,back:.62,rack:false,bar:[1.04,-.56]});b.surf=0;for(const s of [-1,1]){disc(b,s*.44,.3,.86,.3,0x17191b,12);disc(b,s*.446,.3,.86,.22,0x9aa0a3,8);disc(b,-s*.38,.3,.86,.3,0x17191b,12);}b.surf=PAINT;box(b,at,0,.62,.86,.86,.06,.98,W,{bottom:true});b.surf=0;for(let i=0;i<4;i++)box(b,at,(i%2-.5)*.06,.72+i*.15,.86,.8-i*.05,.13,.88-i*.06,[0xb98a55,0xa97c4a,0xc9a06a,0xb08250][i]);blob(b,at,.1,1.36,.8,.28,.4,0x3f6f8f,7);
   return pedaller(b,{cap:0xd8b878,trousers:0x46505e,bar:[1.04,-.56]});
 }
-export const VEHICLES={sedan:saloon,taxi,hatch,suv,mpv,ecar,supercar,racer,classic,police,wagon,ambulance,truck,boxtruck,garbage,scooter,retro,sport,moto,bigbike,escooter,courier,gasman,
+export const VEHICLES={sedan:saloon,taxi,hatch,suv,mpv,ecar,supercar,racer,classic,police,wagon,ambulance,truck,boxtruck,garbage,scooter,retro,sport,tuned,moto,bigbike,escooter,courier,gasman,
   pickup,cabrio,kei,jeep,bridal,lesson,camper,fire,mixer,dump,tow,recycle,snack,tanker,float,decker,coach,school,post,patrol,duo,family,doggy,bagman,cart,share,lady,race,mama,pupilbike,trike,
   bus:()=>omnibus(4.9,1.18,3,0,[-3.05,2.6],.48),minibus:()=>omnibus(3.5,1.04,2.72,0,[-2.2,1.9],.4)};

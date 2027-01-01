@@ -49,6 +49,23 @@ try{
   await page.click('a[href="./sanlu/"]');await page.waitForFunction(()=>document.getElementById('loading')?.hidden,null,{timeout:90000});
   await fits(page,['#info','#dash','#mini','#menu','#controls button[data-control="gas"]','#controls button[data-control="drift"]','#controls button[data-control="left"]'],844,390);
   assert.equal(await page.locator('#board').isVisible(),false,'no menu before driving');
+  await fits(page,['#soundHorn'],844,390);
+  await page.tap('#soundHorn');await page.tap('#pause');await page.tap('#mixPanel summary');
+  await fits(page,['#testMix','#resetMix','#mix-people','#mix-cue','#volume','#resume'],844,390);
+  await page.locator('#mix-weather').fill('0');await page.locator('#mix-people').fill('30');
+  await page.tap('#testMix');
+  await page.waitForFunction(()=>document.getElementById('testMix').getAttribute('aria-pressed')==='true');
+  await page.waitForFunction(()=>document.getElementById('testMix').getAttribute('aria-pressed')==='false');
+  await page.screenshot({path:shots+'phone-mix.png'});
+  await page.reload({waitUntil:'networkidle'});
+  await page.waitForFunction(()=>document.getElementById('loading')?.hidden,null,{timeout:90000});
+  await page.tap('#pause');await page.tap('#mixPanel summary');
+  assert.equal(await page.locator('#mix-weather').inputValue(),'0','muted group survived reload');
+  assert.equal(await page.locator('#mix-people').inputValue(),'30','character level survived reload');
+  await page.locator('#volume').fill('35');await page.tap('#resetMix');
+  assert.equal(await page.locator('#volume').inputValue(),'35','mix reset keeps master');
+  assert.equal(await page.locator('#mix-weather').inputValue(),'45','weather default');
+  await page.locator('#volume').fill('60');await page.tap('#resume');
   await page.keyboard.down('KeyW');await page.waitForFunction(()=>Number(document.getElementById('speed').textContent)>20,null,{timeout:60000});await page.keyboard.up('KeyW');
   await page.screenshot({path:shots+'phone.png'});
   await page.tap('#openRaces');await fits(page,['#raceView','#closeRaces'],844,390);assert.equal(await page.locator('#raceList button').count(),10);await page.screenshot({path:shots+'phone-races.png'});await page.tap('#closeRaces');
@@ -256,6 +273,7 @@ try{
   // The view from the seat, by key: remembered, driven through a whole race in the rain, with
   // the glass wiped, dry under the freeway, and nothing of the car's own shell in the way.
   await tab.keyboard.press('KeyC');await tab.evaluate(()=>__CITY__.loadCockpit());assert.equal(await tab.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).cityView),'in');
+  await tab.waitForFunction(()=>__CITY__.audio.position==='cabin');
   const seat=await tab.evaluate(()=>{
     const t=__CITY__,out={};t.chooseWeather('豪雨');t.choice.traffic='off';t.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);t.startJob(t.places.find(p=>p.id==='real-lanes'));t.guide.closed=true;const before=t.cockpit.wet.strokes,r=pilot(()=>t.guide,{seconds:500,top:18,every:240,until:()=>t.view==='result'}),wiped=t.cockpit.wet.strokes-before;
     out.run={...r,done:t.view==='result',wiped};document.getElementById('roam').click();
@@ -268,6 +286,7 @@ try{
   assert(seat.run.done&&seat.run.resets===0&&seat.run.wiped>10&&seat.run.calls<=200&&seat.run.triangles<=340000,'race from the seat '+JSON.stringify(seat.run));
   assert(seat.dry===1&&seat.under.dry>3&&!seat.under.running&&seat.after===0&&seat.eye[0]<1&&seat.eye[1]>1&&seat.eye[1]<1.4,'glass '+JSON.stringify(seat));
   await tab.evaluate(()=>{for(let i=0;i<3;i++)__CITY__.render(1/60);});await shot({path:shots+'seat.png'});await tab.keyboard.press('KeyC');assert.equal(await tab.evaluate(()=>{__CITY__.render(1/60);return __CITY__.cockpit.active;}),null);
+  await tab.waitForFunction(()=>__CITY__.audio.position==='chase');
   // Running into things in the real page: a car, a scooter, someone on foot, a utility pole and
   // a row of parked scooters each give way as they should, and the street sorts itself out.
   const hits=await tab.evaluate(()=>{

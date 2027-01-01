@@ -311,13 +311,13 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
   }
 
   const lanesNear=p=>lanes.filter(l=>touches(l.path.points,p,12));
-  const drivers=(traffic??EMPTY)({cars,walkers,lanes,sample,signalState,rand:()=>rand(),reach,time:()=>time,pool:()=>pool,closed,hazards:()=>knocks.hazards,stepAside});
+  const drivers=(traffic??EMPTY)({cars,walkers,lanes,sample,signalState,rand:()=>rand(),reach,time:()=>time,pool:()=>pool,closed,hazards:()=>knocks.hazards,stepAside,tell:(v,text)=>cast?.shout(v,text)});
   const bleeding=[];
   const knocks=(hits??PEACE)({cars,walkers,sample,world,lanesNear,leave:drivers.leave,choose:drivers.choose,rand:()=>chance(),
     replace:(v,player)=>drivers.place(v,player,false),replaceWalker:(w,player)=>{cast?.renew(w);placeWalker(w,player,false);},aside:cast&&pickSide,hurt:(w,force,dx,dz)=>{if(!cast?.spill)return;cast.harm(w,force>6.5?3:2);cast.spill(w,dx,dz,1+force*.3,1.1);if(force>5)bleeding.push({w,t:1});}});
 
   // What goes on in the parks: play.js, with whom it needs.
-  const games=play&&cast?play({grounds:layout.grounds??[],layout,world,walkers,cast,reach,markets}):null;
+  const games=play&&cast?play({grounds:layout.grounds??[],layout,world,walkers,cast,reach,runs:graph.runs,cars,markets}):null;
   const help=rescue&&traffic&&hits?rescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,rand:()=>chance(),gone:(w,player)=>{if(w.play)return w.play.gone(w);cast?.renew(w);placeWalker(w,player,false);}}):null;
   return {
     help,graph,paths,cars,walkers,knocks,games,room:vehicles+buses,riders:knocks.riders,
@@ -346,7 +346,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
     },
     // The player's horn: people crossing nearby hurry on.
     hoot(player){
-      for(const w of walkers)if(w.on){if(cast)cast.hoot(w,player);else if(w.mode==='cross'&&distance(w,player)<22)w.cross+=.6;}
+      const told=new Set();for(const w of walkers)if(w.on){if(w.play?.horn){if(!told.has(w.play)&&distance(w,player)<18){told.add(w.play);w.play.horn(player);}}else if(cast)cast.hoot(w,player);else if(w.mode==='cross'&&distance(w,player)<22)w.cross+=.6;}
       drivers.hoot(player);
     },
     // The driven box after it has moved: see impact() in knock.js.

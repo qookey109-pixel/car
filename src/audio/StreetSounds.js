@@ -76,6 +76,14 @@ export class StreetSounds{
     }
   }
 
+  // A procession's drum (0 the skin, 1 its rim) and cymbals (2), d metres away.
+  drum({d=0,n=0}={}){
+    const a=this.audio,c=a.ctx,k=(n===2?.03:.1)/(1+d*d/200);if(!c||!a.enabled||k<.002)return;const t=c.currentTime,g=c.createGain(),len=n===2?.34:n?.09:.3;
+    g.gain.setValueAtTime(k,t);g.gain.exponentialRampToValueAtTime(.0001,t+len);g.connect(a.master);
+    if(n===2){const s=a._loopNoise(),f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=5200;f.Q.value=.8;s.connect(f);f.connect(g);s.start(t,Math.random());s.stop(t+len);return;}
+    const o=c.createOscillator();o.type=n?'triangle':'sine';o.frequency.setValueAtTime(n?420:128,t);o.frequency.exponentialRampToValueAtTime(n?260:58,t+len*.6);o.connect(g);o.start(t);o.stop(t+len+.02);
+  }
+
   // e: whose it is and how far; without it the player's own. No two are tuned quite alike, or
   // several at once would add up to one very loud one.
   horn({d=0,big=false,small=false,long=false}={}){

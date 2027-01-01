@@ -57,6 +57,11 @@ for(const x of [-9,9]){
 }
 assert.equal(street.places.temple.x,20);
 assert.equal(street.bed.g.out,a.bus.street);
+// A blow in a fight and a crash further off in the same instant are both heard, each only once.
+{const before=a.ctx.createBufferSource;let hits=0;a.ctx.createBufferSource=()=>{hits++;return before();};
+a.impact(.2,'fist');const one=hits;a.impact(.2,'fist');assert.equal(hits,one);a.impact(.4,'street');assert.equal(hits,one*2);a.ctx.createBufferSource=before;}
+// Sound that a phone has interrupted comes back with the next touch.
+{let woken=0;a.ctx.resume=async()=>{woken++;};a.ctx.state='interrupted';await a.init();assert.equal(woken,1);a.ctx.state='running';await a.init();assert.equal(woken,1);}
 const horn=makeHorn(a);assert(await horn.press('car'));assert.equal(await horn.press('car'),false);
 for(const view of ['map','pause','ride','weather','race','result',null]){
   a.setScene(view,true);a.focus(.24);

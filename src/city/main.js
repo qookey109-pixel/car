@@ -212,7 +212,7 @@ function nearMiss(){
 }
 // ---- Running into things. street/knock.js works it out, this hands the result to the box.
 // A crash elsewhere on the street is heard by how close it is.
-function heard(e){const d=Math.hypot((e.x??e.pole?.x??1e9)-player.x,(e.z??e.pole?.z??1e9)-player.z);if(e.type==='pole')city.loose.bend(e.pole,e.force,e.nx,e.nz);if(e.type!=='fall'&&d<40&&e.force>1.2)audio.impact(Math.min(.7,e.force/16)*(1-d/40),'street');}
+function heard(e){const d=Math.hypot((e.x??e.pole?.x??1e9)-player.x,(e.z??e.pole?.z??1e9)-player.z);if(e.type==='pole')city.loose.bend(e.pole,e.force,e.nx,e.nz);if(e.type!=='fall'&&d<40&&e.force>1.2)audio.impact(Math.min(.7,e.force/16)*(1-d/40),e.type==='whack'?'fist':'street');}
 function tumble(nx,nz){
   if(spill>0||rides.id!=='moto'&&rides.id!=='scooter')return;
   // It goes down on the side away from the blow.
@@ -244,7 +244,7 @@ function step(intent){
   }
   if(rides.id==='moto'){
     gears=gearStep(gears,{speed:forwardSpeed(),manual:choice.gears==='manual',want:shift},FIXED_DT);shift=0;
-    if(gears.changed)audio.beep(150,.035,.03);
+    if(gears.changed){audio.beep(150,.035,.03);wheels.clack(1150,.1);}
     car.driveParams.acceleration=dryPull*gears.pull;if(gears.cut&&intent.throttle>0&&!intent.brakeOnly)intent={...intent,throttle:0};
   }
   if(skating())intent=boardKeys(intent);
@@ -405,7 +405,8 @@ function wake(){
   if(!audio.enabled||audio.ctx?.state==='running')return;
   audio.init().then(()=>{if(skating())horn?.warm();}).catch(()=>{});
 }
-addEventListener('keydown',wake,true);addEventListener('pointerdown',wake,true);
+// Some phones only count a finger as a go-ahead for sound once it lifts.
+for(const type of ['keydown','pointerdown','pointerup','touchend'])addEventListener(type,wake,true);
 const soundHorn=()=>{
   if(view!==null)return;
   if(horn)horn.press(rides.id);else street.horn();

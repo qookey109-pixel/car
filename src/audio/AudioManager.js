@@ -2,10 +2,10 @@ import {CityMix,readMix} from './mix.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // Timbre and level are tuned together at a steady 60 km/h, separately from air speed.
 export const ENGINE_LEVEL=Object.freeze({car:.86,moto:.50,scooter:.66,van:1,skate:0});
-const BLIP=2.0,KNOCK=3.1;
+const BLIP=2.0,KNOCK=3.1,CRACK=.34;
 export class AudioManager{
   constructor(){
-    this.mix=readMix();this.volume=.42;this.view=null;this.cabin=false;
+    this.mix=readMix();this.nextHit={};this.volume=.42;this.view=null;this.cabin=false;
     this.ctx=null;this.master=null;this.limiter=null;this.enabled=true;this.noiseBuffer=null;this.vehicle=null;
     this.engineFundamental=null;this.engineHarmonic=null;this.engineSub=null;this.engineGain=null;this.engineFilter=null;this.harmonicGain=null;this.subGain=null;
     this.wind=null;this.windGain=null;this.windFilter=null;this.skid=null;this.skidGain=null;this.skidFilter=null;this.nitroAir=null;this.nitroGain=null;this.nitroFilter=null;
@@ -17,7 +17,7 @@ export class AudioManager{
   attachVehicle(vehicle){this.vehicle=vehicle;return this}
 
   async init(){
-    if(this.ctx){if(this.ctx.state==='suspended')await this.ctx.resume();return}
+    if(this.ctx){if(this.ctx.state!=='running')await this.ctx.resume();return}
     const C=window.AudioContext||window.webkitAudioContext;if(!C){this.enabled=false;return}
     this.ctx=new C();const c=this.ctx;
     this.master=c.createGain();this.master.gain.value=this.volume;
@@ -104,11 +104,14 @@ export class AudioManager{
 
   impact(intensity=.5,kind='body'){
     if(!this.ctx||!this.enabled)return;const c=this.ctx,t=c.currentTime,k=clamp(intensity,0,1);
-    const distant=kind==='street',out=distant?this.bus.street:this.bus.road;
-    if(distant&&t<(this.nextStreetHit??0))return;
-    if(distant)this.nextStreetHit=t+.09;
+    // Blows in a fight and crashes further off each keep their own gap, so neither hides the other.
+    const fist=kind==='fist',out=fist||kind==='street'?this.bus.street:this.bus.road;
+    if(out===this.bus.street){if(t<(this.nextHit[kind]??0))return;this.nextHit[kind]=t+.09;}
     const o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.setValueAtTime(kind==='pole'?240:105+k*35,t);o.frequency.exponentialRampToValueAtTime(31,t+.16);g.gain.setValueAtTime(KNOCK*(.012+.083*k),t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g);g.connect(out);o.start(t);o.stop(t+.19);
-    if(this.noiseBuffer){const n=c.createBufferSource(),f=c.createBiquadFilter(),ng=c.createGain();n.buffer=this.noiseBuffer;f.type='lowpass';f.frequency.value=kind==='pole'?3600:700+k*1500;ng.gain.setValueAtTime(KNOCK*(.01+.075*k),t);ng.gain.exponentialRampToValueAtTime(.0001,t+.11);n.connect(f);f.connect(ng);ng.connect(out);n.start(t);n.stop(t+.12)}
+    if(this.noiseBuffer){const n=c.createBufferSource(),f=c.createBiquadFilter(),ng=c.createGain();n.buffer=this.noiseBuffer;f.type='lowpass';f.frequency.value=kind==='pole'?3600:700+k*1500;ng.gain.setValueAtTime(KNOCK*(.01+.075*k),t);ng.gain.exponentialRampToValueAtTime(.0001,t+.11);n.connect(f);f.connect(ng);ng.connect(out);n.start(t);n.stop(t+.12);
+      // A phone's speaker has next to nothing below 400 Hz: the crack on top is what is heard there.
+      const m=c.createBufferSource(),b=c.createBiquadFilter(),mg=c.createGain(),ring=fist?.05:.09;m.buffer=this.noiseBuffer;b.type='bandpass';b.frequency.value=fist?1250:kind==='pole'?2400:1700;b.Q.value=1.1;
+      mg.gain.setValueAtTime(KNOCK*(fist?.9*k+.03:CRACK*k),t);mg.gain.exponentialRampToValueAtTime(.0001,t+ring);m.connect(b);b.connect(mg);mg.connect(out);m.start(t,.5);m.stop(t+ring+.01);}
   }
 
   _handleFeedback(detail={}){

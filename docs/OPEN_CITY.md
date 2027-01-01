@@ -142,6 +142,12 @@
 
 順暢度都還沒有在真的手機或有顯示卡的電腦上量過，這裡只有軟體繪圖。
 
+Houses (`src/city/fineHouses.js`, put in with `useHouse`): on 中 and 高 window casings and sills, air
+conditioners, balconies, name boards, rain pipes, piers, copings and roof tanks get a real thickness;
+at most about 1,000 triangles a house on 中 and on phones, 2,000 on 高. They go into the `detail`
+mesh, so the limit on details per frame still holds. Leaf sprays carry their own coordinates in the
+length of the normal and its fourth number; on 高 single leaves are cut out of them close by.
+
 ## 測試
 
 `node tests/siwei.mjs`（四維路每一段房子、涵洞接不接得通、會不會淋雨）、`node tests/culvert.mjs`（五種車來回開過涵洞，路上的車也開過去，公車不進去）。

@@ -11,6 +11,8 @@ import {finerBlob,leafyTree,parkedScooter} from './leaves.js';
 import {useBlob} from '../sanchong/meshKit.js';
 import {useScooter} from '../sanchong/StreetScene.js';
 import {useTrees} from './trees.js';
+import {useHouse} from './houses.js';
+import {fineHouses} from './fineHouses.js';
 
 // Film curve (Narkowicz' fit of ACES, CC0) with a little colour put back.
 const FILM='vec3 film(vec3 c){c=clamp((c*(2.3*c+.1))/(c*(2.25*c+.66)+.13),0.,1.);float g=dot(c,vec3(.2126,.7152,.0722));return clamp(mix(vec3(g),c,1.16)+vec3(.012,.0,-.012)*smoothstep(.25,.9,g)+vec3(-.006,0.,.01)*smoothstep(0.,.05,g)*(1.-smoothstep(.05,.3,g)),0.,1.);}';
@@ -52,6 +54,16 @@ const GROUND=`
 #endif
   diffuseColor.rgb*=mix(vec3(1.),vec3(.47,.51,.58),inShade);
   diffuseColor.rgb*=1.-.5*cast_.g*flatness*(1.-smoothstep(.25,.7,vStreet.y));`;
+// A spray of leaves is one card: close by, single leaves are cut out of it on both sides of a twig.
+const LEAF=`
+#if FINE>1
+  if(kind==22){
+    float x=clamp(vAcross/120.,-1.,1.),y=clamp((1.-length(vStreetN)/.866)/.4545,0.,1.),px=fwidth(x)+fwidth(y),on=step(.01,abs(x)+y)*(1.-smoothstep(.18,.34,px));
+    float s=x*2.5-y*.9,f=abs(fract(s)-.5)*2.,t=y/(1.02-abs(x));if(on>.5&&y>.05&&f>.2+.8*sqrt(max(0.,1.-t*t)))discard;
+    tone*=mix(1.,(.78+.44*streetHash(vec2(floor(s),step(0.,x))))*(1.-.3*smoothstep(.75,.95,1.-f)),on);
+  }
+#endif
+`;
 // Worn asphalt: big stains, mended squares, fine cracks, a grain that shows from close up.
 const ROAD=`
 #if !defined(STREET_NEAR)&&!defined(STREET_FAR)&&!defined(STREET_ROOM)
@@ -81,7 +93,11 @@ export function makeFinish({renderer,scene,camera,city,agents,folk,life,car,ride
     if(kind==='sky'){
       put('void main(){',COMMON+'\nvoid main(){');
       // The ring of hills only needs the curve; the dome gets the sun and its glow.
-      put('gl_FragColor=vec4(c,1.);',s.fragmentShader.includes('uStars')?`float s_=max(dot(d,uSunW),0.);c+=uSunC*(.3*pow(s_,8.)+.5*pow(s_,90.)+9.*smoothstep(.99955,.9998,s_)*(1.-.8*cloud))*(1.-uVeil)*(1.-uStorm*.9);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>`:'gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>');return;
+      put('gl_FragColor=vec4(c,1.);',s.fragmentShader.includes('uStars')?`
+#if FINE>1
+  c=pow(max(c,vec3(0.)),vec3(2.5))*.85;
+#endif
+  float s_=max(dot(d,uSunW),0.);c+=uSunC*(.3*pow(s_,8.)+.5*pow(s_,90.)+9.*smoothstep(.99955,.9998,s_)*(1.-.8*cloud))*(1.-uVeil)*(1.-uStorm*.9);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>`:'gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>');return;
     }
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+COMMON).replace('#include <fog_fragment>',HAZE);
     // Shop interiors are worked out whole by a program of their own: only the haze is new there.
@@ -91,7 +107,7 @@ export function makeFinish({renderer,scene,camera,city,agents,folk,life,car,ride
       s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
 int what=int(color.a*255.+.5);if(what==22){float k=smoothstep(1.,7.,position.y);transformed.xz+=vec2(sin(uSway*1.3+position.x*.7+position.y),cos(uSway*1.1+position.z*.8+position.y*.7))*.05*k;}`).replace('#include <common>','#include <common>\nuniform float uSway;');
       put('vec3 tone=pow(vColor.rgb,vec3(2.2));','vec3 tone=pow(vColor.rgb,vec3(2.2));float base_=dot(tone,vec3(.33))+.02,relief=0.;');
-      put('  // Rain streaks and grime on walls','  if(kind==22)tone=mix(vec3(dot(tone,vec3(.3,.6,.1))),tone,.66)*vec3(1.02,.9,.9);\n  relief=clamp(dot(tone,vec3(.33))/base_,0.,1.6);'+ROAD+'\n  // Rain streaks and grime on walls');
+      put('  // Rain streaks and grime on walls',LEAF+'  if(kind==22)tone=mix(vec3(dot(tone,vec3(.3,.6,.1))),tone,.66)*vec3(1.02,.9,.9);\n  relief=clamp(dot(tone,vec3(.33))/base_,0.,1.6);'+ROAD+'\n  // Rain streaks and grime on walls');
       put('vec3 glass=mix(vec3(.035,.05,.06),uSky,.34*(1.-.85*uNight)*(.55+.45*fract(pick*7.3)));',`vec3 n_=normalize(vStreetN),e_=normalize(vStreet-cameraPosition);n_.xz+=(vec2(pick,fract(pick*5.1))-.5)*.05;
   vec3 glass=mix(vec3(.03,.042,.05),mirrored(reflect(e_,normalize(n_))),.16+.7*pow(max(0.,1.-abs(dot(e_,normalize(n_)))),3.));`);
       // Windows sit back in the wall: shade under the lintel and down one side, light on the sill.
@@ -198,7 +214,7 @@ int what=int(color.a*255.+.5);if(what==22){float k=smoothstep(1.,7.,position.y);
   function state(to){
     level=to;depth={low:0,mid:1,high:2}[to];walk();renderer.toneMapping=to==='mid'?THREE.CustomToneMapping:THREE.NoToneMapping;
     const real=to==='high';renderer.shadowMap.enabled=real;renderer.shadowMap.autoUpdate=false;sun.castShadow=real;
-    Object.assign(city.tune,to==='low'?{hemi:1,sun:1,lit:1}:real?{hemi:.64,sun:1.75,lit:2.4}:{hemi:.69,sun:1.55,lit:1.15});
+    Object.assign(city.tune,to==='low'?{hemi:1,sun:1,lit:1}:real?{hemi:.95,sun:2.25,lit:2.4}:{hemi:.69,sun:1.55,lit:1.15});
   }
   sun.shadow.mapSize.setScalar(touch?1024:2048);{const c=sun.shadow.camera;c.left=c.bottom=-NEAR;c.right=c.top=NEAR;c.near=20;c.far=300;c.updateProjectionMatrix();}sun.shadow.normalBias=.06;sun.shadow.bias=-.0004;sun.shadow.radius=2.2;renderer.shadowMap.type=THREE.PCFSoftShadowMap;scene.add(sun.target);
   const scooters={},shapes=refine({car,rides,agents});
@@ -210,7 +226,7 @@ int what=int(color.a*255.+.5);if(what==22){float k=smoothstep(1.,7.,position.y);
     },
     use(to){
       state(to);tone='';resize();
-      light.uFine=to!=='low';city.light.fine?.(to!=='low');shade.visible=false;useTrees(to==='low'?null:leafyTree,to==='high'?touch?1.3:2:1);useBlob(to==='high'||to==='mid'&&!touch?finerBlob:null);useScooter(to==='low'?null:scooters[to]??=parkedScooter(models,round,to==='high'&&!touch?2:1));if(marker)marker.opacity=to==='high'?.13:.28;shapes.use({low:0,mid:1,high:2}[to]);
+      light.uFine=to!=='low';city.light.fine?.(to!=='low');shade.visible=false;useHouse(to==='low'?null:fineHouses(to==='high'&&!touch?2:1));useTrees(to==='low'?null:leafyTree,to==='high'?touch?1.3:2:1);useBlob(to==='high'||to==='mid'&&!touch?finerBlob:null);useScooter(to==='low'?null:scooters[to]??=parkedScooter(models,round,to==='high'&&!touch?2:1));if(marker)marker.opacity=to==='high'?.13:.28;shapes.use({low:0,mid:1,high:2}[to]);
       if(to==='low'){scene.environment=null;around?.dispose();around=null;U.uGlassOn.value=0;U.uGlass.value=black;const p=sun.position.clone().sub(sun.target.position);sun.target.position.set(0,0,0);sun.target.updateMatrixWorld();sun.position.copy(p);}
       if(to==='high')for(const m of [agents.pool?.mesh,folk.pool?.mesh])if(m){shadowOf(m);m.castShadow=m.receiveShadow=true;}
       for(const r of [car.visualRoot,...car.wheelInstances])r.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=o.receiveShadow=to==='high';});

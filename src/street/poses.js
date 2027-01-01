@@ -131,7 +131,7 @@ export const ACTS={
   beat(q,t){const a=Math.max(0,wave(t,9)),b=Math.max(0,-wave(t,9));arm(q,'L',.5+.5*a,1.35,.1,.25);arm(q,'R',.5+.5*b,1.35,.1,.25);q[P.kneeL]=.15+.2*a;q[P.kneeR]=.15+.2*b;q[P.nod]=.15*a;},beg(q){arm(q,'L',.8,1.7,.02,.55);arm(q,'R',.75,1.5,.02,.3);q[P.nod]=.2;},
   // The 8+9 (turf.js): down on the heels with the arms over the knees, asking somebody over with two
   // fingers, showing off, and their way of fighting. A god's chair on the shoulder.
-  squat(q,t){ACTS.crouch(q);q[P.nod]=-.15+wave(t,.7,.06);q[P.bend]=.36;q[P.look]=wave(t,.5,.5);arm(q,'L',1.1,.35,.12,.1);arm(q,'R',1.15+.12*wave(t,1.3),.3+.25*Math.max(0,wave(t,1.3)),.12,.1);},
+  squat(q,t){ACTS.crouch(q);q[P.lift]=-.56;q[P.nod]=-.15+wave(t,.7,.06);q[P.bend]=.36;q[P.look]=wave(t,.5,.5);arm(q,'L',1.1,.35,.12,.1);arm(q,'R',1.15+.12*wave(t,1.3),.3+.25*Math.max(0,wave(t,1.3)),.12,.1);},
   callout(q,t){arm(q,'R',1.45,.25+.5*Math.max(0,wave(t,6)),.1);arm(q,'L',-.1,1.2,.5,.8);q[P.nod]=-.24;q[P.bend]=-.06;q[P.roll]=wave(t,1.6,.05);q[P.legL]=.2;q[P.legR]=-.16;q[P.twist]=-.2;},
   brag(q,t){arm(q,'R',2.5+wave(t,5,.15),.35,.25);arm(q,'L',.3,1.5,.6,.2);q[P.nod]=-.25;q[P.bend]=-.08;q[P.twist]=wave(t,2.5,.25);q[P.legL]=.16;q[P.legR]=-.16;},
   guardup(q,t){arm(q,'R',.75+wave(t,4,.08),1.5,.25,.15);arm(q,'L',1.05+wave(t,4,-.08),1.45,.15,.4);q[P.bend]=.2;q[P.twist]=-.25;q[P.legL]=.26;q[P.legR]=-.22;q[P.kneeL]=q[P.kneeR]=.34;q[P.lift]=-.06+.02*Math.abs(wave(t,4));q[P.nod]=-.1;},

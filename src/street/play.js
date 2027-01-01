@@ -212,7 +212,7 @@ export function makePlay({grounds,walkers,cast,reach,layout=null,world=null,most
   function close(spot){const s=live.get(spot);if(!s)return;live.delete(spot);for(const w of s.cast){w.on=false;const i=walkers.indexOf(w);if(i>=0)walkers.splice(i,1);}for(const p of s.props){p.on=false;const i=props.indexOf(p);if(i>=0)props.splice(i,1);}}
   // The nearest scenes first; swings and slides before benches at the same distance.
   function choose(player){
-    const far=p=>Math.max(0,distance(p,player)-(p.wide??0)*.5);near=[...spots,...turf?.near(player,reach)??[]].filter(p=>distance(p,player)<reach+(p.wide??0)&&(!cast.rain||p.kind==='shelter')).sort((a,b)=>far(a)+a.weight*(small?7:5)-far(b)-b.weight*(small?7:5));
+    const far=p=>Math.max(0,distance(p,player)-(p.wide??0)*.5);near=[...spots,...turf?.near(player,reach,looked<0?99:2)??[]].filter(p=>distance(p,player)<reach+(p.wide??0)&&(!cast.rain||p.kind==='shelter')).sort((a,b)=>far(a)+a.weight*(small?7:5)-far(b)-b.weight*(small?7:5));
     let room=Math.round(most*Math.min(1,level));const keep=new Set();for(const p of near){const s=live.get(p),n=s?s.cast.length:p.kind==='ball'?small?15:24:p.kind==='bench'?1:p.kind==='brawl'||p.kind==='parade'?small?6:8:4;if(n>room)continue;room-=n;keep.add(p);}
     for(const p of [...live.keys()])if(!keep.has(p)&&(cast.rain||!near.includes(p)||distance(p,player)>20))close(p);
     // One new scene at a time, except on arrival.

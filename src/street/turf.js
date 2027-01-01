@@ -14,22 +14,28 @@ const frameOf=t=>{const c=Math.cos(t.yaw),s=Math.sin(t.yaw);return (x,z)=>({x:t.
 // layout: the town's; world: its walls and poles, as in knock.js.
 const CLOSED=['school','yard','track','pitch','water','ball','park','works','depot','farm','industry'];
 export function makeTurf({layout,world}){
-  const sites=[...(layout.marks??[]).filter(m=>m.kind==='temple'),...(layout.landmarks??[]).filter(l=>l.kind==='palace'||l.kind==='temple'),...(layout.grounds??[]).filter(g=>g.kind==='parking'&&g.area>260)].map((site,i)=>({site,i,spots:null}));
+  // Besides temples and car parks, a street corner every so often.
+  const corners=[],o=layout.outline;if(o?.length){const X=o.map(p=>p.x),Z=o.map(p=>p.z);for(let x=Math.min(...X)+70;x<Math.max(...X);x+=150)for(let z=Math.min(...Z)+70;z<Math.max(...Z);z+=150)if(!world.inside||world.inside({x,z}))corners.push({x,z,name:'',kind:'corner'});}
+  const sites=[...(layout.marks??[]).filter(m=>m.kind==='temple'),...(layout.landmarks??[]).filter(l=>l.kind==='palace'||l.kind==='temple'),...(layout.grounds??[]).filter(g=>g.kind==='parking'&&g.area>260),...corners].map((site,i)=>({site,i,spots:null}));
   const clear=(x,z,r)=>{
     if(world.inside&&!world.inside({x,z})||world.poles?.(x,z,r)?.some(o=>Math.hypot(o.x-x,o.z-z)<r))return false;
     return !world.near(x,z,r).some(b=>{const c=Math.cos(b.yaw??0),n=Math.sin(b.yaw??0),dx=x-b.x,dz=z-b.z;return Math.hypot(Math.max(0,Math.abs(dx*c-dz*n)-(b.hw??b.w/2)),Math.max(0,Math.abs(dx*n+dz*c)-(b.hl??b.d/2)))<r;});
   };
   // Off the road but in sight of it, and not on ground that belongs to children or behind a fence.
-  const good=(x,z,r)=>{const p={x,z};return layout.roadNear(p,r+9)&&!layout.roadNear(p,r-.25)&&!layout.groundOf?.(p,CLOSED)&&clear(x,z,r)&&!(layout.trees??[]).some(t=>Math.abs(t.x-x)+Math.abs(t.z-z)<r+.4);};
+  const good=(x,z,r)=>{const p={x,z};return layout.roadNear(p,r+9)&&!layout.roadNear(p,r-.25)&&!layout.groundOf?.(p,CLOSED)&&clear(x,z,r)&&!trees.some(t=>Math.hypot(t.x-x,t.z-z)<r+.5)&&!kerbs.some(b=>{
+    const c=Math.cos(b.yaw),n=Math.sin(b.yaw),dx=x-b.x,dz=z-b.z,u=Math.abs(dx*c-dz*n)-b.w/2,v=Math.abs(dx*n+dz*c-b.d/2-b.at)-b.deep;return Math.max(u,v)<r;});};
+  // What stands at the kerb in front of the houses (houses.js) is not a wall: rows of scooters, railings.
+  let trees=[],kerbs=[];
+  function look(p){const by=q=>Math.abs(q.x-p.x)<48&&Math.abs(q.z-p.z)<48;trees=(layout.trees??[]).filter(by);kerbs=(layout.buildings??[]).filter(by).flatMap(b=>b.look==='main'&&b.strip&&b.strip!=='none'?[{...b,at:1.4,deep:b.strip==='scooters'?.95:.2}]:b.curb?[{...b,at:.5,deep:.45}]:[]);}
   const lineFrom=(x,z,yaw)=>{const ux=Math.sin(yaw),uz=Math.cos(yaw),ends=[-1,1].map(k=>{let d=0;while(d<12&&good(x+ux*k*(d+1),z+uz*k*(d+1),1.15))d++;return d;});return {ux,uz,from:-ends[0],to:ends[1]};};
   function settle(o,taken){
-    const {site,i}=o,out=[],want=site.kind==='parking'?i%2?'brawl':'hangout':site.kind==='palace'?'brawl':['brawl','hangout','hangout','parade','brawl','hangout','parade'][i%7];
+    look(o.site);const {site,i}=o,out=[],want=site.kind==='parking'?i%2?'brawl':'hangout':site.kind==='palace'?'brawl':((l=site.kind==='corner'?['brawl','hangout','hangout','brawl','hangout']:['hangout','parade','brawl','parade','hangout'])=>l[Math.floor(i*.618%1*l.length)])();
     const find=(r,test=()=>true)=>{for(let d=0;d<=26;d+=1.3)for(let k=0,n=d?Math.ceil(d*3)+3:1;k<n;k++){const a=k/n*TAU+i,x=site.x+Math.sin(a)*d,z=site.z+Math.cos(a)*d;if(good(x,z,r)&&!taken.some(s=>distance(s,{x,z})<s.r+r+5)){const q=test(x,z);if(q)return {x,z,...q};}}return null;};
     const put=(kind,p,more)=>{const s={...p,kind,id:900000+i*40+out.length,name:site.name,weight:1,...more};out.push(s);taken.push(s);};
-    let p=null;
+    let p=null,R=2.9;
     if(want==='parade')p=find(1.15,(x,z)=>{for(let k=0;k<6;k++){const l=lineFrom(x,z,k*Math.PI/6);if(l.to-l.from>=9)return {line:l};}return null;});
     if(p)put('parade',p,{r:1.2,yaw:0});
-    else if(want==='brawl'&&(p=find(2.9)))put('brawl',p,{r:2.9,yaw:i*1.3%TAU,weight:0});
+    else if(want==='brawl'&&(p=find(R)??find(R=2.45)))put('brawl',p,{r:R,yaw:i*1.3%TAU,weight:0});
     else if(p=find(1.75)){const c=distance(p,site)>.5?Math.atan2(p.x-site.x,p.z-site.z):i;put('hangout',p,{r:1.75,yaw:c});}
     return out;
   }
@@ -37,7 +43,7 @@ export function makeTurf({layout,world}){
   return {
     all,sites,
     // Everything found near here. New places are worked out as they come into reach, a few at a time.
-    near(p,reach){let n=0;for(const o of sites)if(!o.spots&&distance(o.site,p)<reach+30&&n++<4){o.spots=settle(o,all.filter(s=>distance(s,o.site)<60));all.push(...o.spots);}return all.filter(s=>distance(s,p)<reach);}
+    near(p,reach,most=2){let n=0;for(const o of sites)if(!o.spots&&distance(o.site,p)<reach+30&&n++<most){o.spots=settle(o,all.filter(s=>distance(s,o.site)<60));all.push(...o.spots);}return all.filter(s=>distance(s,p)<reach);}
   };
 }
 

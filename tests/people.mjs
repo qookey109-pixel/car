@@ -3,6 +3,7 @@
 // rain and each other in their own way, on the real map.
 import assert from 'node:assert/strict';
 import {makeCast,KINDS,WORDS,kindAt} from '../src/street/cast.js';
+import {ROOM} from '../src/street/crowd.js';
 import {drawFigure,JOINT} from '../src/street/figures.js';
 import {ACTS,CARRY,P,SIZE,idle,place,stand,walk} from '../src/street/poses.js';
 import {CREW} from '../src/street/turf.js';
@@ -24,6 +25,8 @@ for(const w of people){
   const f=drawFigure(w.wears,true),g=drawFigure(w.wears,false),n=f.index.length/3;most=Math.max(most,n);sum+=n;far=Math.max(far,g.index.length/3);
   for(const b of [f,g]){assert(b.position.every(Number.isFinite)&&b.normal.every(Number.isFinite));assert(b.index.every(i=>i<b.position.length/3));}
 }
+// Whoever gets hurt with their hands full still fits in their place in the crowd's mesh.
+for(let i=0;i<600;i++){const w=cast.make(i).wears,c=[0,1,2].reduce((s,l)=>s+drawFigure({...w,gear:[...w.gear??[],['lid'],['hurt',3,1],['patch',3]]},l).position.length/3,0);assert(c<=ROOM,`${c} corners, room for ${ROOM}`);}
 assert(most<1800&&far<640,`triangles ${most} near, ${far} far`);
 const acts=Object.keys(ACTS);
 for(const w of first.values()){

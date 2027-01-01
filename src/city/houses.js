@@ -265,7 +265,7 @@ function flank(main,detail,at,b,{e,w,d,deep,floors,top,rim,rand,iron,frameHex}){
   if(b.sign>=0&&!b.lane){const l=Math.min(x1-x0,6.6),x=(x0+x1)/2;front(main.signs,q,x-l/2,x+l/2,2.95,2.95+l/7,z+.1,0xffffff,boardUV(b.sign));}
 }
 function house(main,detail,b,index,{deep}){
-  const {solid,lit}=main,at=frame(b),rand=random(index*89+b.floors*7+3),w=b.w-.05,d=b.d,face=d/2,floors=b.floors-1,top=GROUND+floors*3,temple=b.mark?.kind==='temple',office=b.mark?.kind==='public',rim=top+.9,inner=face-deep,back=shade(b.wall,.86);
+  const {solid,lit}=main,at=frame(b),rand=random(index*89+b.floors*7+3),w=b.w-.05,d=b.d,face=d/2,floors=b.floors-1,top=GROUND+floors*3,temple=b.mark?.kind==='temple'||!b.mark&&b.sign>=0&&!b.shutter&&kindOf(b.sign)==='altar'&&w>3.4,office=b.mark?.kind==='public',rim=top+.9,inner=face-deep,back=shade(b.wall,.86);
   const iron=pick([0x8d9492,0x8d9492,0xc9cbc4,0x2f5a48,0x4a4f50],rand),frameHex=pick([0xb4b9b7,0xb4b9b7,0x8a7a62,0x5f6a6c],rand);
   if(floors){
     solid.surf=b.surf;front(solid,at,-w/2,w/2,GROUND,rim,face,b.wall);solid.surf=SURF.side;
@@ -282,7 +282,7 @@ function house(main,detail,b,index,{deep}){
   }
   if(temple)templeFront(main,detail,at,{w,face,inner,deep});else if(office)officeFront(main,detail,at,{w,inner},b.mark.name);
   const gate=!temple&&!office&&(!b.sign||b.sign<0||w>7.4),shops=Math.max(1,Math.round((w-(gate?1.2:0))/4.4)),left=-w/2+(deep?.12:.22),right=w/2-(deep?.12:.22)-(gate?1.15:0),step=(right-left)/shops;
-  if(!temple&&!office)for(let i=0;i<shops;i++)shopFront(main,detail,at,b,{x0:left+step*i+.1,x1:left+step*(i+1)-.1,z:inner+.02,rand,room:deep,sign:i&&b.sign2>=0?b.sign2:b.sign,open:b.sign>=0&&!(b.shutter&&i%2===0)&&rand()<.88});
+  if(!temple&&!office)for(let i=0;i<shops;i++)shopFront(main,detail,at,b,{x0:left+step*i+.1,x1:left+step*(i+1)-.1,z:inner+.02,rand,room:deep,sign:i&&b.sign2>=0?b.sign2:b.sign,open:b.sign>=0&&!(b.shutter&&i%2===0)&&(rand()<.88||b.busy==='supper')});
   if(gate){
     const x=w/2-(deep?.12:.22)-.55;front(solid,at,x-.46,x+.46,0,2.15,inner+.02,pick(DOORS,rand));front(solid,at,x-.52,x+.52,2.15,2.7,inner+.025,0x55605f);
     for(let i=0;i<3;i++)front(detail.solid,at,x-.42+i*.29,x-.18+i*.29,2.25,2.55,inner+.035,0xb4b9b7);
@@ -309,22 +309,37 @@ function house(main,detail,b,index,{deep}){
   return {at,w,d,face,inner,rand};
 }
 
+// What people leave in the arcade in front of their door: pots, cartons, gas bottles, a chair to
+// sit on, a laundry rack. Against the piers, so one still gets by; its own dice, so no house changes.
+function clutter(d,at,b,index,{w,face,deep}){
+  if(!deep||b.busy||b.mark||w<4)return;let v=index*7919+13;const roll=()=>{v=Math.imul(v^v>>>15,0x2c1b3c6d)+0x9e3779b9|0;return ((v^v>>>13)>>>0)/4294967296;};
+  {
+    const e=index%2?1:-1;if(roll()>(d.lite?.25:.36))return;const x=e*(w/2-.62),z=face-.34-deep*.28,k=Math.floor(roll()*6);
+    if(k===0)for(let i=0;i<(d.lite?2:4);i++){const px=x-e*(i%2)*.38,pz=z+.2-Math.floor(i/2)*.4;box(d,at,px,.19,pz,.28,.3,.28,[0xa85a3a,0xe8e2d5,0x3f6fb0][i%3],{back:false});blob(d,at,px,.58+roll()*.1,pz,.22,.5,[0x4c8a4a,0x6a9a48][i%2],5,false);}
+    else if(k===1){let y=.05;for(let i=0;i<(d.lite?2:4);i++){const h=.28+roll()*.14;box(d,at,x-e*roll()*.1,y+h/2,z,.5-i*.03,h,.42,[0xb98a5a,0xc79a68,0xa87a4c][i%3]);y+=h;}box(d,at,x-e*.55,.22,z+.1,.46,.34,.4,0xb08050);}
+    else if(k===2)for(let i=0;i<2;i++){blob(d,at,x-e*i*.38,.5,z,.17,.82,[0x8f9a9e,0x5f8a9a][i],7,false);box(d,at,x-e*i*.38,1.04,z,.12,.12,.12,0x55585a);}
+    else if(k===3)for(let i=0;i<2;i++){const px=x-e*i*.62,hex=[0xb8322a,0x3f6fb0,0xe8e2d5][Math.floor(roll()*3)];box(d,at,px,.42,z,.42,.05,.42,hex,{bottom:true});box(d,at,px,.68,z-.2,.42,.46,.04,hex);for(const s of [-1,1])box(d,at,px+s*.18,.21,z,.04,.4,.36,hex,{top:false,back:false});}
+    else if(k===4&&!d.lite){const y=1.42;for(const s of [-.5,.5])box(d,at,x-e*.35+s,.72,z,.03,1.42,.36,0xb9c0c2);box(d,at,x-e*.35,y,z,1.05,.03,.03,0xb9c0c2);for(let i=0;i<4;i++)box(d,at,x-e*.35-.38+i*.25,y-.3,z,.2,.52+roll()*.16,.03,CLOTHES[Math.floor(roll()*CLOTHES.length)]);}
+    else{box(d,at,x-e*.1,.34,z,.66,.62,.4,0x8a6a4a);box(d,at,x-e*.1,.78,z-.02,.4,.24,.3,[0xe8e2d5,0x3a6a4a][Math.floor(roll()*2)]);box(d,at,x-e*.55,.3,z+.05,.3,.5,.3,0x2f62b0,{top:false});}
+  }
+}
 const AWNINGS=[0x3f7d68,0x4c6f9e,0xa8473c,0xb7bbb4];
 export function arcadeHouse(main,detail,b,index){
   const deep=arcadeDepth(b),{at,w,face}=house(main,detail,b,index,{deep});
   if(b.awning>=0){const s=main.solid,z=face+.8,hex=AWNINGS[b.awning];s.quad([at(-w/2,2.5,z),at(w/2,2.5,z),at(w/2,2.88,face),at(-w/2,2.88,face)],hex);s.quad([at(-w/2,2.88,face),at(w/2,2.88,face),at(w/2,2.5,z),at(-w/2,2.5,z)],0x5f584f);front(s,at,-w/2,w/2,2.34,2.5,z,hex);}
   for(let i=0;i<b.curb;i++)scooter(detail.solid,at,-b.w/2+1.05+i*1.9,face+.45,SCOOTERS[(index+i*5)%6],true);
-  for(let i=0,x=-w/2+.95;i<b.scooters&&x<w/2-.6;i++,x+=.85)scooter(detail.solid,at,x,face-deep*.5,SCOOTERS[(index+i)%6],false);
+  for(let i=0,x=-w/2+.95;i<b.scooters&&!b.busy&&x<w/2-.6;i++,x+=.85)scooter(detail.solid,at,x,face-deep*.5,SCOOTERS[(index+i)%6],false);
+  if(!b.scooters)clutter(detail.solid,at,b,index,{w,face,deep});
 }
 export function avenueHouse(main,detail,b,index){
-  const {at,w,face,rand}=house(main,detail,b,index,{deep:arcadeDepth(b)}),z=face+1.35,buffer=detail.solid;
+  const deep=arcadeDepth(b),{at,w,face,rand}=house(main,detail,b,index,{deep}),z=face+1.35,buffer=detail.solid;clutter(buffer,at,b,index,{w,face,deep});
   // The kerb strip: angled scooter bays, a street tree, or nothing.
   if(b.strip==='scooters'){for(let i=0,x=-w/2+.6;x<w/2-.3;i++,x+=.8)if(rand()>=.12)scooter(buffer,at,x,z+.1,SCOOTERS[(index*3+i*5)%6],false);return;}
   // No railing along the kerb: none of the street photographs shows one.
   if(b.strip==='none')return;
   if(b.strip==='tree'){
     tree(main.solid,at,0,z+.25,.82,{lite:detail.solid.lite,kind:'camphor'});box(buffer,at,0,.18,z,1.1,.36,1.1,0x9a958a);
-  }else if(rand()<.35){box(buffer,at,-w/4,.6,z,.8,1.2,.5,0x7f9a86);box(buffer,at,w/4,.35,z+.3,.2,.7,.2,0xc4342b);blob(buffer,at,w/4,.78,z+.3,.15,.2,0xc4342b,6);}
+  }else if(rand()<.35&&!b.busy){box(buffer,at,-w/4,.6,z,.8,1.2,.5,0x7f9a86);box(buffer,at,w/4,.35,z+.3,.2,.7,.2,0xc4342b);blob(buffer,at,w/4,.78,z+.3,.15,.2,0xc4342b,6);}
 }
 export function laneHouse(main,detail,b,index){house(main,detail,{...b,blade2:-1},index,{deep:0});}
 

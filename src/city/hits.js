@@ -17,3 +17,6 @@ export {makePlay} from '../street/play.js';
 export {makeErrands} from '../street/errands.js';
 export {makeFires} from '../street/fire.js';
 export {makeFireScene} from '../street/fireScene.js';
+// The markets, the late kitchens and the workshops in the lanes.
+export {clockOf,makeMarkets,marketList} from './markets.js';
+export {makeMarketScene} from './marketScene.js';

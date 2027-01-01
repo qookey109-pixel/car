@@ -4,7 +4,7 @@ import {distance,lerp} from '../sanchong/courses.js';
 export const ICONS=Object.freeze({
   race:{glyph:'賽',color:'#e8472f',name:'計時賽'},
   mrt:{glyph:'捷',color:'#1d63b0',name:'捷運站'},palace:{glyph:'廟',color:'#a5551f',name:'廟宇'},temple:{glyph:'廟',color:'#a5551f',name:'廟宇'},park:{glyph:'園',color:'#2f8f4a',name:'公園'},
-  school:{glyph:'校',color:'#6a5aa8',name:'學校'},hospital:{glyph:'醫',color:'#c94a7c',name:'醫院'},night:{glyph:'夜',color:'#b8377f',name:'夜市'}
+  school:{glyph:'校',color:'#6a5aa8',name:'學校'},hospital:{glyph:'醫',color:'#c94a7c',name:'醫院'},night:{glyph:'夜',color:'#b8377f',name:'夜市'},market:{glyph:'市',color:'#2c7a34',name:'市場'}
 });
 const FONT='"PingFang TC","Noto Sans TC",system-ui,sans-serif';
 

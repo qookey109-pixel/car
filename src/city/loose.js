@@ -86,6 +86,8 @@ export function makeLoose(size=80){
         tilt(q,a);
       }
     },
+    // The parked scooters near a place; t is null while one stands.
+    parked(p,r){const out=[];for(const c of cells.values())for(const q of c.scooters)if(Math.abs(q.x-p.x)<r&&Math.abs(q.z-p.z)<r)out.push(q);return out;},
     get events(){const n=events;events=0;return n;},get stats(){return {down:down.size,bent:bent.size,scooters:[...cells.values()].reduce((n,c)=>n+c.scooters.length,0)};},cells,bent,high:HIGH
   };
 }

@@ -30,13 +30,13 @@ export function buildCityLight(layout,{size=1024,cover}={}){
     }
     return discs.get(hex);
   };
-  let sunAt=[1,1,1],lampsOn=false,fine=false;
+  let sunAt=[1,1,1],lampsOn=false,fine=false,lent=null;
   function redraw(p,mode){
     at.x=p.x;at.z=p.z;at.mode=mode;
     const x0=p.x-SPAN/2,z0=p.z-SPAN/2,k=size/SPAN;uniforms.uRect.value.set(x0,z0,1/SPAN,1/SPAN);
     if(lampsOn){
       const g=glow.g;g.globalCompositeOperation='source-over';g.globalAlpha=1;g.fillStyle='#000';g.fillRect(0,0,size,size);g.globalCompositeOperation='lighter';
-      for(const s of lamps.near(p.x,p.z,SPAN/2)){g.globalAlpha=s.a;g.drawImage(disc(s.hex),(s.x-s.r-x0)*k,(s.z-s.r-z0)*k,s.r*2*k,s.r*2*k);}
+      for(const s of lent?[...lamps.near(p.x,p.z,SPAN/2),...lent(p,SPAN/2)]:lamps.near(p.x,p.z,SPAN/2)){g.globalAlpha=s.a;g.drawImage(disc(s.hex),(s.x-s.r-x0)*k,(s.z-s.r-z0)*k,s.r*2*k,s.r*2*k);}
       glowMap.needsUpdate=true;
     }
     if(mode!=='night'||fine){
@@ -61,6 +61,8 @@ export function buildCityLight(layout,{size=1024,cover}={}){
   addBlock({poles:[],buildings:[],props:[]},layout.landmarks.filter(l=>l.kind!=='park'));
   return {
     uniforms,sky,addBlock,fine(on){fine=on;at.mode='';},
+    // Lamps that come and go, like those of a night market: a function of a place and a reach.
+    lend(f){lent=f;},refresh(){at.mode='';},
     // w: the weather; dark: how far the lamps are up.
     set(mode,sun,top,low,w,dark){
       const u=sky.material.uniforms;u.uTop.value.setHex(top);u.uLow.value.setHex(low);u.uStars.value=mode==='night'?1-w.grey:0;u.uStorm.value=w.storm;u.uVeil.value=w.veil;uniforms.uWet.value=w.wet;lampsOn=dark>.1;

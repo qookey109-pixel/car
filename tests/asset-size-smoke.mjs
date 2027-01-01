@@ -7,8 +7,9 @@ const rows=walk(root).map(file=>{
   const bytes=fs.readFileSync(file);
   return {path:path.relative(root,file),bytes:bytes.length,gzipBytes:gzipSync(bytes,{level:9}).length};
 });
-// The whole build may be 2.5 MB (Q, 2027-01-01: may grow, the smaller the better); what loads before
-// driving keeps its own, older limit.
+// The whole build may be 4 MB (Q, 2027-01-01: may grow, the smaller the better). About 1.6 MB of that
+// is the kit of the modelled people, fetched after the game runs and only at 中 and 高; what loads
+// before driving keeps its own, older limit.
 // What a visitor loads before driving: the front page, and the game page behind it.
 const entryPaths=new Set();
 for(const page of ['index.html','sanlu/index.html']){
@@ -28,5 +29,5 @@ const result={totalBytes,initialGzipBytes,homeGzipBytes,initialBytes:initial.red
 fs.mkdirSync('test-results',{recursive:true});
 fs.writeFileSync('test-results/asset-size.json',JSON.stringify(result,null,2));
 if(initial.length<5||!rows.some(r=>/carShape-.*\.js$/.test(r.path)))throw new Error('Build inventory incomplete');
-if(totalBytes>2500000||initialGzipBytes>320000||homeGzipBytes>8000)throw new Error('Asset budget exceeded: '+JSON.stringify(result));
+if(totalBytes>4000000||initialGzipBytes>320000||homeGzipBytes>8000)throw new Error('Asset budget exceeded: '+JSON.stringify(result));
 console.log('Asset size PASS · total '+totalBytes+' bytes · front page and game HTML/CSS/JS gzip estimate '+initialGzipBytes+' bytes, front page alone '+homeGzipBytes);

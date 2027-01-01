@@ -70,6 +70,12 @@ async function town(answer){
   assert(heard(()=>t.street.characters.play({type:'drum',x:2,z:2,n:0,troupe:'gods'},player))>=1);
   // Rain brings its own file, once.
   t.sky.update({hiss:.05,roar:.05,wind:.02});await t.go(4);assert.equal(t.asked.filter(u=>u==='sky').length,1);assert(!t.sky.layers.hiss.f.outs.includes(t.sky.layers.hiss.g));assert.equal(heard(()=>t.sky.thunder(1)),1);
+  // The seat: rain on the roof in a car, wind about the ears on two wheels, neither from outside
+  // nor while paused, and horns behind glass.
+  const at=(position,view=null,id='car')=>{t.a.setScene(view,position);t.a.update(70,.5,false,0,1,{id});t.sky.update({hiss:.05,roar:.08,wind:.02});t.real.update(.1,player,[],false);return [t.real.roof.g.gain.value,t.real.rush.g.gain.value];};
+  let [roof,rush]=at('chase');assert.equal(roof+rush,0);const open=t.real.tone.frequency.value;
+  [roof,rush]=at('cabin');assert(roof>0&&rush===0&&t.real.tone.frequency.value<open/3);assert.notEqual(t.real.glass(t.a.bus.cue),t.a.bus.cue);
+  assert.equal(at('cabin','pause')[0],0);[roof,rush]=at('rider',null,'moto');assert(roof===0&&rush>0);assert.equal(t.real.glass(t.a.bus.cue),t.a.bus.cue);at('chase');
   // A barking dog is heard once a bark, far ones not, and silence when the street is off.
   const dog={kind:'dog',pose:'bark',x:4,z:0,size:.5};t.pets.list=[dog,{...dog,x:90},{kind:'cat',pose:'sit',x:1,z:1}];
   assert.equal(heard(()=>{for(let i=0;i<5;i++)t.real.update(.016,player,[],false);}),1);t.a.ctx.currentTime+=3;

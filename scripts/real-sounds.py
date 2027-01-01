@@ -43,7 +43,7 @@ PACKS={
   **{f'van{n}':(I+'diesel.mp3','o',a,l,{'rpm':r}) for n,(r,a,l) in enumerate(DI)},
   **{f'scooter{n}':(I+'scooter.mp3','o',a,l,{'rpm':r}) for n,(r,a,l) in enumerate(SC)},
   **{f'moto{n}':(H+f'engine-{f}.mp3','o',.12,l,{'rpm':3000,'mid':round(m*120)}) for n,(f,l,m) in enumerate(MO)},
-  'skid':(H+'skid.mp3','m',.4,2.6,{}),
+  'skid':(H+'skid.mp3','m',.4,2.6,{}),'rush':(H+'wind-ride.mp3','m',.5,6.5,{}),
   'horn-car':(H+'horn-skoda.mp3','h',0,.47,{}),'horn-moto':(H+'horn-simson.mp3','h',0,.64,{}),
   'horn-scooter':(H+'horn-jawa.mp3','h',0,.8,{}),'horn-van':(H+'horn.mp3','h',0,.72,{}),
   'horn-short':(H+'horn-alfa.mp3','h',0,.62,{}),'horn-mini':(I+'street.mp3','h',.12,.354906,{}),
@@ -65,7 +65,7 @@ PACKS={
   **{f'bird{n}':(H+'ambience-birds.mp3','h',a,1.5,{}) for n,a in enumerate([5,12,26])},
   'rocket0':(H+'firework-1.mp3','h',0,2.9,{}),'rocket1':(H+'firework-2.mp3','h',0,1.9,{})}),
  'sky':(24000,40,{
-  'drizzle':(H+'rain-light.mp3','m',2,9,{}),'pour':(H+'rain-heavy.mp3','m',2,9,{}),'gale':(H+'wind-howl.mp3','m',3,11,{}),
+  'drizzle':(H+'rain-light.mp3','m',2,9,{}),'pour':(H+'rain-heavy.mp3','m',2,9,{}),'gale':(H+'wind-howl.mp3','m',3,11,{}),'roof':(I+'real-wide-32k56.mp3','o',8.18,5.6,{}),
   'thunder0':(H+'thunder-near-2.mp3','h',0,6.5,{}),'thunder1':(H+'thunder-far-1.mp3','h',0,8.5,{}),'thunder2':(H+'thunder-far-2.mp3','h',0,8.5,{})}),
 }
 takes={}

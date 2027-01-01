@@ -70,6 +70,8 @@ No files from others. `src/city/finish.js` uses two published formulas: a film c
 | Scooter engine | 158891 druki; passing scooters 277266 rsn267, 448130 derjuli |
 | Horns | 871628 innov8_Music; 378351 and 378336 13FPanska_Mikova_Adela; 615566 SieuAmThanh; 457425 boedie; 436589 Julien_Matthey |
 | Tyres sliding | 71739 audible-edge |
+| Wind about a rider's ears | 637183 kyles |
+| Rain on a car's roof | 73260 jakobhandersen |
 | Crashes and blows | 151624 qubodup; 545692 Feed_; 566117 SpeedyVelcro; 405655 apinasaundi; 703248 xkeril; 504626 leonelmail; 653107 roisin.gleeson |
 | Breaking glass | 336425 221Beimesche; 244238 chewiesmissus; 276938 gladkiy; 321139 jsbarrett; 273647 qyxs |
 | Street, market, talk, night insects, birds, a dog | 753835, 748852, 570164, 757445, 744053, 883754 SieuAmThanh (recorded in Vietnam) |

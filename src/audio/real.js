@@ -12,7 +12,7 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),any=l=>l[Math.floor(Math.rand
 const series=id=>Object.entries(TAKES.ride).filter(([n])=>n.startsWith(id)&&n.length===id.length+1).map(([name,[,,m]])=>({name,base:m.rpm,mid:m.mid??m.rpm}));
 export const ENGINES=Object.freeze({car:series('car'),van:series('van'),moto:series('moto'),scooter:series('scooter')});
 // What brings each recording to the level of the made-up sound it stands for.
-export const TRIM={car:2.6,van:2,moto:1.95,scooter:2.45,skid:1.2,road:.35,market:2.2,insects:3.2,hiss:3.2,roar:1,wind:.6,traffic:2,rider:2.4,horn:.22,honk:4,crash:.27,fist:.42,thunder:.8,drum:.24,rim:.15,cymbal:.15,chat:.4,dog:.3,cat:.22,bird:.05,rocket:.3};
+export const TRIM={car:2.6,van:2,moto:1.95,scooter:2.45,skid:1.2,road:.35,market:2.2,insects:3.2,hiss:3.2,roar:1,wind:.6,traffic:2,rider:2.4,horn:.22,honk:4,crash:.27,fist:.42,thunder:.8,drum:.24,rim:.15,cymbal:.15,chat:.4,dog:.3,cat:.22,bird:.05,rocket:.3,rush:.3,roof:.42};
 
 // How fast the engine turns. km/h in, turns a minute out; s remembers the gear between calls.
 const TOPS={car:[38,68,105,150,215],van:[16,30,48,74]};
@@ -74,7 +74,7 @@ export class RealSounds{
     const a=this.audio,c=a.ctx;if(!c||!a.enabled||c.state!=='running')return;
     this.load('ride');if(this.packs.ride||this.tries.ride)this.load('town');
     const {pets,sky}=this.more(),st=this.street;if(sky?.layers)this.load('sky');
-    this.engine();this.swap('skid','skid',a.skidFilter,a.skidGain);
+    this.engine();this.seat(sky);this.swap('skid','skid',a.skidFilter,a.skidGain);
     if(st.ready){
       this.swap('road','road',st.bed.f,st.bed.g);
       if(!this.taken.has('market')&&this.has('market')){const [one,two]=st.talk;for(const l of st.talk)l.swell.disconnect();two.f.disconnect();this.swap('market','market',one.f,one.g);}
@@ -89,7 +89,8 @@ export class RealSounds{
   engine(){
     const a=this.audio,c=a.ctx,d=a.state,id=d.id,t=c.currentTime;if(!this.has('car0')||!a.engineGain)return;
     if(!this.tone){
-      a.engineFilter.disconnect();const f=this.tone=c.createBiquadFilter();f.type='lowpass';f.Q.value=-3;f.frequency.value=2500;f.connect(a.engineGain);
+      a.engineFilter.disconnect();const f=this.tone=c.createBiquadFilter();f.type='lowpass';f.Q.value=-3;f.frequency.value=2500;
+      const b=this.body=c.createBiquadFilter();b.type='peaking';b.Q.value=.8;b.gain.value=0;f.connect(b);b.connect(a.engineGain);
     }
     if(ENGINES[id]&&this.id!==id){
       for(const l of this.loops??[])l.stop();
@@ -99,7 +100,24 @@ export class RealSounds{
     const want=turnsOf(id,d,this.gear);this.rpm=this.rpm?this.rpm+(want-this.rpm)*.16:want;
     const takes=ENGINES[id],loud=blend(takes,this.rpm);
     for(const [i,l] of this.loops.entries()){l.s.playbackRate.setTargetAtTime(clamp(this.rpm/takes[i].base,.25,3),t,.03);l.g.gain.setTargetAtTime(loud[i]*TRIM[id],t,.04);}
-    const cabin=a.position==='cabin';this.tone.frequency.setTargetAtTime((cabin?620:1900)+d.load*(cabin?900:5200)+this.rpm*(cabin?.1:.5),t,.07);
+    // Behind the car one hears the exhaust, bright and open. In the seat the engine comes through
+    // the floor: dark and full. On two wheels it is right between the knees, close and rough.
+    const at=a.position,cabin=at==='cabin',rider=at==='rider';
+    this.tone.frequency.setTargetAtTime(cabin?330+d.load*300+this.rpm*.05:(rider?1300:1900)+d.load*(rider?2600:5200)+this.rpm*.5,t,.07);
+    this.body.frequency.setTargetAtTime(cabin?105:210,t,.1);this.body.gain.setTargetAtTime(cabin?5:rider?4:0,t,.1);
+  }
+
+  // ---- What is only heard from the seat: rain on the roof over one's head, the wind about the
+  // ears of a rider. Horns outside come through the glass.
+  seat(sky){
+    const a=this.audio,c=a.ctx,t=c.currentTime,cabin=a.position==='cabin',on=a.view==null,kmh=a.state.kmh??0;
+    if(this.has('rush')){this.rush??=this.round('rush',a.bus.road,0);this.rush.g.gain.setTargetAtTime(a.position==='rider'?TRIM.rush*clamp((kmh-8)/72)**1.4:0,t,.12);}
+    // Not by way of the weather's own bus, which the glass has made dull: this is inside. So it
+    // minds the slider, the pause and warnings by itself.
+    if(sky?.layers&&this.has('roof')){this.roof??=this.round('roof',a.mixer.ducks.weather,0);this.roof.g.gain.setTargetAtTime(cabin&&on?TRIM.roof*a.mix.weather*clamp(sky.layers.roar.g.gain.value*9+sky.layers.hiss.g.gain.value*2):0,t,.1);}
+  }
+  glass(out,own){
+    if(this.audio.position!=='cabin')return out;const f=this.audio.ctx.createBiquadFilter();f.type='lowpass';f.Q.value=-3;f.frequency.value=own?1500:900;f.connect(out);return f;
   }
 
   // ---- What drives past: the same three voices, each with the engine of what it stands for.
@@ -130,10 +148,10 @@ export class RealSounds{
     return true;
   }
   // The player's own. Answers the time it is over.
-  horn(id){const name='horn-'+id;return this.has(name)?this.audio.ctx.currentTime+this.once(name,this.audio.bus.cue,TRIM.horn):0;}
+  horn(id){const name='horn-'+id;return this.has(name)?this.audio.ctx.currentTime+this.once(name,this.glass(this.audio.bus.cue,true),TRIM.horn):0;}
   // Somebody else's: k is how loud it should be, by distance.
   honk(k,{big,small,long},out){
-    if(!this.has('horn-car'))return false;const r=.95+Math.random()*.1,name=big?'horn-car':small?any(['horn-scooter','horn-moto','horn-van']):any(['horn-car','horn-mini','horn-short']),len=this.once(name,out,TRIM.honk*k,{rate:big?r*.66:r});
+    if(!this.has('horn-car'))return false;out=this.glass(out);const r=.95+Math.random()*.1,name=big?'horn-car':small?any(['horn-scooter','horn-moto','horn-van']):any(['horn-car','horn-mini','horn-short']),len=this.once(name,out,TRIM.honk*k,{rate:big?r*.66:r});
     if(long)this.once(name,out,TRIM.honk*k,{rate:big?r*.66:r,after:len*.8});return true;
   }
   thunder(near){

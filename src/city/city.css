@@ -88,3 +88,33 @@ kbd{font:700 11px system-ui,sans-serif;border:1px solid rgba(255,255,255,.55);bo
 #seat{position:absolute;right:calc(100% + 8px);top:0;min-height:44px;min-width:64px;padding:4px 12px;border:1px solid #4d7388;border-radius:8px;background:rgba(9,24,36,.8);color:#f4fbff;font:700 14px system-ui,"PingFang TC","Noto Sans TC",sans-serif;white-space:nowrap;pointer-events:auto;cursor:pointer}
 #seat:focus-visible{outline:3px solid #ffd34d;outline-offset:2px}
 @media (hover:none),(pointer:coarse),(max-width:560px){#seat{right:0;top:calc(100% + 8px)}}
+
+/* Keep the existing pause controls visible next to the optional mixer. */
+#controls #soundHorn{position:absolute;left:0;bottom:calc(100% + 10px);height:44px;font-size:16px}
+#pauseView{grid-template-columns:minmax(120px,1fr) minmax(270px,1.3fr);width:min(600px,100%);align-content:start}
+#pauseView>.options{grid-column:2;grid-row:1/8;gap:6px;text-align:left;min-width:0}
+#pauseView>a{color:#fff6e0}
+#pauseView .mixRow{grid-template-columns:86px minmax(50px,1fr) 43px;column-gap:5px;font-size:16px}
+#pauseView .mixRow input{min-width:0;margin:0;touch-action:pan-y}
+.mixRow output{text-align:right;font-variant-numeric:tabular-nums;color:#fff6d9;font-weight:700}
+#mixPanel summary{cursor:pointer;line-height:42px;border-top:1px solid #f8c498;font-weight:700}
+.mixActions{display:flex;gap:8px;margin-top:4px}
+.mixActions button{flex:1;padding:4px;font-size:16px}
+#testMix{background:#ffd34d}
+#testMix[aria-pressed=true]{background:#fff}
+@media (max-height:455px) and (min-width:521px){
+  #pauseView{gap:6px 14px}
+  #pauseView .options{max-height:calc(100vh - 68px);max-height:calc(100dvh - 68px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:3px 5px}
+  #pauseView .mixRow input{min-height:34px}
+}
+@media (max-width:520px){
+  #pauseView{grid-template-columns:minmax(0,1fr)}
+  #pauseView>.options{grid-column:1;grid-row:auto}
+  #controls #soundHorn{bottom:calc(100% + 74px)}
+}
+@media (max-height:455px) and (min-width:521px){
+  #pauseView.mixOpen .options>label:not(.mixRow){display:none}
+  #pauseView.mixOpen .options{gap:0}
+  #pauseView.mixOpen .mixRow input{min-height:31px}
+  #pauseView.mixOpen summary{line-height:36px}
+}

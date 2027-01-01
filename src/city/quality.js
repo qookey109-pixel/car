@@ -45,9 +45,11 @@ export function guess({touch=false,gpu='',cores,memory}={}){
 // smooth stretch, and the game takes it up when a menu is open. A level that proved too heavy
 // is not tried again, so nothing flips back and forth.
 export const SLOW=1/42,WINDOW=120,SMOOTH=18;
-export function makePace({level,touch=false,auto=true,tooHeavy=null}){
-  let spec=specOf(level,touch),scale=1,sum=0,n=0,squares=0,slow=0,smooth=0,rest=3,locked=false,trial=null;
-  const down=()=>{tooHeavy=level;level=ORDER[ORDER.indexOf(level)-1];spec=specOf(level,touch);scale=1;rest=3;slow=0;trial=null;return {level};},fresh=()=>{sum=n=squares=slow=0;},heavy=()=>tooHeavy&&ORDER.indexOf(tooHeavy);
+export function makePace({level,touch=false,auto=true,tooHeavy=null,dots=3}){
+  let spec=specOf(level,touch),scale=1,sum=0,n=0,squares=0,slow=0,smooth=0,rest=3,locked=false,trial=null,long=0,count=0,crawls=0;
+  const down=()=>{tooHeavy=level;level=ORDER[ORDER.indexOf(level)-1];spec=specOf(level,touch);scale=1;rest=3;slow=0;trial=null;return {level};},fresh=()=>{sum=n=squares=slow=long=count=crawls=0;},heavy=()=>tooHeavy&&ORDER.indexOf(tooHeavy);
+  // dots: what the screen itself has; the coarsest picture is counted from there.
+  const fine=()=>Math.min(spec.ratio,dots);
   return {
     get level(){return level;},get scale(){return scale;},get tooHeavy(){return tooHeavy;},get locked(){return locked;},
     get ready(){const i=ORDER.indexOf(level);return auto&&!locked&&smooth>=SMOOTH&&i<2&&!(tooHeavy&&i+1>=heavy());},
@@ -57,6 +59,15 @@ export function makePace({level,touch=false,auto=true,tooHeavy=null}){
     // After a jump to another place the streets are still being built: that is no slow machine.
     pause(seconds=2){rest=Math.max(rest,seconds);fresh();},
     frame(elapsed){
+      // Under twelve pictures a second, twice running: no waiting and no small steps.
+      long+=elapsed;count++;
+      if(long>=1.5){
+        crawls=long/count>1/12?crawls+1:0;long=count=0;
+        if(crawls>1&&!locked){
+          crawls=sum=n=squares=0;const least=specOf(auto?'low':level,touch).floor;if(auto&&level!=='low')return down();
+          if(scale*fine()>least*1.001){scale=least/fine();trial=null;return {ratio:scale};}
+        }
+      }
       if(rest>0){rest-=elapsed;return null;}
       sum+=elapsed;squares+=elapsed*elapsed;if(++n<WINDOW&&sum<3)return null;
       const mean=sum/n,spread=Math.sqrt(Math.max(0,squares/n-mean*mean)),steady=spread<mean*.16;sum=n=squares=0;
@@ -68,7 +79,7 @@ export function makePace({level,touch=false,auto=true,tooHeavy=null}){
       // Far too slow for a coarser picture to help: straight on to the plainer level.
       if(auto&&level!=='low'&&mean>1/26&&++slow>1)return down();
       const least=auto&&level!=='low'?spec.floor:specOf('low',touch).floor;
-      if(scale*spec.ratio>least*1.001){trial=steady?{mean,scale}:null;scale=Math.max(least/spec.ratio,scale*.85);return {ratio:scale};}
+      if(scale*fine()>least*1.001){trial=steady?{mean,scale}:null;scale=Math.max(least/fine(),scale*.85);return {ratio:scale};}
       trial=null;
       // Two slow stretches in a row at the coarsest picture: this level is too much here.
       if(!auto||level==='low'||++slow<2)return null;

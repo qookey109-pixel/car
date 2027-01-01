@@ -74,9 +74,12 @@ const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正
 // poles are left to the street's own collisions (street/knock.js).
 const {wall,live,open:openWall,stream:streamWalls,near:wallsNear}=makeWalls(physics),posts=makeIndex(48);
 let hits;try{hits=await fetched;}catch(error){say('遊戲沒有載入完整，請重新整理頁面');throw error;}
-const cast=hits.makeCast({landmarks:layout.landmarks,small:touch}),life=buildTown(layout,{cast,hits:hits.makeKnocks,traffic:hits.makeTraffic,play:o=>hits.makePlay({...o,most:touch?28:84,small:touch}),rescue:o=>hits.makeRescue({...o,most:touch?1:2}),world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?28:54,people:touch?52:130,buses:touch?2:4,reach:range,stream:true});
+// Markets open and close by the clock; their stalls are solid only while they stand there.
+const markets=hits.makeMarkets({layout,world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r)}}),stallWalls=new Map(),hour=()=>hits.clockOf(choice.time,minute);
+markets.onTurn(s=>{if(!stallWalls.has(s)){if(!s.open)return;stallWalls.set(s,s.stalls.map(o=>wall(o,o.h)));}for(const w of stallWalls.get(s))w.off=!s.open;});
+const cast=hits.makeCast({landmarks:layout.landmarks,small:touch}),life=buildTown(layout,{cast,hits:hits.makeKnocks,traffic:hits.makeTraffic,play:o=>hits.makePlay({...o,most:touch?28:84,small:touch}),rescue:o=>hits.makeRescue({...o,most:touch?1:2}),markets,world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?28:54,people:touch?52:130,buses:touch?2:4,reach:range,stream:true});
 const signals=[],city=buildCityScene(scene,network,layout,{touch,grounds,loose:hits.makeLoose(CELL)}),agents=buildAgents(scene,{life,signals,vehicles:hits.VEHICLES,growing:true,touch}),folk=hits.makeCrowd(scene,{walkers:life.walkers,riders:life.riders,cast,touch}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
-street.setPlaces(layout);
+street.setPlaces(layout);const fair=hits.makeMarketScene(scene,{markets,materials:city.materials,touch});city.light.lend(fair.lamps);markets.onTurn(()=>city.light.refresh());
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});
 const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics,layout.bank?.ceiling),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 line.visible=false;
@@ -90,7 +93,7 @@ const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(
 layout.onBlock(block=>{
   for(const b of block.buildings)wall(solidFootprint(b),6);for(const b of block.props)wall(b,6);for(const b of block.corners)wall(b,1.2);for(const c of block.cars)wall(c,1.4,c.long?2:1);for(const p of block.poles)posts.add(p,p.x,p.z,p.x,p.z);
   const fresh=placeSignals(life.graph,layout,p=>!layout.roadNear(p,.3)&&!layout.stands(p,.2),signalsIn.get(block.key)??[]);
-  signals.push(...fresh);agents.addSignals(fresh);counts.addSignals(fresh);city.addBlock(block,fresh);street.places.market.push(...block.buildings.filter(b=>b.look==='market'));
+  signals.push(...fresh);agents.addSignals(fresh);counts.addSignals(fresh);markets.addBlock(block);city.addBlock(block,fresh);street.places.market.push(...block.buildings.filter(b=>b.look==='market'));
 });
 
 // ---- State. job: null while roaming, otherwise the race under way.
@@ -126,9 +129,13 @@ const crowd=()=>LEVELS[choice.traffic]*WEATHER[sky].crowd,refill=()=>{life.resta
 function place(position,yaw){
   // Nobody is set down on the strip in the middle of the street.
   if(wallsNear(position.x,position.z,2).some(w=>w.strip&&inside(w,position,1.3))){const {road:{a,b,half}}=router.snap(position),l=distance(a,b)||1,off=half*.47*((a.x-b.x)*Math.sin(yaw)+(a.z-b.z)*Math.cos(yaw)<0?-1:1)/l;position={x:position.x+(a.z-b.z)*off,z:position.z-(a.x-b.x)*off};}
-  layout.work(position,touch?330:460);car.reset({x:position.x,y:1.2,z:position.z},yaw);streamWalls(position);
+  layout.work(position,touch?330:460);
+  // The market puts itself up first; in one, everybody is set down in the middle of the street.
+  markets.step(0,hour(),{...position,fx:-Math.sin(yaw),fz:-Math.cos(yaw)},range,true);
+  {const s=markets.at(position.x,position.z);if(s){const off=(position.x-s.road.a.x)*-s.uz+(position.z-s.road.a.z)*s.ux,k=off*-.85;position={x:position.x-s.uz*k,z:position.z+s.ux*k};}}
+  car.reset({x:position.x,y:1.2,z:position.z},yaw);streamWalls(position);
   for(let i=0;i<50;i++)physics.step(FIXED_DT);
-  car.velocity.setZero();chase.aim(yaw);settle=true;flipped=0;collider.reset();spill=0;dropTricks();city.settle(position);
+  car.velocity.setZero();chase.aim(yaw);settle=true;flipped=0;collider.reset();spill=0;dropTricks();city.settle(position);fair.update(0,position,{dark:city.view.dark,now:true});
 }
 // ---- Skateboard tricks: tricks.js keeps the rules, this passes them on to the box, the screen
 // and the ear.
@@ -170,11 +177,11 @@ function recover(){
 function startJob(place_){
   input.clear();for(const k in stats)if(k!=='metres')stats[k]=0;nav=null;delta=null;view=null;ui.show(null);
   ghost=readGhosts(localStorage)[recordId(place_.id,rides.id)]??null;recorder.restart();lapTick=0;
-  job={kind:'race',place:place_,fresh:false,game:makeRace(place_.circuit,1,ghost?.splits)};
+  markets.keep(place_.circuit.path);job={kind:'race',place:place_,fresh:false,game:makeRace(place_.circuit,1,ghost?.splits)};
   guide=makeGuide(place_.circuit.path,{closed:true});drawRibbon(place_.circuit.path);drawStartLine(place_.circuit);line.visible=true;
   place(place_.circuit.start,place_.circuit.yaw);countdown=qa&&!params.has('count')?0:Math.round(3/FIXED_DT);startTick=tick;job.game.begin(0);
 }
-function endJob(){job=null;line.visible=false;countdown=0;guide=null;drawRibbon([]);$('info').dataset.pace='';}
+function endJob(){job=null;markets.keep(null);line.visible=false;countdown=0;guide=null;drawRibbon([]);$('info').dataset.pace='';}
 function finish(){
   input.clear();if(skating())told(tricks.bank());view='result';const r=job.game.result();
   ui.result({title:job.fresh?'新紀錄！':job.place.name,rank:r.rank,main:formatTime(r.total),fresh:job.fresh,rows:[['歷來最佳',formatTime(readRecords(localStorage)[recordId(job.place.id,rides.id)])],['極速',`${Math.round(stats.top*3.6)} km/h`],['驚險閃過',`${stats.miss} 次`],['碰撞',`${stats.crash} 次`],...(skating()?[['特技分數',stats.trick.toLocaleString('en-US')]]:[])]});audio.finishStinger(r.rank,job.fresh);
@@ -234,7 +241,7 @@ const park=()=>{if(!qa)saveProgress(localStorage,{realLast:[Math.round(player.x)
 addEventListener('pagehide',park);
 function forwardSpeed(){const v=car.velocity;return v.x*player.fx+v.z*player.fz;}
 function step(intent){
-  tick++;minute+=FIXED_DT;
+  tick++;minute+=FIXED_DT;markets.step(FIXED_DT,hour(),player,range);
   if(countdown>0){
     countdown--;startTick=tick;if(countdown%60===59)audio.beep(520,.12);
     if(countdown===0){audio.beep(880,.25);toast('GO！',1);}
@@ -271,9 +278,11 @@ function step(intent){
 
 // ---- Screen.
 const ARROWS={left:'↰',right:'↱',straight:'⬆',finish:'⚑'},goal=()=>job?job.game.target:nav;
+const bazaars=hits.marketList(markets.stretches).filter(m=>!layout.landmarks.some(l=>l.kind==='night'&&l.name===m.name));
 const icons=all=>{
   const list=places.map(q=>({...q,label:true})),p=car.position;
   for(const l of layout.landmarks)list.push({kind:l.kind,name:l.name,x:(l.at??l).x,z:(l.at??l).z,minor:l.minor,label:true,done:!stamps.has(l.name)&&all});
+  for(const m of bazaars)list.push({...m,kind:m.night?'night':'market',label:true,minor:!all});
   return list;
 };
 let signalAhead=null,slow=0;
@@ -330,7 +339,7 @@ function look(dt){
 }
 function render(dt){
   car._syncVisuals();rides.sync(view===null||manual?dt:0,{braking:stopping,trick:skating()?tricks.pose:null,push:kicking,spill:spillAt(SPILL-spill)*spillSide});beam?.update(view===null||manual?dt:0,{steer:car.drive.steer??0,spill:spillAt(SPILL-spill)*spillSide,speed:Math.hypot(car.velocity.x,car.velocity.z)});city.loose.update(view==='pause'?0:dt,player);railScene.update(car.position,skating(),touch?95:130);look(dt);setSky(false);const rush=city.ready(car.position)?1:7;layout.work(car.position,city.reach,(touch?2:3)*rush);
-  city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera,range*1.1,Boolean(seated()));folk.update(camera,range*.88,seated(),life.help.props.length?[...life.games.props,...life.help.props]:life.games?.props);counts.update(car.position);weather(dt);
+  city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera,range*1.1,Boolean(seated()));folk.update(camera,range*.88,seated(),life.help.props.length?[...life.games.props,...life.help.props]:life.games?.props);counts.update(car.position);weather(dt);fair.update(view==='pause'?0:dt,car.position,{dark:city.view.dark,high:renderer.domElement.height});
   if(guide)guide.update(car.position);
   const t=goal();marker.visible=Boolean(t);if(t)marker.position.set(t.x,1.2,t.z);
   places.forEach((q,i)=>{const b=beacons[i];b.visible=!job&&q!==t&&distance(q,car.position)<range;if(b.visible)b.position.set(q.x,1.2,q.z);});
@@ -363,6 +372,7 @@ for(const [title,kinds] of [['捷運站',['mrt']],['地標',['palace','temple','
   for(const i of layout.landmarks.filter(i=>kinds.includes(i.kind)&&!i.minor)){const b=document.createElement('button');b.type='button';const dot=document.createElement('i');dot.textContent=ICONS[i.kind].glyph;dot.style.background=ICONS[i.kind].color;b.append(dot,i.name);b.addEventListener('click',()=>aimAt(targetOf(i)));box.append(b);}
   $('places').append(box);
 }
+{const box=document.createElement('div'),h=document.createElement('h3');h.textContent='市場';box.append(h);for(const m of bazaars){const b=document.createElement('button');b.type='button';const dot=document.createElement('i'),i=ICONS[m.night?'night':'market'];dot.textContent=i.glyph;dot.style.background=i.color;b.append(dot,m.name);b.addEventListener('click',()=>aimAt({x:m.x,z:m.z,name:m.name,kind:'market',reach:8}));box.append(b);}$('places').append(box);}
 // ---- What to drive. Changed on the spot; a race keeps the ride it started with.
 function choose(id){
   choice.ride=rideOf(id);remember({cityRide:choice.ride});gears=gearState();readPlayer();const v={x:car.velocity.x,z:car.velocity.z},yaw=player.yaw,at={x:player.x,z:player.z};
@@ -395,7 +405,7 @@ const pause=()=>{if(view===null){view='pause';park();input.clear();ui.setChoices
 const roam=()=>{parked=job?.place??null;endJob();view=null;acc=0;last=performance.now();ui.show(null);};
 ui.on('openMap',()=>view==='map'?closeMap():openMap());ui.on('closeMap',closeMap);ui.on('clearNav',()=>{setNav(null);closeMap();});ui.on('recover',recover);ui.on('pause',pause);ui.on('resume',resume);
 ui.on('quit',()=>{view=null;roam();});ui.on('roam',roam);ui.on('again',()=>{const q=job.place;endJob();startJob(q);});ui.on('prompt',()=>{if(near&&!job)startJob(near);});
-ui.on('time',v=>{choice.time=v;if(v)minute=START_AT[v];remember({cityTime:v});setSky(true);});
+ui.on('time',v=>{choice.time=v;if(v)minute=START_AT[v];remember({cityTime:v});setSky(true);readPlayer();markets.step(0,hour(),player,range,true);if(markets.at(player.x,player.z))place({x:player.x,z:player.z},player.yaw);});
 ui.on('traffic',v=>{choice.traffic=v;remember({streetTraffic:v});refill();});ui.on('volume',v=>{choice.volume=v;remember({streetVolume:v});audio.setVolume(v*.7);});
 addEventListener('keydown',e=>{
   if(e.repeat)return;
@@ -444,7 +454,7 @@ toast(touch?'隨便開，想比賽按「比賽」':'隨便開，按 B 挑路線�
 if(params.has('race')){const q=routeNamed(places,params.get('race'));if(q)startJob(q);else openRaces();}
 // Test-only hook, available with ?qa.
 if(qa)await loadAir();
-if(qa)window.__CITY__={car,renderer,scene,camera,network,layout,router,life,signals,agents,cast,folk,counts,city,activities,stamps,places,choice,maps,me,get spill(){return spill;},audio,sounds:street,stats,
+if(qa)window.__CITY__={markets,fair,car,renderer,scene,camera,network,layout,router,life,signals,agents,cast,folk,counts,city,activities,stamps,places,choice,maps,me,get spill(){return spill;},audio,sounds:street,stats,
   get dry(){return dry;},weatherNow:()=>WEATHER[sky],storm,get air(){return air;},get skySounds(){return skySounds;},strike:()=>strike(storm.strike()),chooseWeather,openWeather,openRaces,closeRaces,
   step,render,recover,startJob,endJob,setNav,openMap,closeMap,setSky,
   get job(){return job;},get nav(){return nav;},get guide(){return guide;},get view(){return view;},get near(){return near;},get mode(){return mode;},get sky(){return sky;},get minute(){return minute;},set minute(v){minute=v;},

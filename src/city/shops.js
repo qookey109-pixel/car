@@ -7,7 +7,7 @@ const KIND={
   drink:[['搖搖茶行','茶','珍珠奶茶．鮮果茶','leaf'],['冰冰有禮','冰','青草茶．冬瓜露','sky'],['阿伯豆花','豆','豆花．剉冰','amber']],
   breakfast:[['阿珍早餐店','早','蛋餅．漢堡．豆漿','leaf'],['日出早點','日','飯糰．燒餅．米漿','amber'],['起床吃飽','吃','吐司．奶茶','red']],
   food:[['阿財便當','飯','雞腿．排骨．爌肉','red'],['春嬌麵店','麵','乾麵．湯麵．滷味','amber'],['廟口蚵仔麵線','蚵','麵線．臭豆腐','red'],['阿水鵝肉','鵝','鵝肉．米粉湯','amber'],['東北水餃','餃','手工現包．酸辣湯','red'],['大碗公滷肉飯','滷','滷肉飯．四神湯','red'],['金寶自助餐','菜','自助餐．外燴','leaf'],['河內小館','粉','河粉．春捲','green']],
-  hotpot:[['港邊熱炒','炒','生猛海鮮．合菜','amber'],['圍爐小火鍋','鍋','平價鍋物．沙茶','red'],['鐵板牛排','排','附湯．飲料','amber'],['炭火燒肉','燒','燒烤．串燒','navy']],
+  hotpot:[['港邊熱炒','炒','生猛海鮮．合菜','amber'],['海大腳熱炒','海','現撈海產．啤酒','red'],['百元快炒','百','快炒．合菜','amber'],['鴨老大薑母鴨','鴨','薑母鴨．麻油雞','red'],['阿嬤祖傳薑母鴨','薑','薑母鴨．米血','amber'],['圍爐小火鍋','鍋','平價鍋物．沙茶','red'],['鐵板牛排','排','附湯．飲料','amber'],['炭火燒肉','燒','燒烤．串燒','navy']],
   coffee:[['慢慢來咖啡','咖','手沖．輕食','white'],['轉角咖啡','角','咖啡．鬆餅','plum']],
   bakery:[['上好麵包','包','現烤出爐','plum'],['甜滋滋蛋糕','糕','生日蛋糕．餐盒','plum']],
   grocer:[['鮮鮮水果','果','水果．蔬菜','leaf'],['阿土伯雜糧','米','米．雜糧．乾貨','amber']],
@@ -72,3 +72,5 @@ const RUNS=[['conv',7],['store',2],['pharmacy',3],['drink',10],['food',15],['bre
 const KINDS=[...Object.entries(KIND).flatMap(([k,names])=>names.map(()=>k)),...RUNS.flatMap(([k,n])=>Array(n).fill(k))];
 export const kindOf=sign=>KINDS[sign]??'store';
 export const roomOf=(kind,seed)=>ROOM[kind]*16+8<<16|(seed*254|0)<<8|(OPEN.has(kind)?0:255);
+// Places that put their red tables out under the arcade in the evening (markets.js): wok or duck.
+export const supperOf=sign=>/熱炒|快炒/.test(LIST[sign]?.[0])?'wok':/薑母鴨/.test(LIST[sign]?.[0])?'duck':'';

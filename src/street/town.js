@@ -178,7 +178,7 @@ const EMPTY=()=>({clear(){},step(){},place(){},add(){},leave(){},choose(){},hoot
 const PEACE=()=>({riders:[],hazards:[],clear(){},survey(){},stepPerson:()=>false,stepRiders(){},impact:me=>me,drain:()=>[]});
 
 // traffic: makeTraffic of traffic.js, hits: makeKnocks of knock.js, world: the walls and poles it needs.
-export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null,traffic=null,cast=null,play=null,rescue=null}={}){
+export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null,traffic=null,cast=null,play=null,rescue=null,markets=null}={}){
   const graph=buildGraph(layout.roads,{quiet:stream,lights:layout.lights}),{lanes,clusters}=graph;
   let rand=random(seed),chance=random(seed+1),time=0;
   const gapOf=layout.walkOffset??(()=>-.45);
@@ -202,16 +202,24 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
   const touches=(line,p,r)=>line.some((q,i)=>i&&distanceToSegment(p,line[i-1],q)<r);
   function gather(p){
     if(!stream||poolAt&&distance(poolAt,p)<24)return;
-    poolAt={x:p.x,z:p.z};pool=lanes.filter(l=>touches(l.path.points,p,reach));walks=paths.filter(w=>touches(w.line.points,p,reach*.8));
+    poolAt={x:p.x,z:p.z};shutAt=-1;pool=lanes.filter(l=>touches(l.path.points,p,reach));walks=paths.filter(w=>touches(w.line.points,p,reach*.8));
     if(!pool.length)pool=lanes;if(!walks.length)walks=paths;
   }
+  // An open market draws the crowd: half of those who come by go there.
+  let shutAt=-1,busy=[];const closed=new Set();
+  function market(player){
+    if(!markets||shutAt===markets.version)return;shutAt=markets.version;closed.clear();busy=[];
+    for(const l of lanes.filter(l=>touches(l.path.points,player,reach*1.3)))if([.2,.5,.8].some(k=>markets.shut(sample(l.path,l.path.length*k,spot))))closed.add(l);
+    for(const w of walks)if([.2,.5,.8].some(k=>{const p=sample(w.line,w.length*k,spot);return markets.at(p.x,p.z);}))busy.push(w);
+  }
   function placeWalker(w,player,opening){
+    const fair=busy.length&&rand()<.62;
     for(let n=0;n<(cast?60:30);n++){
-      const path=walks[Math.floor(rand()*walks.length)];
+      const path=fair&&n<30?busy[Math.floor(rand()*busy.length)]:walks[Math.floor(rand()*walks.length)];
       if(!cast&&(w.still?path.look!=='market'&&rand()<.9:path.look==='market'&&rand()<.25))continue;
       const s=cast?.corner(w)?rand()<.5?.7:path.length-.7:rand()*path.length,p=sample(path.line,s,{}),d=distance(p,player);
       const ahead=d&&((p.x-player.x)*player.fx+(p.z-player.z)*player.fz)/d;
-      if(d>reach*.8||!opening&&d<(ahead>.5?reach*.6:reach*.3)||cast&&n<26&&!cast.suits(w,path,p))continue;
+      if(d>reach*.8||!opening&&d<(ahead>.5?reach*.6:reach*.3)||cast&&n<26&&!(fair?markets.at(p.x,p.z):cast.suits(w,path,p)))continue;
       if(cast){w.path=path;w.beside=pickSide(w,s);if(w.beside===null)continue;p.x-=p.fz*path.side*w.beside;p.z+=p.fx*path.side*w.beside;if(walkers.some(o=>o!==w&&o.on&&distance(o,p)<.9))continue;}
       Object.assign(w,{on:true,path,s,dir:rand()<.5?1:-1,x:p.x,z:p.z,side:0,push:0,mode:'walk',wait:0,run:false,hx:0,hz:0,fall:null,notice:0});
       w.yaw=w.still?Math.atan2(p.fz*path.side,-p.fx*path.side)+(rand()-.5)*1.4:0;if(cast){w.push=w.beside;w.look=0;cast.settle(w);}
@@ -236,6 +244,8 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
     return !world?.near(x,z,.4).some(b=>{const c=Math.cos(b.yaw??0),n=Math.sin(b.yaw??0),dx=x-b.x,dz=z-b.z;return Math.abs(dx*c-dz*n)<(b.hw??b.w/2)+.24&&Math.abs(dx*n+dz*c)<(b.hl??b.d/2)+.24;});
   }
   function pickSide(w,s){
+    // Between the stalls people stroll in the street itself.
+    if(busy.length&&busy.includes(w.path)){const p=sample(w.path.line,s,spot);if(markets.at(p.x,p.z)){const like=-1.15-w.lane*.75;for(const o of [0,-.4,.35,-.8,-1.2])if(roomy(w.path,s,like+o))return like+o;}}
     const paved=w.path.room<.5,like=paved?w.lane*1.05-.8:w.lane*.6;
     for(const o of paved?[0,-.5,.4,-1,-1.5,-2,-2.6,-3.2]:[0,-.3,.3,-.7])if(roomy(w.path,s,like+o))return like+o;
     return null;
@@ -254,7 +264,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
     w.notice=danger?w.notice+dt:0;if(w.notice<w.alert)danger=false;
     w.run=danger;
     if(w.mode==='walk'){
-      const q=3.2*(w.quick??1)*dt;w.push+=Math.max(-q,Math.min(q,((danger?path.room:w.beside??0)-w.push)*Math.min(1,dt*(danger?14:1.6))));
+      const q=3.2*(w.quick??1)*dt;w.push+=Math.max(-q,Math.min(q,((danger?w.beside<-.9?-.4:path.room:w.beside??0)-w.push)*Math.min(1,dt*(danger?14:1.6))));
       if(!w.still){
         w.s+=w.dir*w.pace*(danger?1.8:w.go??1)*dt;w.phase+=w.pace*dt*5.2;
         if(cast&&(w.look+=dt)>.3){
@@ -301,26 +311,26 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
   }
 
   const lanesNear=p=>lanes.filter(l=>touches(l.path.points,p,12));
-  const drivers=(traffic??EMPTY)({cars,walkers,lanes,sample,signalState,rand:()=>rand(),reach,time:()=>time,pool:()=>pool,hazards:()=>knocks.hazards,stepAside});
+  const drivers=(traffic??EMPTY)({cars,walkers,lanes,sample,signalState,rand:()=>rand(),reach,time:()=>time,pool:()=>pool,closed,hazards:()=>knocks.hazards,stepAside});
   const bleeding=[];
   const knocks=(hits??PEACE)({cars,walkers,sample,world,lanesNear,leave:drivers.leave,choose:drivers.choose,rand:()=>chance(),
     replace:(v,player)=>drivers.place(v,player,false),replaceWalker:(w,player)=>{cast?.renew(w);placeWalker(w,player,false);},aside:cast&&pickSide,hurt:(w,force,dx,dz)=>{if(!cast?.spill)return;cast.harm(w,force>6.5?3:2);cast.spill(w,dx,dz,1+force*.3,1.1);if(force>5)bleeding.push({w,t:1});}});
 
   // What goes on in the parks: play.js, with whom it needs.
-  const games=play&&cast?play({grounds:layout.grounds??[],layout,world,walkers,cast,reach}):null;
+  const games=play&&cast?play({grounds:layout.grounds??[],layout,world,walkers,cast,reach,markets}):null;
   const help=rescue&&traffic&&hits?rescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,rand:()=>chance(),gone:(w,player)=>{if(w.play)return w.play.gone(w);cast?.renew(w);placeWalker(w,player,false);}}):null;
   return {
     help,graph,paths,cars,walkers,knocks,games,room:vehicles+buses,riders:knocks.riders,
     get time(){return time;},
     // amount 0..1 scales how many vehicles and people there are.
     restart(player,amount=1){
-      rand=random(seed);chance=random(seed+1);time=0;help?.clear();knocks.clear();bleeding.length=0;populate(amount);if(games)games.level=amount;poolAt=null;gather(player);
+      rand=random(seed);chance=random(seed+1);time=0;help?.clear();knocks.clear();bleeding.length=0;populate(amount);if(games)games.level=amount;poolAt=null;gather(player);market(player);
       for(const v of cars)drivers.place(v,player,true);
       for(const w of walkers)placeWalker(w,player,true);
     },
     // player: {x,z,vx,vz,fx,fz}. Returns events for sound and scoring.
     step(dt,player){
-      const events=[];time+=dt;gather(player);knocks.survey();
+      const events=[];time+=dt;gather(player);market(player);knocks.survey();
       drivers.step(dt,player,events,knocks);
       cast?.begin(dt,walkers,knocks.riders);
       games?.step(dt,player,knocks);

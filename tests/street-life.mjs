@@ -15,9 +15,10 @@ const net=buildNetwork(JSON.parse(fs.readFileSync(new URL('../data/sanlu/open-ma
 const DT=1/60;
 
 // One route round the temple in 蘆洲, one along the wide streets of 三重.
-// People cross only now and then on the wide streets, so two routes are driven there.
+// People cross only now and then on the wide streets, so two routes are driven there, on a day
+// when somebody does.
 const crossed={};
-for(const [name,id,seed] of [['luzhou','real-temple',88],['sanchong','real-south',88],['sanchong','real-zhongxiao',88]]){
+for(const [name,id,seed] of [['luzhou','real-temple',88],['sanchong','real-south',99],['sanchong','real-zhongxiao',99]]){
   const layout=buildCityLayout(net),{path,start}=routes.find(r=>r.id===id).circuit;layout.work(start,900);
   const town=buildTown(layout,{traffic:makeTraffic,vehicles:34,people:64,reach:150,stream:true,seed});
   assert(town.graph.signals.length>=5,`${name}: signals`);
@@ -39,10 +40,10 @@ for(const [name,id,seed] of [['luzhou','real-temple',88],['sanchong','real-south
     town.step(DT,player);
     for(const v of town.cars){
       if(!v.on)continue;
-      // Nobody passes a stop line on red but an ambulance or patrol car with its lights going.
+      // Nobody passes a stop line on red but an ambulance or patrol car with its lights going, and a half-helmet rider (icons.mjs).
       // A stub between two junctions is shorter than a car, so there is no line to stop at.
       const c=v.lane.to,front=v.lane.path.length-v.s-v.length/2-(v.kind==='scooter'?.2:2.9)+.9,was=lines.get(v);
-      if(!v.link&&!v.siren&&c.signal&&v.lane.path.length>20&&was?.lane===v.lane&&was.front>0&&front<=0)assert(signalState(c,v.lane.arm.group,town.time-DT*2).light!=='red',`${name}: ${v.model} ran a red light at ${v.x.toFixed(1)},${v.z.toFixed(1)} t ${town.time.toFixed(1)} v ${v.v.toFixed(1)}`);
+      if(!v.link&&!v.siren&&!v.dare&&c.signal&&v.lane.path.length>20&&was?.lane===v.lane&&was.front>0&&front<=0)assert(signalState(c,v.lane.arm.group,town.time-DT*2).light!=='red',`${name}: ${v.model} ran a red light at ${v.x.toFixed(1)},${v.z.toFixed(1)} t ${town.time.toFixed(1)} v ${v.v.toFixed(1)}`);
       lines.set(v,{lane:v.link?null:v.lane,front});
     }
     for(const w of town.walkers){

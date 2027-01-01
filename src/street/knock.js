@@ -118,7 +118,7 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
   function tip(v,k,nx,nz,s){
     if(k.down)return;
     const side=nx*Math.cos(k.yaw)-nz*Math.sin(k.yaw);k.down=side>0?-1:1;k.mass=120;
-    const w={rider:true,helmet:true,on:true,x:v.x,z:v.z,yaw:k.yaw,tint:v.shirt??v.paint,coat:v.id,tall:1,phase:0,pace:1.5,mode:'fall',still:false};
+    const w={rider:true,helmet:true,on:true,x:v.x,z:v.z,yaw:k.yaw,tint:v.shirt??v.paint,coat:v.id,tall:1,phase:0,pace:1.5,mode:'fall',still:false,wears:v.wears};
     const l=Math.hypot(k.vx,k.vz)||1;knockDown(w,Math.max(FALL.thrown,Math.min(FALL.most,l*.95+s*.12)),k.vx/l,k.vz/l,rand);k.rider=w;riders.push(w);if(s>4)hurt?.(w,s,k.vx/l,k.vz/l);
   }
   // Carries a blow from one body over to a vehicle of the town.

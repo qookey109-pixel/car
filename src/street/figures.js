@@ -20,6 +20,7 @@ export class Figure{
   // front, .25 the right-hand side (+x).
   tube(joint,rings,hex,{n=8,from=0,to=1,tint=0}={}){
     if(!this.fine&&rings.length>4)rings=rings.filter((_,i)=>i%2===0||i===rings.length-1);if(this.tiny&&rings.length>3)rings=[rings[0],rings[rings.length>>1],rings.at(-1)];
+    if(this.lean)n*=.8;
     const sides=Math.max(this.fine?3:2,Math.round((this.fine?n:this.tiny?Math.min(4,n*.42):Math.min(5,n*.6))*(to-from))),row=rings.map(([y,rx,rz,cx=0,cz=0],i)=>{
       const [a,b]=[rings[Math.max(0,i-1)],rings[Math.min(rings.length-1,i+1)]],rise=(b[0]-a[0])||1e-6,slope=-((b[1]+b[2])-(a[1]+a[2]))/2/rise,out=[];
       for(let k=0;k<=sides;k++){const t=(from+(to-from)*k/sides)*TAU,s=Math.sin(t),c=Math.cos(t);out.push(this.corner(joint,[cx+rx*s,y,cz-rz*c],[s,Math.max(-3,Math.min(3,slope)),-c],hex,tint));}
@@ -38,6 +39,8 @@ export class Figure{
     return this;
   }
   ball(joint,[x,y,z],[rx,ry,rz],hex,{n=8,m=5,tint=0}={}){
+    // A costume is so full of round things that each has to do with fewer corners.
+    if(this.lean){n=Math.max(5,Math.round(n*.72));m=Math.max(3,Math.round(m*.68));if(!this.fine&&Math.max(rx,ry,rz)<(this.tiny?.07:.045))return this;}
     const M=this.fine?m:this.tiny?2:3,rings=Array.from({length:M+1},(_,i)=>{const t=-PI/2+PI*i/M;return [t,Math.cos(t)];}),N=this.fine?n:this.tiny?4:5,row=rings.map(([t,c])=>Array.from({length:N+1},(_,k)=>{const a=k/N*TAU,s=Math.sin(a)*c,q=-Math.cos(a)*c,h=Math.sin(t);return this.corner(joint,[x+rx*s,y+ry*h,z+rz*q],[s/rx,h/ry,q/rz],hex,tint);}));
     for(let i=1;i<=M;i++)for(let k=0;k<N;k++){this.face(row[i-1][k],row[i-1][k+1],row[i][k+1]);this.face(row[i-1][k],row[i][k+1],row[i][k]);}
     return this;
@@ -95,6 +98,11 @@ const HATS={
   prince(f,hex){// A big painted head with sunglasses and a crown with pompoms.
     f.ball(J.head,[0,1.6,0],[.15,.165,.15],0xf6c9b0,{n:11,m:7});for(const s of [-1,1]){f.ball(J.head,[.15*s,1.71,.02],[.055,.055,.055],0x1c1a1a,{n:7,m:4});f.box(J.head,[.058*s,1.62,-.147],[.09,.052,.02],0x15171a);f.ball(J.head,[.085*s,1.55,-.13],[.026,.022,.012],0xe86a6a,{n:6,m:3});}f.box(J.head,[0,1.527,-.143],[.06,.016,.012],0xc8322f);
     f.tube(J.head,[[1.7,.15,.15],[1.78,.17,.16],[1.86,.05,.05]],hex,{n:10});for(const [x,c] of [[-.13,0xe0483a],[-.05,0x3fa0d0],[.05,0x5ab04a],[.13,0xe0483a]])f.ball(J.head,[x,1.84-Math.abs(x)*.4,-.13],[.032,.032,.032],c,{n:6,m:4});},
+  smile(f,hex){// The laughing mask that teases the lion, as big as a washtub.
+    f.ball(J.head,[0,1.62,0],[.23,.225,.215],hex,{n:12,m:8});for(const s of [-1,1]){f.ball(J.head,[.13*s,1.57,-.165],[.05,.042,.03],0xe8686a,{n:7,m:4});f.box(J.head,[.085*s,1.665,-.196],[.07,.014,.02],0x1c1a1a,{turn:[0,.35*s,-.3*s]});f.ball(J.head,[.15*s,1.85,.02],[.06,.06,.06],0x1c1a1a,{n:7,m:4});f.ball(J.head,[.235*s,1.61,.01],[.03,.06,.04],hex,{n:6,m:4});}
+    f.ball(J.head,[0,1.61,-.215],[.03,.026,.03],hex,{n:6,m:4});f.box(J.head,[0,1.53,-.195],[.13,.04,.02],0xa8242a);f.box(J.head,[0,1.54,-.205],[.1,.014,.012],0xfaf6ea);},
+  // Half a helmet, striped like half a watermelon.
+  melon(f,hex){for(let i=0;i<12;i++)f.tube(J.head,[[1.645,.128,.146,0,.004],[1.7,.126,.142,0,.004],[1.765,.084,.098,0,.006],[1.795,0,0,0,.006]],i%2?0x24592c:hex,{n:24,from:i/12,to:(i+1)/12});if(f.fine)for(const s of [-1,1])f.rod(J.head,[.112*s,1.65,-.01],[.05*s,1.47,-.06],.005,.005,0x1d1f23,{n:3});},
   wig(f,hex){f.tube(J.head,[[1.2,.06,.04,0,.12],[1.42,.125,.08,0,.08],[1.55,.13,.115,0,.03],[1.68,.125,.142,0,.01],[1.76,.08,.1,0,.006],[1.79,0,0]],hex,{n:10,from:.15,to:.85});f.tube(J.head,[[1.64,.118,.142],[1.71,.112,.134],[1.78,.05,.06],[1.79,0,0]],hex,{n:9});for(const s of [-1,1])f.tube(J.head,[[1.1,.02,.02,.2*s,.05],[1.35,.055,.055,.19*s,.04],[1.62,.03,.03,.13*s,.02]],hex,{n:6});},
   phones(f,hex){f.tube(J.head,[[1.6,.122,.03],[1.7,.12,.028],[1.775,.07,.026],[1.8,0,.024]],hex,{n:8});for(const s of [-1,1])f.ball(J.head,[.118*s,1.6,.005],[.026,.045,.04],shade(hex,.8),{n:7,m:4});}
 };
@@ -244,6 +252,13 @@ export const GEAR={
     if(n>1){f.tube(J.head,[[1.655,.114,.134,0,.004],[1.715,.108,.126,0,.004]],W,{n:10});if(f.fine)f.ball(J.head,[.05,1.685,-.118],[.02,.016,.008],0xb0383a,{n:6,m:3});}
     if(n>2)f.tube(J.armL,[[.93,.045,.045,-.195,0],[1.1,.055,.055,-.195,0]],W,{n:7});
   },
+  // ---- What goes along with gods and lions (icons.js).
+  pennant(f,a,b){f.rod(J.upper,[.12,.8,-.3],[.12,3.36,-.3],.018,.014,0xd8c070,{n:5});f.rod(J.upper,[-.24,3.26,-.3],[.48,3.26,-.3],.014,.014,0xd8c070,{n:4});f.box(J.upper,[.12,2.58,-.31],[.62,1.3,.014],a);for(const s of [-1,1])f.box(J.upper,[.12+.29*s,2.58,-.312],[.05,1.3,.018],b);f.ball(J.upper,[.12,2.7,-.316],[.17,.17,.012],b,{n:12,m:3});f.ball(J.upper,[.12,2.7,-.322],[.1,.1,.012],a,{n:10,m:3});for(let i=0;i<5;i++)f.box(J.upper,[-.12+i*.12,1.88,-.31],[.07,.12,.012],b);f.ball(J.upper,[.12,3.39,-.3],[.045,.07,.045],0xe0b83a,{n:6,m:4});},
+  fan(f,a){f.rod(J.handR,[.2,.83,.05],[.2,.83,-.12],.012,.012,0x8a5a34,{n:4});f.ball(J.handR,[.2,.83,-.27],[.014,.14,.17],a,{n:10,m:5});},
+  sticks(f){for(const [j,s] of [[J.handL,-1],[J.handR,1]]){f.rod(j,[.2*s,.83,.08],[.2*s,.83,-.34],.014,.014,0xd8b48a,{n:5});f.ball(j,[.2*s,.83,-.36],[.03,.03,.035],0xc8322f,{n:6,m:3});}},
+  cymbals(f){for(const [j,s] of [[J.handL,-1],[J.handR,1]]){f.rod(j,[.155*s,.82,-.03],[.165*s,.82,-.03],.15,.15,0xe0b83a,{n:12});f.ball(j,[.17*s,.82,-.03],[.03,.05,.05],0xc99a2e,{n:7,m:4});}},
+  // A betel nut in the cheek, and what it does to the lips.
+  quid(f){f.ball(J.head,[.07,1.555,-.088],[.036,.034,.036],0xcf9a76,{n:6,m:4});if(f.fine)f.box(J.head,[0,1.534,-.111],[.056,.016,.014],0xb3261e);},
   // Rain things: shown only while it rains.
   umbrella(f,a,b){f.rod(J.wet,[-.16,1.08,-.2],[-.12,2.06,-.05],.011,.011,0x54595d,{n:4});const n=f.fine?8:6,c=[-.12,2.12,-.05],y=1.84;f.tube(J.wet,[[y,.56,.56,c[0],c[2]],[1.98,.4,.4,c[0],c[2]],[2.09,.18,.18,c[0],c[2]],[2.12,0,0,c[0],c[2]]],a,{n:n/ (f.fine?1:.6)});f.tube(J.wet,[[y,.56,.56,c[0],c[2]],[2.05,.12,.12,c[0],c[2]]].map(r=>[r[0]-.006,...r.slice(1)]),shade(a,.6),{n:n/(f.fine?1:.6)});},
   poncho(f,a,b){f.tube(J.wet,[[.62,.29,.2,0,.01],[1.0,.27,.18,0,.01],[1.3,.245,.15],[1.43,.13,.1],[1.47,.085,.085]],a,{n:11});f.tube(J.wet,[[1.46,.1,.11,0,.012],[1.58,.128,.14,0,.02],[1.7,.125,.142,0,.012],[1.79,.07,.08,0,.01],[1.815,0,0]],a,{n:10,from:.17,to:.83});}
@@ -264,12 +279,69 @@ const PROPS={
   chair(f,a){const q=J.loose,G=0xe0b83a;for(const s of [-1,1])f.rod(q,[.42*s,1.43,-1.5],[.42*s,1.43,1.5],.038,.038,0x8a4a2a,{n:7});for(const z of [-.38,.38])f.box(q,[0,1.44,z],[.92,.06,.07],0x8a4a2a);
     f.box(q,[0,1.52,0],[.66,.1,.72],G);f.box(q,[0,1.66,0],[.6,.18,.66],a);for(const s of [-1,1])for(const z of [-.28,.28])f.rod(q,[.26*s,1.74,z],[.26*s,2.18,z],.022,.022,G,{n:5});f.box(q,[0,1.95,.26],[.5,.4,.04],a);f.box(q,[0,1.86,.06],[.3,.24,.24],0xf2c65a);f.ball(q,[0,2.04,.04],[.075,.09,.075],0x2a1a14,{n:7,m:4});
     f.tube(q,[[2.16,.5,.52],[2.24,.34,.36],[2.4,.08,.1],[2.5,0,0]],a,{n:4});f.tube(q,[[2.15,.52,.54],[2.18,.52,.54]],G,{n:4});f.ball(q,[0,2.52,0],[.05,.07,.05],G,{n:6,m:4});for(const s of [-1,1])for(const z of [-.34,.34]){f.ball(q,[.34*s,2.06,z],[.05,.065,.05],0xff6a3c,{n:6,m:4});if(f.fine)f.rod(q,[.34*s,2.0,z],[.34*s,1.88,z],.006,.014,G,{n:3});}},
+  // A drum as wide as a table, on a cart with four wheels.
+  bigdrum(f,a){const q=J.loose,G=0xe0b83a,W=0x8a4a2a;f.box(q,[0,.46,0],[.96,.08,1.06],W);for(const s of [-1,1])for(const z of [-.4,.4]){f.rod(q,[.44*s,.2,z],[.52*s,.2,z],.2,.2,0x24282b,{n:10});f.rod(q,[.515*s,.2,z],[.53*s,.2,z],.1,.1,G,{n:7});}
+    f.tube(q,[[.52,.34,.34],[.72,.47,.47],[.95,.47,.47],[1.14,.37,.37]],a,{n:14});f.rod(q,[0,1.13,0],[0,1.165,0],.385,.385,0xf3e8cc,{n:14});f.tube(q,[[1.07,.415,.415],[1.13,.395,.395]],G,{n:14});f.tube(q,[[.54,.37,.37],[.6,.42,.42]],G,{n:14});if(f.fine)for(let i=0;i<12;i++){const t=i/12*TAU;f.ball(q,[Math.sin(t)*.475,.835,Math.cos(t)*.475],[.035,.035,.035],G,{n:5,m:3});}
+    for(const s of [-1,1]){f.rod(q,[.42*s,.5,-.48],[.42*s,1.75,-.48],.018,.018,G,{n:5});f.box(q,[.42*s,1.52,-.48],[.02,.4,.3],s<0?0xf2c12b:0x2f8f63);f.rod(q,[.3*s,.5,.5],[.24*s,.95,.86],.02,.02,W,{n:4});}f.rod(q,[-.26,.95,.86],[.26,.95,.86],.022,.022,W,{n:5});},
   bird(f){f.ball(J.loose,[0,.12,0],[.05,.055,.1],0x7f8a96,{n:6,m:4});f.ball(J.loose,[0,.2,-.08],[.03,.032,.035],0x4f6a6a,{n:6,m:4});f.box(J.loose,[0,.12,.12],[.05,.012,.09],0x5a636c);f.rod(J.loose,[0,0,0],[0,.08,0],.021,.01,0xc9685a,{n:3});}
+};
+// ---- Costumes that take the place of a body.
+const FORMS={
+  // A god with somebody inside, 3.2 m from boots to crown: heights are for somebody 1.72 times as
+  // tall, widths in metres. Long arms hang from wide shoulders and swing by themselves.
+  god(f,{c:[a,b,c],face,beard,crown}){
+    const G=0xe6b93c,K=0x17181b;
+    for(const [j,s] of [[J.legL,-1],[J.legR,1]]){f.tube(j,[[.04,.085,.09,.16*s,0],[.5,.1,.1,.16*s,0],[.9,.13,.13,.14*s,0]],K,{n:7});f.box(j,[.16*s,.035,-.06],[.18,.05,.36],K);f.box(j,[.16*s,.01,-.06],[.2,.02,.38],0xf4f1ea);}
+    f.tube(J.body,[[.15,.47,.37],[.5,.43,.34],[.96,.385,.3]],a,{n:14});f.tube(J.body,[[.135,.485,.385],[.19,.478,.378]],b,{n:14});f.tube(J.body,[[.22,.48,.38],[.235,.478,.378]],c,{n:14});
+    f.tube(J.upper,[[.93,.385,.3],[1.12,.425,.335],[1.32,.42,.3],[1.4,.33,.22],[1.45,.16,.15]],a,{n:14});f.tube(J.upper,[[.93,.405,.32],[.985,.41,.325]],b,{n:14});f.ball(J.upper,[0,.957,-.33],[.075,.045,.03],G,{n:9,m:4});
+    // Panel down the front, chest mirror, sash, scales.
+    f.tube(J.body,[[.2,.49,.39],[.5,.45,.36],[.94,.4,.315]],c,{n:20,from:-.07,to:.07});if(f.fine)for(const y of [.3,.45,.6,.75])f.ball(J.body,[0,y,-.4+(y-.2)*.09],[.055,.032,.02],G,{n:7,m:3});
+    f.ball(J.upper,[0,1.18,-.335],[.115,.066,.03],G,{n:10,m:4});f.ball(J.upper,[0,1.18,-.355],[.07,.04,.025],0xdfe6ea,{n:9,m:4});for(const s of [-1,1])f.rod(J.upper,[.3*s,1.38,-.16],[.07*s,1.22,-.34],.022,.022,b,{n:5});
+    if(f.fine)for(let i=0;i<14;i++){const t=(i-6.5)/14*.8*PI;for(const y of [1.03,1.08])f.ball(J.upper,[Math.sin(t)*.418,y,-Math.cos(t)*.33],[.03,.018,.02],y>1.05?b:G,{n:5,m:2});}
+    f.tube(J.upper,[[1.38,.27,.25],[1.47,.2,.2]],c,{n:12});
+    for(const [j,h,s] of [[J.armL,J.handL,-1],[J.armR,J.handR,1]]){
+      const x=.47*s,r=(y,q,k=1)=>[y,q,q*k,x,0];f.ball(j,[.42*s,1.345,0],[.15,.065,.16],b,{n:9,m:5});f.ball(j,[.43*s,1.365,0],[.1,.05,.11],c,{n:8,m:4});
+      f.tube(j,[r(.9,.13,1.2),r(1.1,.105),r(1.33,.1)],a,{n:9});f.tube(j,[r(.885,.137,1.2),r(.92,.134,1.2)],b,{n:9});f.ball(h,[x,.835,-.01],[.075,.055,.085],face,{n:8,m:5});if(f.fine)for(let i=0;i<4;i++)f.box(h,[x,.785,-.065+i*.036],[.05,.05,.03],face);f.box(h,[x-.06*s,.83,-.08],[.035,.04,.05],face);
+    }
+    // The painted head, carved with a smile, and a crown that bobs.
+    f.ball(J.head,[0,1.61,0],[.225,.14,.215],face,{n:14,m:9});f.ball(J.head,[0,1.598,-.222],[.04,.026,.04],shade(face,.92),{n:7,m:4});
+    for(const s of [-1,1]){f.ball(J.head,[.088*s,1.632,-.185],[.05,.021,.03],0xfaf8f0,{n:8,m:4});f.ball(J.head,[.085*s,1.63,-.209],[.02,.013,.014],K,{n:6,m:3});f.box(J.head,[.1*s,1.672,-.186],[.11,.014,.03],beard&&beard!==K?beard:K,{turn:[0,.4*s,(crown?-.34:.3)*s]});f.ball(J.head,[.235*s,1.6,.01],[.035,.05,.05],shade(face,.94),{n:6,m:4});f.ball(J.head,[.14*s,1.585,-.165],[.045,.022,.03],shade(face,1.14),{n:6,m:3});f.ball(J.head,[.262*s,1.55,.01],[.022,.018,.022],G,{n:6,m:3});}
+    f.box(J.head,[0,1.553,-.19],[.12,.018,.03],0xb5302c);if(f.fine)f.box(J.head,[0,1.557,-.203],[.09,.007,.012],0xfaf8f0);
+    if(beard){f.tube(J.head,[[1.33,.035,.03,0,-.2],[1.42,.1,.05,0,-.19],[1.52,.13,.07,0,-.14]],beard,{n:9});for(const s of [-1,1])f.rod(J.head,[.03*s,1.572,-.22],[.15*s,1.49,-.2],.016,.006,beard,{n:5});}
+    f.tube(J.head,[[1.53,.22,.2,0,.03],[1.68,.232,.225,0,.012],[1.73,.2,.2]],K,{n:12,from:.22,to:.78});f.tube(J.head,[[1.69,.235,.225],[1.745,.24,.23]],G,{n:14});f.tube(J.head,[[1.74,.205,.2],[1.82,.17,.16],[1.87,.05,.05],[1.88,0,0]],c,{n:12});
+    for(let i=0;i<7;i++){const t=(i-3)*.42;f.ball(J.head,[Math.sin(t)*.235,1.78+(i===3?.02:0),-Math.cos(t)*.225],[.036,.022,.036],[0xe0483a,0xf2c12b,0x3fa0d0][i%3],{n:7,m:4});}
+    if(crown)for(const s of [-1,1]){f.box(J.head,[.36*s,1.725,.03],[.26,.045,.02],K,{turn:[0,0,.16*s]});f.ball(J.head,[.49*s,1.74,.03],[.035,.022,.02],G,{n:6,m:3});}
+    else for(const s of [-1,1]){const p=[[.1*s,1.8,.06],[.22*s,1.95,.12],[.34*s,1.99,.3],[.42*s,1.95,.5]];for(let i=1;i<4;i++)f.rod(J.head,p[i-1],p[i],.02-.004*i,.016-.004*i,i%2?0x8a5a34:0xe8d6a8,{n:4});}
+    // Small flags on the back.
+    for(const s of [-1,1])for(const k of [0,1]){const x=(.14+.17*k)*s,y=1.62-.1*k;f.rod(J.upper,[x*.6,1.2,.27],[x*1.5,y,.34],.012,.01,G,{n:4});f.box(J.upper,[x*1.5+.1*s,y-.075,.34],[.22,.12,.012],k?c:b);}
+  },
+  // The front half of a lion: the dancer's legs, and the head held up over their own.
+  lionhead(f,look){
+    const [a,b,c]=look.c,y=1.62,z=-.24;dress(f,{...look,top:a,sleeve:'long',sleeves:a,bottom:a,legs:'long',shoe:b,gloves:a,belly:0,loose:.01});for(const [j,s] of [[J.legL,-1],[J.legR,1]])for(const h of [.2,.42])f.tube(j,[[h-.07,.098,.1,.092*s,0],[h+.03,.066,.068,.092*s,0]],h<.3?c:b,{n:8});
+    f.tube(J.upper,[[.92,.27,.25,0,.12],[1.2,.3,.29,0,.12],[1.5,.27,.28,0,.06]],a,{n:12,from:.16,to:.84});for(const q of [1.0,1.22])f.tube(J.upper,[[q,.305,.3,0,.12],[q+.06,.31,.305,0,.12]],q<1.1?c:b,{n:12,from:.16,to:.84});
+    f.ball(J.upper,[0,y+.02,z],[.34,.27,.31],a,{n:14,m:9});f.ball(J.upper,[0,y-.1,z-.3],[.25,.09,.17],b,{n:12,m:6});f.ball(J.upper,[0,y-.01,z-.42],[.075,.06,.055],0xe0483a,{n:8,m:5});
+    for(const s of [-1,1]){f.ball(J.upper,[.165*s,y+.1,z-.235],[.1,.1,.085],0xfaf8f0,{n:10,m:6});f.ball(J.upper,[.16*s,y+.095,z-.305],[.045,.05,.03],0x17181b,{n:8,m:4});f.tube(J.upper,[[y+.15,.115,.1,.165*s,z-.225],[y+.2,.09,.075,.165*s,z-.215]],b,{n:9});for(let i=0;i<3;i++)f.ball(J.upper,[(.1+i*.07)*s,y+.215+.012*(i%2),z-.24],[.045,.035,.045],c,{n:6,m:3});
+      f.box(J.upper,[.36*s,y+.14,z+.05],[.17,.14,.05],a,{turn:[0,0,.5*s]});f.box(J.upper,[.365*s,y+.14,z+.02],[.1,.08,.03],0xf0a7b5,{turn:[0,0,.5*s]});f.ball(J.upper,[.32*s,y-.06,z-.13],[.06,.06,.06],b,{n:7,m:5});}
+    f.ball(J.upper,[0,y+.19,z-.26],[.07,.07,.025],0xdfe6ea,{n:10,m:4});f.tube(J.upper,[[y+.24,.07,.07,0,z-.06],[y+.4,.045,.045,0,z-.1],[y+.46,0,0,0,z-.13]],b,{n:8});
+    // A mane all round, and the jaw: it hangs on the neck, so a nod opens it.
+    for(let i=0;i<(f.fine?15:8);i++){const t=(i/(f.fine?15:8)*.9+.05)*TAU;f.ball(J.upper,[Math.sin(t)*.38,y-.08-.2*Math.cos(t)*(Math.cos(t)>0?1:0)+.16*Math.max(0,-Math.cos(t)),z+.04-Math.cos(t)*.22*(Math.cos(t)>0?0:1)],[.1,.12,.1],i%3?c:b,{n:6,m:4});}
+    for(let i=0;i<5;i++)f.ball(J.upper,[0,y+.25-.09*i,z+.2+.05*i],[.1,.08,.09],i%2?c:b,{n:6,m:4});
+    f.ball(J.head,[0,1.425,z-.27],[.21,.045,.17],b,{n:11,m:5});f.ball(J.head,[0,1.45,z-.27],[.17,.03,.14],0xa8242a,{n:10,m:4});f.ball(J.head,[0,1.472,z-.3],[.075,.02,.11],0xe8686a,{n:8,m:3});for(let i=0;i<5;i++)f.ball(J.head,[(i-2)*.085,1.36,z-.34-.03*(2-Math.abs(i-2))],[.055,.08,.05],c,{n:6,m:4});
+  },
+  // The back half: bent right over, so the cloth over shoulders and head lies level behind the head.
+  lionback(f,look){
+    const [a,b,c]=look.c;dress(f,{...look,top:a,sleeve:'long',sleeves:a,bottom:a,legs:'long',shoe:b,gloves:a,belly:0,loose:.01});for(const [j,s] of [[J.legL,-1],[J.legR,1]])for(const h of [.2,.42])f.tube(j,[[h-.07,.098,.1,.092*s,0],[h+.03,.066,.068,.092*s,0]],h<.3?c:b,{n:8});
+    const r=[[.86,.2,.16,0,.05],[.95,.29,.24,0,.02],[1.4,.31,.25,0,0],[1.86,.29,.25,0,.02]];f.tube(J.upper,r,a,{n:13});f.ball(J.upper,[0,.95,.06],[.27,.14,.2],a,{n:11,m:6});
+    for(const [i,y] of [1.06,1.24,1.42,1.6,1.78].entries())f.tube(J.upper,[[y-.03,.318,.262,0,.005],[y+.03,.318,.262,0,.005]],i%2?b:c,{n:13});
+    // Fringe along both flanks, tufts down the spine, a tail that stands up.
+    for(let i=0;i<(f.fine?7:4);i++)for(const s of [-1,1])f.ball(J.upper,[.27*s,1.0+i*.84/(f.fine?6:3),-.17],[.07,.085,.1],i%2?c:b,{n:5,m:3});for(let i=0;i<(f.fine?8:4);i++)f.ball(J.upper,[0,.98+i*.84/(f.fine?7:3),.26],[.06,.07,.06],i%2?b:c,{n:6,m:3});
+    f.rod(J.upper,[0,.93,.16],[0,.86,.44],.05,.035,b,{n:7});for(let i=0;i<4;i++)f.ball(J.upper,[0,.86-.035*i,.44+.05*i],[.085-.012*i,.085-.012*i,.085-.012*i],i%2?b:c,{n:7,m:4});
+  }
 };
 // Draws one person. look: what dress() and head() take, hat: [name, colour, options] and
 // gear: [[name, ...colours], ...]; big: a head larger than life, as children and mascots have.
 export function drawFigure(look,level=0){
-  const f=new Figure(level===true?0:level===false?1:level);dress(f,look);head(f,look);if(look.hat)HATS[look.hat[0]](f,look.hat[1],look.hat[2]);for(const [name,...rest] of look.gear??[])GEAR[name](f,...rest);
+  const f=new Figure(level===true?0:level===false?1:level);if(look.form){f.lean=true;FORMS[look.form](f,look);}else{dress(f,look);head(f,look);}if(look.hat)HATS[look.hat[0]](f,look.hat[1],look.hat[2]);for(const [name,...rest] of look.gear??[])GEAR[name](f,...rest);
   if(look.big)for(let i=0,p=f.position;i<p.length/3;i++)if(f.normal[i*4+3]===J.head){p[i*3]*=look.big;p[i*3+1]=NECK+(p[i*3+1]-NECK)*look.big;p[i*3+2]*=look.big;}
   return f;
 }

@@ -40,6 +40,8 @@ import {SkateSounds} from '../audio/SkateSounds.js';
 import {makePortraits} from './portraits.js';
 import {TOWNS,drawRoute,kilometres,routeNamed} from './races.js';
 import {CHOICES,NAMES,guess,makePace,quality,specOf} from './quality.js';
+// The drum and cymbals of a procession stay silent while the sound work is on hold (StreetSounds.drum).
+const PROCESSION_SOUND=false;
 
 const params=new URLSearchParams(location.search),qa=params.has('qa'),touch=matchMedia('(pointer:coarse)').matches;
 const ui=buildUI(document.body),{$,toast}=ui,say=text=>{$('loading').textContent=text;},breathe=()=>new Promise(r=>setTimeout(r,0));
@@ -263,7 +265,7 @@ function step(intent){
   }
   if(skating())intent=boardKeys(intent);
   intent=brakeDrift(intent,Math.hypot(car.velocity.x,car.velocity.z)*3.6);
-  for(const e of life.step(FIXED_DT,readPlayer())){if(e.type==='miss')nearMiss();else if(e.type==='ambulance')toast('有人叫了救護車',1.6);else if(e.type==='taken')audio.beep(620,.07,.03);else if(e.type==='honk')street.horn({...e,d:Math.hypot(e.x-player.x,e.z-player.z)});else heard(e);}
+  for(const e of life.step(FIXED_DT,readPlayer())){if(e.type==='miss')nearMiss();else if(e.type==='ambulance')toast('有人叫了救護車',1.6);else if(e.type==='taken')audio.beep(620,.07,.03);else if(e.type==='drum'){if(PROCESSION_SOUND)street.drum({n:e.n,d:Math.hypot(e.x-player.x,e.z-player.z)});}else if(e.type==='honk')street.horn({...e,d:Math.hypot(e.x-player.x,e.z-player.z)});else heard(e);}
   const windy=WEATHER[sky].wind;
   if(windy&&countdown===0){
     // Gusts lean on a moving ride; the tall van and the two-wheelers feel them most.

@@ -141,6 +141,17 @@ export const ACTS={
   reel(q,t,u){const k=Math.sin(clamp(u*1.05,0,1)*PI);q[P.bend]=-.38*k;q[P.nod]=-.4*k;q[P.look]=.8*k;q[P.twist]=.55*k;q[P.legL]=-.1*k;q[P.legR]=-.4*k;q[P.kneeR]=.5*k;arm(q,'L',.9*k,.7,.6*k);arm(q,'R',.5*k,.9,.55*k);},
   banner(q,t){arm(q,'R',.7+wave(t,3.4,.3),1.15,.3+wave(t,1.7,.3));},
   shoulder(q,t){const b=Math.abs(wave(t,3.4));arm(q,'R',2.1,1.9,.3,.3);arm(q,'L',.25,1.3,.35,.5);q[P.kneeL]=.2+.2*b;q[P.kneeR]=.2+.2*(1-b);q[P.lift]=-.02-.03*b;q[P.bend]=.1;q[P.nod]=.05+.1*b;},
+  // Gods, lions and who goes with them (icons.js). The long arms swing straight, one against the other.
+  godwalk(q,t){const s=wave(t,3.3);arm(q,'L',.12+.95*s,.1,.1);arm(q,'R',.12-.95*s,.1,.1);q[P.twist]=-.3*s;q[P.roll]=wave(t,1.65,.06);q[P.look]=.14*s;q[P.nod]=.05*Math.abs(s);},
+  godshow(q,t){const s=wave(t,4.4);arm(q,'L',.3+1.35*s,.1,.14);arm(q,'R',.3-1.35*s,.1,.14);q[P.twist]=-.45*s;q[P.roll]=wave(t,2.2,.09);q[P.nod]=.1+.14*s;q[P.lift]=.03*Math.abs(s);},
+  lionhead(q,t){const s=wave(t,5.2),open=Math.max(0,wave(t,2.6));arm(q,'L',2.25,1.3,.1,.25);arm(q,'R',2.25,1.3,.1,.25);q[P.twist]=.38*wave(t,1.9);q[P.bend]=.12+.1*s;q[P.nod]=.04+.32*open;q[P.look]=0;q[P.lift]=-.03+.03*Math.abs(s);},
+  lionrear(q,t){const s=wave(t,6);arm(q,'L',2.4,1.1,.1,.25);arm(q,'R',2.4,1.1,.1,.25);q[P.twist]=.5*wave(t,2.6);q[P.bend]=-.14+.08*s;q[P.nod]=.12+.4*Math.max(0,wave(t,3.4));q[P.legL]=.75;q[P.kneeL]=1.35;q[P.legR]=.5;q[P.kneeR]=1.2;},
+  lionback(q,t){q[P.bend]=1.32+.05*wave(t,5.2);arm(q,'L',2.5,.1,.05);arm(q,'R',2.5,.1,.05);q[P.twist]=.1*wave(t,1.9);q[P.nod]=-.1;q[P.lift]=-.05;},
+  lionlift(q,t){q[P.bend]=.72+.03*wave(t,6);arm(q,'L',2.1,.3,.08);arm(q,'R',2.1,.3,.08);q[P.kneeL]=q[P.kneeR]=.75;q[P.legL]=.62;q[P.legR]=.5;q[P.lift]=-.12;},
+  pennon(q,t){arm(q,'R',.5,1.05,.02,.35);arm(q,'L',.95,.85,.02,.7);q[P.bend]=-.05;q[P.roll]=wave(t,1.6,.025);},
+  tease(q,t){const s=wave(t,4.2);arm(q,'R',1.5+.25*s,.9+.3*s,.45);arm(q,'L',.9,1.2,.7,-.3);q[P.bend]=.2+.08*s;q[P.roll]=.1*wave(t,2.1);q[P.twist]=.5*wave(t,1.3);q[P.look]=.2*s;q[P.lift]=-.03;},
+  pound(q,t){const a=Math.max(0,wave(t,10)),b=Math.max(0,-wave(t,10));arm(q,'L',.95+.85*a,.75,.12,.2);arm(q,'R',.95+.85*b,.75,.12,.2);q[P.bend]=.14;q[P.nod]=.12*a;},
+  crash(q,t){const k=Math.abs(wave(t,5))**.6;arm(q,'L',1.0+.3*k,1.05,.05+.3*k,.55-.3*k);arm(q,'R',1.0+.3*k,1.05,.05+.3*k,.55-.3*k);q[P.nod]=.06*k;},
   // The ambulance crew: down on one knee beside somebody, and lifting together.
   tend(q,t){q[P.legL]=1.5;q[P.kneeL]=1.5;q[P.legR]=.05;q[P.kneeR]=1.6;q[P.lift]=-.42;q[P.bend]=.5;q[P.nod]=.35;arm(q,'L',.95+wave(t,3.1,.12),.5,.05,.25);arm(q,'R',.9+wave(t,4.3,.18),.6,.05,.3);},heave(q,t,u){const k=1-ease(u*1.2);q[P.bend]=.25+.55*k;q[P.legL]=q[P.legR]=.6*k;q[P.kneeL]=q[P.kneeR]=.95*k;q[P.lift]=-.16*k;arm(q,'L',.75+.4*k,.45,.05,.05);arm(q,'R',.75+.4*k,.45,.05,.05);},
   // Moods.

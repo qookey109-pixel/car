@@ -314,7 +314,7 @@ function house(main,detail,b,index,{deep}){
 function clutter(d,at,b,index,{w,face,deep}){
   if(!deep||b.busy||b.mark||w<4)return;let v=index*7919+13;const roll=()=>{v=Math.imul(v^v>>>15,0x2c1b3c6d)+0x9e3779b9|0;return ((v^v>>>13)>>>0)/4294967296;};
   {
-    const e=index%2?1:-1;if(roll()>(d.lite?.4:.6))return;const x=e*(w/2-.62),z=face-.34-deep*.28,k=Math.floor(roll()*6);
+    const e=index%2?1:-1;if(roll()>(d.lite?.25:.36))return;const x=e*(w/2-.62),z=face-.34-deep*.28,k=Math.floor(roll()*6);
     if(k===0)for(let i=0;i<(d.lite?2:4);i++){const px=x-e*(i%2)*.38,pz=z+.2-Math.floor(i/2)*.4;box(d,at,px,.19,pz,.28,.3,.28,[0xa85a3a,0xe8e2d5,0x3f6fb0][i%3],{back:false});blob(d,at,px,.58+roll()*.1,pz,.22,.5,[0x4c8a4a,0x6a9a48][i%2],5,false);}
     else if(k===1){let y=.05;for(let i=0;i<(d.lite?2:4);i++){const h=.28+roll()*.14;box(d,at,x-e*roll()*.1,y+h/2,z,.5-i*.03,h,.42,[0xb98a5a,0xc79a68,0xa87a4c][i%3]);y+=h;}box(d,at,x-e*.55,.22,z+.1,.46,.34,.4,0xb08050);}
     else if(k===2)for(let i=0;i<2;i++){blob(d,at,x-e*i*.38,.5,z,.17,.82,[0x8f9a9e,0x5f8a9a][i],7,false);box(d,at,x-e*i*.38,1.04,z,.12,.12,.12,0x55585a);}

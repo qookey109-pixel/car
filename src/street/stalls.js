@@ -36,14 +36,15 @@ export const SCENES={
       if(s.t>next){next=s.t+9+s.r()*16;const a=s.r()<.55||!who.length;s.say(a?seller:s.pick(who).w,s.pick((a?CALLS:ASK)[t.when]));}
     };
   },
-  // Red tables, beer and a full wok, or a pot of duck in ginger; the cook goes round with plates.
+  // Red tables, beer and a full wok, or a pot of duck in ginger; the cook goes round with plates
+  // and sets them down between two seats, never on a guest.
   supper(s,t){
     const seats=[],tables=s.small?t.tables.slice(0,1):t.tables.slice(0,3),duck=t.what==='duck';
-    for(const q of tables){const n=s.small?3:2+Math.floor(s.r()*2.9),from=s.r()*TAU;for(let i=0;i<n;i++){const a=from+i/4*TAU,p={x:q.x+Math.sin(a)*.8,z:q.z+Math.cos(a)*.8};seats.push({p,yaw:facing(q.x-p.x,q.z-p.z),q,i,off:s.r()*20,w:s.join(s.pick(['uncle','worker','office','bro','passer','slipper','ol','college','chief']),{seat:1,drop:['hard','toolbox','phone']})});}}
-    const cook=s.join('cook',{hands:0}),at=frameOf(t),way=[at(-t.w/2+.7,-t.deep*.5+.5),...tables.map(q=>({x:q.x+Math.sin(t.yaw)*-.95,z:q.z+Math.cos(t.yaw)*-.95}))];let next=2+s.r()*5;
+    for(const q of tables){const n=s.small?3:2+Math.floor(s.r()*2.9),from=s.r()*TAU;q.from=from;for(let i=0;i<n;i++){const a=from+i/4*TAU,p={x:q.x+Math.sin(a)*.8,z:q.z+Math.cos(a)*.8};seats.push({p,yaw:facing(q.x-p.x,q.z-p.z),q,i,off:s.r()*20,w:s.join(s.pick(['uncle','worker','office','bro','passer','slipper','ol','college','chief']),{seat:1,drop:['hard','toolbox','phone']})});}}
+    const cook=s.join('cook',{hands:0}),at=frameOf(t),way=[at(-t.w/2+.7,-t.deep*.5+.5),...tables.map(q=>{const back=t.yaw+Math.PI,a=q.from+TAU/8+Math.round((back-q.from-TAU/8)/(TAU/4))*TAU/4,p={x:q.x+Math.sin(a)*.98,z:q.z+Math.cos(a)*.98};return {...p,yaw:facing(q.x-p.x,q.z-p.z)};})];let next=2+s.r()*5;
     return ()=>{
       for(const o of seats){const round=Math.floor(s.t/7+(o.q.x+o.q.z)%3),c=(s.t+o.off)%22,all=s.t%21<5;o.w.to=o.w.here?{...o.p,yaw:o.yaw,seat:.45,rail:true,move:all?'toast':c<9?'eat':c<14?'sitchat':c<17?'cheersit':c<20?'sitphone':'sit',clock:all?s.t%21:s.t+o.off,round}:{...o.p,yaw:o.yaw,speed:1.2};}
-      const c=s.t%(way.length*6),k=Math.floor(c/6),p=way[k];cook.to={...p,yaw:k?t.yaw+Math.PI:t.yaw,speed:1.3,move:k?'hand':'stir',clock:s.t};
+      const c=s.t%(way.length*6),k=Math.floor(c/6),p=way[k];cook.to={...p,yaw:p.yaw??t.yaw,speed:1.3,move:k?'hand':'stir',clock:s.t};
       if(s.t>next){next=s.t+6+s.r()*9;const o=s.pick(seats);s.say(o.w,s.pick(duck&&s.r()<.5?DUCK:TABLE));}
     };
   },

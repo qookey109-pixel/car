@@ -1,0 +1,45 @@
+import {chromium} from '@playwright/test';
+const root=process.env.BASE_URL,JOB=process.env.JOB,b=await chromium.launch({args:['--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--no-sandbox']});
+const print=(name,buf)=>{const s=buf.toString('base64');console.log('@@BEGIN '+name);for(let i=0;i<s.length;i+=3000)console.log('@@'+s.slice(i,i+3000));console.log('@@END '+name);};
+const phone=JOB.startsWith('phone')||JOB.startsWith('load'),size=phone?{width:844,height:390}:{width:1200,height:675};
+if(JOB==='boot'){for(let i=0;i<5;i++){const q=await b.newPage(),t0=Date.now();await q.goto(root+'sanlu/?race=real-south',{timeout:120000});const t1=Date.now();await q.waitForFunction(()=>document.getElementById('loading')?.hidden,null,{timeout:120000});const t2=Date.now();await q.waitForTimeout(3000);const t3=Date.now();await q.goto(root+'sanlu/?race',{timeout:120000});console.log('STATE boot',i,'load',t1-t0,'ready',t2-t0,'leave',Date.now()-t3);await q.close();}await b.close();process.exit(0);}
+const c=await b.newContext({viewport:size,...(phone?{isMobile:true,hasTouch:true}:{})}),p=await c.newPage();
+p.on('pageerror',e=>console.log('PAGEERROR',e.stack?.slice(0,900)));p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall/.test(m.text()))console.log('CONSOLE',m.text().slice(0,900));});
+await p.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await p.waitForFunction(()=>window.__CITY__&&document.getElementById('loading')?.hidden,null,{timeout:90000}).catch(async e=>{console.log('STATE',await p.evaluate(()=>document.getElementById('loading')?.textContent));throw e;});
+await p.evaluate(phone=>{
+  const t=__CITY__,px=new Uint8Array(4),g=t.renderer.getContext();window.dr=()=>g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);t.freeze();t.chooseWeather('晴');window.idle={throttle:0,steer:0,handbrake:false,nitro:false,brakeOnly:true};
+  window.clean=on=>{for(const id of ['hud','credit'])document.getElementById(id).style.display=on?'none':'';};
+  window.eye=(from,to,fov=58)=>{const cam=t.camera;cam.position.set(from.x,from.y,from.z);cam.lookAt(to.x,to.y,to.z);cam.fov=fov;cam.updateProjectionMatrix();cam.updateMatrixWorld();t.fair.update(.016,from,{dark:t.city.view.dark,high:t.renderer.domElement.height,now:true});t.agents.update(cam,160,true);for(let i=0;i<3;i++)t.folk.update(cam,120,true,t.life.games.props);t.renderer.render(t.scene,cam);dr();};
+  window.when=v=>{t.choice.time=v;t.setSky(true);};
+  window.go=(q,yaw,level=1)=>{t.place(q,yaw);t.life.restart({x:q.x,z:q.z,vx:0,vz:0,fx:-Math.sin(yaw),fz:-Math.cos(yaw)},level);for(let i=0;i<30;i++)t.render(1/30);};
+  window.run=s=>{for(let i=0;i<s*60;i++)t.step(idle);};
+  window.pick=(name,road,n=0)=>t.markets.stretches.filter(s=>s.market.name===name&&(!road||s.road.name===road)).sort((a,b)=>b.len-a.len)[n];
+  window.along=(s,m,off=0,y=0)=>({x:s.road.a.x+s.ux*m-s.uz*off,y,z:s.road.a.z+s.uz*m+s.ux*off});
+  window.info=()=>{const r=t.renderer.info.render;return {calls:r.calls,tri:r.triangles,fair:t.fair.stats,people:t.life.walkers.filter(w=>w.on).length,cars:t.life.cars.filter(w=>w.on).length};};
+},phone);
+const shot=async name=>print(name,await p.screenshot({type:'jpeg',quality:86,timeout:120000}));
+const street=async(name,when,mk,rd,n=0)=>{
+  const i=await p.evaluate(([when,mk,rd,n])=>{clean(true);when&&window.when(when);const s=pick(mk,rd,n),yaw=Math.atan2(-s.ux,-s.uz);go(along(s,Math.min(6,s.len*.2)),yaw);run(7);eye(along(s,Math.max(1,s.len*.08),.2,2.1),along(s,s.len*.55,0,1.3));return {road:s.road.name,len:s.len,stalls:s.stalls?.length,open:s.open,...info()};},[when,mk,rd,n]);console.log('STATE',name,JSON.stringify(i));await shot(name+'.jpg');
+  await p.evaluate(([mk,rd,n])=>{const s=pick(mk,rd,n),o=s.stalls[Math.floor(s.stalls.length*.45)];eye(along(s,o.t-3.2,-o.side*1.2,1.75),{x:o.x,y:1.15,z:o.z},50);},[mk,rd,n]);await shot(name+'-close.jpg');
+};
+const SHOTS={n1:['night-zhongyang','night','三和夜市','中央北路'],n2:['night-changshou','night','三和夜市','長壽街'],n3:['night-temple','night','廟口夜市','得勝街'],dusk:['dusk','evening','中華街黃昏市場',''],m1:['morning-xingfu','morning','幸福市場',''],m2:['morning-longmen','morning','龍門市場',''],m3:['morning-zhongyang','morning','三和夜市','中央北路']};
+if(SHOTS[JOB])await street(...SHOTS[JOB]);
+if(JOB==='play'){await p.evaluate(()=>{clean(false);when('night');const s=pick('三和夜市','中央北路');go(along(s,5),Math.atan2(-s.ux,-s.uz));run(3);for(let i=0;i<20;i++)__CITY__.render(1/30);dr();});await shot('night-play.jpg');}
+if(JOB==='supper'||JOB==='works'){
+  const S=JOB==='supper';
+  const list=await p.evaluate(S=>{const t=__CITY__;when(S?'night':'morning');for(const at of [{x:806,z:356},{x:1500,z:800},{x:-400,z:-700}])t.layout.work(at,500);t.markets.step(0,S?1230:550,{x:806,z:356,fx:0,fz:1},100,true);const all=S?t.markets.suppers:t.markets.workshops,seen={},out=[];for(const [i,o] of all.entries()){const k=o.kind;if((seen[k]??0)<2&&i%3===0){seen[k]=(seen[k]??0)+1;out.push(i);}}return [all.length,out];},S);console.log('STATE',JSON.stringify(list));
+  for(const i of list[1]){const r=await p.evaluate(([i,S])=>{const t=__CITY__;clean(true);const o=(S?t.markets.suppers:t.markets.workshops)[i],at=(x,y,z)=>({x:o.x+x*Math.cos(o.yaw)+z*Math.sin(o.yaw),y,z:o.z-x*Math.sin(o.yaw)+z*Math.cos(o.yaw)}),q=t.router.snap(o).at;go(q,o.yaw);run(9);eye(at(2.2,1.75,o.deep/2+4.6),at(-.2,1.1,0),56);return {kind:o.kind,w:o.w,tables:o.tables?.length,road:t.router.snap(o).road.name,look:o.house.look,...info()};},[i,S]);console.log('STATE',i,JSON.stringify(r));await shot(JOB+'-'+r.kind+'-'+i+'.jpg');}
+  if(!S){await p.evaluate(([i])=>{const t=__CITY__;when('night');const o=t.markets.workshops[i],at=(x,y,z)=>({x:o.x+x*Math.cos(o.yaw)+z*Math.sin(o.yaw),y,z:o.z-x*Math.sin(o.yaw)+z*Math.cos(o.yaw)});go(t.router.snap(o).at,o.yaw);eye(at(2.2,1.75,o.deep/2+4.6),at(-.2,1.1,0),56);},[list[1][0]]);await shot('works-shut.jpg');}
+}
+if(JOB.startsWith('phone'))for(const [n,w,m,r] of [['phone-night','night','三和夜市','中央北路'],['phone-morning','morning','幸福市場',''],['phone-evening','evening','中華街黃昏市場','']].filter(q=>q[0]===JOB)){const i=await p.evaluate(([w,m,r])=>{clean(false);when(w);const s=pick(m,r);go(along(s,5),Math.atan2(-s.ux,-s.uz));run(6);for(let i=0;i<25;i++)__CITY__.render(1/30);dr();return info();},[w,m,r]);console.log('STATE',n,JSON.stringify(i));await shot(n+'.jpg');}
+if(JOB.startsWith('load')){const r=await p.evaluate(JOB=>{const t=__CITY__,out=[];for(const w of [JOB.slice(5)]){when(w);const o={w,calls:0,tri:0,bodies:0,ms:0,at:''};for(const s of t.markets.stretches.filter((s,i)=>i%8===0)){for(const d of [1,-1]){t.place(along(s,s.len/2),Math.atan2(-s.ux*d,-s.uz*d));const a=performance.now();for(let k=0;k<4;k++)t.step(idle);o.ms=Math.max(o.ms,(performance.now()-a)/4);for(let k=0;k<3;k++)t.render(1/60);dr();const r=t.renderer.info.render;if(r.triangles>o.tri){o.tri=r.triangles;o.at=s.market.name+s.road.name;o.fair=t.fair.stats;}o.calls=Math.max(o.calls,r.calls);o.bodies=Math.max(o.bodies,t.memory.bodies);}}out.push(o);}return out;},JOB);for(const o of r)console.log('STATE',JSON.stringify(o));}
+if(JOB==='temple'){
+  const list=await p.evaluate(()=>{const t=__CITY__,out=[];when('morning');for(const at of [{x:806,z:356},{x:-400,z:-700}])t.layout.work(at,420);const B=t.layout.buildings,far=b=>b.mark?.kind==='temple'?Math.hypot(b.x-b.mark.x,b.z-b.mark.z)-b.d/2:0;
+    const shrine=B.filter(b=>!b.mark&&b.sign>=0&&!b.shutter&&t.shopKind(b.sign)==='altar'&&b.look!=='tower'),late=B.filter(b=>far(b)>25),arc=B.filter(b=>b.look==='arcade'&&!b.scooters&&!b.mark&&!b.busy);console.log(shrine.length,late.length);window.L=[...shrine.slice(0,3),...late.slice(0,1),...arc.slice(20,22)];return L.map(b=>[b.look,b.mark?.name??'',b.sign]);});console.log('STATE',JSON.stringify(list));
+  for(let i=0;i<list.length;i++){await p.evaluate(i=>{const t=__CITY__;clean(true);const o=L[i],at=(x,y,z)=>({x:o.x+x*Math.cos(o.yaw)+z*Math.sin(o.yaw),y,z:o.z-x*Math.sin(o.yaw)+z*Math.cos(o.yaw)});go(t.router.snap(o).at,o.yaw);eye(at(2.4,1.8,o.d/2+5.2),at(0,1.7,o.d/2-1),58);},i);await shot('house-'+i+'.jpg');}
+}
+if(JOB==='traffic'){
+  const r=await p.evaluate(()=>{const t=__CITY__;when('morning');clean(true);const out={};const r=t.network.roads.filter(r=>r.half>5&&!r.median&&Math.hypot(r.a.x-r.b.x,r.a.z-r.b.z)>90).sort((a,b)=>Math.hypot(a.a.x-806,a.a.z-356)-Math.hypot(b.a.x-806,b.a.z-356))[0];go({x:(r.a.x+r.b.x)/2+3,z:(r.a.z+r.b.z)/2},Math.atan2(r.a.x-r.b.x,r.a.z-r.b.z));let n=0;while(n++<90){run(1);const c=t.life.cars.find(v=>v.on&&v.halt&&v.chore==='park'&&v.halt.stage!=='in'&&v.v<.2);if(c){out.park=n;eye({x:c.x-c.fx*9+c.fz*2.5,y:2.4,z:c.z-c.fz*9-c.fx*2.5},{x:c.x,y:.8,z:c.z},50);break;}}return out;});console.log('STATE',JSON.stringify(r));await shot('park.jpg');
+  const q=await p.evaluate(()=>{const t=__CITY__;let n=0;while(n++<240){run(.5);const c=t.life.cars.find(v=>v.on&&v.wrong>.9&&!v.link);if(c){eye({x:c.x+c.fx*9+c.fz*3,y:1.9,z:c.z+c.fz*9-c.fx*3},{x:c.x,y:.9,z:c.z},50);return n;}}return 0;});console.log('STATE wrong',q);await shot('wrong.jpg');
+}
+await b.close();

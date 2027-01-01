@@ -200,8 +200,11 @@ export function hoopsOf(g){
 export function makePlay({grounds,walkers,cast,reach,layout=null,world=null,markets=null,runs=[],cars=[],most=60,small=false}){
   const spots=playSpots(grounds),stalls=markets&&stallSpots(markets),turf=layout?.marks&&layout.roadNear&&world?makeTurf({layout,world,kids:spots.filter(s=>['swing','slide','track'].includes(s.kind)||s.what==='tag')}):null,icons=turf?makeIcons({layout,world,runs}):null,events=[],live=new Map(),props=[];let key=0,time=0,near=[],looked=-1,level=1,dark=false,knocks=null;
   function open(spot){
-    const r=dice(spot.id),s={t:0,r,small,dark,spot,cast:[],props:[],fright:0,pick:l=>l[Math.floor(r()*l.length)],say:(w,text)=>cast.tell(w,text),fall:(w,v,dx,dz)=>{if(w.nimble)return;w.mind.tumble=true;knockDown(w,v,dx,dz,r);},
-      wear:cast.wear,harm:cast.harm,spill:cast.spill,bleed:w=>{s.pools.push({w,t:1.1});},pools:[],sound:(p,force)=>events.push({type:'whack',x:p.x,z:p.z,force}),beat:(p,n)=>events.push({type:'drum',x:p.x,z:p.z,n}),player:null,
+    const r=dice(spot.id),s={t:0,r,small,dark,spot,cast:[],props:[],fright:0,pick:l=>l[Math.floor(r()*l.length)],say:(w,text)=>{
+        if((spot.kind==='gossip'||spot.kind==='hangout')&&w.on&&!w.fall)events.push({type:'murmur',x:w.x,z:w.z,who:w.id});
+        return cast.tell(w,text);
+      },fall:(w,v,dx,dz)=>{if(w.nimble)return;w.mind.tumble=true;knockDown(w,v,dx,dz,r);},
+      wear:cast.wear,harm:cast.harm,spill:cast.spill,bleed:w=>{s.pools.push({w,t:1.1});},pools:[],sound:(p,force)=>events.push({type:'whack',x:p.x,z:p.z,force}),beat:(p,n)=>events.push({type:'drum',x:p.x,z:p.z,n,troupe:spot.what}),player:null,
       // Does a vehicle of the town stand here?
       busy:(x,z,r)=>cars.some(v=>{if(!v.on)return false;const dx=x-v.x,dz=z-v.z;return Math.abs(dx*v.fx+dz*v.fz)<v.length/2+r&&Math.abs(dz*v.fx-dx*v.fz)<v.width/2+r;}),
       // Taken away by the ambulance: back after a while, seen to.

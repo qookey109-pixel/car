@@ -31,7 +31,7 @@ const MAN=new Set(['crop','flat','spiky','slick','part','curtain','fringe','bowl
 // The hairline: how high above the eyes, by the angle from the front.
 const LINE={man:[[0,.55,.85,1.15,1.35,1.6,1.9,2.3,3.2],[.068,.066,.052,.03,-.004,.012,-.012,-.055,-.062]],woman:[[0,.5,.95,1.25,1.5,1.8,2.2,3.2],[.072,.068,.045,.02,.03,0,-.06,-.07]]};
 const COVER=new Set(['cap','hard','helmet','chef','sun','beanie','round','board','beret','cone','scarf']),WHOLE=new Set(['bear','prince']);
-const DONE=new Set(['vest','flowers','stripes','check','pinstripes','collar','ink','jacket','sidestripe']);
+const DONE=new Set(['quid','vest','flowers','stripes','check','pinstripes','collar','ink','jacket','sidestripe']);
 
 // The same tubes and boxes, rounder.
 class Round extends Figure{

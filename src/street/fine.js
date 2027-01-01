@@ -43,7 +43,11 @@ export function makeFine(scene,{touch=false,level='mid',base=new URL('../people/
     const [q,map,bumps]=await Promise.all([ready,pic(k+'-c.webp',THREE.SRGBColorSpace),pic(k+'-n.webp',THREE.NoColorSpace)]);shared=material(map,bumps,q.flowers.map(v=>v.toFixed(6)));kit=q;
   }
   const seedOf=w=>Math.floor((w.tall??1)*1e7)^Math.imul((w.wears?.skin??1)+(w.wears?.top??0),0x9e3779b1);
-  const order=(w,look)=>{for(const o of orders.values())if(o.w===w)return;if(orders.size>=3||refused.has(look))return;const id=++serial;orders.set(id,{w,look});tailor.postMessage({id,look,who:{seed:seedOf(w),kid:Boolean(w.nimble),tall:w.tall}});};
+  // Costumes and the tall flag of a procession stay as they were drawn.
+  const costume=look=>look.prop||look.form||look.hat?.[0]==='smile'||look.gear?.some(g=>g[0]==='pennant');
+  // Nobody may run into children, nor into a procession: only the children have a child's big head.
+  const childish=(w,look)=>Boolean(w.nimble)&&look.big>1;
+  const order=(w,look)=>{for(const o of orders.values())if(o.w===w)return;if(orders.size>=3||refused.has(look))return;const id=++serial;orders.set(id,{w,look});tailor.postMessage({id,look,who:{seed:seedOf(w),kid:childish(w,look),tall:w.tall}});};
   function build(w,look,d){
     const g=new THREE.BufferGeometry(),put=(k,arr,s,norm)=>g.setAttribute(k,new THREE.BufferAttribute(arr,s,norm));
     put('position',d.position,3);put('normal',d.normal,3,true);put('uv',d.uv,2,true);put('color',d.color,3,true);put('deco',d.deco,4,true);put('more',d.more,4,true);put('skinIndex',d.bone,4);put('skinWeight',d.weight,4,true);g.setIndex(new THREE.BufferAttribute(d.index,1));
@@ -53,7 +57,7 @@ export function makeFine(scene,{touch=false,level='mid',base=new URL('../people/
     const mesh=new THREE.SkinnedMesh(g,shared);root.updateMatrixWorld(true);const inverse=list.map((o,i)=>i<kit.bones.length?o.matrixWorld.clone().invert():names[i].startsWith('phone')?new THREE.Matrix4().makeTranslation(...J['hand'+names[i].at(-1)].map(v=>-v)):names[i]==='wet'?new THREE.Matrix4().makeTranslation(...c.map(v=>-v)):new THREE.Matrix4());
     // The bones stay near the origin and the mesh is moved: far from the origin a sum would lose its last digits.
     mesh.bindMode='detached';mesh.bind(new THREE.Skeleton(list,inverse),new THREE.Matrix4());mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.name='fine';mesh.rotation.order='YXZ';mesh.visible=false;scene.add(mesh);built++;
-    return {mesh,root,bones,look,style:d.style,face:d.face,body:d.body,triangles:d.index.length/3,used:frame,big:w.nimble&&(w.tall??1)<.72?1.1:1};
+    return {mesh,root,bones,look,style:d.style,face:d.face,body:d.body,triangles:d.index.length/3,used:frame,big:childish(w,look)&&(w.tall??1)<.72?1.1:1};
   }
   const drop=o=>{scene.remove(o.mesh);o.mesh.geometry.dispose();o.mesh.skeleton.dispose();};
   return {
@@ -63,7 +67,7 @@ export function makeFine(scene,{touch=false,level='mid',base=new URL('../people/
     start(time){frame++;if(finished.length){const [w,look,d]=finished.shift(),was=shelf.get(w);if(was){drop(was);shown.delete(w);}shelf.set(w,build(w,look,d));}if(setting&&!asked&&time>2.5)load().catch(()=>{/* No kit, no harm: everybody stays as they were. */});},
     // Draws w close by, if there is a place and the body is ready. Otherwise crowd.js does.
     put(w,look,d,x,y,z,yaw,q,phone=false){
-      if(!kit||!setting||look.prop)return false;const q_=room(),most=this.limit??q_.most,range=q_.range,was=shown.get(w);if(d>(was?range*1.2:range)||!was&&shown.size>=most)return false;
+      if(!kit||!setting||costume(look))return false;const q_=room(),most=this.limit??q_.most,range=q_.range,was=shown.get(w);if(d>(was?range*1.2:range)||!was&&shown.size>=most)return false;
       // Somebody new, or in other clothes: ordered now, here a moment later. Until then the old ones do.
       const o=shelf.get(w);if(!o||o.look!==look)order(w,look);if(!o||o.look.skin!==look.skin||o.look.hairHex!==look.hairHex||o.look.woman!==look.woman)return false;
       if(shelf.size>most*2+4){let old=null;for(const [k,v] of shelf)if(!shown.has(k)&&k!==w&&(!old||v.used<old[1].used))old=[k,v];if(old){drop(old[1]);shelf.delete(old[0]);}}

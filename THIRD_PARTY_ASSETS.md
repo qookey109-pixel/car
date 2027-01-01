@@ -64,3 +64,7 @@ There is no Taiwanese clip yet. Any `src/audio/voices/taigi-*.mp3` joins in by i
 
 The dogs, cats, birds, cage and pram (`src/street/petShapes.js`, `src/street/petPose.js`) are our own
 shapes and movements, worked out in code. No model, texture, animation or sound from elsewhere.
+
+## Modelled people (`public/people/`, used near by at 中 and 高)
+
+One kit (`mid.bin`, `mid-c.webp`, `mid-n.webp`) holds five bodies, fifteen faces, twenty-four hairstyles and eighteen garments and shoes; `src/street/fineLook.js` puts the people together from it. Everybody is invented. Bodies and faces come from the base mesh, shape targets, joint weights and mask pictures of MakeHuman / MPFB, released under CC0 1.0 (https://github.com/makehumancommunity/mpfb2, commit 113dd36d, LICENSE.ASSETS.md). Clothes, hair, shoes and all colours were made for this project with our own Blender scripts; no contributor clothes, hair or skins are used.

@@ -118,9 +118,12 @@ export function makePets({life,layout,world,small=false,perches=null}){
   }
   // The last word: nothing with wheels ever overlaps an animal.
   function apart(a,r=.2){
-    if(a.y>.5||a.high)return;
+    if(a.y>.5||a.high||a.state==='jump')return;let held=0;const x0=a.x,z0=a.z;
     for(const m of movers){const dx=a.x-m.x,dz=a.z-m.z;if(Math.abs(dx)+Math.abs(dz)>9)continue;const u=dx*m.box.x+dz*m.box.z,w=-dx*m.box.z+dz*m.box.x,U=m.hl+r-Math.abs(u),W=m.hw+r-Math.abs(w);if(U<=0||W<=0)continue;
-      if(W<U||m.v>1.5){const s=w<0?-1:1;a.x+=-m.box.z*s*W;a.z+=m.box.x*s*W;}else{const s=u<0?-1:1;a.x+=m.box.x*s*U;a.z+=m.box.z*s*U;}a.shoved=(a.shoved??0)+1;}
+      if(W<U||m.v>1.5){const s=w<0?-1:1;a.x+=-m.box.z*s*W;a.z+=m.box.x*s*W;}else{const s=u<0?-1:1;a.x+=m.box.x*s*U;a.z+=m.box.z*s*U;}a.shoved=(a.shoved??0)+1;held++;}
+    // Caught between two of them: over the bonnet and away.
+    if(held>1&&a.state!=='led'&&(a.kind==='dog'||a.kind==='cat')){const clear=(x,z)=>!blocked(x,z,.2)&&!movers.some(m=>{const dx=x-m.x-m.f.x*m.v*.5,dz=z-m.z-m.f.z*m.v*.5;return Math.abs(dx*m.box.x+dz*m.box.z)<m.hl+1+m.v*.25&&Math.abs(-dx*m.box.z+dz*m.box.x)<m.hw+.5;});
+      for(let n=0;n<32;n++){const g=(a.id+n*5)*TAU/16,d=n<16?2.8:4.4,tx=x0+Math.sin(g)*d,tz=z0+Math.cos(g)*d;if(!clear(tx,tz))continue;a.x=x0;a.z=z0;Object.assign(a,{state:'jump',dodge:null,hide:null,leader:null,prey:null,fall:{t:0,x:x0,y:a.y,z:z0,tx,tz,up:1.75,len:.62}});tone(a,'');break;}}
   }
 
   // ---- New ones.
@@ -255,7 +258,7 @@ export function makePets({life,layout,world,small=false,perches=null}){
       if(time>a.until)does(a,one(a.y>2?['ball','lie','lie','doze','sit','wash','look']:['ball','lie','wash','sit','doze','look']));
       if(gap(a,player)<11&&movers[0].v>2&&!['ball','wash','scratch'].includes(a.pose))gazeAt(a,player,dt);else a.gaze*=1-Math.min(1,dt*2);return;
     }
-    if(a.state==='jump'){const f=a.fall,u=clamp((f.t+=dt)/.42);a.x=mix(f.x,f.tx,u);a.z=mix(f.z,f.tz,u);a.y=f.y*(1-u*u)+.25*Math.sin(u*Math.PI);a.v=3;a.yaw=turn(a.yaw+clamp(turn(facing(f.tx-f.x,f.tz-f.z)-a.yaw),-12*dt,12*dt));if(u>=1){a.y=0;a.state='lost';a.home&&active.delete(a.home);a.home=null;bolt(a);}return;}
+    if(a.state==='jump'){const f=a.fall,u=clamp((f.t+=dt)/(f.len??.42));a.x=mix(f.x,f.tx,u);a.z=mix(f.z,f.tz,u);a.y=f.y*(1-u*u)+(f.up??.25)*Math.sin(u*Math.PI);a.v=3;a.yaw=turn(a.yaw+clamp(turn(facing(f.tx-f.x,f.tz-f.z)-a.yaw),-12*dt,12*dt));if(u>=1){a.y=0;a.state='lost';a.home&&active.delete(a.home);a.home=null;bolt(a);}return;}
 
     const q=a.state==='chase'&&a.temper.nerve>.9?null:threat(a);
     // In its own doorway no car can reach it: it looks up, no more.

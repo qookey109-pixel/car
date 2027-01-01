@@ -58,7 +58,7 @@ const GROUND=`
 const LEAF=`
 #if FINE>1
   if(kind==22){
-    float x=clamp(vAcross/120.,-1.,1.),y=clamp((1.-length(vStreetN)/.866)/.4545,0.,1.),px=fwidth(x)+fwidth(y),on=step(.01,abs(x)+y)*(1.-smoothstep(.1,.2,px));
+    float x=clamp(vAcross/120.,-1.,1.),y=clamp((1.-length(vStreetN)/.866)/.4545,0.,1.),px=fwidth(x)+fwidth(y),on=step(.01,abs(x)+y)*(1.-smoothstep(.18,.34,px));
     float s=x*2.5-y*.9,f=abs(fract(s)-.5)*2.,t=y/(1.02-abs(x));if(on>.5&&y>.05&&f>.2+.8*sqrt(max(0.,1.-t*t)))discard;
     tone*=mix(1.,(.78+.44*streetHash(vec2(floor(s),step(0.,x))))*(1.-.3*smoothstep(.75,.95,1.-f)),on);
   }

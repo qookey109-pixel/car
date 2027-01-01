@@ -35,7 +35,7 @@ const DONE=new Set(['quid','vest','flowers','stripes','check','pinstripes','coll
 
 // The same tubes and boxes, rounder.
 class Round extends Figure{
-  constructor(){super(0);}
+  constructor(){super(0);this.rich=true;}
   tube(joint,rings,hex,o={}){
     const n=Math.min(20,Math.round((o.n??8)*1.7));if(rings.length>2){const out=[];for(let i=0;i<rings.length-1;i++){const [a,b,c,d]=[rings[Math.max(0,i-1)],rings[i],rings[i+1],rings[Math.min(rings.length-1,i+2)]];out.push(b);if(rings.length<7&&c[0]-b[0]>.03)out.push([(b[0]+c[0])/2,...[1,2,3,4].map(k=>{const [p,q,r,s]=[a[k]??0,b[k]??0,c[k]??0,d[k]??0],m=(-p+9*q+9*r-s)/16;return k<3?clamp(m,Math.min(q,r),Math.max(q,r)*1.08):m;})]);}out.push(rings.at(-1));rings=out;}
     return super.tube(joint,rings,hex,{...o,n});

@@ -13,9 +13,9 @@ V0.8.0 intentionally avoids redistributing unknown or copied game assets.
 
 ## Art / audio
 
-Current V0.8.0 art is generated from Three.js primitives and procedural geometry/materials. Current audio is generated with Web Audio APIs, except the skateboarder's shouts (below).
+Current V0.8.0 art is generated from Three.js primitives and procedural geometry/materials. Current audio is a mix of recordings (see Recorded sounds) and sounds generated with Web Audio APIs; the skateboarder's shouts are described under Voices.
 
-No third-party model, texture, logo, music track, sound effect or commercial game asset is redistributed in this branch.
+No third-party model, texture, logo, music track or commercial game asset is redistributed in this branch.
 
 ## Resource Hub policy
 
@@ -53,6 +53,33 @@ Building, temple, station and shop-sign models in the open city are drawn in cod
 ## Picture quality
 
 No files from others. `src/city/finish.js` uses two published formulas: a film curve after Krzysztof Narkowicz' fit of ACES (CC0, https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/), and `src/city/refine.js` the curved PN triangles of Vlachos, Peters, Boyd and Mitchell (2001), both written anew for this project.
+
+## Recorded sounds
+
+`src/audio/real/ride.mp3`, `town.mp3` and `sky.mp3` were cut on 2027-01-01 by `scripts/real-sounds.py` from recordings that their authors released under Creative Commons Zero (CC0 1.0). CC0 asks for no credit; they are named with thanks. The cuts were taken from three public repositories that had already prepared them, no account was used:
+
+- https://github.com/KartikLabhshetwar/honk-saigon (`public/audio`, its CREDITS.md lists author, page and licence of every file)
+- https://github.com/fouad1233/Open-World-Istanbul (`public/sounds`, same in its README.md)
+- https://github.com/sgossner/VCSL (Versilian Community Sample Library, CC0)
+
+| Heard as | Freesound number and author |
+|---|---|
+| Car engine | 522221, 522225 Nox_Sound; 566550 TRP |
+| Van, bus and lorry engine | 448217 Evilmikie |
+| 檔車 engine | 510227 Singular_Estudio |
+| Scooter engine | 158891 druki; passing scooters 277266 rsn267, 448130 derjuli |
+| Horns | 871628 innov8_Music; 378351 and 378336 13FPanska_Mikova_Adela; 615566 SieuAmThanh; 457425 boedie; 436589 Julien_Matthey |
+| Tyres sliding | 71739 audible-edge |
+| Crashes and blows | 151624 qubodup; 545692 Feed_; 566117 SpeedyVelcro; 405655 apinasaundi; 703248 xkeril; 504626 leonelmail; 653107 roisin.gleeson |
+| Breaking glass | 336425 221Beimesche; 244238 chewiesmissus; 276938 gladkiy; 321139 jsbarrett; 273647 qyxs |
+| Street, market, talk, night insects, birds, a dog | 753835, 748852, 570164, 757445, 744053, 883754 SieuAmThanh (recorded in Vietnam) |
+| More dogs | 344955 darranambler; 393828 fantasma; 411664 felix.blume; 274471 nick121087 |
+| Cats | 418153 14FPanskaZummer_Jakub; 414042 nekoninja; 97892 sagetyrtle |
+| Rain, wind, thunder | 856405 kijjaz; 883752 SieuAmThanh; 171981 conleec; 528328 JSilverSound; 840628 loganzsound; 717890 TRP |
+| Fireworks | 552699 jakubp.jp; 455453 richwise |
+| Procession drum, rim and cymbals | VCSL: Bass Drum 1, Frame Drum, Woodblock, Clash Cymbals 1 |
+
+Changed: mixed to one channel, trimmed, made to go round, brought to one level, encoded as MP3. Still generated in code: wind and tyres rolling, nitro, sirens, the skateboard's wheels, the temple bell, aircraft and the signal tones.
 
 ## Voices
 

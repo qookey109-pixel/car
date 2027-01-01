@@ -8,6 +8,7 @@ import {distance} from '../sanchong/courses.js';
 import {knockDown} from './knock.js';
 import {makeBaseball} from './baseball.js';
 import {SCENES as TURF,makeTurf} from './turf.js';
+import {SCENES as ICONS,makeIcons} from './icons.js';
 
 const TAU=Math.PI*2,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
 export const dice=id=>{let a=Math.imul(id+11,0x6d2b79f5)>>>0;return ()=>{a=a+0x6d2b79f5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};};
@@ -95,7 +96,7 @@ const SCENES={
     const at=[0];for(let i=1;i<lap.length;i++)at.push(at[i-1]+distance(lap[i-1],lap[i]));const L=at.at(-1);
     return dt=>{for(const [n,o] of who.entries()){o.off+=(o.w.here&&!o.w.shy?o.v:0)*dt;const u=o.off%L;let i=1;while(i<lap.length-1&&at[i]<u)i++;const a=lap[i-1],b=lap[i],k=clamp((u-at[i-1])/(at[i]-at[i-1]||1),0,1),m=1-n%3*.05,x=mix(a.x,b.x,k),z=mix(a.z,b.z,k);o.w.to={x:t.x+(x-t.x)*m,z:t.z+(z-t.z)*m,yaw:facing(b.x-a.x,b.z-a.z),speed:o.v*1.3+.2};}};
   },
-  hoops:basketball,ball:makeBaseball,...TURF
+  hoops:basketball,ball:makeBaseball,...TURF,...ICONS
 };
 const rows=(n,wide,gap)=>Array.from({length:n},(_,i)=>[(i%wide-(Math.min(n,wide)-1)/2)*gap,Math.floor(i/wide)*gap]);
 // A group doing the same thing at the same time behind whoever shows how.
@@ -195,16 +196,18 @@ export function hoopsOf(g){
 }
 
 // walkers: the town's own list, joined by whoever plays. most: how many at once.
-export function makePlay({grounds,walkers,cast,reach,layout=null,world=null,most=60,small=false}){
-  const spots=playSpots(grounds),turf=layout?.marks&&layout.roadNear&&world?makeTurf({layout,world,kids:spots.filter(s=>['swing','slide','track'].includes(s.kind)||s.what==='tag')}):null,events=[],live=new Map(),props=[];let key=0,time=0,near=[],looked=-1,level=1,dark=false,knocks=null;
+export function makePlay({grounds,walkers,cast,reach,layout=null,world=null,runs=[],cars=[],most=60,small=false}){
+  const spots=playSpots(grounds),turf=layout?.marks&&layout.roadNear&&world?makeTurf({layout,world,kids:spots.filter(s=>['swing','slide','track'].includes(s.kind)||s.what==='tag')}):null,icons=turf?makeIcons({layout,world,runs}):null,events=[],live=new Map(),props=[];let key=0,time=0,near=[],looked=-1,level=1,dark=false,knocks=null;
   function open(spot){
     const r=dice(spot.id),s={t:0,r,small,dark,spot,cast:[],props:[],fright:0,pick:l=>l[Math.floor(r()*l.length)],say:(w,text)=>cast.tell(w,text),fall:(w,v,dx,dz)=>{if(w.nimble)return;w.mind.tumble=true;knockDown(w,v,dx,dz,r);},
-      wear:cast.wear,harm:cast.harm,spill:cast.spill,bleed:w=>{s.pools.push({w,t:1.1});},pools:[],sound:(p,force)=>events.push({type:'whack',x:p.x,z:p.z,force}),
+      wear:cast.wear,harm:cast.harm,spill:cast.spill,bleed:w=>{s.pools.push({w,t:1.1});},pools:[],sound:(p,force)=>events.push({type:'whack',x:p.x,z:p.z,force}),beat:(p,n)=>events.push({type:'drum',x:p.x,z:p.z,n}),player:null,
+      // Does a vehicle of the town stand here?
+      busy:(x,z,r)=>cars.some(v=>{if(!v.on)return false;const dx=x-v.x,dz=z-v.z;return Math.abs(dx*v.fx+dz*v.fz)<v.length/2+r&&Math.abs(dz*v.fx-dx*v.fz)<v.width/2+r;}),
       // Taken away by the ambulance: back after a while, seen to.
       gone(w){w.on=false;w.fetch=false;w.away=32+r()*12;},
-      join(kind,{seat=0,hands=1,gear=null,wear=null,drop=null,add=null}={}){
+      join(kind,{seat=0,hands=1,gear=null,wear=null,drop=null,add=null,be=null}={}){
         const person=cast.make(50000+spot.id*31+s.cast.length*7+s.round*3,kind),m=person.mind;if(!hands){m.carry='';m.hands=false;}if(!hands||seat)person.wears.gear=person.wears.gear.filter(([n])=>!['trolley','briefcase','handbag','bags','cane','dumbbells','umbrella','scrap','stroller','suitcase','books','board'].includes(n));
-        if(drop){person.wears.gear=person.wears.gear.filter(([n])=>!drop.includes(n));m.carry='';}if(add)person.wears.gear=[...person.wears.gear,...add];if(seat)m.carry='';if(gear){person.wears.gear=person.wears.gear.filter(([n])=>gear(n));m.carry='';}if(wear)Object.assign(person.wears,wear);
+        if(drop){person.wears.gear=person.wears.gear.filter(([n])=>!drop.includes(n));m.carry='';}if(add)person.wears.gear=[...person.wears.gear,...add];if(seat)m.carry='';if(gear){person.wears.gear=person.wears.gear.filter(([n])=>gear(n));m.carry='';}if(wear)Object.assign(person.wears,wear);if(be)Object.assign(person,be);
         const w={id:9000+key++,on:true,play:s,x:spot.x,z:spot.z,yaw:0,y:0,side:0,push:0,mode:'play',wait:0,run:false,hx:0,hz:0,fall:null,notice:0,phase:0,tint:0xffffff,...person,still:true,idleKind:m.idle,here:true,since:9,shy:0,to:null};
         m.idle='';s.cast.push(w);return w;
       },
@@ -217,8 +220,8 @@ export function makePlay({grounds,walkers,cast,reach,layout=null,world=null,most
   function close(spot){const s=live.get(spot);if(!s)return;live.delete(spot);for(const w of s.cast){w.on=false;const i=walkers.indexOf(w);if(i>=0)walkers.splice(i,1);}for(const p of s.props){p.on=false;const i=props.indexOf(p);if(i>=0)props.splice(i,1);}}
   // The nearest scenes first; swings and slides before benches at the same distance.
   function choose(player){
-    const far=p=>Math.max(0,distance(p,player)-(p.wide??0)*.5);near=[...spots,...turf?.near(player,reach,looked<0?99:2)??[]].filter(p=>distance(p,player)<reach+(p.wide??0)&&(!cast.rain||p.kind==='shelter')).sort((a,b)=>far(a)+a.weight*(small?7:5)-far(b)-b.weight*(small?7:5));
-    let room=Math.round(most*Math.min(1,level));const keep=new Set();for(const p of near){const s=live.get(p),n=s?s.cast.length:p.kind==='ball'?small?15:24:p.kind==='bench'?1:p.kind==='brawl'||p.kind==='parade'?small?6:8:4;if(n>room)continue;room-=n;keep.add(p);}
+    const far=p=>Math.max(0,distance(p,player)-(p.wide??0)*.5);near=[...spots,...turf?.near(player,reach,looked<0?99:2)??[],...icons?.near(player,reach,looked<0?99:1)??[]].filter(p=>distance(p,player)<reach+(p.wide??0)&&(!cast.rain||p.kind==='shelter')).sort((a,b)=>far(a)+a.weight*(small?7:5)-far(b)-b.weight*(small?7:5));
+    let room=Math.round(most*Math.min(1,level));const keep=new Set();let marches=0;for(const p of near){if(p.kind==='march'&&marches++)continue;const s=live.get(p),n=s?s.cast.length:p.kind==='ball'?small?15:24:p.kind==='bench'?1:p.kind==='march'?small?7:10:p.kind==='gossip'?3:p.kind==='brawl'||p.kind==='parade'?small?6:8:4;if(n>room)continue;room-=n;keep.add(p);}
     for(const p of [...live.keys()])if(!keep.has(p)&&(cast.rain||!near.includes(p)||distance(p,player)>20))close(p);
     // One new scene at a time, except on arrival.
     let made=0;for(const p of keep)if(!live.has(p)&&walkers.filter(w=>w.play).length<most+6){open(p);if(looked>=0&&++made>1)break;}
@@ -229,7 +232,7 @@ export function makePlay({grounds,walkers,cast,reach,layout=null,world=null,most
     cast.step(w,dt,player,walkers,w.id);
     if(w.fall){w.y=0;w.seat=undefined;w.tilt=0;w.snap=false;w.here=false;w.bend=null;w.moves=null;knocks.stepPerson(w,dt,player);return;}
     // A vehicle bearing down on them: out of its way, and back when it has gone.
-    let danger=false;if(d<15&&speed>2.5){const ux=player.vx/speed,uz=player.vz/speed,along=dx*ux+dz*uz,across=-dx*uz+dz*ux;danger=along>-1.5&&along<speed*1.05+3&&Math.abs(across)<2.5;if(danger&&!w.shy){const k=across<0?-1:1;w.flee={x:w.x-uz*k*4.5,z:w.z+ux*k*4.5};}}
+    let danger=false;if(d<15&&speed>2.5){const ux=player.vx/speed,uz=player.vz/speed,along=dx*ux+dz*uz,across=-dx*uz+dz*ux;danger=along>-1.5&&along<(speed*1.05+3)*(w.calm?.6:1)&&Math.abs(across)<2.5;if(danger&&!w.shy){const k=across<0?-1:1;w.flee={x:w.x-uz*k*4.5,z:w.z+ux*k*4.5};}}
     if(danger)w.shy=1.6;else w.shy=Math.max(0,w.shy-dt);w.run=w.shy>.9;
     if(w.shy){w.here=false;w.seat=undefined;w.y=0;w.tilt=0;w.snap=false;w.bend=null;w.moves=null;if(danger||w.shy>1)knocks.walk(w,w.flee.x,w.flee.z,dt,4.6);else w.yaw+=wrap(facing(-dx,-dz)-w.yaw)*Math.min(1,dt*6);return;}
     if(!to)return;
@@ -253,11 +256,11 @@ export function makePlay({grounds,walkers,cast,reach,layout=null,world=null,most
     if(p.down){p.roll=(p.roll??0)+(p.down*1.38-(p.roll??0))*Math.min(1,dt*9);p.y=.16*Math.abs(Math.sin(p.roll));}
   }
   return {
-    turf,props,live,spots,drain(){return events.splice(0);},get level(){return level;},set level(v){if(v!==level){level=v;looked=Math.min(looked,0);}},set dark(v){if(v!==dark){dark=v;for(const [p] of live)if(['swing','slide'].includes(p.kind))close(p);}},
+    turf,icons,props,live,spots,drain(){return events.splice(0);},get level(){return level;},set level(v){if(v!==level){level=v;looked=Math.min(looked,0);}},set dark(v){if(v!==dark){dark=v;for(const [p] of live)if(['swing','slide'].includes(p.kind))close(p);}},
     clear(){for(const p of [...live.keys()])close(p);looked=-1;near=[];},
     step(dt,player,k){
       knocks=k;time+=dt;cast.trouble.length=0;if(looked<0||time-looked>.5){choose(player);looked=time;}
-      for(const s of live.values()){const d=distance(s.spot,player),v=Math.hypot(player.vx,player.vz);s.t+=dt;s.fright=clamp(s.fright+(d<9&&v>3?dt*1.4:-dt*.5),0,1);s.run(dt);for(const w of s.cast)move(s,w,dt,player);if(s.trouble)cast.trouble.push({x:s.spot.x,z:s.spot.z,r:s.spot.r});
+      for(const s of live.values()){const d=distance(s.spot,player),v=Math.hypot(player.vx,player.vz);s.t+=dt;s.player=player;s.fright=clamp(s.fright+(d<9&&v>3?dt*1.4:-dt*.5),0,1);s.run(dt);for(const w of s.cast)move(s,w,dt,player);if(s.trouble)cast.trouble.push({x:s.spot.x,z:s.spot.z,r:s.spot.r});
         for(let i=s.pools.length-1;i>=0;i--){const q=s.pools[i];if((q.t-=dt)<0){s.pools.splice(i,1);if(q.w.fall)cast.gore.pool(q.w.x-Math.sin(q.w.yaw)*.5,q.w.z-Math.cos(q.w.yaw)*.5,.34+r01()*.2);}}
         for(const p of s.props)if(p.tips)tip(p,dt,player);}
     }

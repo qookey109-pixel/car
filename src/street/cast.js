@@ -138,6 +138,8 @@ export function makeCast({landmarks=[],chance=Math.random,talk=true,small=false}
   }
   // A line of their own, for whoever has something to say about the game.
   function tell(w,text){if(!talk||!w.on||w.fall)return;const old=words.findIndex(o=>o.w===w);if(old>=0)words.splice(old,1);words.push({w,text,from:time,to:time+1.6+text.length*.14});w.mind.spoke=time+5;}
+  // From the saddle.
+  function shout(v,text){if(talk&&quiet<time&&!words.some(o=>o.w===v)){words.push({w:v,text,from:time,to:time+1.6+text.length*.14});quiet=time+.8;}}
   // go: how fast on the way, 0 stops. face: somebody or something with x and z to turn to.
   function act(w,name,len,{go=0,face=null,then=null}={}){const m=w.mind;if(!m.hand)name=NOHAND[name]??name;m.act=name;m.t=0;m.len=len;m.face=face;m.then=then;w.go=go;}
   function done(w){const m=w.mind,next=m.then;m.act=null;m.face=null;m.then=null;w.go=m.dash>time?m.rush:1;w.face=undefined;if(next)next();}
@@ -194,7 +196,7 @@ export function makeCast({landmarks=[],chance=Math.random,talk=true,small=false}
   }
   return {
     gore,trouble,wear,harm,spill,patch:w=>wear(w,{patch:true}),
-    words,get time(){return time;},get rain(){return rain;},set rain(on){rain=on;},say,tell,act,react,
+    words,get time(){return time;},get rain(){return rain;},set rain(on){rain=on;},say,tell,shout,act,react,
     // Whoever has gone round the corner comes back as somebody else.
     renew(w){part(w);Object.assign(w,this.make(++serial));},
     reset(n){serial=n;gore.clear();trouble.length=0;},

@@ -4,6 +4,8 @@
 // All shapes are our own (vehicles.js): no maker's design, name or badge.
 const m=(kind,length,width,mass,share,paints,more={})=>({kind,length,width,mass,share,paints,top:1,odds:{},at:{},...more});
 const PLAIN=[0xe9e8e3,0xb9bec3,0x2d3238,0xe9e8e3,0x7d1f24,0x3a5f8a,0x8a8f93,0x51606b];
+// The rider of a half-helmet scooter, once on foot: vest, shorts, slippers and half a watermelon.
+const MELON={skin:0xcf9a76,hair:'crop',hairHex:0x1d1816,top:0xffffff,tint:1,sleeve:'none',belly:.035,bottom:0x3f5f8a,legs:'short',shoe:0xf1f3f3,strap:0x2b62b8,sandals:1,hat:['melon',0x6fbf4a],gear:[['quid']]};
 export const MODELS=Object.freeze({
   // ---- Cars.
   sedan:m('car',4.5,1.78,1350,3,PLAIN,{name:'轎車'}),
@@ -42,6 +44,8 @@ export const MODELS=Object.freeze({
   retro:m('scooter',1.85,.75,190,2,[0x8fc7b5,0xf0e3c2,0xd9685a,0x9db8d6],{name:'圓圓復古速克達',top:.88,odds:{dreamy:4,cheerful:4,slow:2}}),
   sport:m('scooter',1.95,.75,195,2,[0x23262a,0xd8322a,0x3558c9,0xe9e9e6],{name:'運動速克達',top:1.18,odds:{hot:5,hurried:4}}),
   tuned:m('scooter',1.95,.75,190,3,[0xe0457a,0x1f9ad6,0xf2f0ea,0x6a3fb0,0x2fb05a],{name:'改裝機車',top:1.22,odds:{hot:9,cheerful:3,timid:0}}),
+  // Half a helmet, betel nut in the cheek; dare: how often a red light is no reason to stop.
+  melon:m('scooter',1.9,.75,195,8,[0xe8e4da,0x2c2f33,0x2f6fb3,0xc23b32],{name:'瓜皮帽騎士',top:1.08,odds:{hot:5,hurried:4,cheerful:3,timid:0},dare:.8,shirts:[0xf3f2ec,0xf3f2ec,0xe9e6dc,0x2b2d33],helmets:[0x6fbf4a],wears:MELON}),
   moto:m('scooter',2.1,.75,220,3,[0x1f5fae,0x8c2420,0x2a2d31,0xc9a24a],{name:'檔車',top:1.12,odds:{calm:3,hot:2}}),
   bigbike:m('scooter',2.2,.78,280,1,[0x2f8a3f,0xd8322a,0x24272b],{name:'大重機',top:1.3,odds:{hot:5,calm:2}}),
   escooter:m('scooter',1.8,.72,170,2,[0xf2f2ee,0x9ad1c9,0xf0a7b5,0x3a4148],{name:'電動機車',odds:{calm:2,timid:3},quiet:true}),

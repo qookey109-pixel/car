@@ -43,8 +43,8 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        # Three parts run side by side.
-        part: [phone, desk, rides]
+        # Four parts run side by side.
+        part: [phone, desk, rides, levels]
     env:
       BROWSER: ${{ matrix.browser }}
       PART: ${{ matrix.part }}
@@ -59,6 +59,7 @@ jobs:
         run: |
           node tests/street-life.mjs
           node tests/people.mjs
+          node tests/quality.mjs
           node tests/knocks.mjs
           node tests/knocks-drive.mjs
           node tests/street-modes.mjs

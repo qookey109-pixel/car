@@ -52,6 +52,8 @@ const SHAPE={
       if(lite&&s===3)return;const c=at(x,y*k,z),turn=wobble(seed,s)*6.283,rim=Array.from({length:n},(_,i)=>{const q=r*k*(.72+.5*wobble(seed+i,s*3+1)),t=turn+i/n*Math.PI*2,p=at(x+Math.cos(t)*q,(y+.12*wobble(i,s+seed))*k,z-Math.sin(t)*q);return {p,n:[(p[0]-c[0])*.35,.9,(p[2]-c[2])*.35],k:1.08};});
       const top={p:at(x,(y+.5)*k,z),n:[0,1,0],k:.9},low={p:at(x,(y-.18)*k,z),n:[0,-1,0],k:.5},under=rim.map(v=>({...v,n:[v.n[0],-.7,v.n[2]],k:.68}));
       for(let i=0;i<n;i+=2){const e=(i+1)%n,d=(i+2)%n;patch(buffer,[top,rim[i],rim[e],rim[d]],s%2?b:a);patch(buffer,[low,under[d],under[e],under[i]],a);}
+      // Sprays hang over the rim, so a storey seen from the road is leaves and not a plate.
+      if(leaves&&buffer.fine&&!lite&&!buffer.lite)leaves(buffer,at,x,(y+.1)*k,z,r*k,.42*k,s%2?b:a,seed+s,fine);
     });
   },
   palm(buffer,at,x,z,k,seed,lite,[a,b]){

@@ -13,7 +13,7 @@ import {useScooter} from '../sanchong/StreetScene.js';
 import {useTrees} from './trees.js';
 
 // Film curve (Narkowicz' fit of ACES, CC0) with a little colour put back.
-const FILM='vec3 film(vec3 c){c=clamp((c*(2.3*c+.1))/(c*(2.25*c+.66)+.13),0.,1.);float g=dot(c,vec3(.2126,.7152,.0722));return clamp(mix(vec3(g),c,1.1)+vec3(.012,.0,-.012)*smoothstep(.25,.9,g)+vec3(-.006,0.,.01)*(1.-smoothstep(0.,.3,g)),0.,1.);}';
+const FILM='vec3 film(vec3 c){c=clamp((c*(2.3*c+.1))/(c*(2.25*c+.66)+.13),0.,1.);float g=dot(c,vec3(.2126,.7152,.0722));return clamp(mix(vec3(g),c,1.16)+vec3(.012,.0,-.012)*smoothstep(.25,.9,g)+vec3(-.006,0.,.01)*smoothstep(0.,.05,g)*(1.-smoothstep(.05,.3,g)),0.,1.);}';
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace(/vec3 CustomToneMapping\( vec3 color \) \{ return color; \}/,FILM+'\nvec3 CustomToneMapping(vec3 color){return film(color*toneMappingExposure);}');
 
 const COMMON=`
@@ -28,9 +28,11 @@ vec3 mirrored(vec3 r){
 }`;
 // Thin near, thick far, and warmer toward the sun.
 const HAZE=`
+// One broken point would spread into a white or black patch with the glow.
+if(!(dot(gl_FragColor.rgb,vec3(1.))<200.))gl_FragColor.rgb=vec3(0.);gl_FragColor.rgb=max(gl_FragColor.rgb,vec3(0.));
 #ifdef USE_FOG
 {
-  float far_=vFogDepth/fogFar,thick=max(smoothstep(fogNear,fogFar,vFogDepth),1.-exp(-far_*far_*1.35));vec3 ray=normalize(vec3((gl_FragCoord.xy/uRes*2.-1.)*uTan,-1.));
+  float far_=vFogDepth/fogFar,thick=max(smoothstep(fogNear,fogFar,vFogDepth),1.-exp(-far_*far_*.75));vec3 ray=normalize(vec3((gl_FragCoord.xy/uRes*2.-1.)*uTan,-1.));
   float toward=max(dot(ray,uSunV),0.);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor+uSunC*(.16*pow(toward,5.)+.05*toward),min(thick,1.));
 }
 #endif`;
@@ -39,7 +41,7 @@ const BUMP=`#include <normal_fragment_maps>
 #ifndef STREET_ROOM
 {
   float d=length(vViewPosition),k=1.-smoothstep(9.,FINE>1?34.:22.,d);
-  if(k>0.){vec3 X=dFdx(-vViewPosition),Y=dFdy(-vViewPosition),R1=cross(Y,normal),R2=cross(normal,X);float det=dot(X,R1);vec2 dh=vec2(dFdx(relief),dFdy(relief))*.02*k;normal=normalize(abs(det)*normal-sign(det)*(dh.x*R1+dh.y*R2));}
+  if(k>0.){vec3 X=dFdx(-vViewPosition),Y=dFdy(-vViewPosition),R1=cross(Y,normal),R2=cross(normal,X);float det=dot(X,R1);vec2 dh=vec2(dFdx(relief),dFdy(relief))*.02*k;vec3 bent_=abs(det)*normal-sign(det)*(dh.x*R1+dh.y*R2);float long_=dot(bent_,bent_);if(long_>1e-16)normal=bent_/sqrt(long_);}
 }
 #endif`;
 const GROUND=`
@@ -48,7 +50,7 @@ const GROUND=`
   // Close by the real shadows take over from the drawn ones.
   inShade*=smoothstep(uNearS.z*.82,uNearS.z*.97,max(abs(vStreet.x-uNearS.x),abs(vStreet.z-uNearS.y)));
 #endif
-  diffuseColor.rgb*=mix(vec3(1.),vec3(.43,.5,.62),inShade);
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.47,.51,.58),inShade);
   diffuseColor.rgb*=1.-.5*cast_.g*flatness*(1.-smoothstep(.25,.7,vStreet.y));`;
 // Worn asphalt: big stains, mended squares, fine cracks, a grain that shows from close up.
 const ROAD=`
@@ -91,7 +93,9 @@ int what=int(color.a*255.+.5);if(what==22){float k=smoothstep(1.,7.,position.y);
       put('vec3 tone=pow(vColor.rgb,vec3(2.2));','vec3 tone=pow(vColor.rgb,vec3(2.2));float base_=dot(tone,vec3(.33))+.02,relief=0.;');
       put('  // Rain streaks and grime on walls','  if(kind==22)tone=mix(vec3(dot(tone,vec3(.3,.6,.1))),tone,.66)*vec3(1.02,.9,.9);\n  relief=clamp(dot(tone,vec3(.33))/base_,0.,1.6);'+ROAD+'\n  // Rain streaks and grime on walls');
       put('vec3 glass=mix(vec3(.035,.05,.06),uSky,.34*(1.-.85*uNight)*(.55+.45*fract(pick*7.3)));',`vec3 n_=normalize(vStreetN),e_=normalize(vStreet-cameraPosition);n_.xz+=(vec2(pick,fract(pick*5.1))-.5)*.05;
-  vec3 glass=mix(vec3(.03,.042,.05),mirrored(reflect(e_,normalize(n_))),.16+.7*pow(1.-abs(dot(e_,n_)),3.));`);
+  vec3 glass=mix(vec3(.03,.042,.05),mirrored(reflect(e_,normalize(n_))),.16+.7*pow(max(0.,1.-abs(dot(e_,normalize(n_)))),3.));`);
+      // Windows sit back in the wall: shade under the lintel and down one side, light on the sill.
+      put('streetLit*=1.-rail;return mix(glass,frame,rail);','streetLit*=1.-rail;vec3 pane_=mix(glass,frame,rail);float deep=max(smoothstep(h.y-.2,h.y-.02,q.y),.7*smoothstep(h.x-.13,h.x-.01,q.x*(uSunW.x>0.?1.:-1.)))*(1.-smoothstep(.02,.16,w.x));return pane_*(1.-.6*deep)+.07*(1.-smoothstep(-h.y+.02,-h.y+.07,q.y))*(1.-smoothstep(.01,.06,w.y));');
       if(s.fragmentShader.includes('float fresnel=.18+'))put('tone=mix(tone,uSky,fresnel*mix(.35,1.,up)*(1.-.75*uNight));','tone=mix(tone,mirrored(reflect(-v,n)),min(1.,fresnel));relief=1.;');
       put('  // Cast shadow on the ground and a little way up what stands on it.\n  float inShade=texture2D(uShade,(vStreet.xz-uRect.xy)*uRect.zw).r*uShadow*smoothstep(.5,.9,ln.y)*(1.-smoothstep(.3,1.2,vStreet.y));\n  diffuseColor.rgb*=mix(vec3(1.),vec3(.68,.74,.84),inShade);',GROUND);
       put('uniform float uWet;','uniform float uWet;uniform sampler2D uGlass;uniform float uGlassOn;');
@@ -193,7 +197,7 @@ int what=int(color.a*255.+.5);if(what==22){float k=smoothstep(1.,7.,position.y);
   function state(to){
     level=to;depth={low:0,mid:1,high:2}[to];walk();renderer.toneMapping=to==='mid'?THREE.CustomToneMapping:THREE.NoToneMapping;
     const real=to==='high';renderer.shadowMap.enabled=real;renderer.shadowMap.autoUpdate=false;sun.castShadow=real;
-    Object.assign(city.tune,to==='low'?{hemi:1,sun:1,lit:1}:{hemi:.73,sun:1.45,lit:real?2.4:1.15});
+    Object.assign(city.tune,to==='low'?{hemi:1,sun:1,lit:1}:real?{hemi:.64,sun:1.75,lit:2.4}:{hemi:.69,sun:1.55,lit:1.15});
   }
   sun.shadow.mapSize.setScalar(touch?1024:2048);{const c=sun.shadow.camera;c.left=c.bottom=-NEAR;c.right=c.top=NEAR;c.near=20;c.far=300;c.updateProjectionMatrix();}sun.shadow.normalBias=.06;sun.shadow.bias=-.0004;sun.shadow.radius=2.2;renderer.shadowMap.type=THREE.PCFSoftShadowMap;scene.add(sun.target);
   const scooters={},shapes=refine({car,rides,agents});
@@ -213,7 +217,7 @@ int what=int(color.a*255.+.5);if(what==22){float k=smoothstep(1.,7.,position.y);
     resize,
     // draw: how the game itself draws its frame, from behind or from the seat.
     draw(draw,dt,{player,sky:w,mode,dry}){
-      if(level==='low')return draw();
+      if(level==='low'){draw();load.calls=renderer.info.render.calls;load.triangles=renderer.info.render.triangles;return;}
       if(++frame%40===1)walk();
       const key=mode+w.name+level,p=sun.position,t=sun.target.position;
       if(key!==tone){

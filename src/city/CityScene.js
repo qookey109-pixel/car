@@ -435,7 +435,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
         let best=null;seenCell(p,nearRange+38,(k,d)=>{if(stock.has(k)&&!cells.has(k)&&(!best||d<best.d)&&settled(k))best={k,d};});
         // Nothing missing: cells modelled for another level are made again, one by one.
         if(!best&&redo)seenCell(p,nearRange+38,(k,d)=>{const c=cells.get(k);if(c&&c.finely!==finely&&(!best||d<best.d))best={k,d};});
-        if(!best){redo=false;return true;}
+        if(!best){redo&&=[...cells.values()].some(c=>c.finely!==finely);return true;}
         jobKey=best.k;job=build(jobKey);
       }
       if(job.next().done)job=null;

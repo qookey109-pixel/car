@@ -110,7 +110,7 @@ kbd{font:700 11px system-ui,sans-serif;border:1px solid rgba(255,255,255,.55);bo
 @media (max-width:520px){
   #pauseView{grid-template-columns:minmax(0,1fr)}
   #pauseView>.options{grid-column:1;grid-row:auto}
-  #controls #soundHorn{bottom:calc(100% + 74px)}
+  #controls #soundHorn{bottom:calc(100% + 84px)}
 }
 @media (max-height:455px) and (min-width:521px){
   #pauseView.mixOpen .options>label:not(.mixRow){display:none}

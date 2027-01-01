@@ -16,17 +16,26 @@ export function makeErrands({cars,walkers,knocks,cast,world,layout,reach,rand,st
   const beside=(v,back,out)=>({x:v.x-v.fx*back-v.fz*out,z:v.z-v.fz*back+v.fx*out});
   const solid=(x,z,r)=>{if(world?.poles?.(x,z,r)?.some(o=>Math.hypot(o.x-x,o.z-z)<r))return true;return Boolean(world?.near(x,z,r+.2).some(b=>{const c=Math.cos(b.yaw??0),n=Math.sin(b.yaw??0),dx=x-b.x,dz=z-b.z;return Math.abs(dx*c-dz*n)<(b.hw??b.w/2)+r&&Math.abs(dx*n+dz*c)<(b.hl??b.d/2)+r;}));};
 
+  // In a house, deep metres in front of one counted in, or its arcade left out.
+  const within=(b,p,deep=0)=>{const c=Math.cos(b.yaw??0),n=Math.sin(b.yaw??0),dx=p.x-b.x,dz=p.z-b.z,z=dx*n+dz*c;return Math.abs(dx*c-dz*n)<b.w/2+(deep>0?.1:0)&&z>-b.d/2&&z<b.d/2+deep;};
+  // Free to stand on: also the covered walk under the houses, and the pavement in front where no scooters are parked.
+  const taken=(x,z,r,houses)=>{const p={x,z};return solid(x,z,r)&&!(houses.some(b=>within(b,p,b.strip==='scooters'?0:(b.apron??(b.curb?CURB_DEPTH:0))+r)&&!within(b,p,r-arcade(b)))&&!world?.poles?.(x,z,r)?.some(o=>distance(o,p)<r));};
+  const round=(v,far)=>(layout?.buildings??[]).filter(b=>Math.abs(b.x-v.x)<40&&Math.abs(b.z-v.z)<40&&distance(b,v)<far+(b.w+b.d)/2);
+
   // ---- The snack truck.
   function openUp(v,player){
     // The side of the queue: along the truck where the pavement is free, towards its back.
-    let best=null;for(const out of [1.95,1.7,2.3,2.8])for(const way of [1,-1]){let n=0;while(n<most&&!solid(...Object.values(beside(v,COUNTER+way*n*GAP,out)),.26))n++;if(!best||n>best.n)best={n,out,way};}
-    if(best.n<2)return null;v.open=true;
+    const houses=round(v,9);let best=null;
+    // Round a pole or a parked scooter the queue leaves a gap.
+    for(const out of [1.95,1.7,2.3,2.8,3.3])for(const way of [1,-1]){const at=[];for(let i=0;i<most+3&&at.length<most&&(at.length||i<2);i++)if(!taken(...Object.values(beside(v,COUNTER+way*i*GAP,out)),.26,houses))at.push(i);if(!best||at.length>best.n)best={n:at.length,out,way,at};}
+    // No room to queue: on to the next kerb.
+    if(best.n<3){v.halt.stage='out';v.halt.t=0;v.errand=5;return null;}v.open=true;
     const s={v,...best,line:[],next:.4,serve:0,cry:1,t:0,shown:0};shops.set(v,s);
     // Nobody is looking: then some are waiting already.
     if(!inSight(v,player,reach))for(const w of walkers.filter(w=>people.able(w)&&!inSight(w,player,reach)&&!w.still).sort((a,b)=>distance(a,v)-distance(b,v)).slice(0,Math.min(s.n-1,small?2:4))){join(s,w);Object.assign(w,spot(s,s.line.length-1));}
     return s;
   }
-  const spot=(s,i)=>({...beside(s.v,COUNTER+s.way*i*GAP,s.out+(i%2)*.1),yaw:i?facing(s.v.fx*s.way,s.v.fz*s.way):facing(s.v.fz,-s.v.fx)});
+  const spot=(s,i)=>({...beside(s.v,COUNTER+s.way*s.at[i]*GAP,s.out+(i%2)*.1),yaw:i?facing(s.v.fx*s.way,s.v.fz*s.way):facing(s.v.fz,-s.v.fx)});
   function join(s,w){people.take(w,{horn(){if(rand()<.5)cast.say(w,'horn');}});w.queue=s;w.since=0;s.line.push(w);}
   function shut(s,sold){
     const {v}=s;v.open=false;shops.delete(v);if(sold)cast.shout(v,pick(SHUT));
@@ -55,11 +64,9 @@ export function makeErrands({cars,walkers,knocks,cast,world,layout,reach,rand,st
     else if(!w.play&&w.mode==='walk'&&!w.mind.act&&(time+w.id)%4<.02)cast.act(w,'eat',3,{go:.85});}}
 
   // ---- The postman.
-  // In a house, deep metres in front of one counted in, or its arcade left out.
-  const within=(b,p,deep=0)=>{const c=Math.cos(b.yaw??0),n=Math.sin(b.yaw??0),dx=p.x-b.x,dz=p.z-b.z,z=dx*n+dz*c;return Math.abs(dx*c-dz*n)<b.w/2+(deep>0?.1:0)&&z>-b.d/2&&z<b.d/2+deep;};
   function setOff(v){
     // Straight across the pavement, under the arcade if there is one, to the front of the house.
-    const near=(layout.buildings??[]).filter(b=>Math.abs(b.x-v.x)<40&&Math.abs(b.z-v.z)<40&&distance(b,v)<14+(b.w+b.d)/2);let wall=null,house=null;
+    const near=round(v,14);let wall=null,house=null;
     for(let d=v.width/2+.7;d<10.5&&!house;d+=.2){
       const p=beside(v,0,d);if(world?.poles?.(p.x,p.z,.3)?.some(o=>distance(o,p)<.3))return;house=near.find(b=>within(b,p,-arcade(b)))??null;wall=d;
       if(!house&&solid(p.x,p.z,.05)&&!near.some(b=>within(b,p,(b.apron??(b.curb?CURB_DEPTH:0))+.1)))return;

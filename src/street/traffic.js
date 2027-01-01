@@ -15,7 +15,7 @@ const SHIRTS=[0xd9628a,0x3f6fb0,0xe8e2d5,0x4b4f57,0xd8a53a,0x5b9a8b,0xb0463b,0x8
 const DARES=['黃燈啦，黃燈！','沒車沒車，走！','紅燈是參考用的','檳榔攤要關了啦','我只看到綠的','呸！趕時間啦'];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,k)=>a+(b-a)*k;
 // Signs of life while standing at the kerb: seconds between two errands, and how long one takes.
-const ERRANDS={fare:[24,60,4,8],drop:[45,110,5,10],stop:[22,44,5,8],bins:[16,30,6,10],sell:[14,40,42,64],mail:[10,26,5,8]};
+const ERRANDS={fare:[24,60,4,8],drop:[45,110,5,10],stop:[22,44,5,8],bins:[16,30,6,10],sell:[6,18,42,64],mail:[10,26,5,8]};
 
 // A temperament read as a way of driving.
 export function wayOf(t){
@@ -209,7 +209,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
       const on=MODELS[v.model].anywhere;v.errand-=dt;if(v.errand>0||v.link||!wide(v.lane)&&!on||v.s<(on?4:9)||left<(on?20:34+v.length)||v.mood||v.yields>0||v.siren)return 1;
       const [p,q,r,s]=ERRANDS[MODELS[v.model].errand];
       // Whoever stays for long leaves room for a bus to get by.
-      if(r>30&&b-edge<2.75){v.errand=4;return 1;}
+      if(r>30&&b-edge<2.55){v.errand=4;return 1;}
       v.halt={stage:'in',t:0,stay:mix(r,s,own())};v.errand=mix(p,q,own());return 1;
     }
     h.t+=dt;

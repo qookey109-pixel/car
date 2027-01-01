@@ -9,7 +9,7 @@ varying vec2 vU;varying vec4 vC;varying float vWhat,vLife,vSeed;
 void main(){
   float a=seed.x,b=seed.y,c=seed.z,life=0.,size=0.,tall=1.;vec3 out3=vec3(uOut.x,0.,uOut.y),side=vec3(-uOut.y,0.,uOut.x),p=uAt;vC=vec4(0.);vWhat=seed.w;vSeed=a*17.+b*5.;bool card=false;vec2 u=position.xy;
   if(seed.w<.5){ // smoke, paler where water turns to steam
-    life=fract(uT*(.13+.05*b)+a);float q=pow(life,.82);p+=out3*(.35+life*1.1)+side*(c-.5)*(uWide+life*3.4)+vec3(0.,.5+q*(18.+6.*b),0.);p.xz+=uWind*life*life*7.;size=(.55+life*3.3)*(.8+.4*c);
+    life=fract(uT*.15+a);float q=pow(life,.82);p+=out3*(.35+life*1.1)+side*(c-.5)*(uWide+life*3.4)+vec3(0.,.5+q*(18.+6.*b),0.);p.xz+=uWind*life*life*7.;size=(.55+life*3.3)*(.8+.4*c);
     float k=smoothstep(0.,.07,life)*pow(1.-life,1.25);vC=vec4(mix(vec3(.055,.05,.05),vec3(.3,.3,.31),life),k*.92*uSmoke);vC.rgb=mix(vC.rgb,vec3(.72,.75,.78),uSpray*.62);vC.rgb+=vec3(1.,.36,.07)*uHeat*pow(1.-life,7.)*.8;
   }else if(seed.w<1.5){ // flames
     life=fract(uT*(.95+.5*b)+a);float w=(c-.5)*2.;p+=side*w*uWide*(.75-.45*life)+out3*(.1+.42*life)+vec3(0.,-.35+life*(1.1+1.1*b)*(.45+.8*uHeat)*(1.-.45*w*w),0.);size=(.62-.44*life)*(.35+.75*uHeat);tall=1.75;

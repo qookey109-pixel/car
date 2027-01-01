@@ -32,4 +32,8 @@ assert(years.gone>15&&years.gone<55,String(years.gone));assert.equal(westward(0)
 {const a=makeAloft({random:()=>.5}),p={x:0,z:0,fx:0,fz:-1};let t=0;a.step(DT,p,{minute:600,mode:'morning',weather:WEATHER.晴});a.call.ufo(p);p.z=-100;while(a.ufo&&t<60){a.step(DT,p,{minute:600,mode:'morning',weather:WEATHER.晴});t+=DT;}assert(t<4,String(t));}
 // Nothing is shown off behind a tower when there is sky beside it.
 {const a=makeAloft({random:()=>.5,tops:(x,z,r)=>Math.hypot(x+5,z+70)<14+r?[{x:-5,z:-70,h:40,r:12}]:[]}),p={x:0,z:0,fx:0,fz:-1};a.step(DT,p,{minute:600,mode:'morning',weather:WEATHER.晴});a.call.ufo(p);assert(Math.abs(a.ufo.x)>20,String(a.ufo.x));}
+// A rainbow comes when the rain has gone, by day only, and does not stay for ever.
+{const go=(a,w,mode,sec)=>{for(let i=0;i<sec*30;i++)a.step(DT,{x:0,z:0,fx:0,fz:-1},{minute:600,mode,weather:WEATHER[w]});return a.bow;};
+  const a=makeAloft({random:()=>.5});assert.equal(go(a,'晴','morning',20),0);assert.equal(go(a,'豪雨','morning',20),0);assert.equal(go(a,'晴','morning',8),1);assert.equal(go(a,'晴','morning',100),0);
+  const b=makeAloft({random:()=>.5});go(b,'雷雨','night',9);assert.equal(go(b,'晴','night',9),0);const c=makeAloft({random:()=>.5});let seen=0;for(let i=0;i<90;i++)seen=Math.max(seen,go(c,'雨','evening',1));assert.equal(seen,1);}
 console.log(`Sky PASS · 半小時煙火 ${night.boom} 響 · 光點最多 ${night.most}（手機 ${phone.most}）· 飛碟平均 ${Math.round(600/years.gone)} 分鐘一次`);

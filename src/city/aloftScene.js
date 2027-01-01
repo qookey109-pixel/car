@@ -79,6 +79,15 @@ export function makeSkyLife({scene,audio,touch=false,games=null,tops,pixel=()=>6
   const size={value:600},lights=new THREE.Points(dots,new THREE.ShaderMaterial({uniforms:{uPixel:size},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,vertexShader:'attribute vec4 tone;attribute float wide;uniform float uPixel;varying vec4 vT;varying float vCore;void main(){vT=tone;vec4 q=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*q;float s=wide*uPixel/max(1.,-q.z);vCore=smoothstep(4.,22.,s);vT.a*=min(1.,s/2.4);gl_PointSize=clamp(s,2.4,90.);}',
     fragmentShader:'varying vec4 vT;varying float vCore;void main(){float r=length(gl_PointCoord-.5)*2.,k=max(0.,1.-r);gl_FragColor=vec4(mix(vT.rgb,vec3(1.),k*k*(.12+.7*vCore)),vT.a*min(1.,k*k*.9+smoothstep(.75,.2,r)*.7));}'}));lights.frustumCulled=false;lights.renderOrder=21;scene.add(lights);
   const SEG=8,cords=new Float32Array(4*SEG*6),cord=new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(cords,3)),new THREE.LineBasicMaterial({color:0xe8e8e4,transparent:true,opacity:.45}));cord.frustumCulled=false;scene.add(cord);
+  // The bow stands 42 degrees round the point opposite the sun; the second, fainter one is at 51,
+  // its colours the other way about. Seen from wherever one is, so it goes along with the camera.
+  const arc=[],band=[];for(const [from,to,k] of [[39.6,42.6,1],[50,54,.3]])for(let i=0;i<72;i++){const q=(i,d)=>{const a=(i/72-.5)*Math.PI*1.2,e=d*Math.PI/180;return [Math.sin(a)*Math.sin(e),Math.cos(a)*Math.sin(e),-Math.cos(e)];};for(const [j,u] of [[i,0],[i+1,0],[i+1,1],[i,0],[i+1,1],[i,1]]){arc.push(...q(j,u?to:from));band.push(k===1?u:1-u,k);}}
+  const bow=new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(arc,3)).setAttribute('band',new THREE.Float32BufferAttribute(band,2)),new THREE.ShaderMaterial({uniforms:{uK:{value:0}},transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    vertexShader:'attribute vec2 band;varying vec3 vB;void main(){vec4 w=modelMatrix*vec4(position,1.);vB=vec3(band,normalize(w.xyz-cameraPosition).y);gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader:`uniform float uK;varying vec3 vB;void main(){float u=vB.x;vec3 c=clamp(vec3(1.5-abs(u-1.)*3.6+max(0.,.16-u)*3.2,1.35-abs(u-.55)*3.4,1.4-abs(u-.2)*3.6),0.,1.);
+gl_FragColor=vec4(mix(c,vec3(1.),.12),uK*vB.y*smoothstep(0.,.16,u)*smoothstep(1.,.84,u)*smoothstep(-.01,.12,vB.z));
+#include <colorspace_fragment>
+}`}));bow.material.forceSinglePass=true;bow.frustumCulled=false;bow.visible=false;bow.renderOrder=19;scene.add(bow);
   const dummy=new THREE.Object3D(),ink=new THREE.Color(),eye=new THREE.Vector3(),sound=makeSounds(audio);dummy.rotation.order='YXZ';let cap=400,n=0,c=0;
   // Same direction, same size in the picture, within the camera's reach.
   const near=(x,y,z)=>{const d=Math.hypot(x-eye.x,y-eye.y,z-eye.z),k=d>cap?cap/d:1;dummy.position.set(eye.x+(x-eye.x)*k,eye.y+(y-eye.y)*k,eye.z+(z-eye.z)*k);return k;};
@@ -88,13 +97,15 @@ export function makeSkyLife({scene,audio,touch=false,games=null,tops,pixel=()=>6
   const light=(x,y,z,hex,metres,alpha)=>{if(alpha<.01||n>=MOST)return;const k=near(x,y,z);at[n*3]=dummy.position.x;at[n*3+1]=dummy.position.y;at[n*3+2]=dummy.position.z;tone[n*4]=(hex>>16)/255;tone[n*4+1]=(hex>>8&255)/255;tone[n*4+2]=(hex&255)/255;tone[n*4+3]=Math.min(1,alpha);wide[n++]=metres*k;};
   const string=(a,b)=>{if(c>=4)return;const P=u=>[a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u-Math.sin(Math.PI*u)*2.2,a.z+(b.z-a.z)*u];for(let i=0;i<SEG;i++){cords.set(P(i/SEG),(c*SEG+i)*6);cords.set(P((i+1)/SEG),(c*SEG+i)*6+3);}c++;};
   return {
-    aloft,batches,lights,sound,worth:false,
+    aloft,batches,lights,bow,sound,worth:false,
     // Moves everything on by dt and draws it for this camera. quiet: paused.
     update(dt,camera,player,{minute,mode,weather,quiet=false}){
       const told=aloft.step(dt,player,{minute,mode,weather}),[air,sun,to]=LIGHT[mode]??LIGHT.night,g=weather.grey,dull=mode==='night'?1:1-g*.35;
       uniforms.uNight.value=mode==='night'?1:mode==='evening'?.5:weather.lamps;uniforms.uAir.value.set(...air).multiplyScalar(dull);uniforms.uSun.value.set(...sun).multiplyScalar(1-weather.sun);uniforms.uTo.value.set(...to).normalize();size.value=pixel()/(2*Math.tan(camera.fov*Math.PI/360));
       eye.copy(camera.position);cap=camera.far*.9;n=c=0;for(const k in batches)batches[k].count=0;
       const loud=aloft.draw(eye,put,light,string,mode==='night');this.worth=loud.worth;
+      // By day the sun here stands higher than the 42 degrees a bow needs, so it counts as lower.
+      if(bow.visible=aloft.bow>.01){bow.position.copy(eye);bow.scale.setScalar(cap);bow.rotation.set(-.3,Math.atan2(to[0],to[2]),0,'YXZ');bow.material.uniforms.uK.value=aloft.bow*.5*(1-g*.35);}
       for(const k in batches){const m=batches[k];m.visible=m.count>0;if(m.visible){m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=m.geometry.attributes.state.needsUpdate=true;}}
       lights.visible=n>0;dots.setDrawRange(0,n);if(n)for(const k of ['position','tone','wide']){const q=dots.attributes[k];q.clearUpdateRanges();q.addUpdateRange(0,n*q.itemSize);q.needsUpdate=true;}
       cord.visible=c>0;cord.geometry.setDrawRange(0,c*SEG*2);if(c)cord.geometry.attributes.position.needsUpdate=true;

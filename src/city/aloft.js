@@ -31,7 +31,7 @@ const SPARK=[0xff5a48,0xffd070,0x49b8ff,0x62f07c,0xff6ad8,0xfff0c0];
 export function makeAloft({spots=[],who=()=>null,tops=()=>[],small=false,random=Math.random}={}){
   const r=(a,b)=>a+random()*(b-a),pick=l=>l[Math.floor(random()*l.length)];
   const wait={jet:0,heli:r(40,90),egret:r(8,25),drone:r(30,70),fire:6,star:r(4,12),ufo:r(240,1100)},level={};
-  const jets=[],stars=[],shells=[],up=new Map();const face={x:0,z:-1};let t=0,heli=null,egrets=null,drone=null,show=null,ufo=null,first=true,can={},range=9000;const heard=[];
+  const jets=[],stars=[],shells=[],up=new Map();const face={x:0,z:-1};let t=0,heli=null,egrets=null,drone=null,show=null,ufo=null,bow=0,bowT=0,wet=false,nextBow=r(25,70),first=true,can={},range=9000;const heard=[];
   const ahead=(p,far,side=0)=>({x:p.x+p.fx*far-p.fz*side,z:p.z+p.fz*far+p.fx*side});
   // Where between the houses there is sky to be seen: the first way near straight on, out of some
   // to both sides, where no roof stands higher than `steep` (height over distance).
@@ -60,12 +60,14 @@ export function makeAloft({spots=[],who=()=>null,tops=()=>[],small=false,random=
     shells.push({x:s.x+r(-40,40),z:s.z+r(-40,40),h:r(98,146),t:0,up:1.5,n,kind,ink,two:random()<.4?pick(SPARK):ink,v:r(85,135),T:kind===3?3.2:2.3,loud:false,id:Math.floor(random()*999)});
   }
   return {
-    call,allowed:()=>can,get ufo(){return ufo;},get jets(){return jets;},get show(){return show;},get shells(){return shells;},
+    call,allowed:()=>can,get ufo(){return ufo;},get bow(){return bow*bow*(3-2*bow);},get jets(){return jets;},get show(){return show;},get shells(){return shells;},
     // p: {x,z,fx,fz,vx,vz}. Returns what there is to tell or to hear.
     step(dt,p,{minute,mode,weather}){
       t+=dt;p.minute=minute;face.x=p.fx;face.z=p.fz;can=allowed(weather,mode);range=seen(weather);heard.length=0;
       for(const k in can)level[k]=clamp((level[k]??(can[k]?1:0))+(can[k]?dt:-dt)*.7,0,1);
       if(!dt)return heard;
+      // A rainbow by day, when the rain has just gone or while it only drizzles.
+      {const rain=weather.drops[0]>0,day=mode!=='night'&&!weather.wind&&weather.veil<.5;if(wet&&!rain&&day)bowT=80;wet=rain;if(rain&&weather.drops[0]<1000&&day&&bowT<=0&&(nextBow-=dt)<=0){bowT=45;nextBow=r(70,160);}if(!day||weather.drops[0]>=1000)bowT=Math.min(bowT,0);bowT-=dt;bow=clamp(bow+(bowT>0?dt/4:-dt/9),0,1);}
       // Something is already on its way in when the game begins.
       if(can.jet&&flying(minute)&&(wait.jet-=dt)<=0){call.jet(p,first&&!westward(minute)?7600:undefined);wait.jet=r(80,140);first=false;}
       for(let i=jets.length-1;i>=0;i--){const j=jets[i];j.k+=(j.west?84:-69)*dt;if(j.k<-200||j.k>11000||!can.jet&&level.jet===0)jets.splice(i,1);}

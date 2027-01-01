@@ -10,7 +10,9 @@ import {ACTS,CARRY,P,SHADER,SIZE,fallen,idle,walk} from './poses.js';
 
 // Deeds that take the whole body, even on the move.
 const FULL=new Set(['squat','jab','smash','slash','reel','swing','slide','climb','dance','kick','stride','pitch','grab','dunk']);
-const COLS=8,NEAR=24,ROOM=3500,smooth=(q,to,k)=>{for(let i=0;i<SIZE;i++)q[i]+=(to[i]-q[i])*k;};
+// Room for the fullest hands, with a weapon and wounds on top.
+export const ROOM=4200;
+const COLS=8,NEAR=24,smooth=(q,to,k)=>{for(let i=0;i<SIZE;i++)q[i]+=(to[i]-q[i])*k;};
 function material(uniforms){
   const m=new THREE.MeshLambertMaterial({vertexColors:true});
   m.onBeforeCompile=s=>{

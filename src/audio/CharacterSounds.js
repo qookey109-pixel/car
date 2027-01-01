@@ -20,7 +20,7 @@ export class CharacterSounds{
     if(pan){pan.pan.value=sideOf(player,e.x,e.z);pan.connect(a.bus.people);}
     const k=(1-d/reach)**2;
     if(hit){a.impact(Math.min(.56,e.force/14)*k,'fist',out);return true;}
-    if(talk){if(!this.real?.chat(out,k))this.murmur(out,t,k,e.who??0);}
+    if(talk)this.murmur(out,t,k,e.who??0);
     else if(!this.real?.drum(out,k,e.n,e.troupe==='lions'))this.drum(out,t,k,e.n,e.troupe==='lions');
     return true;
   }

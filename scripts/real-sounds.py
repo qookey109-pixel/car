@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from scipy.signal import butter,sosfiltfilt
 ROOT=Path(sys.argv[1]);OUT=Path(__file__).resolve().parent.parent/'src/audio/real';OUT.mkdir(parents=True,exist_ok=True)
-H='honk/public/audio/sfx/';S='honk/public/audio/street/';I='istanbul/public/sounds/';V='vcsl/'
+H='honk/public/audio/sfx/';I='istanbul/public/sounds/';V='vcsl/'
 EDGE,GAP=.1,.06
 def read(path,sr):
     raw=subprocess.run(['ffmpeg','-v','error','-i',str(ROOT/path),'-ac','1','-ar',str(sr),'-f','f32le','-'],capture_output=True,check=True).stdout
@@ -31,7 +31,23 @@ def made(x,at,length,sr,fade=.6):
     one[:f]=one[:f]*np.sin(w)+x[a+n:a+n+f]*np.cos(w);return np.concatenate([one[-e:],one,one[:e]])
 def hit(x,at,length,sr,fade=.05):
     y=x[round(at*sr):round((at+length)*sr)].copy();f=min(len(y)//2,round(fade*sr));y[-f:]*=np.linspace(1,0,f);return y
-# name: (file, kind, start, length, extra). kind o: goes round already, m: made to, h: heard once.
+N='istanbul/public/sounds/real-'
+def stalls(sr,long=12):
+    """What a market does with its hands: a hot pan, cups, bags, a cleaver, steps. Nobody speaks; the murmur stays made up."""
+    rng=np.random.default_rng(3);n=long*sr;out=np.zeros(n)
+    def put(file,takes,times,loud):
+        x=read(N+file+'.mp3',sr)
+        for i,t in enumerate(times):
+            a,l=takes[i%len(takes)];y=hit(x,a,l,sr);y=y*loud*rng.uniform(.6,1)/max(1e-6,level(y,sr));k=(int(t*sr)+np.arange(len(y)))%n;np.add.at(out,k,y)
+    pan=made(read(N+'home-24k40.mp3',sr),.1,6,sr)[int(EDGE*sr):][:6*sr];pan=np.tile(pan,long//6)/level(pan,sr)
+    out+=pan*.09*(1+.45*np.sin(np.arange(n)/n*2*np.pi*2))
+    put('home-24k40',[(45.18667,1.9),(47.14667,2.05),(49.25667,1.09),(50.40821,1.87)],[.9,4.2,6.6,10.1],.06)
+    put('home-24k40',[(15.9365,1.1),(17.1035,.96),(18.1245,.49),(20.24104,1.5)],[2.4,5.5,8.1,11.2],.1)
+    put('fight',[(49.33609,.115),(49.51109,.17),(49.74109,.17),(49.97109,.17),(50.20109,.17)],[3.1,3.44,3.77,4.13,4.46,8.9,9.22,9.57,9.9],.13)
+    put('near',[(4.05053,.297),(4.40753,.3),(4.76753,.242),(5.29403,.3),(5.65403,.28)],[1.3+.56*i for i in range(6)]+[6.9+.5*i for i in range(7)],.05)
+    e=int(EDGE*sr);return np.concatenate([out[-e:],out,out[:e]])
+# name: (file, kind, start, length, extra). kind o: goes round already, m: made to, h: heard once, s: see stalls.
+# Nothing in which people can be understood: no place in these streets speaks like the one it was recorded in.
 I4=[(800,.12,2.558562),(1392,2.96856,2.197625),(2159,5.45619,1.72325),(2970,7.46944,.72725),(4552,8.48669,.441531)]
 DI=[(835,.12,2.146438),(1799,2.55644,1.667563),(2355,4.514,1.68175),(3109,6.48575,1.042188)]
 SC=[(1742,.12,2.687094),(2720,3.09709,1.654219),(3953,5.04131,1.654562),(5542,6.98588,.692875)]
@@ -52,15 +68,14 @@ PACKS={
   'debris':(H+'crash-debris.mp3','h',0,1.9,{}),'glass':(I+'real-near.mp3','h',98.35363,1.5,{}),
   'body':(H+'crash-body.mp3','h',0,.43,{}),'fist':(H+'bump.mp3','h',0,.35,{})}),
  'town':(24000,40,{
-  'road':(H+'ambience-road.mp3','m',3,9,{}),'market':(H+'ambience-bazaar.mp3','m',20,12,{}),
-  'insects':(H+'ambience-insects.mp3','m',4,8,{}),'chat':(S+'cafe.mp3','m',2,7,{}),
+  'market':('','s',0,12,{}),
+  'insects':(H+'ambience-insects.mp3','m',4,8,{}),
   'kinetic':(H+'scooter-kinetic.mp3','o',.12,4.4,{'rpm':3000}),'vespa':(H+'scooter-vespa.mp3','o',.12,3.92,{'rpm':3000}),
   **{f'drum{n}':(V+f'Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v{v}_rr{r}_Sum.wav','h',0,.75,{}) for n,(v,r) in enumerate([(5,1),(5,2),(7,1)])},
   **{f'rim{n}':(V+f'Idiophones/Struck Idiophones/Woodblock/wood_click_f_rr{n+1}.wav','h',0,.25,{}) for n in range(2)},
   **{f'skin{n}':(V+f'Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr{n+1}_Sum.wav','h',0,.6,{}) for n in range(2)},
   **{f'cymbal{n}':(V+f'Idiophones/Struck Idiophones/Clash Cymbals 1/cymbal_crash1_{f}.wav','h',0,l,{}) for n,(f,l) in enumerate([('mf1',1.1),('short1',.5)])},
-  'dog0':(H+'dog-1.mp3','h',0,.7,{}),'dog1':(H+'dog-2.mp3','h',0,1.08,{}),
-  **{f'dog{n+2}':(I+'real-city-32k48.mp3','h',a,l,{}) for n,(a,l) in enumerate([(41.34459,.398),(42.45712,.8855)])},
+  **{f'dog{n}':(I+'real-city-32k48.mp3','h',a,l,{}) for n,(a,l) in enumerate([(41.34459,.398),(42.45712,.8855),(43.40262,.4625),(44.34862,.353)])},
   **{f'cat{n}':(I+'real-city.mp3','h',a,l,{}) for n,(a,l) in enumerate([(6.5485,1.1785),(10.696,.947),(12.9765,.5605)])},
   **{f'bird{n}':(H+'ambience-birds.mp3','h',a,1.5,{}) for n,a in enumerate([5,12,26])},
   'rocket0':(H+'firework-1.mp3','h',0,2.9,{}),'rocket1':(H+'firework-2.mp3','h',0,1.9,{})}),
@@ -72,8 +87,14 @@ takes={}
 for pack,(sr,rate,sounds) in PACKS.items():
     all_,at,cache=[],0,{};quiet=np.zeros(int(GAP*sr));takes[pack]={}
     for name,(path,kind,a,l,more) in sounds.items():
-        x=cache.setdefault(path,read(path,sr));seam=None
+        seam=None
+        if kind!='s':
+            if path not in cache:cache[path]=read(path,sr)
+            x=cache[path]
+            # Insects and birds are high: below them only the place where they were recorded is left.
+            if 'insects' in path or 'birds' in path:x=sosfiltfilt(butter(6,1500,'highpass',fs=sr,output='sos'),x)
         if kind=='o':y,seam=turn(x,a,l,sr)
+        elif kind=='s':y=stalls(sr,l)
         elif kind=='m':y=made(x,a,l,sr)
         else:
             if path.startswith('vcsl') or 'bump' in path:# Starts where the stroke does.

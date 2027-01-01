@@ -12,7 +12,7 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),any=l=>l[Math.floor(Math.rand
 const series=id=>Object.entries(TAKES.ride).filter(([n])=>n.startsWith(id)&&n.length===id.length+1).map(([name,[,,m]])=>({name,base:m.rpm,mid:m.mid??m.rpm}));
 export const ENGINES=Object.freeze({car:series('car'),van:series('van'),moto:series('moto'),scooter:series('scooter')});
 // What brings each recording to the level of the made-up sound it stands for.
-export const TRIM={car:2.6,van:2,moto:1.95,scooter:2.45,skid:1.2,road:.35,market:2.2,insects:3.2,hiss:3.2,roar:1,wind:.6,traffic:2,rider:2.4,horn:.22,honk:4,crash:.27,fist:.42,thunder:.8,drum:.24,rim:.15,cymbal:.15,chat:.4,dog:.3,cat:.22,bird:.05,rocket:.3,rush:.3,roof:.42};
+export const TRIM={car:2.6,van:2,moto:1.95,scooter:2.45,skid:1.2,market:1,insects:3.2,hiss:3.2,roar:1,wind:.6,traffic:2,rider:2.4,horn:.22,honk:4,crash:.27,fist:.42,thunder:.8,drum:.24,rim:.15,cymbal:.15,dog:.3,cat:.22,bird:.05,rocket:.3,rush:.3,roof:.42};
 
 // How fast the engine turns. km/h in, turns a minute out; s remembers the gear between calls.
 const TOPS={car:[38,68,105,150,215],van:[16,30,48,74]};
@@ -76,8 +76,8 @@ export class RealSounds{
     const {pets,sky}=this.more(),st=this.street;if(sky?.layers)this.load('sky');
     this.engine();this.seat(sky);this.swap('skid','skid',a.skidFilter,a.skidGain);
     if(st.ready){
-      this.swap('road','road',st.bed.f,st.bed.g);
-      if(!this.taken.has('market')&&this.has('market')){const [one,two]=st.talk;for(const l of st.talk)l.swell.disconnect();two.f.disconnect();this.swap('market','market',one.f,one.g);}
+      // Pans, cups, bags and steps of a market, under the made-up murmur: nobody's language.
+      if(this.has('market')){this.stalls??=this.round('market',a.bus.street,0);this.stalls.g.gain.setTargetAtTime(TRIM.market*st.levels.crowd,c.currentTime,.25);}
       if(!this.taken.has('insects')&&this.has('insects')){this.swap('insects','insects',st.chirp,st.cricketGain);}
       this.traffic(st.voices,quiet);
     }
@@ -164,10 +164,6 @@ export class RealSounds{
     else if(n===1)this.once(any(['rim0','rim1']),out,TRIM.rim*k,{rate:lion?1:.8});
     else{this.once(any(['drum0','drum1','drum2']),out,TRIM.drum*k,{rate:(lion?1.5:1.1)*(.98+Math.random()*.04)});this.once(any(['skin0','skin1']),out,TRIM.drum*k*.5,{rate:lion?1.25:1});}
     return true;
-  }
-  // A few words out of a room full of people, never the same ones.
-  chat(out,k){
-    if(!this.has('chat'))return false;const c=this.audio.ctx,t=c.currentTime,l=this.round('chat',out,0);l.g.gain.setTargetAtTime(TRIM.chat*k,t,.06);l.g.gain.setTargetAtTime(0,t+.9+Math.random()*.5,.12);l.s.stop(t+2.2);return true;
   }
   rocket(long,gain,out){if(!this.has('rocket0'))return false;this.once(long?'rocket0':'rocket1',out,TRIM.rocket*gain,{rate:.9+Math.random()*.2});return true;}
 

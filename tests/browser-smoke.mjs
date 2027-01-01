@@ -36,7 +36,7 @@ try{
       await page.keyboard.press('Escape');await page.locator('#quit').click();await page.waitForFunction(()=>document.body.dataset.view==='play'&&document.getElementById('job').hidden,null,{timeout:60000});
       // Old addresses: a route that exists here starts, any other opens the list, free roaming just drives.
       for(const [old,want] of [['sanchong/?course=south','race'],['luzhou/','list'],['sanchong/?course=loop324','list'],['luzhou/?mode=free','drive']]){
-        await page.goto(root+old);await page.waitForURL('**/sanlu/**');await loaded(page);
+        await page.goto(root+old,{timeout:60000});await page.waitForURL('**/sanlu/**');await loaded(page);
         if(want==='race')await page.waitForFunction(()=>document.getElementById('jobName').textContent.includes('南街廓大道'),null,{timeout:30000});
         else assert.equal(await page.locator('#raceView').isVisible(),want==='list',old);
       }

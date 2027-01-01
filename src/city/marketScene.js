@@ -237,9 +237,13 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
     update(dt,p,{dark=0,high=600,now=false,facing=null}={}){
       clock+=dt;if(now||(built+=dt)>.16||!shown){
         built=0;const want=wanted(p,facing),keys=new Set(want.map(w=>w[0]));let fresh=now?1e9:touch?3:5;
-        for(const [k,draw] of want)if(!parts.has(k)&&fresh-->0)parts.set(k,make(draw));
-        // What matters most first, until the allowance is used up.
-        let room=touch?15500:44000;const list=want.filter(w=>{const o=parts.get(w[0]);if(!o)return false;const n=(o.S.p.length+o.G.p.length)/9;if(n>room)return false;room-=n;return true;}).map(w=>w[0]),id=list.join();
+        // What matters most first, until the allowance is used up; the rest isn't even built.
+        let room=touch?15500:44000;const list=[];
+        for(const [k,draw] of want){
+          if(room<400)break;if(!parts.has(k)){if(fresh--<=0)continue;parts.set(k,make(draw));}
+          const o=parts.get(k),n=(o.S.p.length+o.G.p.length)/9;if(n<=room){room-=n;list.push(k);}
+        }
+        const id=list.join();
         if(id!==shown){shown=id;tris=0;vapour.length=0;const use=list.map(k=>parts.get(k));for(const o of use)vapour.push(...o.P);solid=mesh(solid,use,materials.solid,o=>o.S);glow=mesh(glow,use,shine,o=>o.G);}
         if(parts.size>want.length+(touch?24:60))for(const k of parts.keys())if(!keys.has(k))parts.delete(k);
       }

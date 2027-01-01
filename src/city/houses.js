@@ -313,12 +313,12 @@ function house(main,detail,b,index,{deep}){
 // sit on, a laundry rack. Against the piers, so one still gets by; its own dice, so no house changes.
 function clutter(d,at,b,index,{w,face,deep}){
   if(!deep||b.busy||b.mark||w<4)return;let v=index*7919+13;const roll=()=>{v=Math.imul(v^v>>>15,0x2c1b3c6d)+0x9e3779b9|0;return ((v^v>>>13)>>>0)/4294967296;};
-  for(const e of d.lite?[index%2?1:-1]:[-1,1]){
-    if(roll()>.62)continue;const x=e*(w/2-.62),z=face-.34-deep*.28,k=Math.floor(roll()*6);
+  {
+    const e=index%2?1:-1;if(roll()>(d.lite?.4:.6))return;const x=e*(w/2-.62),z=face-.34-deep*.28,k=Math.floor(roll()*6);
     if(k===0)for(let i=0;i<(d.lite?2:4);i++){const px=x-e*(i%2)*.38,pz=z+.2-Math.floor(i/2)*.4;box(d,at,px,.19,pz,.28,.3,.28,[0xa85a3a,0xe8e2d5,0x3f6fb0][i%3],{back:false});blob(d,at,px,.58+roll()*.1,pz,.22,.5,[0x4c8a4a,0x6a9a48][i%2],5,false);}
     else if(k===1){let y=.05;for(let i=0;i<(d.lite?2:4);i++){const h=.28+roll()*.14;box(d,at,x-e*roll()*.1,y+h/2,z,.5-i*.03,h,.42,[0xb98a5a,0xc79a68,0xa87a4c][i%3]);y+=h;}box(d,at,x-e*.55,.22,z+.1,.46,.34,.4,0xb08050);}
     else if(k===2)for(let i=0;i<2;i++){blob(d,at,x-e*i*.38,.5,z,.17,.82,[0x8f9a9e,0x5f8a9a][i],7,false);box(d,at,x-e*i*.38,1.04,z,.12,.12,.12,0x55585a);}
-    else if(k===3)for(let i=0;i<2;i++){const px=x-e*i*.62,hex=[0xb8322a,0x3f6fb0,0xe8e2d5][Math.floor(roll()*3)];box(d,at,px,.42,z,.42,.05,.42,hex,{bottom:true});box(d,at,px,.68,z-.2,.42,.46,.04,hex);for(const s of [-1,1])for(const t of [-1,1])box(d,at,px+s*.18,.21,z+t*.18,.04,.4,.04,hex,{top:false,back:false});}
+    else if(k===3)for(let i=0;i<2;i++){const px=x-e*i*.62,hex=[0xb8322a,0x3f6fb0,0xe8e2d5][Math.floor(roll()*3)];box(d,at,px,.42,z,.42,.05,.42,hex,{bottom:true});box(d,at,px,.68,z-.2,.42,.46,.04,hex);for(const s of [-1,1])box(d,at,px+s*.18,.21,z,.04,.4,.36,hex,{top:false,back:false});}
     else if(k===4&&!d.lite){const y=1.42;for(const s of [-.5,.5])box(d,at,x-e*.35+s,.72,z,.03,1.42,.36,0xb9c0c2);box(d,at,x-e*.35,y,z,1.05,.03,.03,0xb9c0c2);for(let i=0;i<4;i++)box(d,at,x-e*.35-.38+i*.25,y-.3,z,.2,.52+roll()*.16,.03,CLOTHES[Math.floor(roll()*CLOTHES.length)]);}
     else{box(d,at,x-e*.1,.34,z,.66,.62,.4,0x8a6a4a);box(d,at,x-e*.1,.78,z-.02,.4,.24,.3,[0xe8e2d5,0x3a6a4a][Math.floor(roll()*2)]);box(d,at,x-e*.55,.3,z+.05,.3,.5,.3,0x2f62b0,{top:false});}
   }

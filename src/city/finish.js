@@ -231,7 +231,7 @@ int what=int(color.a*255.+.5);if(what==22){float k=smoothstep(1.,7.,position.y);
       underfoot(player,mode==='night'?0:Math.max(0,1-w.sun*1.3));
       if(level==='mid'){draw();load.calls=renderer.info.render.calls;load.triangles=renderer.info.render.triangles;return;}
       load.calls=load.triangles=0;const auto=renderer.info.autoReset;renderer.info.autoReset=true;lit();
-      for(const m of scene.children)if(m.name.startsWith?.('Ride-')&&m.visible)m.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});
+      for(const m of scene.children)if((m.name.startsWith('Ride-')||m.name==='fine')&&m.visible&&!m.castShadow)m.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});
       if(sun.shadow.intensity&&(!touch||frame%2)){shadows(player);renderer.shadowMap.needsUpdate=true;}
       upsideDown(w.wet*(1-dry));if(U.uGlassOn.value)count();
       const inside=camera.near<.2;renderer.setRenderTarget(wide);draw();count();renderer.info.autoReset=true;

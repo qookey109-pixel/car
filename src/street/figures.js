@@ -268,8 +268,8 @@ export const GEAR={
   // ---- School, office, kitchen, letters.
   // A flat canvas bag across the shoulder, with the school's own mark on the flap: a ring and a bar.
   // Lies on the cloth all the way, front and back.
-  sling(f,a){const on=(x,y,s)=>{const [rx,rz,,cz]=ringAt(f.trunk,y);return [x,y,cz+s*(rz*Math.sqrt(Math.max(.02,1-(x/rx)**2))+.008)];};for(const s of [-1,1]){const p=[[-.115,1.405],[-.05,1.31],[.02,1.2],[.09,1.08],[.15,.97]].map(([x,y])=>on(x,y,s));for(let i=1;i<p.length;i++)f.rod(J.upper,p[i-1],p[i],.013,.013,a,{n:4});}},
-  schoolbag(f,a,b){const q=f.trunk[1][1]-.186;GEAR.sling(f,b);f.box(J.body,[.245+q,.8,.03],[.09,.27,.37],a);f.box(J.body,[.294+q,.86,.03],[.014,.16,.38],shade(a,1.14));f.ball(J.body,[.302+q,.85,.03],[.008,.055,.055],b,{n:9,m:3});if(f.fine){f.ball(J.body,[.306+q,.85,.03],[.008,.036,.036],shade(a,1.14),{n:8,m:3});f.box(J.body,[.313+q,.85,.03],[.006,.014,.07],b);}},
+  sling(f,a){if(f.strap)return f.strap(a);const on=(x,y,s)=>{const [rx,rz,,cz]=ringAt(f.trunk,y);return [x,y,cz+s*(rz*Math.sqrt(Math.max(.02,1-(x/rx)**2))+.008)];};for(const s of [-1,1]){const p=[[-.115,1.405],[-.05,1.31],[.02,1.2],[.09,1.08],[.15,.97]].map(([x,y])=>on(x,y,s));for(let i=1;i<p.length;i++)f.rod(J.upper,p[i-1],p[i],.013,.013,a,{n:4});}},
+  schoolbag(f,a,b){const q=f.trunk[1][1]-.186;GEAR.sling(f,b);f.box(J.body,[.245+q,.8,.03],[.09,.27,.37],a);f.box(J.body,[.294+q,.86,.03],[.014,.16,.38],shade(a,1.14));f.ball(J.body,[.308+q,.85,.03],[.008,.055,.055],b,{n:9,m:3});if(f.fine){f.ball(J.body,[.313+q,.85,.03],[.008,.036,.036],shade(a,1.14),{n:8,m:3});f.box(J.body,[.321+q,.85,.03],[.006,.014,.07],b);}},
   yoke(f,a){over(f,J.upper,1.26,1.405,a,{grow:.012});},
   letter(f,a){if(f.fine){const z=-.137-(f.trunk[4][2]-.108);for(const [x,y,w,h] of [[.098,1.29,.016,.075],[.075,1.32,.05,.016],[.075,1.26,.05,.016],[.055,1.305,.014,.03],[.055,1.275,.014,.03]])f.box(J.upper,[x,y,z],[w,h,.014],a,{turn:[0,-.35,0]});}},
   // The bib of a pair of dungarees.

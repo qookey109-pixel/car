@@ -31,7 +31,7 @@ const MAN=new Set(['crop','flat','spiky','slick','part','curtain','fringe','bowl
 // The hairline: how high above the eyes, by the angle from the front.
 const LINE={man:[[0,.55,.85,1.05,1.2,1.42,1.5,1.62,1.9,2.3,3.2],[.066,.062,.047,.024,-.026,-.03,-.004,.012,-.012,-.055,-.062]],woman:[[0,.5,.9,1.1,1.25,1.42,1.5,1.8,2.2,3.2],[.07,.066,.049,.026,0,-.004,.013,0,-.055,-.065]]};
 const COVER=new Set(['cap','hard','helmet','chef','sun','beanie','round','board','beret','cone','scarf']),WHOLE=new Set(['bear','prince']);
-const DONE=new Set(['quid','vest','flowers','stripes','check','pinstripes','collar','ink','jacket','sidestripe']);
+const DONE=new Set(['quid','vest','flowers','stripes','check','pinstripes','collar','ink','jacket','sidestripe','yoke']);
 
 // The same tubes and boxes, rounder.
 class Round extends Figure{
@@ -77,12 +77,23 @@ function hang(f,joint,y0,y1,hex,{grow=.02,flare=0,from=0,to=1,folds=0,n=34,lie=1
     grid.push(Array.from({length:k+1},(_,j)=>{const v=(from+(to-from)*j/k)*TAU,g=grow+out*flare+folds*Math.min(1,(y1-y)/.3)*Math.cos(v*9)*(.6+.4*Math.sin(v*4+1)),s=Math.sin(v),c=Math.cos(v);return f.corner(joint,[cx+(rx+g)*s,y,cz-(rz+g)*c],[s-folds*40*Math.sin(v*9)*c*-.4,flare*.5,-c-folds*40*Math.sin(v*9)*s*.4],hex);}));}
   for(let i=0;i<m;i++)for(let j=0;j<k;j++){f.face(grid[i][j],grid[i+1][j],grid[i+1][j+1]);f.face(grid[i][j],grid[i+1][j+1],grid[i][j+1]);}
 }
+// A point on the chest, just clear of the clothes.
+const onChest=(f,[x,y],out=.006,s=-1)=>{const rows=f.trunk;let q=1;while(q<rows.length-1&&rows[q][0]<y)q++;const a=rows[q-1],b=rows[q],t=clamp((y-a[0])/(b[0]-a[0])),[rx,rz,,cz]=[1,2,3,4].map(c=>(a[c]??0)+((b[c]??0)-(a[c]??0))*t);return [x,y,cz+s*(rz*Math.sqrt(Math.max(.05,1-(x/rx)**2))+out)];};
+// A strip of cloth lying on the chest: rows of [x, y, width], from the top down.
+function strip(f,rows,hex,out=.008,s=-1){
+  const grid=rows.map(([x,y,w],i)=>[-1,0,1].map(k=>{const q=onChest(f,[x+k*w/2,y],(out.call?out(y):out)+(k?0:.004),s);return f.corner(J.upper,q,[k*.35,0,s],Array.isArray(hex)?hex[i]:hex);}));
+  for(let i=1;i<grid.length;i++)for(let k=0;k<2;k++){const [a,b,c,d]=[grid[i-1][k],grid[i-1][k+1],grid[i][k+1],grid[i][k]];if(s<0){f.face(a,b,c);f.face(a,c,d);}else{f.face(a,c,b);f.face(a,d,c);}}
+}
 // Worn things of this kit's own; the rest are figures.js's.
 const WORN={
   apron(f,a,b){hang(f,J.body,.55,1.05,a,{grow:.026,flare:.06,folds:.004,from:-.27,to:.27});hang(f,J.upper,1.03,1.31,a,{grow:.022,from:-.13,to:.13});hang(f,J.upper,1.0,1.035,b??a,{grow:.03});for(const s of [-1,1]){hang(f,J.upper,1.29,1.455,b??a,{grow:.017,from:.085*s-.017,to:.085*s+.017,n:60});hang(f,J.upper,1.05,1.455,b??a,{grow:.007,from:.5-.085*s-.017,to:.5-.085*s+.017,n:60});}},
-  chain(f,a,big=1){const p=[];for(let i=0;i<=18;i++){const t=(i/18-.5)*2,x=Math.sin(t*1.5)*.074,y=1.262+.185*(1-Math.cos(t*1.45))/(1-Math.cos(1.45));p.push([x,y,-.3]);}const at=([x,y])=>{const rows=f.trunk;let q=1;while(q<rows.length-1&&rows[q][0]<y)q++;const a=rows[q-1],b=rows[q],t=clamp((y-a[0])/(b[0]-a[0])),[rx,rz,,cz]=[1,2,3,4].map(c=>(a[c]??0)+((b[c]??0)-(a[c]??0))*t);return [x,y,cz-rz*Math.sqrt(Math.max(.05,1-(x/rx)**2))-.006];};for(let i=1;i<p.length;i++)Figure.prototype.rod.call(f,J.upper,at(p[i-1]),at(p[i]),.0062*big+.001,.0062*big+.001,i%2?a:shade(a,.78),{n:5});const q=at([0,1.243]);if(big>1)f.box(J.upper,[0,q[1],q[2]-.004],[.03*big,.035*big,.014],a);},
+  chain(f,a,big=1){const p=[];for(let i=0;i<=18;i++){const t=(i/18-.5)*2,x=Math.sin(t*1.5)*.074,y=1.262+.185*(1-Math.cos(t*1.45))/(1-Math.cos(1.45));p.push([x,y]);}const at=q=>onChest(f,q);for(let i=1;i<p.length;i++)Figure.prototype.rod.call(f,J.upper,at(p[i-1]),at(p[i]),.0062*big+.001,.0062*big+.001,i%2?a:shade(a,.78),{n:5});const q=at([0,1.243]);if(big>1)f.box(J.upper,[0,q[1],q[2]-.004],[.03*big,.035*big,.014],a);},
   scope(f){const n=f.position.length;WORN.chain(f,0x2a3a44,.6);for(let i=n+1;i<f.position.length;i+=3)f.position[i]=f.position[i]>1.4?f.position[i]:1.4-(1.4-f.position[i])*1.1;f.ball(J.upper,[0,1.24,-.15],[.017,.017,.009],0xb9c2c7,{n:7,m:3});},
   whistle(f,a){WORN.chain(f,0x20242a,.45);f.ball(J.upper,[0,1.25,-.15],[.014,.018,.018],a,{n:6,m:3});},
+  tie(f,a){strip(f,[[0,1.435,.034],[0,1.415,.036],[0,1.4,.024],[0,1.36,.032],[0,1.3,.038],[0,1.24,.043],[0,1.18,.046],[0,1.145,.04],[0,1.12,.006]],[shade(a,.85),shade(a,.85),shade(a,.8),a,a,a,a,a,a],.01);},
+  letter(f,a){for(const [x,y,w,h] of [[.1,1.29,.014,.075],[.078,1.32,.05,.015],[.078,1.26,.05,.015],[.058,1.305,.013,.03],[.058,1.275,.013,.03]])strip(f,[[x,y+h/2,w],[x,y-h/2,w]],a,.008);},
+  pack(f,a,b){f.box(J.upper,[0,1.2,.2],[.29,.37,.16],a);f.box(J.upper,[0,1.12,.295],[.22,.17,.05],b??shade(a,.8));for(const s of [-1,1])strip(f,[[s*.082,1.425,.03],[s*.09,1.38,.034],[s*.1,1.32,.034],[s*.112,1.26,.034],[s*.12,1.2,.03],[s*.13,1.14,.026]],shade(a,1.15),.009);},
+  lanyard(f,a){for(const s of [-1,1])for(let i=0;i<7;i++){const at=k=>onChest(f,[s*.07*(1-k/7),1.445-.245*k/7],.009);Figure.prototype.rod.call(f,J.upper,at(i),at(i+1),.006,.006,a,{n:5});}const q=onChest(f,[0,1.15],.012);f.box(J.upper,q,[.06,.085,.01],0xf7f7f2);f.box(J.upper,[0,1.165,q[2]-.007],[.03,.034,.004],0x6f8fb0);},
   towel(f){f.towel=true;},
   robe(f,a,b,y0=.2){hang(f,J.body,y0||.16,1.06,a,{grow:.022,flare:.13,folds:.011,n:40});for(const [j,s] of [[J.armL,-1],[J.armR,1]])f.tube(j,[[.9,.1,.105,.2*s,0],[1.02,.082,.086,.2*s,0],[1.15,.066,.07,.2*s,0],[1.33,.058,.06,.198*s,0]],a,{n:9});if(b)for(const s of [-1,1])hang(f,J.upper,1.0,1.44,b,{grow:.014,from:.06*s-.03,to:.06*s+.03,n:60});else f.tube(J.upper,[[1.0,.19,.14],[1.03,.19,.14]],shade(a,.7),{n:12});},
   coat(f,a){hang(f,J.body,.5,1.08,a,{grow:.022,flare:.07,folds:.005,from:.075,to:.925});},
@@ -129,25 +140,28 @@ export function dressFine(kit,look,who){
   const over=(hex,base=0xffffff,k=1)=>{const a=rgb(hex),b=rgb(base);return a.map((v,i)=>clamp(v/b[i]*k/2));};
   const SKIN=0xe8bb98,skin=(c=>[c[0]*(1+.02*own(30)),c[1]*(1+.025*own(31)),c[2]*(1+.04*own(32))])(over(look.skin,SKIN).map(v=>(v>.5?Math.sqrt(v/2):v)*.76)),deco=!1;
   // ---- What is worn.
-  const robe=has('robe'),gown=has('gown'),white=has('coat'),coat=has('jacket')??(white&&['jacket',white[1],white[2]??shade(white[1],.95)]),vest=has('vest'),long=look.sleeve==='long',bare=look.sleeve==='none'||Boolean(gown),open=Boolean(has('shirtfront')&&has('flowers')&&!w&&!kid&&!long),legs=gown?'hidden':robe?'long':look.legs??'long',loose=Boolean(look.untucked||(look.loose??0)>.011||robe);
+  const robe=has('robe'),gown=has('gown'),white=has('coat'),coat=has('jacket')??(white&&['jacket',white[1],white[2]??shade(white[1],.95)]),vest=has('vest'),long=look.sleeve==='long',bare=look.sleeve==='none'||Boolean(gown),open=Boolean(has('shirtfront')&&has('flowers')&&!w&&!kid&&!long),legs=gown?'hidden':robe?'long':look.legs??'long',loose=Boolean(look.untucked||(look.loose??0)>.011||robe||vest);
   const top=open?'hawaii':bare?w||body==='w'||body==='g'?'wtank':'tank':long?coat?(w?'blouse':'tucklong'):loose?'long':w?'blouse':body==='g'?'blouse':'tucklong':loose?'tee':'tuck';
   const over_=loose||coat||open,tucked=!over_&&legs!=='hidden',bottoms={outer:true,all:over_,keep:over_?(i,q)=>q[i*3+1]<1.02:undefined,move:tucked||over_?(x,y,z)=>{const t=tucked?ease(.97,1.03,y)*.01:-.03*ease(.84,.91,y),l=Math.hypot(x,z)||1;return [x+x/l*t,y,z+z/l*t];}:undefined};
   const line_=has('sidestripe'),side=line_&&{type:6,b:rgb(line_[1]),c:[0,0,0]};
   const pattern=()=>{const f=has('flowers'),s=has('stripes'),c=has('check'),p=has('pinstripes');if(f)return {type:1,b:rgb(f[1]),c:rgb(f[2])};if(s)return {type:2,b:rgb(s[1]),c:[0,0,0]};if(c)return {type:3,b:rgb(c[1]),c:[0,0,0]};if(p)return {type:4,b:rgb(p[1]),c:[0,0,0]};return null;},pat=pattern();
-  const topC=over(robe?robe[1]:look.top),sleeveC=robe?over(robe[1]):look.sleeves!==undefined?over(look.sleeves):topC,part_=(n,g)=>kit.parts[n].group[g];
+  // Something open over a shirt, or the top of it in another colour: worked out for every point of
+  // the picture, so that the edge is as clean as a seam.
+  const front=!coat&&!open&&!pat&&has('shirtfront'),yoke=!pat&&has('yoke'),plain=vest&&vest[1]===vest[2]&&long&&!coat&&!pat?vest[1]:null,seam=plain!==null||!coat&&!open&&!pat&&!yoke&&!vest&&look.sleeves!==undefined&&look.sleeves!==look.top,panel=front&&!seam?{type:7.6,b:rgb(front[1]),c:[0,0,0]}:yoke?{type:7.72,b:rgb(yoke[1]),c:[0,0,0]}:seam?{type:front?w?8:7.94:w?7.88:7.82,b:rgb(look.sleeves??look.top),c:rgb(plain??look.top)}:null;
+  const shirtC=over(robe?robe[1]:look.top),sleeveC=robe?over(robe[1]):look.sleeves!==undefined?over(look.sleeves):shirtC,topC=plain!==null?over(plain):shirtC,part_=(n,g)=>kit.parts[n].group[g];
   const cuff=look.cuffs!==undefined?over(look.cuffs):null;
   if(!robe||true){
     const p=kit.parts[top];
     if(coat){
       // Only the front of the shirt shows between the lapels.
-      part(top,top,{paint:()=>over(white?look.top:0xf4f4f0),keep:(i,q)=>Math.abs(q[i*3])<.1&&q[i*3+2]<-.02&&q[i*3+1]>1.085});
+      part(top,top,{paint:()=>over(white?look.top:0xf4f4f0),move:(x,y,z)=>{const l=Math.hypot(x,z)||1,t=.004+.012*ease(.035,.075,Math.abs(x));return [x-x/l*t,y,z-z/l*t];},keep:(i,q)=>Math.abs(q[i*3])<.1&&q[i*3+2]<-.02&&q[i*3+1]>1.085});
       const jc=over(coat[1]),lp=over(coat[2]??shade(coat[1],.82)),pr=kit.parts.jacket;if(pr.at[body])part('jacket','jacket',{outer:true,paint:i=>{const g=pr.group[i]>>1;return g===1?lp:g===3?over(0x22252a):jc;}});else part('long','long',{outer:true,paint:()=>jc});
     }else{
       if(open)part('tank','tank',{outer:true,paint:()=>over(0xf3f2ec),keep:(i,q)=>q[i*3+2]<.0&&Math.abs(q[i*3])<.13});
-      part(top,top,{outer:true,all:true,keep:tucked?(i,q)=>q[i*3+1]>.93:undefined,move:bare||tucked?(x,y,z)=>{const l=Math.hypot(x,z)||1,t=(bare?.0045*ease(1.5,1.4,y):0)-(tucked&&l<.24?.03*ease(1.062,1.02,y):0);return [x+x/l*t,y,z+z/l*t];}:undefined,paint:(i,x,y)=>{const g=p.group[i],s=g&1,c=s?sleeveC:topC,hand=kit.parts[top].weight;if(!pat)return c;if(!s||open||pat.type===1||look.sleeves===undefined)return [...c,pat];return [...c,{...pat,b:c.map(v=>v*2)}];}});
+      part(top,top,{outer:true,all:true,keep:tucked?(i,q)=>q[i*3+1]>.93:undefined,move:bare||tucked||vest&&plain===null?(x,y,z)=>{const l=Math.hypot(x,z)||1,t=(vest&&plain===null?-.014*ease(1.4,1.36,y)*ease(.19,.15,Math.abs(x)):0)+(bare?.0045*ease(1.5,1.4,y):0)-(tucked&&l<.24?.03*ease(1.062,1.02,y):0);return [x+x/l*t,y,z+z/l*t];}:undefined,paint:(i,x,y)=>{const g=p.group[i],s=g&1,c=s?sleeveC:topC,hand=kit.parts[top].weight;if(!pat)return panel?[...c,panel]:c;if(!s||open||pat.type===1||look.sleeves===undefined)return [...c,pat];return [...c,{...pat,b:c.map(v=>v*2)}];}});
     }
   }
-  if(vest){const t=kit.parts.tee,c=over(vest[1]),d=vest[2]!==vest[1]?{type:7,b:rgb(vest[2]),c:[0,0,0]}:null;part('tee','tee',{outer:true,all:true,keep:i=>t.group[i]===0,move:(x,y,z)=>{const l=Math.hypot(x,z)||1,o=.013;return [x+x/l*o,y+(y>1.38?.004:0),z+z/l*o];},paint:()=>[...c,d]});}
+  if(vest&&plain===null){const t=kit.parts.tee,c=over(vest[1]),d=vest[2]!==vest[1]?{type:7,b:rgb(vest[2]),c:[0,0,0]}:null;part('tee','tee',{outer:true,all:true,keep:i=>t.group[i]===0,move:(x,y,z)=>{const l=Math.hypot(x,z)||1,o=.013;return [x+x/l*o,y+(y>1.38?.004:0),z+z/l*o];},paint:()=>[...c,d]});}
   const collar=has('collar');if(collar&&!coat&&!open)part('collar','collar',{paint:()=>over(collar[1])});else if(coat&&!white||has('tie')&&!kid)part('collar','collar',{paint:()=>over(0xf4f4f0)});
   // The waist sits where the trunk of figures.js has it.
   if(legs==='long')part('trousers','trousers',{...bottoms,paint:()=>side?[...over(look.bottom),side]:over(look.bottom)});
@@ -189,8 +203,10 @@ export function dressFine(kit,look,who){
 
   // ---- Everything else out of figures.js, moved over to this body.
   const f=new Round();f.trunk=trunk(look);
+  // A strap over one shoulder, flat on the cloth; a loose shirt stands off more the lower it is.
+  f.strap=a=>{for(const s of [-1,1])strip(f,[[-.112,1.425],[-.09,1.39],[-.05,1.32],[-.005,1.25],[.045,1.17],[.09,1.1],[.13,1.03],[.155,.97]].map(q=>[...q,.042]),a,y=>.01+(loose?(s<0?.05:.022)*ease(1.3,1,y):0),s);};
   if(look.hat&&hat!=='wig')(BRIMS[hat]??HATS[hat])(f,...look.hat.slice(1));
-  for(const [name,...rest] of gear)if(!DONE.has(name)&&!(open&&name==='shirtfront'))(WORN[name]??GEAR[name])?.(f,...rest);
+  for(const [name,...rest] of gear)if(!DONE.has(name)&&!(name==='shirtfront'&&(open||coat||front)))(WORN[name]??GEAR[name])?.(f,...rest);
   if(look.glasses&&!whole){
     const ey=F.eye,lens=look.lens??0xbfd3dc,r=.0215;for(const e of ey){const s=Math.sign(e[0]),x=e[0]*1.06,z=e[2]-F.r-.0115,y=e[1]-.002;
       const loop=(k,dz,hex)=>Array.from({length:12},(_,i)=>{const a=i/12*TAU,q=[Math.sign(Math.sin(a))*Math.abs(Math.sin(a))**.75,Math.sign(Math.cos(a))*Math.abs(Math.cos(a))**.75],px=x+q[0]*r*k*1.05;return f.corner(J.rigid,[px,y+q[1]*r*k*.82,z+dz+Math.abs(px)*.22],[q[0]*.4,q[1]*.4,-1],hex);});

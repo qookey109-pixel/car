@@ -70,4 +70,19 @@ for(const [name,make] of Object.entries(VEHICLES)){
     const m=new Float32Array(r.normal.length/3*4);for(let i=0;i<r.normal.length/3;i++)for(let k=0;k<3;k++)m[i*4+k]=r.normal[i*3+k]*127;const body=asBody(b,.013,{position:r.position,normal:m,color:r.extra[0]});most[j]=Math.max(most[j],body.position.length/3);assert.deepEqual(body.lists[1].length,asBody(b).lists[1].length,'far ones cost what they did');});
 }
 assert(most[0]<=3600&&most[1]<=5200,'room in agents.js '+most);
+// Finer houses: the same house with more on it, no wider, no higher but for what stands on the roof,
+// nothing out over the road, every number sound; taken off again nothing of it is left.
+{const {arcadeHouse,laneHouse,useHouse}=await import('../src/city/houses.js'),{fineHouses}=await import('../src/city/fineHouses.js'),{Buffer}=await import('../src/sanchong/meshKit.js');
+ const draw=(make,b,i)=>{
+  const set=()=>{const m={};for(const k of ['solid','rooms','signs','lit','glow','names']){m[k]=new Buffer(k==='signs'||k==='names');m[k].fine=true;}m.plate=()=>{};return m;},main=set(),detail=set();make(main,detail,b,i);
+  const p=[...main.solid.position,...detail.solid.position],n=[...main.solid.normal,...detail.solid.normal];assert(p.every(Number.isFinite)&&n.every(v=>Math.abs(v)<=127.5));
+  return {tri:p.length/9,r:[0,1,2].map(k=>{let a=1e9,c=-1e9;for(let j=k;j<p.length;j+=3){a=Math.min(a,p[j]);c=Math.max(c,p[j]);}return [a,c];})};
+ };
+ let most=[0,0,0];for(let i=0;i<24;i++)for(const make of [arcadeHouse,laneHouse]){
+  const b={id:i,x:0,z:0,yaw:0,w:4.6+i%4*1.3,d:11,floors:2+i%5,wall:0xa08070,surf:0,sign:i%3-1,sign2:-1,blade:-1,blade2:-1,up:-1,awning:i%3-1,curb:0,scooters:0,balcony:i%2,grille:i%3===0,shed:i%4===0,tank:i%2===0,flank:i%5===0?1:0,lane:make===laneHouse,look:'arcade'};
+  useHouse(null);const plain=draw(make,b,i);
+  for(const full of [1,2]){useHouse(fineHouses(full));const f=draw(make,b,i);assert(f.tri>plain.tri);most[full]=Math.max(most[full],f.tri-plain.tri);
+   assert(f.r[0][0]>plain.r[0][0]-.35&&f.r[0][1]<plain.r[0][1]+.35&&f.r[2][1]<plain.r[2][1]+.25&&f.r[1][1]<plain.r[1][1]+2.6,JSON.stringify([i,full,plain.r,f.r]));}
+  useHouse(null);assert.equal(draw(make,b,i).tri,plain.tri);}
+ console.log('finer houses: at most '+most.slice(1).join(' and ')+' triangles more each');assert(most[1]<2400&&most[2]<6500);}
 console.log('Quality PASS · levels '+['low','mid','high'].map(l=>LEVELS[l].map(s=>s.calls+'/'+s.triangles/1000+'k').join(' ')).join(' | ')+' · finest vehicles '+most.join(' / ')+' corners');

@@ -72,7 +72,7 @@ const network=buildNetwork(MAP),router=makeRouter(network.roads);say('正在鋪�
 const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正在開店、亮燈、放人上街…');await breathe();
 // What is solid: walls join the physics world only while the car is close to them, utility
 // poles are left to the street's own collisions (street/knock.js).
-const {wall,live,open:openWall,stream:streamWalls,near:wallsNear}=makeWalls(physics),posts=makeIndex(48);
+const {wall,live,open:openWall,stream:streamWalls,near:wallsNear}=makeWalls(physics),posts=makeIndex(48),tops=makeIndex(48);
 let hits;try{hits=await fetched;}catch(error){say('遊戲沒有載入完整，請重新整理頁面');throw error;}
 const cast=hits.makeCast({landmarks:layout.landmarks,small:touch}),life=buildTown(layout,{cast,hits:hits.makeKnocks,traffic:hits.makeTraffic,play:o=>hits.makePlay({...o,most:touch?28:84,small:touch}),rescue:o=>hits.makeRescue({...o,most:touch?1:2}),world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?28:54,people:touch?52:130,buses:touch?2:4,reach:range,stream:true});
 const signals=[],city=buildCityScene(scene,network,layout,{touch,grounds,loose:hits.makeLoose(CELL)}),agents=buildAgents(scene,{life,signals,vehicles:hits.VEHICLES,growing:true,touch}),folk=hits.makeCrowd(scene,{walkers:life.walkers,riders:life.riders,cast,touch}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
@@ -82,13 +82,13 @@ const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(sce
 line.visible=false;
 
 const ground=new CANNON.Body({mass:0,material:new CANNON.Material('asphalt'),shape:new CANNON.Box(new CANNON.Vec3(4000,.1,4000)),position:new CANNON.Vec3(0,-.1,0)});physics.addBody(ground);
-for(const b of layout.landmarks)wall(b,6);
+for(const b of layout.landmarks){wall(b,6);if(['school','hospital','palace'].includes(b.kind))tops.add({x:b.x,z:b.z,r:Math.max(b.w,b.d)/2,h:15},b.x-b.w/2,b.z-b.d/2,b.x+b.w/2,b.z+b.d/2);}
 for(const s of layout.stations)for(const b of s.walls)wall(b,b.h);for(const s of layout.stops)wall(s,s.h);
 for(const m of layout.medians)wall(m,m.h);if(layout.junction.lattice)wall(layout.junction.lattice,7);for(const b of layout.walls)wall(b,5,b.hex!==undefined?1:0);for(const b of layout.fences)wall(b,b.h);for(const g of layout.grounds)for(const t of g.plan?.things??[]){const [w,d]=SOLID[t.thing]??[];if(w)wall({...t,w,d},2);}for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);for(const b of [...layout.bank?.solids??[],...layout.siwei?.solids??[]])wall(b,b.h);
 // Houses, lamps and signals of a block join once the car comes near it.
 const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(c.p.x/BLOCK)+':'+Math.floor(c.p.z/BLOCK);if(!signalsIn.has(k))signalsIn.set(k,[]);signalsIn.get(k).push(c);}
 layout.onBlock(block=>{
-  for(const b of block.buildings)wall(solidFootprint(b),6);for(const b of block.props)wall(b,6);for(const b of block.corners)wall(b,1.2);for(const c of block.cars)wall(c,1.4,c.long?2:1);for(const p of block.poles)posts.add(p,p.x,p.z,p.x,p.z);
+  for(const b of block.buildings){wall(solidFootprint(b),6);if(b.floors>2)tops.add({x:b.x,z:b.z,r:Math.max(b.w,b.d)/2,h:3.6+(b.floors-1)*3},b.x,b.z,b.x,b.z);}for(const b of block.props)wall(b,6);for(const b of block.corners)wall(b,1.2);for(const c of block.cars)wall(c,1.4,c.long?2:1);for(const p of block.poles)posts.add(p,p.x,p.z,p.x,p.z);
   const fresh=placeSignals(life.graph,layout,p=>!layout.roadNear(p,.3)&&!layout.stands(p,.2),signalsIn.get(block.key)??[]);
   signals.push(...fresh);agents.addSignals(fresh);counts.addSignals(fresh);city.addBlock(block,fresh);street.places.market.push(...block.buildings.filter(b=>b.look==='market'));
 });
@@ -119,6 +119,8 @@ let dry=0,dryGrip=0;
 // cannot be fetched the rest of the weather still works, and the next wet day tries again.
 let air=null,skySounds=null,airLoading=null;
 const loadAir=()=>airLoading??=Promise.all([import('./storm.js'),import('../audio/WeatherSounds.js')]).then(([s,a])=>{air=s.makeStormScene(scene,{touch,roofs:city.light.uniforms});skySounds=new a.WeatherSounds(audio);}).catch(()=>{airLoading=null;});
+// What flies overhead is fetched once the street is there; without it the sky is merely empty.
+let aloft=null;const loadAloft=()=>import('./aloftScene.js').then(m=>{aloft=m.makeSkyLife({scene,audio,touch,games:life.games,tops:(x,z,r)=>tops.near(x,z,r),pixel:()=>renderer.domElement.height});}).catch(()=>{});
 function grip(){dryGrip=dry;const w=WEATHER[sky],drive=wetDrive(rides.drive(),dry?{slick:w.slick*(1-dry)}:w);dryPull=drive.acceleration;Object.assign(car.driveParams,drive);if(skating()&&tricks.free)Object.assign(car.driveParams,GLIDE);}
 const skating=()=>rides.id==='skate';
 // Few people are out in a typhoon.
@@ -320,17 +322,20 @@ function weather(dt){
 // Mostly down the street ahead, where it can be seen.
 function strike({turn,shape}){const yaw=player.yaw+turn*Math.abs(turn)*.6;glare.set(-Math.sin(yaw),.35,-Math.cos(yaw)).normalize();air?.strike(camera.position,yaw,(touch?270:430)*1.12,shape);}
 // ---- From behind or from the seat. The cabins are fetched the first time someone gets in.
-let cockpit=null,cockpitLoading=null,settle=true;
+let idleFor=0,gaze=0;let cockpit=null,cockpitLoading=null,settle=true;
 const loadCockpit=()=>cockpitLoading??=import('./cockpit.js').then(m=>{cockpit=m.makeCockpit({renderer,scene,camera,rides,car,fit:CAR_FIT,touch,calm});}).catch(()=>{cockpitLoading=null;if(choice.view==='in'){setSeat('out');toast('車內沒有載入成功，再按一次試試',2.4);}});
 const seated=()=>choice.view==='in'&&cockpit;
 function setSeat(v){choice.view=v;remember({cityView:v});ui.seat(v==='in',rides.id);if(v==='in')loadCockpit();else{cockpit?.leave();chase.aim(readPlayer().yaw);}}
 function look(dt){
-  if(!seated())return chase.update(dt);
+  if(!seated()){
+    // Standing still with something worth seeing up there, one looks up; driving off, one doesn't.
+    chase.update(dt);const still=Math.hypot(car.velocity.x,car.velocity.z)<.6;idleFor=still&&view===null&&!job&&!calm?idleFor+dt:0;const up=idleFor>1.3&&aloft?.worth?(touch?.14:.18):0;gaze+=(up-gaze)*(1-Math.exp(-dt*(still?1.2:4.5)));if(gaze>.002)camera.rotateX(gaze);return;
+  }
   cockpit.aim(dt,readPlayer(),{gear:rides.id==='moto'?gears.gear+1:null,revs:rides.id==='moto'?Math.max(.11,gears.rpm*.86):null,trick:skating()?tricks.pose:null,snap:settle});settle=false;
 }
 function render(dt){
   car._syncVisuals();rides.sync(view===null||manual?dt:0,{braking:stopping,trick:skating()?tricks.pose:null,push:kicking,spill:spillAt(SPILL-spill)*spillSide});beam?.update(view===null||manual?dt:0,{steer:car.drive.steer??0,spill:spillAt(SPILL-spill)*spillSide,speed:Math.hypot(car.velocity.x,car.velocity.z)});city.loose.update(view==='pause'?0:dt,player);railScene.update(car.position,skating(),touch?95:130);look(dt);setSky(false);const rush=city.ready(car.position)?1:7;layout.work(car.position,city.reach,(touch?2:3)*rush);
-  city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera,range*1.1,Boolean(seated()));folk.update(camera,range*.88,seated(),life.help.props.length?[...life.games.props,...life.help.props]:life.games?.props);counts.update(car.position);weather(dt);
+  city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera,range*1.1,Boolean(seated()));folk.update(camera,range*.88,seated(),life.help.props.length?[...life.games.props,...life.help.props]:life.games?.props);counts.update(car.position);weather(dt);if(aloft)for(const e of aloft.update(view==='pause'?0:dt,camera,player,{minute,mode,weather:WEATHER[sky],quiet:view==='pause'}))if(e.type==='ufo'&&view===null)toast('咦？剛剛那是什麼？',2.2);
   if(guide)guide.update(car.position);
   const t=goal();marker.visible=Boolean(t);if(t)marker.position.set(t.x,1.2,t.z);
   places.forEach((q,i)=>{const b=beacons[i];b.visible=!job&&q!==t&&distance(q,car.position)<range;if(b.visible)b.position.set(q.x,1.2,q.z);});
@@ -443,9 +448,9 @@ toast(touch?'隨便開，想比賽按「比賽」':'隨便開，按 B 挑路線�
 // ?race opens the picker, ?race=name goes straight to that route's start.
 if(params.has('race')){const q=routeNamed(places,params.get('race'));if(q)startJob(q);else openRaces();}
 // Test-only hook, available with ?qa.
-if(qa)await loadAir();
+if(qa)await Promise.all([loadAir(),loadAloft()]);else setTimeout(loadAloft,900);
 if(qa)window.__CITY__={car,renderer,scene,camera,network,layout,router,life,signals,agents,cast,folk,counts,city,activities,stamps,places,choice,maps,me,get spill(){return spill;},audio,sounds:street,stats,
-  get dry(){return dry;},weatherNow:()=>WEATHER[sky],storm,get air(){return air;},get skySounds(){return skySounds;},strike:()=>strike(storm.strike()),chooseWeather,openWeather,openRaces,closeRaces,
+  get dry(){return dry;},weatherNow:()=>WEATHER[sky],storm,get air(){return air;},get aloft(){return aloft;},get skySounds(){return skySounds;},strike:()=>strike(storm.strike()),chooseWeather,openWeather,openRaces,closeRaces,
   step,render,recover,startJob,endJob,setNav,openMap,closeMap,setSky,
   get job(){return job;},get nav(){return nav;},get guide(){return guide;},get view(){return view;},get near(){return near;},get mode(){return mode;},get sky(){return sky;},get minute(){return minute;},set minute(v){minute=v;},
   get cockpit(){return cockpit;},setSeat,loadCockpit,

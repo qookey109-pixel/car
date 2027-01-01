@@ -83,6 +83,11 @@ const SCENES={
       const p=place(o.u,.45*o.dir);o.w.to={x:p.x,z:p.z,yaw:facing(p.fx*o.dir,p.fz*o.dir),speed:o.v*1.3+.2};
     }};
   },
+  // Somebody flies a kite from the path, a child looking on; the kite itself is in city/aloft.js.
+  kite(s,t){
+    if(s.dark)return null;const w=s.join(s.pick(['uncle','parent','college','elder']),{hands:0}),kid=s.r()<.7?s.join(s.r()<.5?'kid':'pupil'):null,yaw=facing(.62,.5);
+    return ()=>{w.to={x:t.x+Math.sin(s.t*.23)*.5,z:t.z+Math.cos(s.t*.19)*.5,yaw,speed:1,face:true,move:'strum'};if(kid)kid.to={x:t.x+1.1,z:t.z-.9,yaw,speed:1.6,move:s.t%15<5?'cheer':'look'};};
+  },
   plaza(s,t){return PLAZA[t.what](s,t);},
   // Children and students run laps behind the school railing.
   track(s,t){
@@ -174,7 +179,7 @@ export function playSpots(grounds){
   for(const g of grounds){
     if(g.kind==='park'&&g.plan?.things.length){
       for(const t of g.plan.things)if(['swing','slide','shelter','gym'].includes(t.thing)||t.thing==='bench'&&(g.id*7+t.id*5)%5<2)spots.push({...t,kind:t.thing,id:g.id*40+t.id,weight:{swing:0,slide:1,shelter:3,gym:4,bench:6}[t.thing]});
-      const {plaza,ring}=g.plan;if(plaza&&plaza.r>2.6)spots.push({...plaza,yaw:(g.id*1.7)%TAU,kind:'plaza',what:PLAZAS[g.id%PLAZAS.length],id:g.id*40+38,weight:2});
+      const {plaza,ring}=g.plan;if(ring&&ring.points.length>8&&g.area>2600&&g.id%3!==1)spots.push({...ring.points[Math.floor(ring.points.length*.3)],kind:'kite',id:g.id*40+37,weight:3});if(plaza&&plaza.r>2.6)spots.push({...plaza,yaw:(g.id*1.7)%TAU,kind:'plaza',what:PLAZAS[g.id%PLAZAS.length],id:g.id*40+38,weight:2});
       if(ring&&ring.points.length>8)spots.push({x:g.x,z:g.z,points:ring.points,closed:ring.closed,kind:'ring',id:g.id*40+39,weight:5,wide:Math.sqrt(g.area)*.4});
     }
     if(g.kind==='track'&&g.area>900)spots.push({x:g.x,z:g.z,line:g.line,kind:'track',id:g.id*40,weight:3,wide:Math.sqrt(g.area)*.5});

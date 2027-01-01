@@ -72,4 +72,10 @@ assert.equal(hits,0,`${hits} times a car overlapped an animal`);assert(dodged>20
 // ---- Rain sends them under a roof, a horn wakes them, a phone has fewer.
 {const {life,pets}=make({small:true,people:52,vehicles:28}),p=player();life.restart(p,1);for(let i=0;i<120;i++){life.step(DT,p);pets.step(DT,p);}assert(pets.list.length>6&&pets.list.length<=pets.most+12,pets.list.length+' on a phone');
   pets.hoot(p);pets.weather(true,false);for(let i=0;i<60*20;i++){life.step(DT,p);pets.step(DT,p);}assert(pets.list.every(a=>a.kind!=='sparrows'||Math.hypot(a.x-p.x,a.z-p.z)<26));pets.weather(false,true);for(let i=0;i<300;i++){life.step(DT,p);pets.step(DT,p);}assert(!pets.list.some(a=>a.kind==='sparrows'));}
+// ---- Their people go off without them: prams, leads and riders left behind trip nobody up, on a phone or not.
+{const left=new Set();for(const small of [false,true]){const {life,pets}=make({small}),r=random(small?31:32),spots=pets.homes.near(at.x,at.z,200);
+  for(let n=0;n<(small?16:28);n++){const s=spots[Math.floor(r()*spots.length)],p=player({x:s.x+6,z:s.z+6});life.restart(p,1);
+    for(let i=0;i<150;i++){if(i===40||i===80)for(const a of pets.list){if(a.owner&&r()<.5){left.add(a.kind);if(r()<.5)a.owner.on=false;else a.owner.mind={...a.owner.mind};}if(a.car&&r()<.5){left.add('rider');a.car.on=false;}}if(i===100)pets.hoot(p);life.step(DT,p);pets.step(DT,p);for(const a of pets.list)assert(Number.isFinite(a.x+a.z),a.kind);}}}
+  for(const k of ['dog','pram','rider'])assert(left.has(k),'nobody left a '+k+' behind');}
+
 const t0=performance.now();{const {life,pets}=make(),p=player();life.restart(p,1);pets.step(DT,p);const t=performance.now();for(let i=0;i<600;i++)pets.step(DT,p);const ms=(performance.now()-t)/600;assert(ms<1.5,`${ms.toFixed(2)} ms a step`);console.log(`Animals PASS: ${met.size} sorts and states, ${did.size} poses, dodged ${dodged}, chased ${chased}, pushed clear ${shoved}, fastest ${quick} ${fastest.toFixed(1)} m/s, ${ms.toFixed(3)} ms a step`);}

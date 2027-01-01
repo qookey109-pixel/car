@@ -44,7 +44,7 @@ const SCENES={
   slide(s,t){
     if(s.dark)return null;const at=frameOf(t),n=2+Math.floor(s.r()*2),T=5.2*n,kids=Array.from({length:n},()=>s.join(s.r()<.65?'kid':'pupil')),watch=s.r()<.7?s.join(s.pick(PARENT)):null,q=at(-2.9,2.2);
     // Up the steps, across, down, and round the side to the back again. [seconds, x, y, z]
-    const way=[[0,0,0,-2.35],[1.7,0,1.42,-.85],[2.4,0,1.42,.35],[2.9,0,1.42,.72],[4.1,0,.22,3.3],[4.7,0,0,3.75],[5.7,-1.9,0,2.4],[7,-1.9,0,-1.6],[7.7,-.6,0,-2.9],[8,0,0,-2.35]];
+    const Q=(T-8)/5.2*.55,way=[[0,0,0,-2.35],[1.7,0,1.42,-.85],[2.4,0,1.42,.35],[2.9,0,1.42,.72],[4.1,0,.22,3.3],[4.7,0,0,3.75],[5.7,-1.9,0,2.4],[7,-1.9,0,-1.6],[7.7,-.6,0,-2.9-Q],[8,0,0,-2.35-Q],[T,0,0,-2.35]];
     return ()=>{
       kids.forEach((w,i)=>{
         const c=(s.t+i*T/n)%T;let k=1;while(k<way.length-1&&way[k][0]<c)k++;const a=way[k-1],b=way[k],u=clamp((c-a[0])/(b[0]-a[0]),0,1),p=at(mix(a[1],b[1],u),mix(a[3],b[3],u)),d=at(b[1]+(b[1]-a[1])*.001,b[3]),e=at(a[1],a[3]);

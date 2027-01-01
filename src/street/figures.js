@@ -152,7 +152,7 @@ export const GEAR={
   pack(f,a,b){f.box(J.upper,[0,1.2,.2],[.29,.37,.16],a);f.box(J.upper,[0,1.12,.295],[.22,.17,.05],b??shade(a,.8));if(f.fine)for(const s of [-1,1])over(f,J.upper,1.05,1.42,b??shade(a,.8),{grow:.022,from:.085*s-.022,to:.085*s+.022});},
   bigpack(f,a,b){f.box(J.upper,[0,1.24,.24],[.34,.56,.23],a);f.rod(J.upper,[-.17,1.58,.24],[.17,1.58,.24],.07,.07,b,{n:7});if(f.fine)for(const s of [-1,1])over(f,J.upper,1.05,1.42,shade(a,.7),{grow:.022,from:.085*s-.022,to:.085*s+.022});},
   courierbox(f,a,b){f.box(J.upper,[0,1.27,.32],[.44,.46,.38],a);f.box(J.upper,[0,1.47,.32],[.45,.05,.39],b);f.ball(J.upper,[0,1.27,.515],[.1,.1,.008],b,{n:10,m:3});if(f.fine)for(const s of [-1,1])over(f,J.upper,1.05,1.42,shade(a,.6),{grow:.022,from:.085*s-.022,to:.085*s+.022});},
-  strap(f,a){const p=[[-.16,1.4,.02],[-.06,1.33,-.12],[.08,1.14,-.13],[.17,.95,-.06]],q=[[-.16,1.4,.02],[-.04,1.3,.12],[.1,1.1,.12],[.17,.95,.06]];for(const l of [p,q])for(let i=1;i<l.length;i++)f.rod(J.upper,l[i-1],l[i],.012,.012,a,{n:3});},
+  strap(f,a){if(f.strap)return f.strap(a);const p=[[-.16,1.4,.02],[-.06,1.33,-.12],[.08,1.14,-.13],[.17,.95,-.06]],q=[[-.16,1.4,.02],[-.04,1.3,.12],[.1,1.1,.12],[.17,.95,.06]];for(const l of [p,q])for(let i=1;i<l.length;i++)f.rod(J.upper,l[i-1],l[i],.012,.012,a,{n:3});},
   satchel(f,a,b){GEAR.sling(f,b??shade(a,.7));f.box(J.body,[.235,.86,.02],[.1,.24,.32],a);if(f.fine)f.box(J.body,[.289,.91,.02],[.012,.14,.33],shade(a,.86));},
   envelope(f){if(f.fine)f.box(J.body,[.297,.9,.02],[.01,.07,.11],0xf4efe0);},
   handbag(f,a,woman=1){const x=-X(woman)-.045;f.box(J.upper,[x,1.02,.02],[.075,.17,.25],a);if(f.fine)for(const z of [-.06,.1])f.rod(J.upper,[x,1.1,z],[x+.05,1.39,.02],.008,.008,shade(a,.75),{n:3});},

@@ -3,6 +3,7 @@
 // foot falls and bleeds if it was a hard one, a cement pole does not give way.
 // Plain numbers only, so it runs under node; main.js hands the result on to the driven box.
 import {distance} from '../sanchong/courses.js';
+import {makeSpacing} from './spacing.js';
 
 // Kilograms. What the player drives brings its own (rides.js).
 export const MASS=Object.freeze({car:1350,truck:1900,bus:12000,scooter:190,person:68});
@@ -245,6 +246,7 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
   }
 
   return {
+    ...makeSpacing({cars,walkers,sample,reach,box:boxOf,free:(x,z,r)=>free(x,z,r)}),
     riders,hazards,
     clear(){riders.length=hazards.length=0;pushing.clear();events=[];},
     stepVehicle,stepPerson,forget,walk:walkTo,

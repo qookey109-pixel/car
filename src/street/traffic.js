@@ -6,6 +6,7 @@
 import {distance} from '../sanchong/courses.js';
 import {temperOf} from './temper.js';
 import {MODELS} from './models.js';
+import {touch} from './knock.js';
 
 // culvert: buses, and models with a 0 of their own, are too tall to fit below 永安涵洞 (bank.js).
 const APPEAL={car:{main:5,market:.5,street:1.2,lane:.3,culvert:3},truck:{main:4,market:.7,street:1.2,lane:.3,culvert:2},scooter:{main:3,market:2.2,street:1.6,lane:1,culvert:3},bus:{main:5,market:.001,street:.02,lane:.001,culvert:0}};
@@ -103,7 +104,18 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   }
 
   // ---- Coming and going.
-  const leave=v=>{if(v.link){v.link.from.to.inside.delete(v);v.link=null;}};
+  // A junction is somebody's from the moment they can no longer stop for it until their tail is out.
+  const leave=v=>{if(v.mine){v.mine.from.to.inside.delete(v);v.mine=null;}if(v.link){v.link.from.to.inside.delete(v);v.link=null;}};
+  const take=(v,link)=>{if(v.mine&&v.mine!==link)v.mine.from.to.inside.delete(v);v.mine=link;link.from.to.inside.add(v);};
+  // How much further back than the line to wait, so that whoever turns past has room.
+  const holds=new Map();
+  function holdOf(lane){
+    let h=holds.get(lane);if(h!==undefined)return h;const c=lane.to,L=lane.path.length,at=L-(c.signal?2:-.3),near=c.links.filter(l=>l.from!==lane),p={};
+    const clear=d=>{for(let b=0;b<4.5;b+=1.1){const s=at-d-b;if(s<0)break;sample(lane.path,Math.min(L,s),p);for(const k of [-.8,0,.8]){const x=p.x-p.fz*k,z=p.z+p.fx*k;if(near.some(l=>l.path.points.some(q=>Math.abs(q.x-x)<1.2&&Math.abs(q.z-z)<1.2&&Math.hypot(q.x-x,q.z-z)<1.15)))return false;}}return true;};
+    h=0;while(h<7&&h<L*.4&&!clear(h))h+=.7;if(h>=7||h>=L*.4)h=0;holds.set(lane,h);return h;
+  }
+  // Side by side out of the same lane, and their ways cross.
+  const cuts=(v,o,link)=>o.mine.from===link.from&&o.mine!==link&&(o.mine.turn-link.turn)*(o.lat-v.lat)>0&&Math.abs(o.mine.turn-link.turn)>.5;
   const likes=(v,look)=>MODELS[v.model]?.at[look]??APPEAL[v.kind][look];
   const laneFor=v=>{
     let total=0;const list=pool(),weights=list.map(l=>{const w=closed?.has(l)||l.path.length<(l.to.signal?20:9)?0:likes(v,l.look)*l.path.length*(l.dead||l.from.arms.length===1?.25:1);total+=w;return w;});
@@ -113,7 +125,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   const chooseLink=(lane,v)=>{
     const known=v.call?.way.get(lane);if(known)return known;
     const kind=v.kind??v,big=kind==='bus'&&lane.next.some(l=>l.to.look==='main');
-    let total=0;const w=lane.next.map(l=>{const k=(big&&l.to.look!=='main'?0:v.kind?likes(v,l.to.look):APPEAL[kind][l.to.look])*(Math.abs(l.turn)<.5?kind==='bus'?9:2.2:1)*(l.to.dead?.12:1)*(closed?.has(l.to)?1e-6:1);total+=k;return k;});
+    let total=0;const w=lane.next.map(l=>{const k=(big&&l.to.look!=='main'?0:v.length>6.5&&Math.abs(l.turn)>.6?.04:1)*(big&&l.to.look!=='main'?0:v.kind?likes(v,l.to.look):APPEAL[kind][l.to.look])*(Math.abs(l.turn)<.5?kind==='bus'?9:2.2:1)*(l.to.dead?.12:1)*(closed?.has(l.to)?1e-6:1);total+=k;return k;});
     let pick=rand()*total;for(let i=0;i<w.length;i++){pick-=w[i];if(pick<=0)return lane.next[i];}
     return lane.next[0];
   };
@@ -176,6 +188,13 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
       const hx=h.x-v.x,hz=h.z-v.z,a=hx*v.fx+hz*v.fz;if(a<=0||a>26)continue;const s=-hx*v.fz+hz*v.fx,w=h.lane?Math.max(h.width/2,h.length*.3):.55;
       if(Math.abs(s)<v.width/2+w+.2)see(a-v.length/2-(h.lane?h.length/2:.9)-1,0,{lat:v.lat+s,width:w*2,v:0,thing:true});
     }
+    // People at the edge of a street without a pavement, or spilling into it: round them, or behind them.
+    v.keep=99;
+    if(!v.link)for(const w of walkers){
+      if(!w.on||w.mode==='cross'||w.road!==undefined||w.fall)continue;const wx=w.x-v.x,wz=w.z-v.z;if(Math.abs(wx)+Math.abs(wz)>16)continue;
+      const a=wx*v.fx+wz*v.fz,s=-wx*v.fz+wz*v.fx;if(a<-v.length/2||a>4+v.v*1.3+v.length/2||Math.abs(s)>v.width/2+.5)continue;
+      if(s>-.2)v.keep=Math.min(v.keep,v.lat+s-v.width/2-.38);if(Math.abs(s)<v.width/2+.14&&a>v.length/2)see(a-v.length/2-.5,0,w);
+    }
     for(const w of walkers)if(w.on&&w.mode==='cross'){
       const wx=w.x-v.x,wz=w.z-v.z,a=wx*v.fx+wz*v.fz;
       if(a>0&&a<(v.link?7+v.length/2:14)&&Math.abs(-wx*v.fz+wz*v.fx)<(v.link?1.5:2.2))see(a-v.length/2-1.2,0,w);
@@ -187,7 +206,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     if(v.call&&!v.link&&v.lane===v.call.lane)see(Math.max(0,v.call.s-v.s),0);
     v.waits=false;v.jump=false;const bold=v.siren||v.dare;
     if(!v.link&&v.lane.to.junction){
-      const c=v.lane.to,line=left-(v.kind==='scooter'?.2:c.signal?2.9:.6)-v.length/2+.9;let stop=false,red=false;
+      const c=v.lane.to,line=left-(v.kind==='scooter'?.2:c.signal?2.9:.6)-v.length/2+.9-holdOf(v.lane);let stop=false,red=false;
       if(c.signal){
         const {light,left:sec}=signalState(c,v.lane.arm.group,time());
         // The hurried still go when they can just make it; nobody goes on red.
@@ -198,13 +217,14 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
       // An ambulance on call has the junction to itself: nobody drives in who can still stop.
       if(!stop&&!v.siren&&line>v.v*v.v/9&&sirens.some(o=>o.call&&!o.link&&!o.halt&&o.lane.to===c&&o.lane!==v.lane&&o.lane.path.length-o.s<26))stop=true;
       if(!stop&&line<9){
-        for(const o of c.inside)if(v.plan.clash.has(o.link))stop=true;
+        for(const o of c.inside)if(o!==v&&o.mine&&v.mine!==v.plan&&(v.plan.clash.has(o.mine)||cuts(v,o,v.plan)))stop=true;
         // Left turns give way to traffic still coming the other way.
         if(!stop&&c.signal&&(v.plan.turn>.6||red))stop=cars.some(o=>o.on&&!o.link&&o!==v&&o.lane.to===c&&(red?o.lane!==v.lane:o.lane.arm.group===v.lane.arm.group)&&v.plan.clash.has(o.plan)&&o.v>2&&o.lane.path.length-o.s<16);
         // Never enter a junction without room to clear it.
         if(!stop&&cars.some(o=>o.on&&!o.link&&o.lane===v.plan.to&&o.v<1&&o.s-o.length/2<v.length+1&&!(wide(o.lane)&&apart(v,o))))stop=true;
       }
-      if(stop&&line>-1.2)see(Math.max(0,line),0,red?'light':'corner');
+      if(stop){if(line>-1.2){see(Math.max(0,line),0,red?'light':'corner');if(v.mine===v.plan&&v.v<1){c.inside.delete(v);v.mine=null;}}}
+      else if(line<Math.max(.8,v.v*v.v/8))take(v,v.plan);
     }
     return {gap,lead,who,left};
   }
@@ -233,6 +253,16 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     v.signal=1;const to=home(v,room(v,v.lane));if(open(v,to,7,4)||h.t>7){v.halt=null;v.goal=to;}return h.t>.8&&v.halt===null?1:0;
   }
 
+  const shape=(v,p=v,grow=0)=>({x:p.x,z:p.z,yaw:Math.atan2(-p.fx,-p.fz),hw:v.width/2+grow,hl:v.length/2+grow});
+  // Whom this step takes v into, or further into.
+  function into(v,was){
+    let now=null,old=null;
+    for(const o of cars){
+      if(o===v||!o.on||o.knock||o.jamBy===v&&o.jam>0&&o.id>v.id)continue;const dx=o.x-v.x,dz=o.z-v.z;if(Math.abs(dx)+Math.abs(dz)>(v.length+o.length)*.75+1||dx*v.fx+dz*v.fz<-v.length*.3)continue;
+      const a=touch(now??=shape(v,v,.05),shape(o));if(!a)continue;const b=touch(old??=shape(v,was,.05),shape(o));if(!b||a.depth>b.depth+1e-4)return o;
+    }
+    return null;
+  }
   function drive(v,dt,player,events){
     if(v.stun>0){v.stun-=dt;v.v=0;v.brake=true;return;}
     const way=v.way??=CALM;v.side??=.5;v.lat??=0;v.goal??=v.lat;v.careful=false;v.signal=0;
@@ -258,6 +288,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
         }
       }else v.goal=home(v,limits);
     }
+    if(v.keep<limits[1]){limits[1]=Math.max(v.solid?limits[0]:Math.min(limits[0],-.5),v.keep);limits[0]=Math.min(...limits);}
     v.goal=clamp(v.goal,...limits);
     // Beside somebody: wait until there is room to move over.
     const want=v.goal-v.lat;let blocked=false,ease=1;
@@ -303,11 +334,12 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     let path=v.link?v.link.path:v.lane.path;
     if(v.s>=path.length){
       const over=v.s-path.length;
-      if(v.link){const l=v.link;l.from.to.inside.delete(v);v.lane=l.to;v.link=null;v.plan=chooseLink(v.lane,v);}
-      else{v.link=v.plan;v.lane.to.inside.add(v);v.lag=0;const m=MODELS[v.model];if(v.jump)tell(v,DARES[Math.floor(own()*DARES.length)]);if(m?.dare)v.dare=own()<m.dare;}
+      if(v.link){v.lane=v.link.to;v.link=null;v.plan=chooseLink(v.lane,v);}
+      else{v.link=v.plan;take(v,v.link);v.lag=0;const m=MODELS[v.model];if(v.jump)tell(v,DARES[Math.floor(own()*DARES.length)]);if(m?.dare)v.dare=own()<m.dare;}
       v.s=over;path=v.link?v.link.path:v.lane.path;
     }
-    const x=v.fx,z=v.fz;sample(path,v.s,v);
+    if(v.mine&&!v.link&&v.mine!==v.plan&&v.s>v.length/2+.4){v.mine.from.to.inside.delete(v);v.mine=null;}
+    const x=v.fx,z=v.fz,was={x:v.x,z:v.z,fx:x,fz:z,s:v.s-v.v*dt};sample(path,v.s,v);
     // Headings turn smoothly where two straight pieces meet.
     const k=Math.min(1,dt*9);v.fx=x+(v.fx-x)*k;v.fz=z+(v.fz-z)*k;const l=Math.hypot(v.fx,v.fz)||1;v.fx/=l;v.fz/=l;
     // Restless riders weave, the absent-minded wander a little.
@@ -333,6 +365,11 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     // Two wheels up on the pavement at most.
     if(!v.solid&&!v.link)side=Math.min(side,v.lane.road.half-offOf(v.lane.road)+.45);
     if(side){v.x-=v.fz*side;v.z+=v.fx*side;}
+    // Whatever the rules above let through: nobody drives on into somebody else. Two that stand in
+    // one another's way sort it out after a moment.
+    if(was.s>=0&&v.v>0&&!(v.jam>4)){
+      const o=into(v,was);if(o){Object.assign(v,was);v.v=0;v.brake=true;v.jam=(v.jam??0)+dt;v.jamBy=o;}else if(v.jam>0)v.jam=Math.max(0,v.jam-dt*.5);
+    }else if(v.jam>4&&!into(v,was))v.jam=0;
   }
   // Back on the road after a knock: some fume, some creep on with the hazard lights going.
   function settle(v,events){

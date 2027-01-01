@@ -28,7 +28,7 @@ const NO=['trolley','stroller','suitcase','umbrella'];
 
 export const SCENES={
   stall(s,t){
-    const at=frameOf(t),w=t.w,pile=PEOPLE[t.when],n=s.small?Math.floor(s.r()*2):1+Math.floor(s.r()*2.4),cook=STIRS.has(t.sells),seller=s.join(cook&&s.r()<.5?'cook':'vendor',{hands:0}),spot=t.tight?at(w/2+.3,-.1):at((s.r()-.5)*w*.4,-.86),work=cook?'stir':CUTS.has(t.sells)?'chop':'bagup';
+    const at=frameOf(t),w=t.w,pile=PEOPLE[t.when],n=s.small?Math.floor(s.r()*2):1+Math.floor(s.r()*2.4),cook=STIRS.has(t.sells),seller=s.join(cook&&s.r()<.5?'cook':'vendor',{hands:0}),spot=at(...t.man),work=cook?'stir':CUTS.has(t.sells)?'chop':'bagup';
     const who=Array.from({length:n},(_,i)=>({p:at(((i+.5)/n-.5)*w*.95,.98+s.r()*.22),w:s.join(s.pick(pile),{drop:NO}),off:s.r()*11}));let next=1+s.r()*9;
     return ()=>{
       const c=(s.t+t.id%7)%14;seller.to={...spot,yaw:t.yaw+Math.PI,speed:1.1,move:c<5?'hawk':c<11?work:'hand',clock:s.t};
@@ -61,7 +61,7 @@ export function stallSpots(markets){
   const made=new Map(),keep=(o,key,make)=>{const k=o.id+key;if(!made.has(k))made.set(k,make());return made.get(k);};
   return (p,reach)=>{
     const out=[],near=o=>Math.hypot(o.x-p.x,o.z-p.z)<reach;
-    for(const s of markets.near(p,reach))if(s.open)for(const o of s.stalls)if(near(o))out.push(keep(o,s.open,()=>({x:o.x,z:o.z,yaw:o.yaw,w:o.w,tight:o.tight,id:o.id,when:s.open,sells:o.sells[s.open],kind:'stall',r:1.2,n:3,weight:1,roof:true})));
+    for(const s of markets.near(p,reach))if(s.open)for(const o of s.stalls)if(near(o))out.push(keep(o,s.open,()=>({x:o.x,z:o.z,yaw:o.yaw,w:o.w,man:o.man,id:o.id,when:s.open,sells:o.sells[s.open],kind:'stall',r:1.2,n:3,weight:1,roof:true})));
     for(const o of markets.late(p,reach))out.push(keep(o,'s',()=>({x:o.x,z:o.z,yaw:o.yaw,w:o.w,deep:o.deep,tables:o.tables,id:o.id,what:o.kind,kind:'supper',r:1.6,n:7,weight:0,roof:true})));
     for(const o of markets.busy(p,reach))out.push(keep(o,'w',()=>({x:o.x,z:o.z,yaw:o.yaw,w:o.w,deep:o.deep,id:o.id,what:o.kind,kind:'works',r:1.6,n:2,weight:1,roof:true})));
     return out;

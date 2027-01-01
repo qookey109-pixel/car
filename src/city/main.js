@@ -127,7 +127,7 @@ function readPlayer(){
 }
 // Dogs, cats and the like (street/pets.js) come once the street is on screen; without them it goes on as it was.
 let animals=null;
-const loadAnimals=()=>import('../street/petScene.js').then(m=>{animals=m.makePetScene(scene,{life,layout,world:around,touch,perches:city.loose.parked});animals.pets.weather(WEATHER[sky].drops[0]>0,mode==='night');animals.pets.amount=LEVELS[choice.traffic];animals.setLevel(quality.level);}).catch(()=>{});
+const loadAnimals=()=>import('../street/petScene.js').then(m=>{animals=m.makePetScene(scene,{life,layout,world:around,touch,perches:city.loose.parked});life.knocks.extra?.push(animals.pets.list);animals.pets.weather(WEATHER[sky].drops[0]>0,mode==='night');animals.pets.amount=LEVELS[choice.traffic];animals.setLevel(quality.level);}).catch(()=>{});
 // Each ride has its own horn and lamp; without them one lamp and the street's horn serve all.
 let beam=null,horn=null,dusk=0;
 function setSky(force){
@@ -547,7 +547,7 @@ toast(touch?'隨便開，想比賽按「比賽」':'隨便開，按 B 挑路線�
 if(params.has('race')){const q=routeNamed(places,params.get('race'));if(q)startJob(q);else openRaces();}
 // Test-only hook, available with ?qa.
 if(qa)await Promise.all([loadAir(),loadAloft(),loadAnimals()]);else setTimeout(()=>{loadAloft();loadAnimals();},900);
-if(qa)window.__CITY__={markets,fair,quality,pace,setLevel:async l=>{pace.use(l,{by:false});await setLevel(l,true);render(FIXED_DT);},get finish(){return finer;},get load(){return finer?.load??renderer.info.render;},car,renderer,scene,camera,network,layout,router,life,get animals(){return animals;},signals,agents,cast,folk,counts,city,activities,stamps,places,choice,maps,me,get spill(){return spill;},audio,sounds:street,stats,
+if(qa)window.__CITY__={walls:{near:wallsNear},posts,markets,fair,quality,pace,setLevel:async l=>{pace.use(l,{by:false});await setLevel(l,true);render(FIXED_DT);},get finish(){return finer;},get load(){return finer?.load??renderer.info.render;},car,renderer,scene,camera,network,layout,router,life,get animals(){return animals;},signals,agents,cast,folk,counts,city,activities,stamps,places,choice,maps,me,get spill(){return spill;},audio,sounds:street,stats,
   get dry(){return dry;},weatherNow:()=>WEATHER[sky],storm,get air(){return air;},get aloft(){return aloft;},get skySounds(){return skySounds;},strike:()=>strike(storm.strike()),chooseWeather,openWeather,openRaces,closeRaces,
   step,render,recover,startJob,endJob,setNav,openMap,closeMap,setSky,
   get job(){return job;},get nav(){return nav;},get guide(){return guide;},get view(){return view;},get near(){return near;},get mode(){return mode;},get sky(){return sky;},get minute(){return minute;},set minute(v){minute=v;},

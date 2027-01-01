@@ -157,7 +157,7 @@ export function buildGraph(roads,{quiet=false,lights=null}={}){
     // Links from different lanes that pass within a car's width of each other.
     for(const m of c.links)for(const n of c.links){
       if(m.from===n.from||m===n)continue;
-      if(m.path.points.some(p=>n.path.points.some((q,i)=>i&&distanceToSegment(p,n.path.points[i-1],q)<1.9)))m.clash.add(n);
+      if(m.path.points.some(p=>n.path.points.some((q,i)=>i&&distanceToSegment(p,n.path.points[i-1],q)<2.3)))m.clash.add(n);
     }
     c.inside=new Set();
   }
@@ -209,7 +209,9 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
   let shutAt=-1,busy=[];const closed=new Set();
   function market(player){
     if(!markets||shutAt===markets.version)return;shutAt=markets.version;closed.clear();busy=[];
-    for(const l of lanes.filter(l=>touches(l.path.points,player,reach*1.3)))if([.2,.5,.8].some(k=>markets.shut(sample(l.path,l.path.length*k,spot))))closed.add(l);
+    const near=lanes.filter(l=>touches(l.path.points,player,reach*1.3));for(const l of near)for(let s=1;s<l.path.length;s+=4)if(markets.shut(sample(l.path,s,spot))){closed.add(l);break;}
+    // Nor into a street that leads nowhere else.
+    if(closed.size)for(let n=0;n<4;n++)for(const l of near)if(l.next.every(q=>closed.has(q.to)||q.to===l.reverse&&closed.has(l.reverse)))closed.add(l);
     for(const w of walks)if([.2,.5,.8].some(k=>{const p=sample(w.line,w.length*k,spot);return markets.at(p.x,p.z);}))busy.push(w);
   }
   function placeWalker(w,player,opening){
@@ -250,6 +252,10 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
     for(const o of paved?[0,-.5,.4,-1,-1.5,-2,-2.6,-3.2]:[0,-.3,.3,-.7])if(roomy(w.path,s,like+o))return like+o;
     return null;
   }
+  // Turned to the street they want to cross.
+  const toRoad=(w,path,k=1)=>{const p=sample(path.line,w.s,spot);w.yaw+=wrapAngle((w.face??Math.atan2(-p.fz*path.side,p.fx*path.side))-w.yaw)*Math.min(1,k);};
+  // A step towards p; true once there.
+  function stroll(w,p,far){const x=p.x-w.x+(w.hx??0),z=p.z-w.z+(w.hz??0),d=Math.hypot(x,z);if(d<far||d<.01){w.x=p.x;w.z=p.z;return true;}w.x+=x/d*far-(w.hx??0);w.z+=z/d*far-(w.hz??0);w.phase+=far*3.4;w.yaw+=wrapAngle(Math.atan2(-x,-z)-w.yaw)*.15;return false;}
   function stepWalker(w,dt,player){
     const path=w.path,speed=Math.hypot(player.vx,player.vz);
     // People see a fast car coming and hop back off the road.
@@ -275,25 +281,25 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
         if(end>=0){
           w.s=end?path.length:0;
           const {c,arm}=path.ends[end];
-          if(c.signal&&rand()<.6){w.mode='wait';w.end=end;w.arm=arm;w.c=c;w.wait=0;const p=sample(path.line,w.s,spot);w.yaw=Math.atan2(-p.fz*path.side,p.fx*path.side);}
+          if(c.signal&&rand()<.6&&(!knocks.corner||(w.spot=knocks.corner(w,path,end)))){w.mode='wait';w.end=end;w.arm=arm;w.c=c;w.wait=0;if(!w.spot)toRoad(w,path);return;}
           else w.dir*=-1;
         }
       }
       const p=sample(path.line,w.s,spot);w.x=p.x-p.fz*path.side*w.push;w.z=p.z+p.fx*path.side*w.push;
       if(w.face!==undefined)w.yaw+=wrapAngle(w.face-w.yaw)*Math.min(1,dt*6);else if(!w.still){const t=w.dir>0?Math.atan2(-p.fx,-p.fz):Math.atan2(p.fx,p.fz);w.yaw+=wrapAngle(t-w.yaw)*Math.min(1,dt*8);}
     }else if(w.mode==='wait'){
-      w.wait+=dt;const p=tip(path,w.end);w.x=p.x;w.z=p.z;
+      w.wait+=dt;const p=w.spot??tip(path,w.end);if(!w.spot||stroll(w,p,1.5*dt))toRoad(w,path,dt*6);
       const width=distance(tip(path,w.end),tip(path.twin,w.end)),{light,left}=signalState(w.c,w.arm.group,time);
       // Cross only while this street's own traffic is held, with time to finish.
       const v=w.mind?Math.max(1.1,Math.min(2.6,w.pace)):1.45;
-      if(light==='red'&&left>width/(v-.1)+1&&left<CYCLE-PHASE.green-PHASE.yellow-PHASE.clear*.6&&!danger){w.mode='cross';w.cross=0;}
+      if(light==='red'&&left>width/(v-.1)+1&&left<CYCLE-PHASE.green-PHASE.yellow-PHASE.clear*.6&&!danger){w.mode='cross';w.cross=0;w.from={x:w.x-(w.hx??0),z:w.z-(w.hz??0)};}
       if(w.wait>40){w.mode='walk';w.dir*=-1;}
     }else{
-      const from=tip(path,w.end),to=tip(path.twin,w.end),width=distance(from,to);
+      const from=w.spot?w.from:tip(path,w.end),to=w.spot?.to??tip(path.twin,w.end),width=distance(from,to);
       w.cross+=(danger?3.4:w.mind?Math.max(1.1,Math.min(2.6,w.pace))*w.go:1.45)*dt;w.phase+=dt*(danger?14:8);
       const t=Math.min(1,w.cross/width),p=lerp(from,to,t);w.x=p.x;w.z=p.z;
       w.yaw+=wrapAngle((w.face??Math.atan2(-(to.x-from.x),-(to.z-from.z)))-w.yaw)*Math.min(1,dt*10);
-      if(t>=1){w.path=path.twin;w.s=w.end?path.twin.length:0;w.dir=w.end?-1:1;w.mode='walk';w.push=0;if(cast)w.beside=pickSide(w,w.s)??0;}
+      if(t>=1){w.path=path.twin;w.s=w.spot?.s??(w.end?path.twin.length:0);w.dir=w.end?-1:1;w.mode='walk';w.push=w.spot?.push??0;w.spot=null;if(cast)w.beside=pickSide(w,w.s)??0;}
     }
   }
 
@@ -342,7 +348,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
         cast?.step(w,dt,player,walkers,w.id);if(knocks.stepPerson(w,dt,player))continue;
         stepWalker(w,dt,player);stepAside(w,dt,player,.32);
       }
-      help?.step(dt,player);if(help)events.push(...help.drain());for(const j of jobs){j.step(dt,player);events.push(...j.drain());}knocks.stepRiders(dt);events.push(...knocks.drain(),...games?.drain()??[]);
+      help?.step(dt,player);if(help)events.push(...help.drain());for(const j of jobs){j.step(dt,player);events.push(...j.drain());}knocks.apart?.(dt,player);knocks.stepRiders(dt);events.push(...knocks.drain(),...games?.drain()??[]);
       // A pool under whoever was hit hard, once they lie still.
       for(let i=bleeding.length-1;i>=0;i--){const b=bleeding[i];if((b.t-=dt)>0)continue;bleeding.splice(i,1);if(b.w.fall)cast.gore.pool(b.w.x,b.w.z,.5);}return events;
     },

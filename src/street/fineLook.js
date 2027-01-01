@@ -95,6 +95,9 @@ const WORN={
   pack(f,a,b){f.box(J.upper,[0,1.2,.2],[.29,.37,.16],a);f.box(J.upper,[0,1.12,.295],[.22,.17,.05],b??shade(a,.8));for(const s of [-1,1])strip(f,[[s*.082,1.425,.03],[s*.09,1.38,.034],[s*.1,1.32,.034],[s*.112,1.26,.034],[s*.12,1.2,.03],[s*.13,1.14,.026]],shade(a,1.15),.009);},
   lanyard(f,a){for(const s of [-1,1])for(let i=0;i<7;i++){const at=k=>onChest(f,[s*.07*(1-k/7),1.445-.245*k/7],.009);Figure.prototype.rod.call(f,J.upper,at(i),at(i+1),.006,.006,a,{n:5});}const q=onChest(f,[0,1.15],.012);f.box(J.upper,q,[.06,.085,.01],0xf7f7f2);f.box(J.upper,[0,1.165,q[2]-.007],[.03,.034,.004],0x6f8fb0);},
   towel(f){f.towel=true;},
+  sash(f,a){f.bands.push([a,.082]);},
+  belt(f,a,b){hang(f,J.body,.925,.97,a,{grow:.004});f.box(J.body,[0,.948,-.134-(f.trunk[1][2]-.124)],[.05,.045,.012],b??0xc9a24a);},
+  handbag(f,a,woman=1){const x=woman?-.235:-.25;f.box(J.upper,[x,1.0,.02],[.075,.17,.25],a);for(const z of [-.07,.11])f.rod(J.upper,[x,1.08,z],[woman?-.135:-.15,1.425,.02],.008,.008,shade(a,.75),{n:3});},
   robe(f,a,b,y0=.2){hang(f,J.body,y0||.16,1.06,a,{grow:.022,flare:.13,folds:.011,n:40});for(const [j,s] of [[J.armL,-1],[J.armR,1]])f.tube(j,[[.9,.1,.105,.2*s,0],[1.02,.082,.086,.2*s,0],[1.15,.066,.07,.2*s,0],[1.33,.058,.06,.198*s,0]],a,{n:9});if(b)for(const s of [-1,1])hang(f,J.upper,1.0,1.44,b,{grow:.014,from:.06*s-.03,to:.06*s+.03,n:60});else f.tube(J.upper,[[1.0,.19,.14],[1.03,.19,.14]],shade(a,.7),{n:12});},
   coat(f,a){hang(f,J.body,.5,1.08,a,{grow:.022,flare:.07,folds:.005,from:.075,to:.925});},
   gown(f,a){hang(f,J.body,.03,1.06,a,{grow:.01,flare:.42,folds:.02,n:48});hang(f,J.body,.03,.98,shade(a,.96),{grow:.03,flare:.5,folds:.014,n:30,from:.16,to:.84});f.tube(J.head,[[.95,.24,.05,0,.26],[1.4,.16,.05,0,.16],[1.72,.09,.04,0,.1]],0xfafaf6,{n:7,from:.2,to:.8});f.ball(J.handR,[.18,.84,-.07],[.06,.07,.06],0x5f8a52,{n:7,m:4});for(let i=0;i<9;i++)f.ball(J.handR,[.18+Math.sin(i*2.4)*.05,.89+.012*(i%3),-.07+Math.cos(i*2.4)*.05],[.027,.024,.027],[0xe88fa8,0xf6f0e6,0xf2c65a][i%3],{n:6,m:4});},
@@ -189,22 +192,24 @@ export function dressFine(kit,look,who){
     return skin;}});
   if(!whole)part('eyes','eye',{pos:kit.parts.eyes.at[face],paint:()=>[.5,.5,.5]});
   const SK=F.skull,topY=SK[1]+SK[4];
+  const hairAt=[0,0];
   if(style){
     const f=F.fit[MAN.has(style)?'m':'w'],brim=eyeY+.028;
-    part('hair-'+style,'hair-'+style,{move:(x,y,z)=>{x=x*f[0]+f[3];y=y*f[1]+f[4];z=z*f[2]+f[5];
+    hairAt[0]=P.length/3;part('hair-'+style,'hair-'+style,{move:(x,y,z)=>{x=x*f[0]+f[3];y=y*f[1]+f[4];z=z*f[2]+f[5];
       if(hides&&y>brim-.012){// Under a hat the hair lies flat.
         const dy=(y-SK[1]+.03)/(SK[4]+.03),dx=(x-SK[0])/SK[3],dz=(z-SK[2])/SK[5],l=Math.hypot(dx,Math.max(0,dy),dz)||1,t=ease(brim-.012,brim+.02,y),k=Math.min(1,1.035/l);x+=(SK[0]+dx*k*SK[3]-x)*t;z+=(SK[2]+dz*k*SK[5]-z)*t;if(dy>0)y+=(SK[1]-.03+dy*k*(SK[4]+.03)-y)*t;}
       // Long hair lies on the clothes, not under them.
       {const t=ease(joints.neck[1]+.05,joints.neck[1]-.05,y)*(coat||has('hood')?.03:.017);z+=z>mid_?t:-t*.9;}
       return [x,y,z];},paint:(i,x,y)=>{if(!tips)return hairC;const t=ease(topY-.03,topY-.14,y);return hairC.map((v,k)=>v+(tips[k]-v)*t);}});
   }
+  hairAt[1]=P.length/3;
   // A mask is the lower half of the face once more, a little further out.
   if(look.mask&&!whole){const nose=F.nose;part('skin','cloth',{pos,uv:(i,x,y,z)=>tileUV('cloth',.5+x*2,.2+(y-1.5)*2),keep:(i,q)=>{const x=q[i*3],y=q[i*3+1],z=q[i*3+2];return sk.zone[i]===0&&y<eyeY-.021&&y>eyeY-.112&&z<F.eye[0][2]+.062&&y-eyeY>-.112+Math.max(0,z-F.eye[0][2]-.0)*.6;},move:(x,y,z)=>{const cz=F.eye[0][2]+.07,dx=x,dz=z-cz,l=Math.hypot(dx,dz)||1,r=Math.max(l+.006,ease(.05,.0,Math.abs(y-nose[1]+.012))*(cz-nose[2]-.006)*Math.max(0,1-Math.abs(x)/.055));return [dx/l*r,y,cz+dz/l*r];},paint:()=>over(look.mask)});}
 
   // ---- Everything else out of figures.js, moved over to this body.
-  const f=new Round();f.trunk=trunk(look);
-  // A strap over one shoulder, flat on the cloth; a loose shirt stands off more the lower it is.
-  f.strap=a=>{for(const s of [-1,1])strip(f,[[-.112,1.425],[-.09,1.39],[-.05,1.32],[-.005,1.25],[.045,1.17],[.09,1.1],[.13,1.03],[.155,.97]].map(q=>[...q,.042]),a,y=>.01+(loose?(s<0?.05:.022)*ease(1.3,1,y):0),s);};
+  const worn=P.length/3,f=new Round();f.trunk=trunk(look);
+  // Straps and sashes over one shoulder are laid on at the very end (band).
+  f.bands=[];f.strap=a=>f.bands.push([a,.036]);
   if(look.hat&&hat!=='wig')(BRIMS[hat]??HATS[hat])(f,...look.hat.slice(1));
   for(const [name,...rest] of gear)if(!DONE.has(name)&&!(name==='shirtfront'&&(open||coat||front)))(WORN[name]??GEAR[name])?.(f,...rest);
   if(look.glasses&&!whole){
@@ -287,6 +292,34 @@ export function dressFine(kit,look,who){
     }
     for(const s of ['L','R'])for(const k of ['clav','arm','fore','hand']){const q=own_[k+s],e=k==='clav'?ease(.05,.17,Math.abs(q[0])):1;q[0]-=Math.sign(q[0])*d*e;}
     joints=own_;
+  }
+  for(const [a,wide] of f.bands)band(a,wide);
+  // A band of cloth from one hip over the other shoulder and down the back: let down onto whatever
+  // is there, from the front, from above and from behind, then smoothed.
+  function band(hex,wide){
+    const limb=new Set(['armL','foreL','handL','armR','foreR','handR','head'].map(bone)),tri=[],n=robe?P.length/3:worn,neck=joints.neck[1],fits=i=>i<n&&(i<hairAt[0]||i>=hairAt[1])&&P[i*3+1]>.8&&P[i*3+1]<neck+.03&&B[i*4]<kit.bones.length&&!limb.has(B[i*4])&&Math.abs(P[i*3])<.27;
+    for(let t=0;t<I.length;t+=3)if(fits(I[t])&&fits(I[t+1])&&fits(I[t+2]))tri.push([I[t]*3,I[t+1]*3,I[t+2]*3]);
+    const top=neck-.035,sx=-Math.abs(joints.armL[0])*.62,line=[],cols=4,lift=loose?.013:.009;
+    // How far out the clothes are at (u, v), seen along axis k from side s.
+    const out=(ku,u,kv,v,k,s,fall)=>{let best=null;for(const [a,b,c] of tri){
+      const au=P[a+ku]-u,bu=P[b+ku]-u,cu=P[c+ku]-u;if(au>0&&bu>0&&cu>0||au<0&&bu<0&&cu<0)continue;const av=P[a+kv]-v,bv=P[b+kv]-v,cv=P[c+kv]-v,x=bu*cv-cu*bv,y=cu*av-au*cv,z=au*bv-bu*av;if(x<0||y<0||z<0)if(x>0||y>0||z>0)continue;const w_=x+y+z;if(!w_)continue;
+      const q=(P[a+k]*x+P[b+k]*y+P[c+k]*z)/w_*s;if(best===null||q>best)best=q;}return best===null?fall:best*s;};
+    for(let i=0;i<=12;i++){const t=i/12,x=.165+(sx-.165)*t,y=.93+(top-.045-.93)*t;line.push([x,y,out(0,x,1,y,2,-1,-.13),0,0,-1]);}
+    for(let i=1;i<6;i++){const a=(i/6-.5)*2,z=joints.neck[2]+a*.055;line.push([sx,out(0,sx,2,z,1,1,top),z,0,1,a*.5]);}
+    for(let i=12;i>=0;i--){const t=i/12,x=.165+(sx-.165)*t,y=.93+(top-.045-.93)*t;line.push([x,y,out(0,x,1,y,2,1,.13),0,0,1]);}
+    const rows=line.length,base=P.length/3,c=over(hex,0xf2f2f2);
+    for(let k=0;k<3;k++)for(let i=1;i<rows-1;i++)for(let m=0;m<3;m++){const v=(line[i-1][m]+line[i+1][m])/2;line[i][m]=line[i][m]*.5+v*.5;}
+    for(let i=0;i<rows;i++){
+      const p=line[i],a=line[Math.max(0,i-1)],b=line[Math.min(rows-1,i+1)],d=[0,1,2].map(k=>b[k]-a[k]),l=Math.hypot(...d)||1,N0=p.slice(3),nl=Math.hypot(...N0),no=N0.map(v=>v/nl),w_=[d[1]*no[2]-d[2]*no[1],d[2]*no[0]-d[0]*no[2],d[0]*no[1]-d[1]*no[0]].map(v=>v/l),wl=Math.hypot(...w_)||1;
+      for(let j=0;j<cols;j++){
+        const u=(j/(cols-1)-.5)*wide;let q=[0,1,2].map(k=>p[k]+w_[k]/wl*u);
+        // Each edge lies on the cloth below it.
+        const side=i<13?-1:i>17?1:0;if(side){const z=out(0,q[0],1,q[1],2,side,p[2]);q[2]=side<0?Math.min(z,p[2]):Math.max(z,p[2]);}else q[1]=Math.max(out(0,q[0],2,q[2],1,1,p[1]),p[1]-.03);
+        q=q.map((v,k)=>v+no[k]*(lift+(j%(cols-1)?.002:0)));
+        P.push(...q);N.push(...no);U.push(...tileUV('cloth',.1+j/cols*.2,clamp(.05+i/rows*.9,.02,.98)));C.push(...c);D.push(0,0,0,0);E.push(0,0,0,0);const ch=ease(1.1,1.26,q[1]),sp=ease(.98,1.1,q[1]);B.push(bone('hips'),bone('spine'),CHEST,0);G.push(1-sp,sp*(1-ch),sp*ch,0);
+      }
+    }
+    for(let i=0;i<rows-1;i++)for(let j=0;j<cols-1;j++){const k=base+i*cols+j;I.push(k,k+cols+1,k+cols,k,k+1,k+cols+1);}
   }
   return {body,face,style,joints,eye:F.eye,position:new Float32Array(P),normal:new Float32Array(N),uv:new Float32Array(U),color:new Float32Array(C),deco:new Float32Array(D),more:new Float32Array(E),bone:new Uint8Array(B),weight:new Float32Array(G),index:P.length/3>65535?new Uint32Array(I):new Uint16Array(I)};
 }

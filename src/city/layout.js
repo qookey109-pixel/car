@@ -611,7 +611,7 @@ export function buildCityLayout(network,{seed=1224,places=null}={}){
         const mid=a.turn+open/2,start=Math.max(a.half,b.half)/Math.sin(open/2);
         for(let s=start+1.5;s<start+34;s+=2.6)for(const size of [4.4,3,1.9]){
           const bed={x:p.x+Math.sin(mid)*s,z:p.z+Math.cos(mid)*s,yaw:mid,w:size,d:size};
-          if(!clear(bed,1.5)||!dry(bed)||!free({...bed,w:size+1.2,d:size+1.2})||underDeck(bed)||busy(bed))continue;
+          if(!clear(bed,1.5)||!dry(bed)||!free({...bed,w:size+1.2,d:size+1.2})||underDeck(bed)||busy(bed)||groundOf(bed))continue;
           block.corners.push(bed);take(bed);standing.addRect(bed);break;
         }
       });

@@ -66,7 +66,7 @@ export function makeFine(scene,{touch=false,level='mid',base=new URL('../people/
     const mesh=new THREE.SkinnedMesh(g,shared);root.updateMatrixWorld(true);const inverse=list.map((o,i)=>i<kit.bones.length?o.matrixWorld.clone().invert():names[i].startsWith('phone')?new THREE.Matrix4().makeTranslation(...J['hand'+names[i].at(-1)].map(v=>-v)):names[i]==='wet'?new THREE.Matrix4().makeTranslation(...c.map(v=>-v)):new THREE.Matrix4());
     // The bones stay near the origin and the mesh is moved: far from the origin a sum would lose its last digits.
     mesh.bindMode='detached';mesh.bind(new THREE.Skeleton(list,inverse),new THREE.Matrix4());mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.name='fine';mesh.rotation.order='YXZ';mesh.visible=false;scene.add(mesh);built++;
-    return {mesh,root,bones,look,style:d.style,face:d.face,body:d.body,triangles:d.index.length/3,used:frame,big:childish(w,look)&&(w.tall??1)<.72?1.1:1};
+    return {mesh,root,bones,look,style:d.style,face:d.face,body:d.body,narrow:look.legs==='skirt'||look.gear?.some(g=>g[0]==='gown'||g[0]==='robe'),triangles:d.index.length/3,used:frame,big:childish(w,look)&&(w.tall??1)<.72?1.1:1};
   }
   const drop=o=>{scene.remove(o.mesh);o.mesh.geometry.dispose();o.mesh.skeleton.dispose();};
   return {
@@ -82,7 +82,7 @@ export function makeFine(scene,{touch=false,level='mid',base=new URL('../people/
       if(shelf.size>most*2+4){let old=null;for(const [k,v] of shelf)if(!shown.has(k)&&k!==w&&(!old||v.used<old[1].used))old=[k,v];if(old){drop(old[1]);shelf.delete(old[0]);}}
       shown.set(w,o);o.used=frame;o.mesh.visible=true;const B=o.bones,tall=q[P.tall]||1;
       for(const [S,s] of [['L',-1],['R',1]]){
-        const k=S==='L'?P.swingL:P.swingR,out=q[k+2],leg=q[S==='L'?P.legL:P.legR],knee=q[S==='L'?P.kneeL:P.kneeR],lift=Math.max(0,out-.5)*.35;
+        const k=S==='L'?P.swingL:P.swingR,out=q[k+2],leg=q[S==='L'?P.legL:P.legR]*(o.narrow&&Math.abs(q[P.legL]-q[P.legR])<1.3&&q[P.lift]>-.2?.6:1),knee=q[S==='L'?P.kneeL:P.kneeR]*(o.narrow&&q[P.lift]>-.2?.75:1),lift=Math.max(0,out-.5)*.35;
         turn(B['clav'+S],X,0,Z,lift*s);turn(B['arm'+S],X,q[k]-.02,Z,(out-OUT-lift)*s);turn(B['fore'+S],X,Math.max(-.1,q[k+1]-BENT),Y,q[k+3]*s);
         turn(B['thigh'+S],X,leg,Z,0);turn(B['calf'+S],X,-knee,Z,0);turn(B['foot'+S],X,Math.max(-.35,Math.min(.45,(knee-leg)*.45)),Z,0);B['phone'+S].scale.setScalar(phone?1:1e-4);
       }

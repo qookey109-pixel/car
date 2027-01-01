@@ -77,8 +77,13 @@ export function makeMarkets({layout,world}){
         let put=null;
         for(const off of [r.half-.2,r.half-.62]){const m=t+w/2,q={x:r.a.x+ux*m+ox*off,z:r.a.z+uz*m+oz*off,yaw,w,d:DEPTH};if(m+w/2<len&&!crossing(q,r,w/2+.5)&&roomFor(q)&&!out.some(o=>distance(o,q)<(o.w+w)/2+.2)&&layout.groundOf?.(q,['school','track'])===undefined){put={...q,off,t:m,side,tight:off<r.half-.4};break;}}
         if(!put){t+=.7;continue;}
-        t+=w+.28+(pick<.12?.9:0);out.push(put);
+        t+=w+(put.tight?.74:.28)+(pick<.12?.9:0);out.push(put);
       }
+    }
+    // Where the seller stands: behind the table or, with a wall there, in the gap beside it.
+    for(const o of out){
+      const c=Math.cos(o.yaw),n=Math.sin(o.yaw),at=(u,v)=>({x:o.x+u*c+v*n,z:o.z-u*n+v*c}),clear=([u,v])=>{const p=at(u,v);return !(world.poles?.(p.x,p.z,.4)??[]).some(q=>distance(q,p)<.36)&&!out.some(q=>{if(q===o)return false;if(q.man){const m=Math.cos(q.yaw),k=Math.sin(q.yaw),[a,b]=q.man;if(Math.hypot(q.x+a*m+b*k-p.x,q.z-a*k+b*m-p.z)<.5)return true;}const e=turned(q,p.x,p.z);return Math.abs(e.u)<q.w/2+.2&&Math.abs(e.v)<q.d/2+.2;});};
+      const list=o.tight?[[o.w/2+.37,-.1],[-o.w/2-.37,-.1],[o.w/2+.37,.3]]:[[(hash(o.x,o.z)-.5)*o.w*.4,-.86],[-o.w*.3,-.86],[o.w*.3,-.86],[o.w/2+.37,-.2]];o.man=list.find(clear)??list[0];
     }
     // Who sells what.
     for(const when of s.market.when){const pile=GOODS[when];const last=[];out.forEach((o,i)=>{let k=Math.floor(hash(s.id*7+i,when.length)*pile.length);for(let n=0;n<pile.length&&last.includes(pile[k]);n++)k=(k+1)%pile.length;last.push((o.sells??={})[when]=pile[k]);if(last.length>3)last.shift();});}

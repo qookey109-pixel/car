@@ -65,17 +65,53 @@ export function unpack(v){
   return out;
 }
 
-// The coded rows are bytes, so the build sends them as a file of their own (vite.config.js), a fifth
-// smaller than as text. apart() takes them out of a packed file, together() puts them back.
+// What is left of a packed file is text, and it is coded once more on its way out: five guesses
+// for every bit, from the last one, two, three, four and six characters, weighed by how well each has
+// done so far. Only sums and products of plain numbers, so every browser works out the same bits.
+// code(bytes) makes it small, code(small, length) brings it back.
+const KNOTS=[1,2,3,6,10,16,27,45,73,120,194,310,488,747,1101,1546,2047,2549,2994,3348,3607,3785,3901,3975,4024,4050,4068,4079,4085,4089,4092,4093,4094],LOOK=[1,2,3,4,6];
+export function code(input,length=null){
+  const back=length!==null,total=back?length:input.length,text=back?new Uint8Array(total):input,out=[],N=LOOK.length,SIZE=1<<18;
+  // Odds out of 4096 from a score, and the other way round.
+  const odds=d=>{if(d>2047)return 4094;if(d<-2047)return 1;const w=d&127,i=(d>>7)+16;return Math.max(1,KNOTS[i]*(128-w)+KNOTS[i+1]*w+64>>7);},score=new Int16Array(4096).fill(2047);
+  for(let x=-2047,p=0;x<2048;x++)for(const v=odds(x);p<=v;p++)score[p]=x;
+  const guess=new Uint16Array(N*SIZE).fill(32768),seen=new Uint8Array(N*SIZE),weight=new Float64Array(N*256).fill(.3),at=new Int32Array(N),said=new Float64Array(N),past=new Int32Array(N);
+  let low=0,range=0xffffffff,value=0,next=0;if(back)for(;next<4;next++)value=value*256+input[next];
+  const carry=()=>{let i=out.length-1;while(out[i]===255)out[i--]=0;out[i]++;};
+  for(let i=0;i<total;i++){
+    for(let j=0;j<N;j++){let h=LOOK[j];for(let k=1;k<=LOOK[j];k++)h=Math.imul(h,0x2f0b4c47)+(text[i-k]??0)+1|0;past[j]=Math.imul(h,0x2c1b3c6d);}
+    let node=1;
+    for(let b=7;b>=0;b--){
+      let sum=0;const w=node*N;
+      for(let j=0;j<N;j++){let k=Math.imul(past[j]^Math.imul(node,0x9e3779b1),0x297a2d39);k=at[j]=j*SIZE+((k^k>>>15)&SIZE-1);said[j]=seen[k]?score[guess[k]>>>4]/256:0;sum+=said[j]*weight[w+j];}
+      const p=odds(Math.round(sum*256)),cut=(range>>>12)*p;let bit;
+      if(back){bit=value<cut?1:0;if(!bit)value-=cut;}else{bit=text[i]>>b&1;if(!bit){low+=cut;if(low>0xffffffff){low-=0x100000000;carry();}}}
+      range=bit?cut:range-cut;
+      while(range<0x1000000){if(back)value=(value*256+(input[next++]??0))%0x100000000;else{out.push(low>>>24);low=low*256%0x100000000;}range*=256;}
+      const miss=(bit-p/4096)*.02;
+      for(let j=0;j<N;j++){const k=at[j];weight[w+j]+=miss*said[j];guess[k]+=((bit?65535:0)-guess[k])/(seen[k]+1.5);if(seen[k]<30)seen[k]++;}
+      node=node*2+bit;
+    }
+    if(back)text[i]=node;
+  }
+  if(back)return text;
+  for(let i=0;i<4;i++){out.push(low>>>24);low=low*256%0x100000000;}
+  return Uint8Array.from(out);
+}
+
+// The build sends each map as one file of bytes (vite.config.js): the coded text, then the coded
+// rows. apart() makes it, together() puts the map back.
 export function apart(v){
   const rest={...v},parts=[],all=[];
   for(const [k,x] of Object.entries(v))if(typeof x==='string'&&x[0]===ROWS){const at=x.indexOf(',',x.indexOf(',')+1)+1,b=fromSigns(x.slice(at));parts.push([k,x.slice(0,at),b.length]);for(const q of b)all.push(q);delete rest[k];}
-  return {rest:{...rest,parts},bytes:Uint8Array.from(all)};
+  const text=new TextEncoder().encode(JSON.stringify(rest)),small=code(text),bytes=new Uint8Array(small.length+all.length);bytes.set(small);bytes.set(all,small.length);
+  return {rest:{long:text.length,small:small.length,parts},bytes};
 }
-export async function together({parts,file,...v},from){
+export async function together({file,long,small,parts,...v},from){
   if(!file)return v;
   const answer=await fetch(from.replace(/[^/]*$/,file));if(!answer.ok)throw new Error('No '+file);
-  const all=new Uint8Array(await answer.arrayBuffer());let i=0;
+  const all=new Uint8Array(await answer.arrayBuffer());let i=small;
+  v=JSON.parse(new TextDecoder().decode(code(all.subarray(0,small),long)));
   for(const [k,head,n] of parts)v[k]=head+toSigns(all.subarray(i,i+=n));
   return v;
 }

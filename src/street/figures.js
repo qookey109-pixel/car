@@ -153,7 +153,7 @@ export const GEAR={
   bigpack(f,a,b){f.box(J.upper,[0,1.24,.24],[.34,.56,.23],a);f.rod(J.upper,[-.17,1.58,.24],[.17,1.58,.24],.07,.07,b,{n:7});if(f.fine)for(const s of [-1,1])over(f,J.upper,1.05,1.42,shade(a,.7),{grow:.022,from:.085*s-.022,to:.085*s+.022});},
   courierbox(f,a,b){f.box(J.upper,[0,1.27,.32],[.44,.46,.38],a);f.box(J.upper,[0,1.47,.32],[.45,.05,.39],b);f.ball(J.upper,[0,1.27,.515],[.1,.1,.008],b,{n:10,m:3});if(f.fine)for(const s of [-1,1])over(f,J.upper,1.05,1.42,shade(a,.6),{grow:.022,from:.085*s-.022,to:.085*s+.022});},
   strap(f,a){const p=[[-.16,1.4,.02],[-.06,1.33,-.12],[.08,1.14,-.13],[.17,.95,-.06]],q=[[-.16,1.4,.02],[-.04,1.3,.12],[.1,1.1,.12],[.17,.95,.06]];for(const l of [p,q])for(let i=1;i<l.length;i++)f.rod(J.upper,l[i-1],l[i],.012,.012,a,{n:3});},
-  satchel(f,a,b){GEAR.strap(f,b??shade(a,.7));f.box(J.body,[.235,.86,.02],[.1,.24,.32],a);if(f.fine)f.box(J.body,[.289,.91,.02],[.012,.14,.33],shade(a,.86));},
+  satchel(f,a,b){GEAR.sling(f,b??shade(a,.7));f.box(J.body,[.235,.86,.02],[.1,.24,.32],a);if(f.fine)f.box(J.body,[.289,.91,.02],[.012,.14,.33],shade(a,.86));},
   envelope(f){if(f.fine)f.box(J.body,[.297,.9,.02],[.01,.07,.11],0xf4efe0);},
   handbag(f,a,woman=1){const x=-X(woman)-.045;f.box(J.upper,[x,1.02,.02],[.075,.17,.25],a);if(f.fine)for(const z of [-.06,.1])f.rod(J.upper,[x,1.1,z],[x+.05,1.39,.02],.008,.008,shade(a,.75),{n:3});},
   briefcase(f,a,woman=0){const x=X(woman);f.box(J.handR,[x,.68,-.01],[.075,.25,.38],a);f.box(J.handR,[x,.815,-.01],[.022,.03,.11],shade(a,.6));},
@@ -252,6 +252,34 @@ export const GEAR={
     if(n>1){f.tube(J.head,[[1.655,.114,.134,0,.004],[1.715,.108,.126,0,.004]],W,{n:10});if(f.fine)f.ball(J.head,[.05,1.685,-.118],[.02,.016,.008],0xb0383a,{n:6,m:3});}
     if(n>2)f.tube(J.armL,[[.93,.045,.045,-.195,0],[1.1,.055,.055,-.195,0]],W,{n:7});
   },
+  // ---- School, office, kitchen, letters.
+  // A flat canvas bag across the shoulder, with the school's own mark on the flap: a ring and a bar.
+  // Lies on the cloth all the way, front and back.
+  sling(f,a){const on=(x,y,s)=>{const [rx,rz,,cz]=ringAt(f.trunk,y);return [x,y,cz+s*(rz*Math.sqrt(Math.max(.02,1-(x/rx)**2))+.008)];};for(const s of [-1,1]){const p=[[-.115,1.405],[-.05,1.31],[.02,1.2],[.09,1.08],[.15,.97]].map(([x,y])=>on(x,y,s));for(let i=1;i<p.length;i++)f.rod(J.upper,p[i-1],p[i],.013,.013,a,{n:4});}},
+  schoolbag(f,a,b){const q=f.trunk[1][1]-.186;GEAR.sling(f,b);f.box(J.body,[.245+q,.8,.03],[.09,.27,.37],a);f.box(J.body,[.294+q,.86,.03],[.014,.16,.38],shade(a,1.14));f.ball(J.body,[.302+q,.85,.03],[.008,.055,.055],b,{n:9,m:3});if(f.fine){f.ball(J.body,[.306+q,.85,.03],[.008,.036,.036],shade(a,1.14),{n:8,m:3});f.box(J.body,[.313+q,.85,.03],[.006,.014,.07],b);}},
+  yoke(f,a){over(f,J.upper,1.26,1.405,a,{grow:.012});},
+  letter(f,a){if(f.fine){const z=-.137-(f.trunk[4][2]-.108);for(const [x,y,w,h] of [[.098,1.29,.016,.075],[.075,1.32,.05,.016],[.075,1.26,.05,.016],[.055,1.305,.014,.03],[.055,1.275,.014,.03]])f.box(J.upper,[x,y,z],[w,h,.014],a,{turn:[0,-.35,0]});}},
+  // The bib of a pair of dungarees.
+  bib(f,a){over(f,J.upper,.95,1.27,a,{grow:.016,from:-.16,to:.16});over(f,J.body,.83,1.1,a,{grow:.012});for(const s of [-1,1])over(f,J.upper,1.25,1.43,a,{grow:.016,from:.07*s-.018,to:.07*s+.018});if(f.fine)for(const s of [-1,1])f.ball(J.upper,[.075*s,1.255,-.135],[.012,.012,.008],0xe0b83a,{n:5,m:3});},
+  clip(f,a){if(f.fine)f.box(J.head,[-.117,1.65,-.05],[.014,.02,.06],a,{turn:[0,.2,0]});},
+  tote(f,a,b){const x=-.265;f.box(J.upper,[x,.93,.02],[.06,.34,.33],a);f.ball(J.upper,[x-.032,.92,.02],[.008,.07,.07],b,{n:8,m:3});for(const z of [-.08,.12])f.rod(J.upper,[x,1.09,z],[x+.07,1.41,.02],.009,.009,shade(a,.85),{n:3});},
+  boombox(f,a){const x=-.275,y=1.54;f.box(J.upper,[x,y,0],[.13,.23,.46],a);f.rod(J.upper,[x,y+.14,-.16],[x,y+.14,.16],.013,.013,0xc3c8cb,{n:4});for(const z of [-.14,.14]){f.rod(J.upper,[x-.06,y-.01,z],[x-.075,y-.01,z],.085,.075,0xc3c8cb,{n:9});f.rod(J.upper,[x-.07,y-.01,z],[x-.08,y-.01,z],.055,.05,0x15171a,{n:8});}if(f.fine)f.box(J.upper,[x-.068,y+.05,0],[.01,.06,.1],0xe0553a);},
+  // The seller's folder, open towards you: an umbrella on the cover.
+  folder(f,a,b,woman=1){const x=-X(woman)+.04;f.box(J.handL,[x,.9,-.06],[.02,.33,.25],a);f.box(J.handL,[x+.014,.9,-.06],[.008,.29,.21],b);if(f.fine){f.ball(J.handL,[x-.012,.93,-.06],[.006,.045,.07],b,{n:8,m:4});f.box(J.handL,[x-.014,.9,-.06],[.006,.1,.01],b);}},
+  papers(f,woman=1){const x=-X(woman)+.076;f.box(J.handL,[x+.01,.95,-.05],[.018,.29,.2],0xfbfaf4);if(f.fine)for(let i=0;i<3;i++)f.box(J.handL,[x+.021,1.03-i*.07,-.05],[.004,.012,.12],i?0x9aa4b4:0xd8322f);},
+  letters(f,woman=0){const x=-X(woman)+.05;f.box(J.handL,[x,.9,-.06],[.05,.15,.21],0xf6f1e2);if(f.fine){f.box(J.handL,[x+.027,.925,-.12],[.004,.04,.035],0xd8574a);f.box(J.handL,[x+.027,.88,-.04],[.004,.01,.1],0x6a7280);f.box(J.handL,[x,.985,-.05],[.03,.03,.18],0xe8d6a8);}},
+  // A net bag in one hand, a carrier bag in the other; leeks and a radish stick out.
+  groceries(f,a,woman=1){const x=-X(woman)-.02;f.tube(J.handL,[[.5,.07,.12,x,0],[.7,.09,.15,x,0],[.8,.03,.07,x,0]],a,{n:7});for(const [dx,dz,l] of [[.01,-.07,.34],[-.02,.02,.36]]){f.rod(J.handL,[x+dx,.66,dz],[x+dx*1.5,.66+l*.6,dz-.06],.02,.02,0xf4f3e6,{n:4});f.rod(J.handL,[x+dx*1.5,.66+l*.6,dz-.06],[x+dx*3,.7+l,dz-.17],.02,.008,0x4f9a45,{n:4});}
+    const y=X(woman)+.02;f.tube(J.handR,[[.52,.06,.1,y,0],[.7,.075,.12,y,0],[.8,.02,.05,y,0]],0xd8443c,{n:6});if(f.fine)for(let i=0;i<3;i++)f.ball(J.handR,[y+(i%2-.5)*.06,.74,-.05+i*.05],[.035,.035,.035],[0xe8862c,0xe8862c,0xd8322f][i],{n:5,m:3});},
+  bottle(f,a){f.rod(J.body,[-.235,.72,.05],[-.235,.9,.05],.036,.036,a,{n:7});f.rod(J.body,[-.235,.9,.05],[-.235,.94,.05],.022,.022,0xf4f4f0,{n:6});if(f.fine)f.rod(J.upper,[-.23,.94,.05],[.12,1.42,.02],.007,.007,shade(a,.7),{n:3});},
+  // A board on a stick: a small house, two windows.
+  placard(f,a,b){f.rod(J.handR,[.2,.83,.12],[.2,.83,-.98],.013,.013,0xd8d2c2,{n:4});f.box(J.handR,[.2,.83,-.9],[.02,.5,.4],a);for(const s of [-1,1]){f.box(J.handR,[.2+.012*s,.81,-.87],[.006,.2,.16],0xf6f4ea);f.box(J.handR,[.2+.012*s,.81,-.985],[.006,.3,.05],b);f.box(J.handR,[.2+.016*s,.81,-.85],[.006,.06,.08],b);}},
+  coil(f,a){for(let i=0;i<9;i++){const t=k=>{const u=k/9*TAU;return [.02+Math.sin(u)*.235*.8,1.17-Math.cos(u)*.27,Math.sin(u)*.02-.155*Math.sin(u*.5)*0+(Math.cos(u)>.8?0:0)];},p=t(i),q=t(i+1),z=(x,y)=>{const [rx,rz]=ringAt(f.trunk,Math.min(1.4,Math.max(.84,y)));return rz+.03;};f.rod(J.upper,[p[0],p[1],z(p[0],p[1])],[q[0],q[1],z(q[0],q[1])],.03,.03,a,{n:5});}},
+  pipe(f,a){f.rod(J.handR,[.2,.83,.55],[.2,.83,-.85],.026,.026,a,{n:7});if(f.fine)f.rod(J.handR,[.2,.83,-.78],[.2,.83,-.86],.036,.036,0x9aa3a8,{n:7});},
+  // What the fire brigade wears and holds; what comes over the counter of a snack truck.
+  tank(f,a){f.rod(J.upper,[0,1.02,.21],[0,1.38,.21],.075,.075,a,{n:9});f.ball(J.upper,[0,1.39,.21],[.075,.05,.075],a,{n:9,m:4});f.rod(J.upper,[0,1.43,.21],[0,1.47,.21],.025,.025,0x2a2d30,{n:6});if(f.fine)for(const s of [-1,1])over(f,J.upper,1.05,1.42,0x22262a,{grow:.024,from:.085*s-.02,to:.085*s+.02});},
+  nozzle(f,a){f.rod(J.handR,[.2,.83,.3],[.2,.83,-.08],.035,.035,0xe8dcae,{n:7});f.rod(J.handR,[.2,.83,-.08],[.2,.83,-.34],.045,.03,a,{n:8});f.rod(J.handR,[.2,.83,-.34],[.2,.83,-.38],.042,.042,0x2a2d30,{n:8});},
+  snackbag(f,a,woman=0){const x=X(woman);f.box(J.handR,[x,.83,-.05],[.07,.06,.13],0xf6efd8);f.ball(J.handR,[x,.87,-.06],[.035,.035,.065],a,{n:7,m:4});if(f.fine)f.rod(J.handR,[x,.86,-.02],[x,.99,-.12],.005,.005,0xd8b48a,{n:3});},
   // ---- What goes along with gods and lions (icons.js).
   pennant(f,a,b){f.rod(J.upper,[.12,.8,-.3],[.12,3.36,-.3],.018,.014,0xd8c070,{n:5});f.rod(J.upper,[-.24,3.26,-.3],[.48,3.26,-.3],.014,.014,0xd8c070,{n:4});f.box(J.upper,[.12,2.58,-.31],[.62,1.3,.014],a);for(const s of [-1,1])f.box(J.upper,[.12+.29*s,2.58,-.312],[.05,1.3,.018],b);f.ball(J.upper,[.12,2.7,-.316],[.17,.17,.012],b,{n:12,m:3});f.ball(J.upper,[.12,2.7,-.322],[.1,.1,.012],a,{n:10,m:3});for(let i=0;i<5;i++)f.box(J.upper,[-.12+i*.12,1.88,-.31],[.07,.12,.012],b);f.ball(J.upper,[.12,3.39,-.3],[.045,.07,.045],0xe0b83a,{n:6,m:4});},
   fan(f,a){f.rod(J.handR,[.2,.83,.05],[.2,.83,-.12],.012,.012,0x8a5a34,{n:4});f.ball(J.handR,[.2,.83,-.27],[.014,.14,.17],a,{n:10,m:5});},
@@ -283,6 +311,10 @@ const PROPS={
   bigdrum(f,a){const q=J.loose,G=0xe0b83a,W=0x8a4a2a;f.box(q,[0,.46,0],[.96,.08,1.06],W);for(const s of [-1,1])for(const z of [-.4,.4]){f.rod(q,[.44*s,.2,z],[.52*s,.2,z],.2,.2,0x24282b,{n:10});f.rod(q,[.515*s,.2,z],[.53*s,.2,z],.1,.1,G,{n:7});}
     f.tube(q,[[.52,.34,.34],[.72,.47,.47],[.95,.47,.47],[1.14,.37,.37]],a,{n:14});f.rod(q,[0,1.13,0],[0,1.165,0],.385,.385,0xf3e8cc,{n:14});f.tube(q,[[1.07,.415,.415],[1.13,.395,.395]],G,{n:14});f.tube(q,[[.54,.37,.37],[.6,.42,.42]],G,{n:14});if(f.fine)for(let i=0;i<12;i++){const t=i/12*TAU;f.ball(q,[Math.sin(t)*.475,.835,Math.cos(t)*.475],[.035,.035,.035],G,{n:5,m:3});}
     for(const s of [-1,1]){f.rod(q,[.42*s,.5,-.48],[.42*s,1.75,-.48],.018,.018,G,{n:5});f.box(q,[.42*s,1.52,-.48],[.02,.4,.3],s<0?0xf2c12b:0x2f8f63);f.rod(q,[.3*s,.5,.5],[.24*s,.95,.86],.02,.02,W,{n:4});}f.rod(q,[-.26,.95,.86],[.26,.95,.86],.022,.022,W,{n:5});},
+  // A letterbox as they hang beside the doors: red, with a slot and a small roof.
+  letterbox(f,a=0xb8322c){const q=J.loose;f.box(q,[0,1.22,0],[.3,.36,.12],a);f.box(q,[0,1.415,-.01],[.35,.035,.18],shade(a,.75));f.box(q,[0,1.31,-.064],[.19,.022,.01],0x1d1f23);f.box(q,[0,1.19,-.064],[.15,.09,.008],0xf2ecd8);if(f.fine)f.box(q,[.09,1.35,-.075],[.1,.02,.03],0xf6f1e2,{turn:[.5,0,0]});},
+  // A scooter that has burnt: the same lines, black and grey, no seat left.
+  wreck(f){const q=J.loose,K=0x1b1a1a,G=0x4a4643,R=0x6a4a38;for(const z of [-.62,.6])f.rod(q,[-.05,.23,z],[.05,.23,z],.23,.21,K,{n:9});f.box(q,[0,.56,-.52],[.28,.5,.1],K,{turn:[.3,0,0]});f.box(q,[0,.28,-.05],[.26,.07,.62],G);f.box(q,[0,.5,.42],[.22,.26,.58],K,{turn:[-.1,0,.05]});f.rod(q,[-.27,.96,-.46],[.25,.9,-.46],.018,.018,R,{n:5});f.rod(q,[.16,.28,.3],[.2,.42,.88],.05,.05,R,{n:7});f.box(q,[.05,.66,.3],[.16,.03,.4],G);},
   bird(f){f.ball(J.loose,[0,.12,0],[.05,.055,.1],0x7f8a96,{n:6,m:4});f.ball(J.loose,[0,.2,-.08],[.03,.032,.035],0x4f6a6a,{n:6,m:4});f.box(J.loose,[0,.12,.12],[.05,.012,.09],0x5a636c);f.rod(J.loose,[0,0,0],[0,.08,0],.021,.01,0xc9685a,{n:3});}
 };
 // ---- Costumes that take the place of a body.

@@ -206,7 +206,7 @@ export function makePlay({grounds,walkers,cast,reach,layout=null,world=null,runs
       // Taken away by the ambulance: back after a while, seen to.
       gone(w){w.on=false;w.fetch=false;w.away=32+r()*12;},
       join(kind,{seat=0,hands=1,gear=null,wear=null,drop=null,add=null,be=null}={}){
-        const person=cast.make(50000+spot.id*31+s.cast.length*7+s.round*3,kind),m=person.mind;if(!hands){m.carry='';m.hands=false;}if(!hands||seat)person.wears.gear=person.wears.gear.filter(([n])=>!['trolley','briefcase','handbag','bags','cane','dumbbells','umbrella','scrap','stroller','suitcase','books','board'].includes(n));
+        const person=cast.make(50000+spot.id*31+s.cast.length*7+s.round*3,kind),m=person.mind;if(!hands){m.carry='';m.hands=false;}if(!hands||seat)person.wears.gear=person.wears.gear.filter(([n])=>!['trolley','briefcase','handbag','bags','cane','dumbbells','umbrella','scrap','stroller','suitcase','books','board','papers','letters','folder','groceries','boombox','tote','placard','pipe'].includes(n));
         if(drop){person.wears.gear=person.wears.gear.filter(([n])=>!drop.includes(n));m.carry='';}if(add)person.wears.gear=[...person.wears.gear,...add];if(seat)m.carry='';if(gear){person.wears.gear=person.wears.gear.filter(([n])=>gear(n));m.carry='';}if(wear)Object.assign(person.wears,wear);if(be)Object.assign(person,be);
         const w={id:9000+key++,on:true,play:s,x:spot.x,z:spot.z,yaw:0,y:0,side:0,push:0,mode:'play',wait:0,run:false,hx:0,hz:0,fall:null,notice:0,phase:0,tint:0xffffff,...person,still:true,idleKind:m.idle,here:true,since:9,shy:0,to:null};
         m.idle='';s.cast.push(w);return w;

@@ -27,6 +27,7 @@ on:
       - 'src/audio/WeatherSounds.js'
       - 'tests/street-life.mjs'
       - 'tests/people.mjs'
+      - 'tests/works.mjs'
       - 'tests/knocks*.mjs'
       - 'vite.config.js'
       - '.github/workflows/sanchong-district-validation.yml'

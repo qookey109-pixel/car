@@ -12,17 +12,14 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),wrap=a=>Math.atan2(Math.sin(a),Ma
 const CREW=[{skin:0xdca680,hair:'short',hairHex:0x1d1816},{woman:true,skin:0xe6b48f,hair:'pony',hairHex:0x241c1a}].map(o=>({top:0xe8642a,bottom:0x26324a,shoe:0x1c1e22,sleeve:'long',cuffs:0xdfe6e8,gloves:0x9fc8dc,mask:0xd6e8ee,hat:['cap',0x26324a],gear:[['vest',0xe8642a,0xe6ecee],['belt',0x1c1e22]],...o}));
 const SAY=['忍一下喔，馬上送醫院！','深呼吸，我們來了','來，一二三，抬！','沒事沒事，放輕鬆'];
 
-// most: ambulances at once. drivers, knocks, cast: what town.js made. gone(w, player): somebody
-// new takes the place of whoever was taken away.
-export function makeRescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,rand,gone,most=1}){
-  const units=[],props=[];let time=0,events=[],before=null;
-  const touching=(line,p)=>{let d=1e9;for(let i=1;i<line.length;i++)d=Math.min(d,distanceToSegment(p,line[i-1],line[i]));return d;};
-  const lying=w=>w.on&&w.fall?.hurt,seen=(p,player)=>{const dx=p.x-player.x,dz=p.z-player.z,d=Math.hypot(dx,dz);return d<reach*(dx*player.fx+dz*player.fz>d*.55?.8:.36);};
-  const release=w=>{const f=w.fall;if(!f)return;f.hurt=false;if(f.stage==='held'){f.stage='rest';f.t=9;f.y=0;f.from=f.pose;f.vx=f.vz=0;}};
-  // Every lane from which the scene can be driven to: how far it still is and which turn to take.
-  function routes(p){
+export const touching=(line,p)=>{let d=1e9;for(let i=1;i<line.length;i++)d=Math.min(d,distanceToSegment(p,line[i-1],line[i]));return d;};
+// Every lane from which the scene can be driven to: how far it still is and which turn to take.
+// Also for the fire brigade (fire.js). fits(lane): may it stop there?
+export function makeRoutes(lanes,sample,fits=()=>true){
+  let before=null;
+  return p=>{
     if(!before){before=new Map(lanes.map(l=>[l,[]]));for(const l of lanes)for(const k of l.next)before.get(k.to).push(k);}
-    const from=lanes.map(l=>({l,d:touching(l.path.points,p)})).filter(o=>o.d<CALL.near).sort((a,b)=>a.d-b.d).slice(0,2),out=[];
+    const from=lanes.filter(fits).map(l=>({l,d:touching(l.path.points,p)})).filter(o=>o.d<CALL.near).sort((a,b)=>a.d-b.d).slice(0,2),out=[];
     for(const {l,d} of from){
       let s=0,best=1e9;for(let u=0;u<=l.path.length;u+=1){const q=distance(sample(l.path,u,{}),p);if(q<best){best=q;s=u;}}
       if(d>from[0].d+9)continue;
@@ -35,7 +32,16 @@ export function makeRescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,
       out.push({lane:l,stop,way,far});
     }
     return out;
-  }
+  };
+}
+
+// most: ambulances at once. drivers, knocks, cast: what town.js made. gone(w, player): somebody
+// new takes the place of whoever was taken away.
+export function makeRescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,rand,gone,most=1}){
+  const units=[],props=[];let time=0,events=[];
+  const lying=w=>w.on&&w.fall?.hurt,seen=(p,player)=>{const dx=p.x-player.x,dz=p.z-player.z,d=Math.hypot(dx,dz);return d<reach*(dx*player.fx+dz*player.fz>d*.55?.8:.36);};
+  const release=w=>{const f=w.fall;if(!f)return;f.hurt=false;if(f.stage==='held'){f.stage='rest';f.t=9;f.y=0;f.from=f.pose;f.vx=f.vz=0;}};
+  const routes=makeRoutes(lanes,sample);
   // Puts an ambulance on the road out of sight, as near as that allows.
   function send(u,player){
     const at=u.patients[0]??u.at,spots=[];

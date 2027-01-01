@@ -18,7 +18,7 @@ import {town,net} from './lib/city.mjs';
 // ---- Bodies and poses.
 const cast=makeCast({chance:random(5)}),people=Array.from({length:100},(_,i)=>({id:i,...cast.make(i)})),kinds=new Set(people.map(w=>w.mind.kind));
 assert.equal(kinds.size,Object.keys(KINDS).length,'every kind is about');assert(kinds.size>=60&&!kinds.has('courier'),'many kinds, and nobody delivers on foot');assert(new Set(people.slice(0,52).map(w=>w.mind.kind)).size>=40,'most of them at once, also on a phone');
-for(const k of kinds)assert(new Set(Array.from({length:1200},(_,i)=>i).filter(i=>kindAt(i)===k).map(i=>cast.make(i).mind.temper.name)).size>=3,k+' has too few temperaments');
+for(const k of kinds)assert(new Set(Array.from({length:3000},(_,i)=>i).filter(i=>kindAt(i)===k).map(i=>cast.make(i).mind.temper.name)).size>=3,k+' has too few temperaments');
 let most=0,far=0,sum=0;const first=new Map();for(const w of people)if(!first.has(w.mind.kind))first.set(w.mind.kind,w);
 for(const w of people){
   const f=drawFigure(w.wears,true),g=drawFigure(w.wears,false),n=f.index.length/3;most=Math.max(most,n);sum+=n;far=Math.max(far,g.index.length/3);

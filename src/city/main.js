@@ -26,6 +26,7 @@ import {SOLID} from './parks.js';
 import {makeWalls} from './walls.js';
 import {laneLine} from './medians.js';
 import {CELL,buildCityScene} from './CityScene.js';
+import {arcadeDepth} from './cover.js';
 import {buildMaps,ICONS} from './map.js';
 import {START_AT,buildActivities,clockText,makeAreas,makeStamps,partOfDay} from './activities.js';
 import {TURNS,WEATHER,gustAt,leanOf,makeStorm,weatherAt,weatherOf,wetDrive} from './weather.js';
@@ -90,8 +91,9 @@ const layout=buildCityLayout(network,{places:real}),range=touch?125:165;say('正
 // poles are left to the street's own collisions (street/knock.js).
 const {wall,live,open:openWall,stream:streamWalls,near:wallsNear}=makeWalls(physics),posts=makeIndex(48),tops=makeIndex(48);
 let hits;try{hits=await fetched;}catch(error){say('遊戲沒有載入完整，請重新整理頁面');throw error;}
-const cast=hits.makeCast({landmarks:layout.landmarks,small:touch}),life=buildTown(layout,{cast,hits:hits.makeKnocks,traffic:hits.makeTraffic,play:o=>hits.makePlay({...o,most:touch?28:84,small:touch}),rescue:o=>hits.makeRescue({...o,most:touch?1:2}),world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?28:54,people:touch?52:130,buses:touch?2:4,reach:range,stream:true});
+const cast=hits.makeCast({landmarks:layout.landmarks,small:touch}),life=buildTown(layout,{cast,hits:hits.makeKnocks,traffic:hits.makeTraffic,play:o=>hits.makePlay({...o,most:touch?28:84,small:touch}),rescue:o=>hits.makeRescue({...o,most:touch?1:2}),works:[o=>hits.makeErrands({...o,small:touch,arcade:arcadeDepth}),o=>hits.makeFires({...o,small:touch})],world:{near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},vehicles:touch?28:54,people:touch?52:130,buses:touch?2:4,reach:range,stream:true});
 const signals=[],city=buildCityScene(scene,network,layout,{touch,grounds,loose:hits.makeLoose(CELL)}),agents=buildAgents(scene,{life,signals,vehicles:hits.VEHICLES,growing:true,touch}),folk=hits.makeCrowd(scene,{walkers:life.walkers,riders:life.riders,cast,touch}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
+const blaze=hits.makeFireScene(scene,life.jobs[1],{touch}),extras=()=>{const more=[life.help,...life.jobs].filter(j=>j?.props.length);return more.length?[...life.games?.props??[],...more.flatMap(j=>j.props)]:life.games?.props;};
 street.setPlaces(layout);
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});
 const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics,layout.bank?.ceiling),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -265,7 +267,7 @@ function step(intent){
   }
   if(skating())intent=boardKeys(intent);
   intent=brakeDrift(intent,Math.hypot(car.velocity.x,car.velocity.z)*3.6);
-  for(const e of life.step(FIXED_DT,readPlayer())){if(e.type==='miss')nearMiss();else if(e.type==='ambulance')toast('有人叫了救護車',1.6);else if(e.type==='taken')audio.beep(620,.07,.03);else if(e.type==='drum'){if(PROCESSION_SOUND)street.drum({n:e.n,d:Math.hypot(e.x-player.x,e.z-player.z)});}else if(e.type==='honk')street.horn({...e,d:Math.hypot(e.x-player.x,e.z-player.z)});else heard(e);}
+  for(const e of life.step(FIXED_DT,readPlayer())){if(e.type==='miss')nearMiss();else if(e.type==='ambulance')toast('有人叫了救護車',1.6);else if(e.type==='fire')toast('失火了！消防車出動',2.2);else if(e.type==='taken')audio.beep(620,.07,.03);else if(e.type==='drum'){if(PROCESSION_SOUND)street.drum({n:e.n,d:Math.hypot(e.x-player.x,e.z-player.z)});}else if(e.type==='honk')street.horn({...e,d:Math.hypot(e.x-player.x,e.z-player.z)});else heard(e);}
   const windy=WEATHER[sky].wind;
   if(windy&&countdown===0){
     // Gusts lean on a moving ride; the tall van and the two-wheelers feel them most.
@@ -351,7 +353,7 @@ function look(dt){
 }
 function render(dt){
   car._syncVisuals();rides.sync(view===null||manual?dt:0,{braking:stopping,trick:skating()?tricks.pose:null,push:kicking,spill:spillAt(SPILL-spill)*spillSide});beam?.update(view===null||manual?dt:0,{steer:car.drive.steer??0,spill:spillAt(SPILL-spill)*spillSide,speed:Math.hypot(car.velocity.x,car.velocity.z)});city.loose.update(view==='pause'?0:dt,player);railScene.update(car.position,skating(),touch?95:130);look(dt);setSky(false);const rush=city.ready(car.position)?1:7;layout.work(car.position,city.reach,(touch?2:3)*rush);
-  city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera,range*1.1,Boolean(seated()));folk.update(camera,range*.88,seated(),life.help.props.length?[...life.games.props,...life.help.props]:life.games?.props);counts.update(car.position);weather(dt);if(aloft)for(const e of aloft.update(view==='pause'?0:dt,camera,player,{minute,mode,weather:WEATHER[sky],quiet:view==='pause'}))if(e.type==='ufo'&&view===null)toast('咦？剛剛那是什麼？',2.2);
+  city.update(car.position,readPlayer(),(touch?3:4)*rush);city.train.update(dt,car.position,touch?270:430);agents.update(camera,range*1.1,Boolean(seated()));folk.update(camera,range*.88,seated(),extras());blaze.update(view==='pause'?0:dt,{light:mode==='night'?.25:mode==='evening'?.6:1,wind:WEATHER[sky].wind});counts.update(car.position);weather(dt);if(aloft)for(const e of aloft.update(view==='pause'?0:dt,camera,player,{minute,mode,weather:WEATHER[sky],quiet:view==='pause'}))if(e.type==='ufo'&&view===null)toast('咦？剛剛那是什麼？',2.2);
   if(guide)guide.update(car.position);
   const t=goal();marker.visible=Boolean(t);if(t)marker.position.set(t.x,1.2,t.z);
   places.forEach((q,i)=>{const b=beacons[i];b.visible=!job&&q!==t&&distance(q,car.position)<range;if(b.visible)b.position.set(q.x,1.2,q.z);});

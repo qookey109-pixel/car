@@ -15,7 +15,7 @@ const SHIRTS=[0xd9628a,0x3f6fb0,0xe8e2d5,0x4b4f57,0xd8a53a,0x5b9a8b,0xb0463b,0x8
 const DARES=['黃燈啦，黃燈！','沒車沒車，走！','紅燈是參考用的','檳榔攤要關了啦','我只看到綠的','呸！趕時間啦'];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,k)=>a+(b-a)*k;
 // Signs of life while standing at the kerb: seconds between two errands, and how long one takes.
-const ERRANDS={fare:[24,60,4,8],drop:[45,110,5,10],stop:[22,44,5,8],bins:[16,30,6,10]};
+const ERRANDS={fare:[24,60,4,8],drop:[45,110,5,10],stop:[22,44,5,8],bins:[16,30,6,10],sell:[14,40,42,64],mail:[10,26,5,8]};
 
 // A temperament read as a way of driving.
 export function wayOf(t){
@@ -43,7 +43,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   }
   function cast(v,as){
     const id=as??draw(v.kind),m=MODELS[id],way=wayOf(temperOf(++serial,m.odds)),base=v.base;
-    Object.assign(v,{model:id,length:m.length,width:m.width,mass:m.mass,paint:m.paints[Math.floor(own()*m.paints.length)],way,call:null,siren:Boolean(m.siren&&(as||own()<m.siren)),quiet:Boolean(m.quiet),slim:Boolean(m.slim),shirt:(m.shirts??SHIRTS)[Math.floor(own()*(m.shirts??SHIRTS).length)],helmet:(m.helmets??HELMETS)[Math.floor(own()*(m.helmets??HELMETS).length)],wears:m.wears,dare:Boolean(m.dare)&&own()<m.dare,
+    Object.assign(v,{model:id,length:m.length,width:m.width,mass:m.mass,paint:m.paints[Math.floor(own()*m.paints.length)],way,call:null,open:false,away:false,siren:Boolean(m.siren&&(as||own()<m.siren)),quiet:Boolean(m.quiet),slim:Boolean(m.slim),shirt:(m.shirts??SHIRTS)[Math.floor(own()*(m.shirts??SHIRTS).length)],helmet:(m.helmets??HELMETS)[Math.floor(own()*(m.helmets??HELMETS).length)],wears:m.wears,dare:Boolean(m.dare)&&own()<m.dare,
       top:base.speed*m.top*way.speed*(.95+own()*.1),accel:base.accel*way.pull,errand:m.errand?ERRANDS[m.errand][0]*own()+3:Infinity,side:own(),beat:own()*6.28});
     if(v.siren)v.top=base.speed*1.45;
   }
@@ -203,11 +203,14 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
 
   // ---- Stopping at the kerb: a fare for the taxi, a parcel, a bus stop, the bins. Only on
   // streets wide enough for the rest to get by.
-  function errand(v,dt,left,[,b]){
+  function errand(v,dt,left,[edge,b]){
     const h=v.halt;
     if(!h){
-      v.errand-=dt;if(v.errand>0||v.link||!wide(v.lane)||v.s<9||left<34+v.length||v.mood||v.yields>0||v.siren)return 1;
-      const [p,q,r,s]=ERRANDS[MODELS[v.model].errand];v.halt={stage:'in',t:0,stay:mix(r,s,own())};v.errand=mix(p,q,own());return 1;
+      const on=MODELS[v.model].anywhere;v.errand-=dt;if(v.errand>0||v.link||!wide(v.lane)&&!on||v.s<(on?4:9)||left<(on?20:34+v.length)||v.mood||v.yields>0||v.siren)return 1;
+      const [p,q,r,s]=ERRANDS[MODELS[v.model].errand];
+      // Whoever stays for long leaves room for a bus to get by.
+      if(r>30&&b-edge<2.75){v.errand=4;return 1;}
+      v.halt={stage:'in',t:0,stay:mix(r,s,own())};v.errand=mix(p,q,own());return 1;
     }
     h.t+=dt;
     if(h.stage==='in'){

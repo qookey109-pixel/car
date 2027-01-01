@@ -13,3 +13,7 @@ export {makeCast} from '../street/cast.js';
 export {makeCrowd} from '../street/crowd.js';
 // What goes on in the parks and on the sports grounds.
 export {makePlay} from '../street/play.js';
+// Snack trucks that sell, the post, and now and then a fire with everything that comes of it.
+export {makeErrands} from '../street/errands.js';
+export {makeFires} from '../street/fire.js';
+export {makeFireScene} from '../street/fireScene.js';

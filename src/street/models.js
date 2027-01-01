@@ -31,12 +31,14 @@ export const MODELS=Object.freeze({
   truck:m('truck',4.6,1.72,1900,4,[0x2f62a8,0x2f62a8,0xe7e4da,0x3b7f6a],{name:'小發財車',errand:'drop'}),
   boxtruck:m('truck',5.6,1.94,3300,2,[0x2f7d8c,0xd98a2b,0x5a6f9c],{name:'貨運車',top:.95,odds:{hurried:3,hot:2},errand:'drop',at:{lane:.04,market:.1}}),
   garbage:m('truck',6.3,2.1,7500,1,[0xe6b52a],{name:'垃圾車',top:.7,odds:{slow:4,calm:3},errand:'bins',at:{lane:.02,market:.05}}),
-  fire:m('truck',7,2.16,9000,1,[0xc8201f],{name:'消防車',top:1.15,odds:{hurried:4,calm:3},siren:.65,at:{lane:.01,market:.02,culvert:0}}),
+  // Only out when something burns (fire.js): none of the ordinary traffic, hence no share.
+  fire:m('truck',7,2.16,9000,0,[0xc8201f],{name:'消防車',top:1.15,odds:{hurried:4,calm:3},siren:1,at:{lane:.01,market:.02,culvert:0}}),
   mixer:m('truck',7.4,2.12,12000,1,[0x2f7f5a,0xd98a2b,0x3a5f8a],{name:'水泥預拌車',top:.8,odds:{slow:3,calm:3,hot:1.5},at:{lane:.01,market:.02,culvert:0}}),
   dump:m('truck',7,2.28,11000,1,[0x3a5f8a,0xb5402f,0x5a6f4a],{name:'砂石車',top:.92,odds:{hot:4,hurried:3},at:{lane:.01,market:.02}}),
   tow:m('truck',6.6,2,5200,1,[0xe88a2c,0xe6c02a],{name:'拖吊車',odds:{calm:3,nosy:3},errand:'drop',at:{lane:.02,market:.05}}),
   recycle:m('truck',6,1.98,4200,1,[0x3f8a4a,0x4f7f9c],{name:'資源回收車',top:.72,odds:{slow:4,cheerful:3},errand:'bins',at:{lane:.04,market:.1}}),
-  snack:m('truck',5.2,2.1,2800,1,[0xe88fa8,0x6fbfb0,0xf2c65a],{name:'行動餐車',top:.8,odds:{cheerful:6,slow:2},errand:'fare',at:{lane:.05,culvert:0}}),
+  // Parks, opens its hatch and sells (errands.js).
+  snack:m('truck',5.2,2.1,2800,2,[0xe88fa8,0x6fbfb0,0xf2c65a],{name:'行動餐車',top:.8,odds:{cheerful:6,slow:2},errand:'sell',at:{main:6,lane:.05,culvert:0}}),
   tanker:m('truck',6.8,2.04,9500,1,[0x3f8fb0,0x4f9a5a],{name:'灑水車',top:.6,odds:{slow:5,calm:4},at:{lane:.01,market:.02}}),
   float:m('truck',6.4,2.14,4500,1,[0xc8322f,0x7a3fa0],{name:'廟會花車',top:.55,odds:{cheerful:9,slow:3},at:{lane:.02,market:.2,culvert:0}}),
   // ---- Two wheels.
@@ -54,7 +56,7 @@ export const MODELS=Object.freeze({
   duo:m('scooter',1.95,.75,260,3,[0x4f9a6a,0x2f6fb3,0xe8e4da,0xc23b32],{name:'雙載機車',top:.95,odds:{cheerful:4,calm:2}}),
   family:m('scooter',1.95,.75,290,1,[0x3a4148,0xd98a2b],{name:'全家福機車',top:.78,odds:{calm:5,timid:4}}),
   doggy:m('scooter',1.95,.75,205,1,[0xe8e4da,0x9ad1c9],{name:'載狗機車',top:.88,odds:{cheerful:6,calm:2}}),
-  post:m('scooter',1.95,.8,230,1,[0xd98b2b],{name:'郵差機車',top:.9,odds:{calm:5,cheerful:3},errand:'drop'}),
+  post:m('scooter',1.95,.8,230,1,[0x2f8a57],{name:'郵差機車',top:.9,odds:{calm:5,cheerful:3},errand:'mail',anywhere:true,shirts:[0x2f8a57],helmets:[0x1f6a42]}),
   patrol:m('scooter',2.12,.8,300,1,[0xf1f2f0],{name:'巡邏機車',odds:{calm:6,nosy:3},siren:.3}),
   cart:m('scooter',1.32,.68,160,1,[0xc23b32,0x2f6fb3],{name:'電動代步車',top:.3,odds:{slow:8,calm:3},quiet:true,slim:true,at:{main:.6}}),
   // Bicycles keep to the kerb and let the rest go by.

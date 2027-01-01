@@ -95,7 +95,7 @@ export function buildAgents(scene,town){
   // Row by row what agentMaterial reads.
   const rgb=(o,hex,w)=>{tint.setHex(hex);pool.data[o]=tint.r;pool.data[o+1]=tint.g;pool.data[o+2]=tint.b;pool.data[o+3]=w;};
   function put(slot,v,x,y,z,yaw,tilt,pitch,two){
-    const o=slot*COLS*4,d=pool.data;d[o]=x;d[o+1]=y;d[o+2]=z;d[o+3]=yaw;d[o+4]=tilt;d[o+5]=pitch;d[o+6]=v.odo;d[o+7]=v.knock?.rider?1:0;
+    const o=slot*COLS*4,d=pool.data;d[o]=x;d[o+1]=y;d[o+2]=z;d[o+3]=yaw;d[o+4]=tilt;d[o+5]=pitch;d[o+6]=v.odo;d[o+7]=v.knock?.rider||v.away?1:0;
     rgb(o+8,v.paint,two?v.id%COATS.length:v.siren?1:0);rgb(o+12,v.shirt??v.paint,v.brake?1:0);rgb(o+16,v.helmet??0xe9e6dc,v.signal??0);
   }
   let clock=0;const ahead=new THREE.Vector3();
@@ -107,7 +107,8 @@ export function buildAgents(scene,town){
       camera.getWorldDirection(ahead);const eye=camera.position,cx=eye.x,cz=eye.z,now=town.life.time,dt=Math.max(0,Math.min(.1,now-clock)),shown=[];clock=now;uniforms.uClock.value=now%1000;
       if(pool)for(const [slot,v] of town.life.cars.entries()){
         if(!v.on)continue;v.odo=((v.odo??0)+v.v*dt*1.55)%6.2832;const d=Math.hypot(v.x-cx,v.z-cz);if(d>range||slot>=cars||!around&&(v.x-cx)*ahead.x+(v.z-cz)*ahead.z<-8)continue;
-        if(model[slot]!==v.model){model[slot]=v.model;pool.set(slot,bodies[v.model]??=bodyFor(v.model));}
+        // A hatch that is up is a body of its own.
+        const shape=v.open?v.model+'Open':v.model;if(model[slot]!==shape){model[slot]=shape;pool.set(slot,bodies[shape]??=bodyFor(shape));}
         const yaw=Math.atan2(-v.fx,-v.fz);
         const two=v.kind==='scooter',lean=two?Math.max(-.35,Math.min(.35,Math.atan2(Math.sin(yaw-(v.seen??yaw)),Math.cos(yaw-(v.seen??yaw)))*5)):0;
         v.lean=(v.lean??0)+((v.knock?0:lean)-(v.lean??0))*.15;v.seen=yaw;

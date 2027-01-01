@@ -10,6 +10,7 @@ import {ACTS,CARRY,P,SHADER,SIZE,fallen,idle,walk} from './poses.js';
 
 // Deeds that take the whole body, even on the move.
 const FULL=new Set(['squat','jab','smash','slash','reel','swing','slide','climb','dance','kick','stride','pitch','grab','dunk','lionrear','lionlift']);
+const PHONE=new Set(['phone','film','selfie']);
 const COLS=8,NEAR=24,ROOM=4400,smooth=(q,to,k)=>{for(let i=0;i<SIZE;i++)q[i]+=(to[i]-q[i])*k;};
 function material(uniforms){
   const m=new THREE.MeshLambertMaterial({vertexColors:true});
@@ -96,7 +97,7 @@ export function makeCrowd(scene,{walkers,riders,cast,touch=false}){
         let level=d<(touch?NEAR*.7:NEAR)?0:d<FAR?1:2;while(level<2&&pool.count(s.slot,level)>room-left*190)level++;const n=pool.count(s.slot,level);if(n>room)continue;room-=n;list.push([s.slot,level]);drawn.set(w,level);
         if(kind===2){loose.fill(0);loose[P.tall]=1;loose[P.pitch]=w.tilt??0;loose[P.roll]=w.roll??0;write(s.slot,w.x,w.y??0,w.z,w.yaw??0,loose,0xffffff);continue;}
         const back=f?.85*Math.sin(f.pose[0]):0,y=.02+(f?f.pose[1]+f.y:w.y??0),x=w.x-Math.sin(w.yaw)*back,z=w.z-Math.cos(w.yaw)*back;
-        if(kind===0){const q=pose(w,dt);write(s.slot,x,y,z,w.yaw,q,0xffffff,!f&&(w.mind.act==='phone'||w.mind.act==='film')?1:0);continue;}
+        if(kind===0){const q=pose(w,dt);write(s.slot,x,y,z,w.yaw,q,0xffffff,!f&&PHONE.has(w.mind.act)?1:0);continue;}
         loose.fill(0);
         if(f)fallen(loose,f.pose);else if(w.moves){idle(loose,0,CALM);ACTS[w.moves.name](loose,w.moves.t,Math.min(1,w.moves.t/(w.moves.len??3)));}else if(w.mode==='lift'){idle(loose,0,CALM);loose[P.bend]=.75;loose[P.swingL]=loose[P.swingR]=1;loose[P.kneeL]=loose[P.kneeR]=.5;loose[P.legL]=loose[P.legR]=.45;loose[P.lift]=-.08;}else walk(loose,w.phase,w.crew?2.2:1.4,CALM);
         loose[P.tall]=w.tall;write(s.slot,x,y,z,w.yaw,loose,w.tint);

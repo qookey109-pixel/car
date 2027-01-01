@@ -59,3 +59,12 @@ No files from others. `src/city/finish.js` uses two published formulas: a film c
 The six shouts in `src/audio/voices/` (`fuck-*.mp3`, `watch-out.mp3`, `coming.mp3`) were replaced on 2026-12-29 with original AI-generated character speech using OpenAI Sound. The existing English lines and file names are unchanged. The takes are dry, unpitched, trimmed with short fades, level-matched and encoded as mono MP3 at 24 kHz / 64 kbps. No third-party recordings or real-person voice cloning were imported. `scripts/skate-shouts.py` is the historical Flite/pyworld method, not the source of these replacement files; running it against this directory would overwrite the new clips. Keep it for history and use a separate output directory for any old-method experiments.
 
 There is no Taiwanese clip yet. Any `src/audio/voices/taigi-*.mp3` joins in by itself and takes every other turn. Intended source: 「借過」 in 教育部《臺灣台語常用詞辭典》, https://sutian.moe.edu.tw/zh-hant/su/5764/, text and audio under CC BY-ND 3.0 TW (https://sutian.moe.edu.tw/zh-hant/piantsip/pankhuan-singbing/): use the file exactly as published and add the credit to the game page in the same change. Do not cut it, change its pitch or mix it.
+
+## Animals of the street
+
+The dogs, cats, birds, cage and pram (`src/street/petShapes.js`, `src/street/petPose.js`) are our own
+shapes and movements, worked out in code. No model, texture, animation or sound from elsewhere.
+
+## Modelled people (`public/people/`, used near by at 中 and 高)
+
+One kit (`mid.bin`, `mid-c.webp`, `mid-n.webp`) holds five bodies, fifteen faces, twenty-four hairstyles and eighteen garments and shoes; `src/street/fineLook.js` puts the people together from it. Everybody is invented. Bodies and faces come from the base mesh, shape targets, joint weights and mask pictures of MakeHuman / MPFB, released under CC0 1.0 (https://github.com/makehumancommunity/mpfb2, commit 113dd36d, LICENSE.ASSETS.md). Clothes, hair, shoes and all colours were made for this project with our own Blender scripts; no contributor clothes, hair or skins are used.

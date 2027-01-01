@@ -57,7 +57,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Map logic and laps at 60 Hz
         # Side by side: one after the other they leave too little of the half hour for the browser.
-        run: node tests/all.mjs street-life people quality knocks knocks-drive street-modes open-city house-fronts zhongshan stops temples weather cover rides tricks skate-edge route-laps
+        run: node tests/all.mjs street-life people fine quality knocks knocks-drive street-modes open-city house-fronts zhongshan stops temples weather cover rides tricks skate-edge route-laps
       - name: Production build and budget
         run: |
           npm run build

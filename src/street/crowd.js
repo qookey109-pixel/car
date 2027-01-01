@@ -2,6 +2,7 @@
 // made when they come into sight, in three versions from near to far; a small table says where
 // they are and how they are bent. The words over their heads are a few sprites. Bodies:
 // figures.js, poses: poses.js, behaviour: cast.js, what goes on in the parks: play.js.
+import {quality} from '../city/quality.js';
 import * as THREE from 'three';
 import {drawFigure,drawProp} from './figures.js';
 import {makePool} from './pool.js';
@@ -10,7 +11,9 @@ import {ACTS,CARRY,P,SHADER,SIZE,fallen,idle,walk} from './poses.js';
 
 // Deeds that take the whole body, even on the move.
 const FULL=new Set(['squat','jab','smash','slash','reel','swing','slide','climb','dance','kick','stride','pitch','grab','dunk','lionrear','lionlift']);
-const COLS=8,NEAR=24,ROOM=4400,smooth=(q,to,k)=>{for(let i=0;i<SIZE;i++)q[i]+=(to[i]-q[i])*k;};
+// Room for the fullest hands, with a weapon and wounds on top.
+export const ROOM=4400;
+const COLS=8,NEAR=24,smooth=(q,to,k)=>{for(let i=0;i<SIZE;i++)q[i]+=(to[i]-q[i])*k;};
 function material(uniforms){
   const m=new THREE.MeshLambertMaterial({vertexColors:true});
   m.onBeforeCompile=s=>{
@@ -63,6 +66,8 @@ export function makeCrowd(scene,{walkers,riders,cast,touch=false}){
     // A ball in the hand does not lag behind it.
     if(m.idle==='dribble'&&ball[1])for(let i=P.looseX;i<=P.looseZ;i++)q[i]=want[i];q[P.pitch]=w.tilt??0;q[P.wet]=m.wet?1:0;return q;
   }
+  // A rider's shirt has the colour of the ride.
+  const tinted=(w,look,kind)=>{if(kind!==1||!look.tint)return look;if(w.dyed?.from!==look||w.dyed.hex!==w.tint)w.dyed={from:look,hex:w.tint,look:{...look,top:w.tint??look.top,gear:look.gear??[]}};return w.dyed.look;};
   const loose=new Float32Array(SIZE),blood=cast.gore?makeGoreScene(scene,cast.gore,{touch}):null;
   // ---- Words.
   const bubbles=Array.from({length:touch?2:4},()=>{const c=document.createElement('canvas');c.width=512;c.height=112;const map=new THREE.CanvasTexture(c);map.colorSpace=THREE.SRGBColorSpace;map.generateMipmaps=false;map.minFilter=THREE.LinearFilter;const s=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,depthWrite:false,fog:false}));s.visible=false;s.renderOrder=6;s.center.set(.5,0);scene.add(s);return {s,c,map,said:null};});
@@ -76,9 +81,14 @@ export function makeCrowd(scene,{walkers,riders,cast,touch=false}){
     for(const o of said)if(!bubbles.some(b=>b.said===o)){const b=bubbles.find(b=>!b.said);b.said=o;letter(b,o.text);}
     for(const b of bubbles){const o=b.said;if(!o)continue;const w=o.w,d=Math.hypot(w.x-at.x,w.z-at.z),k=.62+d*.062,a=Math.min(1,(cast.time-o.from)*7,(o.to-cast.time)*4);b.s.visible=a>0;b.s.position.set(w.x,(w.y??0)+(w.fall?.9:1.86*(w.tall??1)+(w.wears?.form==='lionhead'?.25:0))+.04,w.z);b.s.scale.set(k*2.6*Math.max(.01,a),k*.57*Math.max(.01,a),1);b.s.material.opacity=Math.max(0,a);}
   }
+  // Finer people close by (fine.js): fetched once the level is not 低. ?plain leaves them out.
+  let fine=null,asked=false;const finer=()=>{if(asked||quality.level==='low'||typeof document==='undefined'||new URLSearchParams(location.search).has('plain'))return;asked=true;import('./fine.js').then(m=>{fine=m.makeFine(scene,{touch,level:quality.level});}).catch(()=>{asked=false;});};
+  finer();quality.on(l=>{if(fine)fine.setLevel(l);else finer();});
   return {
+    get fine(){return fine;},
     pool,blood,get mesh(){return pool.mesh;},get shown(){return drawn.size;},bubbles,pose,
     setRain(on){cast.rain=on;},
+    // 'low': nobody is modelled, 'mid': the nearest few, 'high': more, and further off.
     // camera: the eye itself; around: draw behind it too, for mirrors. props: balls and empty swings.
     update(camera,range,around=false,props=[]){
       const at=camera.position,now=cast.time,dt=Math.min(.1,Math.max(0,now-last)),seen=[];last=now;turn++;drawn.clear();
@@ -89,19 +99,22 @@ export function makeCrowd(scene,{walkers,riders,cast,touch=false}){
       // New faces: a few milliseconds of them a frame, all at once after a jump to another place.
       let fresh=0;const list=[],who=[];for(const o of seen){const s=seatFor(o.w,o.look);if(!s)continue;who.push([o,s]);if(!s.ready)fresh++;}
       const until=fresh>14?Infinity:performance.now()+4;for(const [o,s] of who){if(!s.ready&&performance.now()<until){pool.set(s.slot,bodyOf(o.look));s.look=o.look;s.ready=true;}}
-      let room=MOST,left=who.length;
-      for(const [{w,kind,d},s] of who){
-        left--;if(!s.ready)continue;const f=w.fall;
+      let room=MOST,left=who.length;fine?.start(now);
+      for(const [{w,look,kind,d},s] of who){
+        left--;const f=w.fall,back=f?.85*Math.sin(f.pose[0]):0,y=.02+(f?f.pose[1]+f.y:w.y??0),x=w.x-Math.sin(w.yaw)*back,z=w.z-Math.cos(w.yaw)*back;let q=loose;
+        if(kind===0)q=pose(w,dt);
+        else{loose.fill(0);loose[P.tall]=1;
+          if(kind===2){loose[P.pitch]=w.tilt??0;loose[P.roll]=w.roll??0;}
+          else{if(f)fallen(loose,f.pose);else if(w.moves){idle(loose,0,CALM);ACTS[w.moves.name](loose,w.moves.t,Math.min(1,w.moves.t/(w.moves.len??3)));}else if(w.mode==='lift'){idle(loose,0,CALM);loose[P.bend]=.75;loose[P.swingL]=loose[P.swingR]=1;loose[P.kneeL]=loose[P.kneeR]=.5;loose[P.legL]=loose[P.legR]=.45;loose[P.lift]=-.08;}else walk(loose,w.phase,w.crew?2.2:1.4,CALM);loose[P.tall]=w.tall;}}
+        const phone=kind===0&&!f&&(w.mind.act==='phone'||w.mind.act==='film');
+        if(kind<2&&fine?.put(w,tinted(w,look,kind),d,x,y,z,w.yaw,q,phone)){drawn.set(w,0);continue;}
+        if(!s.ready)continue;
+
         // Far ones a little plainer when it is crowded, so that nobody has to go missing.
         let level=d<(touch?NEAR*.7:NEAR)?0:d<FAR?1:2;while(level<2&&pool.count(s.slot,level)>room-left*190)level++;const n=pool.count(s.slot,level);if(n>room)continue;room-=n;list.push([s.slot,level]);drawn.set(w,level);
-        if(kind===2){loose.fill(0);loose[P.tall]=1;loose[P.pitch]=w.tilt??0;loose[P.roll]=w.roll??0;write(s.slot,w.x,w.y??0,w.z,w.yaw??0,loose,0xffffff);continue;}
-        const back=f?.85*Math.sin(f.pose[0]):0,y=.02+(f?f.pose[1]+f.y:w.y??0),x=w.x-Math.sin(w.yaw)*back,z=w.z-Math.cos(w.yaw)*back;
-        if(kind===0){const q=pose(w,dt);write(s.slot,x,y,z,w.yaw,q,0xffffff,!f&&(w.mind.act==='phone'||w.mind.act==='film')?1:0);continue;}
-        loose.fill(0);
-        if(f)fallen(loose,f.pose);else if(w.moves){idle(loose,0,CALM);ACTS[w.moves.name](loose,w.moves.t,Math.min(1,w.moves.t/(w.moves.len??3)));}else if(w.mode==='lift'){idle(loose,0,CALM);loose[P.bend]=.75;loose[P.swingL]=loose[P.swingR]=1;loose[P.kneeL]=loose[P.kneeR]=.5;loose[P.legL]=loose[P.legR]=.45;loose[P.lift]=-.08;}else walk(loose,w.phase,w.crew?2.2:1.4,CALM);
-        loose[P.tall]=w.tall;write(s.slot,x,y,z,w.yaw,loose,w.tint);
+        if(kind===2)write(s.slot,w.x,w.y??0,w.z,w.yaw??0,q,0xffffff);else write(s.slot,x,y,z,w.yaw,q,kind===0?0xffffff:w.tint,phone?1:0);
       }
-      pool.draw(list);speak(at,range);blood?.update(at);
+      fine?.done();pool.draw(list);speak(at,range);blood?.update(at);
     }
   };
 }

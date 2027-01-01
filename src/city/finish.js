@@ -64,7 +64,7 @@ const ROAD=`
   }
 #endif`;
 
-export function makeFinish({renderer,scene,camera,city,agents,folk,life,car,rides,touch,models,marker}){
+export function makeFinish({renderer,scene,camera,city,agents,folk,life,car,rides,touch,models,marker,pets=null}){
   const V=(x,y,z)=>new THREE.Vector3(x,y,z),U={uSunV:{value:V()},uSunW:{value:V(0,1,0)},uSunC:{value:new THREE.Color()},uRes:{value:new THREE.Vector2(1,1)},uTan:{value:new THREE.Vector2(1,1)},uTopS:{value:new THREE.Color()},uLowS:{value:new THREE.Color()},uDarkS:{value:0},uNearS:{value:V(0,0,1)},uGlass:{value:null},uGlassOn:{value:0},uSway:{value:0}};
   const light=city.light.uniforms,sky=city.light.sky.material,wall=city.horizon.mesh.material,sun=city.sun,NEAR=touch?34:62;
   let level='low',depth=0;
@@ -156,6 +156,7 @@ int what=int(color.a*255.+.5);if(what==22){float k=smoothstep(1.,7.,position.y);
     const half=rides.spec.half,up=Math.max(0,car.position.y-.74);thing(player.x,player.z,player.yaw,half[0],half[2],rides.id==='van'?2:1.15,1/(1+up*2.2));
     for(const v of life.cars)if(v.on&&seen(v.x,v.z,far))thing(v.x,v.z,Math.atan2(-v.fx,-v.fz),(v.width??1.7)/2,(v.length??4)/2,v.kind==='bus'?3:v.kind==='scooter'?1.1:1.35);
     for(const w of life.walkers)if(w.on&&!(w.y>.3)&&seen(w.x,w.z,far*.6)){add(w.x,w.z,0,.42,.42,.5,.3,.2);if(run)add(w.x+hx*.8*run,w.z+hz*.8*run,Math.atan2(hx,hz),.2,.85*run,.3*sunny,.14,.16);}
+    for(const p of pets?.()??[])if((p.kind==='dog'||p.kind==='cat')&&p.y<.1&&!p.high&&seen(p.x,p.z,far*.5))add(p.x,p.z,p.yaw,p.size*.34,p.size*.8,.5,.16,.1);
     shade.count=n;shade.visible=n>0;shade.instanceMatrix.needsUpdate=true;how.needsUpdate=true;
   }
 
@@ -232,6 +233,7 @@ int what=int(color.a*255.+.5);if(what==22){float k=smoothstep(1.,7.,position.y);
       if(level==='mid'){draw();load.calls=renderer.info.render.calls;load.triangles=renderer.info.render.triangles;return;}
       load.calls=load.triangles=0;const auto=renderer.info.autoReset;renderer.info.autoReset=true;lit();
       for(const m of scene.children)if((m.name.startsWith('Ride-')||m.name==='fine')&&m.visible&&!m.castShadow)m.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});
+      for(const m of scene.children)if(m.name==='pets'&&!m.castShadow){shadowOf(m);m.castShadow=m.receiveShadow=true;}
       if(sun.shadow.intensity&&(!touch||frame%2)){shadows(player);renderer.shadowMap.needsUpdate=true;}
       upsideDown(w.wet*(1-dry));if(U.uGlassOn.value)count();
       const inside=camera.near<.2;renderer.setRenderTarget(wide);draw();count();renderer.info.autoReset=true;

@@ -7,7 +7,7 @@ import {temperOf} from './temper.js';
 import {strideRate} from './poses.js';
 import {makeGore} from './gore.js';
 
-const SKIN=[0xf0c4a4,0xe8b693,0xdca983,0xf4d0b5,0xcf9a76],DARK=[0x1d1816,0x241c1a,0x2f221c,0x191a1f],DYED=[0x6b4228,0x8a5a33,0x4a2c3c,0x2f221c,0x1d1816],GREY=[0x9a9a98,0xc4c3bf,0x6f6d6b,0xdad8d2];
+const SKIN=[0xf0c4a4,0xe8b693,0xdca983,0xf4d0b5,0xcf9a76],DARK=[0x1d1816,0x241c1a,0x2f221c,0x191a1f],DYED=[0x6b4228,0x8a5a33,0x4a2c3c,0x2f221c,0x1d1816],HAIR=[...DARK,...DARK,0x3a2a22,0x4a3226,0x6b4228,0x8a5a33,0xa98a66,0xa98a66,0xc9a24a,0x7c7092,0xb8607c,0x3f6f9a],PLAIN=new Set(['student','pupil','kid','scout','soldier','guard','firefighter','postie','nurse','steward','monk','baseball']),GREY=[0x9a9a98,0xc4c3bf,0x6f6d6b,0xdad8d2];
 const COATS=[0xf2c12b,0x27478f,0xe77fa6,0x2f8f63,0x7a5aa8,0xcf3b34,0xa9d4e6],BROLLY=[0x2b2f36,0x274a86,0xb8323c,0x3f8f7a,0xe5b53a,0x8d6bb0,0xe88fa8,0x5d6468];
 const dice=id=>{let a=Math.imul(id+7,0x6d2b79f5)>>>0;return ()=>{a=a+0x6d2b79f5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};};
 const JEANS=[0x34476b,0x26344f,0x5a7396,0x2b2d33,0x8a7f6c],TEES=[0xd9628a,0x3f6fb0,0xe8e2d5,0x4b4f57,0xd8a53a,0x5b9a8b,0xb0463b,0x8f7fb6,0xf0c9b8,0x6fa3c8,0x2b2d33,0xf2f0ea];
@@ -203,7 +203,7 @@ export function makeCast({landmarks=[],chance=Math.random,talk=true,small=false}
     // Everything about person number id that never changes.
     make(id,as){
       const r=dice(id),one=l=>l[Math.floor(r()*l.length)],kind=as??kindAt(id),k=KINDS[kind],woman=r()<k.women,temper=temperOf(id*7+3,k.odds),still=r()<(k.still??0),cover=k.rain??(['guide','cleaner','worker','courier','mover','runner'].includes(kind)?'poncho':'umbrella');
-      const look={woman,skin:one(SKIN),hairHex:one(DARK),...k.look(r,one,woman)};look.gear=[...(look.gear??[])];if(k.kid)look.big??=k.tall<.7?1.3:1.16;
+      const look={woman,skin:one(SKIN),hairHex:one(PLAIN.has(kind)?DARK:HAIR),...k.look(r,one,woman)};look.gear=[...(look.gear??[])];if(k.kid)look.big??=k.tall<.7?1.3:1.16;else if(id%9===4&&DARK.includes(look.hairHex)&&!PLAIN.has(kind))look.hairTips=[0xb98a52,0xc96f9a,0x4f8fb8,0xd8d2c6][id%4];
       if(cover==='umbrella')look.gear.push(['umbrella',one(BROLLY)]);else if(cover==='poncho')look.gear.push(['poncho',one(COATS)]);
       const hand=FREE[k.carry]??(['guitar','broom'].includes(k.idle)?0:1);if(hand)look.gear.push(['phone',hand,woman?1:0]);
       const slow=k.jog?1:.76+temper.haste*.5;

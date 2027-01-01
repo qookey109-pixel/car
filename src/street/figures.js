@@ -80,7 +80,7 @@ function head(f,{skin,hair,hairHex,woman,glasses,lens=0xbfd3dc,mask,beard}){
   else if(hair==='bald'){back(1.55,1.01,{from:.24,to:.76});}
 }
 // Hats; each sits on the hair.
-const HATS={
+export const HATS={
   cap(f,hex,{brim=hex,flip=false,badge}={}){const s=flip?-1:1;f.tube(J.head,[[1.635,.116,.135,0,.004],[1.71,.112,.13,0,.004],[1.77,.074,.086,0,.004],[1.79,0,0,0,.004]],hex,{n:10});f.box(J.head,[0,1.645,-.175*s],[.17,.014,.125],brim,{turn:[.14*s,0,0]});if(badge&&f.fine)f.box(J.head,[0,1.7,-.132*s],[.05,.045,.012],badge);},
   cone(f,hex){f.tube(J.head,[[1.62,.29,.29],[1.7,.17,.17],[1.84,0,0]],hex,{n:12});f.tube(J.head,[[1.62,.29,.29],[1.68,.1,.1]],shade(hex,.62),{n:12});if(f.fine)for(const s of [-1,1])f.rod(J.head,[.1*s,1.66,0],[.03*s,1.47,-.04],.004,.004,0xb23a34,{n:3});},
   hard(f,hex){f.tube(J.head,[[1.65,.13,.148],[1.72,.126,.144],[1.785,.08,.095],[1.805,0,0]],hex,{n:11});f.tube(J.head,[[1.645,.148,.185,0,-.012],[1.655,.13,.148]],shade(hex,.9),{n:11});if(f.fine)f.box(J.head,[0,1.775,0],[.03,.05,.2],shade(hex,1.06));},
@@ -108,7 +108,7 @@ const HATS={
 };
 // ---- Clothes. The trunk as rings; whatever is worn over it follows the same rings, a little
 // wider, so nothing pokes through.
-const trunk=({woman:w,belly=0,loose:g=0,untucked})=>[[untucked?.78:.84,.19+g,.128+g+belly*.3],[.92,.186+g,.124+g+belly*.8,0,-belly*.3],[1.04,(w?.146:.164)+g,(w?.106:.11)+g+belly,0,-belly*.5],[1.2,(w?.156:.182)+g,.122+g+belly*.4+(w?.012:0),0,-.004-belly*.2-(w?.01:0)],[1.34,(w?.166:.196)+g,.108+g],[1.41,w?.134:.164,.086,0,.004],[1.455,.06,.058,0,.01]];
+export const trunk=({woman:w,belly=0,loose:g=0,untucked})=>[[untucked?.78:.84,.19+g,.128+g+belly*.3],[.92,.186+g,.124+g+belly*.8,0,-belly*.3],[1.04,(w?.146:.164)+g,(w?.106:.11)+g+belly,0,-belly*.5],[1.2,(w?.156:.182)+g,.122+g+belly*.4+(w?.012:0),0,-.004-belly*.2-(w?.01:0)],[1.34,(w?.166:.196)+g,.108+g],[1.41,w?.134:.164,.086,0,.004],[1.455,.06,.058,0,.01]];
 const ringAt=(rows,y)=>{let i=1;while(i<rows.length-1&&rows[i][0]<y)i++;const a=rows[i-1],b=rows[i],t=(y-a[0])/(b[0]-a[0]);return [1,2,3,4].map(k=>(a[k]??0)+((b[k]??0)-(a[k]??0))*t);};
 function over(f,joint,y0,y1,hex,{grow=.016,flare=0,...o}={}){
   const rows=f.trunk,ys=[y0,...rows.map(q=>q[0]).filter(y=>y>y0+.02&&y<y1-.02),y1];
@@ -197,7 +197,20 @@ export const GEAR={
   // Long clothes: a robe or a gown to y0, wide sleeves; a wedding dress.
   robe(f,a,b,y0=.2){over(f,J.body,y0,1.04,a,{grow:.03,flare:.1});over(f,J.upper,1.0,1.43,a,{grow:.022});for(const [j,s] of [[J.armL,-1],[J.armR,1]])f.tube(j,[[.93,.085,.09,.2*s,0],[1.15,.066,.07,.2*s,0],[1.38,.062,.064,.198*s,0]],a,{n:7});if(b)for(const s of [-1,1])over(f,J.upper,1.0,1.42,b,{grow:.028,from:.055*s-.03,to:.055*s+.03});},
   gown(f,a){f.tube(J.body,[[.04,.5,.52,0,.1],[.45,.31,.31,0,.05],[.86,.2,.15],[1.02,.158,.118]],a,{n:12});f.tube(J.head,[[.95,.24,.05,0,.26],[1.4,.16,.05,0,.16],[1.72,.09,.04,0,.1]],0xfafaf6,{n:7,from:.2,to:.8});f.ball(J.handR,[.18,.84,-.07],[.075,.085,.075],0xe88fa8,{n:7,m:4});if(f.fine)for(let i=0;i<5;i++)f.ball(J.handR,[.18+Math.sin(i*1.3)*.05,.9,-.07+Math.cos(i*1.3)*.05],[.03,.03,.03],i%2?0xf6f0e6:0xf2c65a,{n:5,m:3});},
-  stroller(f,a){const z=-.78;f.tube(J.body,[[.42,.17,.26,0,z],[.62,.22,.32,0,z]],a,{n:8});f.tube(J.body,[[.62,.22,.2,0,z+.1],[.86,.2,.2,0,z+.14],[.97,.02,.02,0,z+.16]],shade(a,.8),{n:9,from:.2,to:.8});f.ball(J.body,[0,.7,z-.02],[.085,.09,.085],0xf0c4a4,{n:7,m:5});f.ball(J.body,[0,.6,z-.1],[.13,.07,.16],0xf6f0dc,{n:7,m:3});
+  stroller(f,a){const z=-.78;f.tube(J.body,[[.42,.17,.26,0,z],[.62,.22,.32,0,z]],a,{n:8});f.tube(J.body,[[.62,.22,.2,0,z+.1],[.86,.2,.2,0,z+.14],[.97,.02,.02,0,z+.16]],shade(a,.8),{n:9,from:.2,to:.8});
+    // Whoever lies in it: a face under a cap, two small hands on a blanket.
+    const R=f.rich,S=0xf0c4a4,y=.735,q=z-.03,cap=shade(a,1.5),cover=0xcfe3ea;f.ball(J.body,[0,y,q],[.078,.08,.076],S,{n:R?9:7,m:R?6:5});
+    f.tube(J.body,R?[[y+.018,.083,.081,0,q+.006],[y+.055,.074,.073,0,q+.008],[y+.084,.04,.04,0,q+.01],[y+.092,0,0,0,q+.01]]:[[y+.018,.086,.084,0,q+.006],[y+.06,.072,.071,0,q+.008],[y+.095,0,0,0,q+.01]],cap,{n:R?10:7});
+    if(R)f.ball(J.body,[0,.625,q-.01],[.1,.075,.085],0xfaf6ea,{n:8,m:4});f.ball(J.body,[0,.6,z-.125],[.15,.055,.155],cover,{n:R?10:7,m:R?4:3});
+    if(!f.rich&&f.fine){for(const s of [-1,1])f.box(J.body,[.028*s,y,q-.074],[.017,.017,.008],0x2a1a14);f.box(J.body,[0,y-.033,q-.07],[.026,.008,.008],0xc4605c);}
+    if(f.rich){
+      f.tube(J.body,[[y+.012,.087,.085,0,q+.006],[y+.032,.087,.085,0,q+.006]],shade(cap,.82),{n:10});f.ball(J.body,[0,y+.1,q+.01],[.018,.018,.018],0xfaf6ea,{n:7,m:4});
+      for(const s of [-1,1]){f.ball(J.body,[.029*s,y+.001,q-.0685],[.0125,.0105,.006],0xfbf8f2,{n:7,m:4});f.ball(J.body,[.029*s,y+.001,q-.0725],[.0075,.0085,.005],0x2a1a14,{n:7,m:4});f.ball(J.body,[.026*s,y+.0045,q-.0765],[.0022,.0022,.002],0xffffff,{n:5,m:3});
+        f.ball(J.body,[.046*s,y-.022,q-.056],[.015,.011,.008],0xee9f8c,{n:7,m:4});f.ball(J.body,[.078*s,y-.006,q+.004],[.01,.017,.013],shade(S,.95),{n:6,m:4});f.ball(J.body,[.055*s,.655,z-.085],[.02,.017,.022],S,{n:7,m:4});}
+      f.ball(J.body,[0,y-.014,q-.0775],[.0085,.007,.008],shade(S,.96),{n:7,m:4});f.ball(J.body,[0,y-.034,q-.069],[.0135,.0045,.005],0xc4605c,{n:7,m:3});
+      // The turned down edge of the blanket, and dots on it.
+      f.rod(J.body,[-.108,.638,z-.06],[.108,.638,z-.06],.018,.018,0xfaf6ea,{n:7});for(const [x,d] of [[-.06,.15],[.055,.13],[0,.2],[-.02,.1]])f.ball(J.body,[x,.6+.055*Math.sqrt(1-(x/.15)**2-((d-.125)/.155)**2),z-d],[.014,.006,.014],cap,{n:7,m:3});
+    }
     for(const s of [-1,1]){f.rod(J.body,[.2*s,.16,z-.24],[.19*s,1.0,-.33],.014,.014,0x8d9499,{n:4});f.rod(J.body,[.2*s,.16,z+.26],[.19*s,.6,z-.05],.014,.014,0x8d9499,{n:4});for(const q of [-.24,.26])f.rod(J.body,[.17*s,.1,z+q],[.23*s,.1,z+q],.1,.1,0x24282b,{n:8});}f.rod(J.body,[-.2,1.0,-.33],[.2,1.0,-.33],.018,.018,0x2a2d30,{n:5});},
   dog(f,a,b,size=1){// On its lead, a step ahead; nose to -z.
     const k=size,at=(x,y,z)=>[x*k,y*k,z*k],q=J.loose;f.tube(q,[[.24,.075,.2],[.36,.09,.23],[.45,.05,.19]].map(([y,x,z])=>[y*k,x*k,z*k,0,0]),a,{n:8});f.ball(q,at(0,.5,-.27),[.075*k,.08*k,.1*k],a,{n:8,m:5});f.ball(q,at(0,.475,-.37),[.04*k,.038*k,.055*k],b,{n:6,m:4});f.ball(q,at(0,.485,-.425),[.014*k,.012*k,.012*k],0x1a1a1c,{n:5,m:3});

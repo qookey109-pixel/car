@@ -28,6 +28,10 @@ assert.deepEqual([LEVELS.low[0].calls,LEVELS.low[0].triangles,LEVELS.low[0].rati
 
 // seconds of play at a frame time that may depend on what is drawn.
 const play=(pace,seconds,cost)=>{const told=[];for(let t=0,i=0;t<seconds;i++){const dt=typeof cost==='function'?cost(pace,i):cost;t+=dt;const e=pace.frame(dt);if(e)told.push({at:Math.round(t),...e});}return told;};
+// A machine that crawls gets the coarsest picture within seconds; one stall is no crawl.
+{const p=makePace({level:'low'}),told=play(p,8,.2);assert(told.length===1&&told[0].at<=4&&Math.abs(p.scale*specOf('low',false).ratio-specOf('low',false).floor)<1e-9,JSON.stringify(told));
+ const o=makePace({level:'low',dots:1});play(o,8,.2);assert(Math.abs(o.scale-.6)<1e-9,'never coarser than the floor on a plain screen');
+ const q=makePace({level:'mid'});assert.equal(play(q,5,.2)[0]?.level,'low');const r=makePace({level:'mid'});play(r,12,(_,i)=>i>200&&i<208?.25:1/60);assert(r.level==='mid'&&r.scale>=.85);}
 const levels=list=>list.filter(e=>e.level).map(e=>e.level);
 // Smooth all along: nothing changes on the road, and a step up is offered for later.
 {const p=makePace({level:'mid'});assert.deepEqual(play(p,30,1/60),[]);assert.equal(p.ready,false);play(p,20,1/60);assert(p.ready&&p.next==='high');p.use('high');assert.deepEqual(play(p,60,1/60),[]);assert.equal(p.ready,false);}

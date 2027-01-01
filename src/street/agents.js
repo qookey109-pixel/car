@@ -52,13 +52,15 @@ if(part==${LAMP_A}||part==${LAMP_B})vGlow=skin.w>.5&&(fract(uClock*1.2)<.5)==(pa
 }
 // A model as one body of the pool: corners shared where they are the same, and for farther off a
 // second list without the triangles nobody can make out there.
-export function asBody(b,small=.013){
-  const position=[],normal=[],color=[],near=[],far=[],seen=new Map(),P=b.position,N=b.normal,C=b.color;
-  for(let t=0;t<P.length/9;t++){
+// finer: the same model with more triangles, for close by (city/refine.js).
+export function asBody(b,small=.013,finer=null){
+  const position=[],normal=[],color=[],near=[],far=[],seen=new Map();
+  const take=({position:P,normal:N,color:C},close,off)=>{for(let t=0;t<P.length/9;t++){
     const ids=[0,1,2].map(k=>{const i=t*3+k,key=[P[i*3],P[i*3+1],P[i*3+2]].map(v=>Math.round(v*2000)).join()+'|'+[N[i*4],N[i*4+1],N[i*4+2]].map(Math.round).join()+'|'+C.slice(i*4,i*4+4).join();let j=seen.get(key);if(j===undefined){j=position.length/3;seen.set(key,j);position.push(P[i*3],P[i*3+1],P[i*3+2]);normal.push(N[i*4],N[i*4+1],N[i*4+2],0);color.push(...C.slice(i*4,i*4+4));}return j;});
     const [a,q,r]=ids.map(j=>position.slice(j*3,j*3+3)),u=q.map((v,i)=>v-a[i]),v=r.map((w,i)=>w-a[i]),area=Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])/2;if(area<1e-7)continue;
-    near.push(...ids);if(area>small||[HEAD,TAIL,LAMP_A,LAMP_B,THIGH,SHIN].includes(C[t*12+3]))far.push(...ids);
-  }
+    close.push(...ids);if(area>small||[HEAD,TAIL,LAMP_A,LAMP_B,THIGH,SHIN].includes(C[t*12+3]))off.push(...ids);
+  }};
+  if(finer){take(b,[],far);take(finer,near,[]);}else take(b,near,far);
   return {position,normal,color,lists:[near,far]};
 }
 const CORNERS=2600;
@@ -67,8 +69,11 @@ export function buildAgents(scene,town){
   const uniforms={uCars:{value:null},uNight:{value:0},uRain:{value:0},uClock:{value:0},uCoats:{value:COATS.map(c=>new THREE.Color(c))}},dummy=new THREE.Object3D(),tint=new THREE.Color();dummy.rotation.order='YXZ';
   // One stretch of the mesh for each vehicle of the town; its shape is written there when it
   // comes by as another model.
-  const bodies={},cars=town.life.room??town.life.cars.length,pool=town.vehicles?makePool(scene,{slots:Math.max(1,cars),room:CORNERS,cols:COLS,most:town.touch?20000:60000,name:'vehicles'}):null,model=Array(cars).fill(null);
-  if(pool){uniforms.uCars.value=pool.table;pool.use(agentMaterial(uniforms));}
+  let bodies={},detail=0,round=null;const cars=town.life.room??town.life.cars.length,pooled=()=>town.vehicles?makePool(scene,{slots:Math.max(1,cars),room:[CORNERS,3600,5200][detail],cols:COLS,most:town.touch?[20000,46000,110000][detail]:[60000,180000,420000][detail],name:'vehicles'}):null,model=Array(cars).fill(null);
+  let pool=pooled();if(pool){uniforms.uCars.value=pool.table;pool.use(agentMaterial(uniforms));}
+  // Rounder bodies for a finer picture; the far ones stay as light as they were.
+  const bodyFor=name=>{const b=town.vehicles[name]();if(!detail)return asBody(b);const n=b.normal,normal=new Float32Array(n.length/4*3);for(let i=0;i<n.length/4;i++)for(let k=0;k<3;k++)normal[i*3+k]=n[i*4+k];
+    const r=round({position:b.position,normal,extra:[{array:b.color,size:4,whole:true}]},{keep:true,cut:detail+1}),m=new Float32Array(r.normal.length/3*4);for(let i=0;i<r.normal.length/3;i++)for(let k=0;k<3;k++)m[i*4+k]=r.normal[i*3+k]*127;return asBody(b,.013,{position:r.position,normal:m,color:r.extra[0]});};
 
   // Lamps: three per head, lit by colour alone.
   const lamps=[],addSignals=list=>{for(const s of list)for(const head of s.heads)head.lamps.forEach((p,i)=>lamps.push({...p,yaw:head.yaw,i,cluster:s.cluster,group:head.group,size:p.size}));lampAt.x=1e9;};
@@ -95,20 +100,21 @@ export function buildAgents(scene,town){
   }
   let clock=0;const ahead=new THREE.Vector3();
   return {
-    pool,lampMesh,addSignals,
+    get pool(){return pool;},lampMesh,addSignals,
+    shape(next,finer){if(next===detail||!pool)return;detail=next;round=finer;bodies={};model.fill(null);const old=pool,mesh=old.mesh;pool=pooled();uniforms.uCars.value=pool.table;pool.use(mesh.material);scene.remove(mesh);old.free();},
     // camera: the eye itself; around: draw behind it too, for mirrors.
     update(camera,range,around=false){
       camera.getWorldDirection(ahead);const eye=camera.position,cx=eye.x,cz=eye.z,now=town.life.time,dt=Math.max(0,Math.min(.1,now-clock)),shown=[];clock=now;uniforms.uClock.value=now%1000;
       if(pool)for(const [slot,v] of town.life.cars.entries()){
         if(!v.on)continue;v.odo=((v.odo??0)+v.v*dt*1.55)%6.2832;const d=Math.hypot(v.x-cx,v.z-cz);if(d>range||slot>=cars||!around&&(v.x-cx)*ahead.x+(v.z-cz)*ahead.z<-8)continue;
-        if(model[slot]!==v.model){model[slot]=v.model;pool.set(slot,bodies[v.model]??=asBody(town.vehicles[v.model]()));}
+        if(model[slot]!==v.model){model[slot]=v.model;pool.set(slot,bodies[v.model]??=bodyFor(v.model));}
         const yaw=Math.atan2(-v.fx,-v.fz);
         const two=v.kind==='scooter',lean=two?Math.max(-.35,Math.min(.35,Math.atan2(Math.sin(yaw-(v.seen??yaw)),Math.cos(yaw-(v.seen??yaw)))*5)):0;
         v.lean=(v.lean??0)+((v.knock?0:lean)-(v.lean??0))*.15;v.seen=yaw;
         // Lying on its side a scooter rests on its flank, not on its middle.
         const roll=v.knock?.roll??0,fast=Math.max(3,v.v),slip=Math.atan2(v.latV??0,fast);
         put(slot,v,v.x,.02+Math.abs(Math.sin(roll))*.13,v.z,yaw-slip,v.lean+roll-(two?slip*1.2:0),Math.max(-.03,Math.min(.022,(v.nod??0)*(two?.003:.0045))),two);
-        shown.push([slot,d<(town.touch?26:52)?0:1]);
+        shown.push([slot,d<(town.touch?[26,20,34]:[52,34,70])[detail]?0:1]);
       }
       pool?.draw(shown);
       let dirty=false;pickLamps(eye);

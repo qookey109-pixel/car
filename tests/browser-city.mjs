@@ -6,7 +6,7 @@ import {mkdirSync} from 'node:fs';
 import {testBrowser} from './browser-engine.mjs';
 
 const root=process.env.BASE_URL||'http://127.0.0.1:4173/',shots='test-results/city/';mkdirSync(shots,{recursive:true});
-// PART=phone, desk or rides runs one part, ROUTES=a,b only some routes; CI runs everything.
+// PART=phone, desk, rides or levels runs one part, ROUTES=a,b only some routes; CI runs everything.
 const part=process.env.PART,only=process.env.ROUTES?.split(',');
 const browser=await testBrowser.launch({headless:true,args:['--use-angle=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader','--no-sandbox']});
 const watch=(page,list)=>{page.on('pageerror',e=>list.push(e.message));page.on('console',m=>{if(m.type()==='error')list.push(m.text());});};
@@ -321,4 +321,35 @@ try{
   assert.deepEqual(faults,[]);await desk.close();
   }
   console.log('Open city browser PASS');
+
+  if(!part||part==='levels'){
+  // 低, 中, 高 and 自動. A phone first: the choice is in the pause panel, all of it on screen; the
+  // weakest machine starts on 低 and fetches nothing of the others until one is picked.
+  {
+    const phone=await browser.newContext({viewport:{width:844,height:390},isMobile:true,hasTouch:true}),page=await phone.newPage(),errors=[],got=[];watch(page,errors);page.on('request',r=>{if(/finish-/.test(r.url()))got.push(r.url());});
+    await page.addInitScript(()=>{if(!localStorage.getItem('neon-racer-settings'))Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>2});});
+    await page.goto(root+'sanlu/',{waitUntil:'networkidle'});await page.waitForFunction(()=>document.getElementById('loading')?.hidden,null,{timeout:90000});
+    await page.tap('#pause');await fits(page,['#pauseView','#resume','#qualitySelect','#volume'],844,390);
+    assert.deepEqual(await page.evaluate(()=>{const q=document.getElementById('qualitySelect');return [q.value,...[...q.options].map(o=>o.textContent)];}),['auto','自動（現在：低）','高','中','低']);assert.equal(got.length,0,'低 fetches nothing more');
+    await page.screenshot({path:shots+'phone-pause.png'});await page.locator('#qualitySelect').selectOption('mid');await page.waitForFunction(()=>document.getElementById('qualitySelect').options[0].textContent==='自動',null,{timeout:60000});assert.equal(got.length,1);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('neon-racer-settings')).cityQuality),'mid');assert.deepEqual(errors,[]);await phone.close();
+  }
+  // Each level: inside its own limits all over town, without a fault, and the same drive to the millimetre.
+  const drives={};
+  for(const touch of [true,false]){
+    const c=await browser.newContext(touch?{viewport:{width:422,height:195},isMobile:true,hasTouch:true}:{viewport:{width:480,height:270}}),page=await c.newPage(),errors=[];watch(page,errors);
+    await page.goto(root+'sanlu/?qa',{waitUntil:'networkidle'});await page.waitForFunction(()=>window.__CITY__&&document.getElementById('loading').hidden,null,{timeout:90000});
+    for(const level of ['low','mid','high','low']){
+      const r=await page.evaluate(async level=>{
+        const t=__CITY__,px=new Uint8Array(4),g=t.renderer.getContext(),out={level,calls:0,triangles:0};t.freeze();await t.setLevel(level);const N=t.network.nodes;
+        for(const [n,w,time] of [[7,'晴','morning'],[661,'豪雨','night'],[1315,'晴','evening']]){const at=N[n%N.length];t.choice.time=time;t.chooseWeather(w);t.place(at,n);t.choice.traffic='full';t.life.restart({x:at.x,z:at.z,vx:0,vz:0,fx:0,fz:-1},1);t.render(1/60);t.render(1/60);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,px);out.calls=Math.max(out.calls,t.load.calls);out.triangles=Math.max(out.triangles,t.load.triangles);}
+        t.chooseWeather('晴');t.choice.traffic='off';t.life.restart({x:0,z:0,vx:0,vz:0,fx:0,fz:-1},0);const q=t.places[0].circuit;t.place(q.start,q.yaw);for(let i=0;i<240;i++)t.step({throttle:1,steer:i>120&&i<170?.3:0,handbrake:false,nitro:false,brakeOnly:false});
+        const p=t.car.position;out.at=[p.x,p.y,p.z].map(v=>v.toFixed(4)).join();out.most=t.quality.spec;out.now=t.quality.level;return out;
+      },level);
+      console.log(`::notice title=City level ${touch?'phone':'computer'}::${JSON.stringify(r)}`);assert.equal(r.now,level);assert(r.calls<=r.most.calls&&r.triangles<=r.most.triangles,'load '+JSON.stringify(r));
+      drives[touch]??=r.at;assert.equal(r.at,drives[touch],'the same drive on every level');if(touch===false&&level!=='low')await page.screenshot({path:shots+'level-'+level+'.png'});
+    }
+    assert.deepEqual(errors,[]);await c.close();
+  }
+  }
 }finally{await browser.close();}

@@ -39,6 +39,7 @@ import {makeRailScene} from './railScene.js';
 import {SkateSounds} from '../audio/SkateSounds.js';
 import {makePortraits} from './portraits.js';
 import {TOWNS,drawRoute,kilometres,routeNamed} from './races.js';
+import {CHOICES,NAMES,guess,makePace,quality,specOf} from './quality.js';
 // The drum and cymbals of a procession stay silent while the sound work is on hold (StreetSounds.drum).
 const PROCESSION_SOUND=false;
 
@@ -46,7 +47,7 @@ const params=new URLSearchParams(location.search),qa=params.has('qa'),touch=matc
 const ui=buildUI(document.body),{$,toast}=ui,say=text=>{$('loading').textContent=text;},breathe=()=>new Promise(r=>setTimeout(r,0));
 
 let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch(error){say('這個瀏覽器沒有開啟 3D 繪圖，請換一個瀏覽器，或到設定打開硬體加速');throw error;}
-renderer.setPixelRatio(Math.min(1.35,devicePixelRatio));renderer.outputColorSpace=THREE.SRGBColorSpace;$('view').append(renderer.domElement);
+renderer.outputColorSpace=THREE.SRGBColorSpace;$('view').append(renderer.domElement);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(62,1,.35,touch?420:640);
 const physics=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0)});physics.broadphase=new CANNON.SAPBroadphase(physics);
 physics.defaultContactMaterial.friction=.28;physics.defaultContactMaterial.restitution=.015;
@@ -62,7 +63,20 @@ const preferences=()=>{try{const v=JSON.parse(localStorage.getItem(SETTINGS)||'{
 const remember=patch=>{try{localStorage.setItem(SETTINGS,JSON.stringify({...preferences(),...patch}));}catch{}};
 const saved=preferences(),pick=(value,list,fallback)=>list.includes(value)?value:fallback;
 const choice={time:pick(params.get('time')??saved.cityTime,['morning','evening','night'],''),weather:weatherOf(params.get('weather')??saved.cityWeather),flash:pick(saved.cityFlash,['full','soft','off'],matchMedia('(prefers-reduced-motion:reduce)').matches?'soft':'full'),traffic:pick(saved.streetTraffic,Object.keys(LEVELS),'full'),
-  ride:rideOf(params.get('ride')??saved.cityRide),view:pick(params.get('view')??saved.cityView,['in','out'],'out'),gears:pick(saved.cityGears,['auto','manual'],'auto'),volume:Number.isFinite(saved.streetVolume)?Math.max(0,Math.min(1,saved.streetVolume)):.6};
+  ride:rideOf(params.get('ride')??saved.cityRide),view:pick(params.get('view')??saved.cityView,['in','out'],'out'),gears:pick(saved.cityGears,['auto','manual'],'auto'),quality:pick(params.get('quality')??saved.cityQuality,CHOICES,'auto'),volume:Number.isFinite(saved.streetVolume)?Math.max(0,Math.min(1,saved.streetVolume)):.6};
+
+// ---- How finely it is drawn (quality.js). On 自動 the game starts from what the browser tells of the
+// machine, or from what it learned here last time, and puts that right by how smoothly it runs.
+const gpu=(()=>{try{const g=renderer.getContext(),x=g.getExtension('WEBGL_debug_renderer_info');return String(g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER));}catch{return '';}})();
+const learned=saved.cityPace?.gpu===gpu&&Date.now()-saved.cityPace.at<14*864e5?saved.cityPace:null,ranked=CHOICES.slice(1);
+const firstLevel=()=>{const known=preferences().cityPace,l=known?.gpu===gpu&&ranked.includes(known.level)?known.level:guess({touch,gpu,cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory});return l;};
+if(saved.cityPace&&!learned)remember({cityPace:null});
+quality.touch=touch;
+const pace=makePace({dots:devicePixelRatio||1,level:choice.quality!=='auto'?choice.quality:qa&&!params.has('quality')?'low':firstLevel(),touch,auto:choice.quality==='auto',tooHeavy:ranked.includes(learned?.tooHeavy)?learned.tooHeavy:null});
+const points=()=>renderer.setPixelRatio(Math.min(quality.spec.ratio,devicePixelRatio||1)*pace.scale);
+// What 中 and 高 add is a file of its own, fetched when one of them is used.
+let finer=null,finishing=null;const loadFinish=()=>finishing??=import('./finish.js').catch(error=>{finishing=null;throw error;});
+if(pace.level!=='low')loadFinish().catch(()=>{});
 
 // ---- The city.
 await breathe();
@@ -327,7 +341,7 @@ function weather(dt){
   const w=WEATHER[sky],wind=gustAt(airAt+=dt),out=storm.update(dt,w.thunder&&(view===null||view==='result'));
   if(out.bolt)strike(out.bolt);if(out.thunder!==undefined)skySounds?.thunder(out.thunder);
   const glow=choice.flash==='off'?0:storm.glow;city.flash(glow,choice.flash==='full',glare);
-  air?.update(dt,camera.position,w,{wind,light:mode==='night'?.72:mode==='evening'?.88:1,height:renderer.domElement.height,lite,glow,age:storm.age});
+  air?.update(dt,camera.position,w,{wind,light:(mode==='night'?.72:mode==='evening'?.88:1)*(quality.level==='high'?.5:1),height:renderer.domElement.height,lite,glow,age:storm.age});
   skySounds?.update(view==='pause'?WEATHER.晴.sound:w.sound,wind.k,dry);
 }
 // Mostly down the street ahead, where it can be seen.
@@ -352,15 +366,29 @@ function render(dt){
   places.forEach((q,i)=>{const b=beacons[i];b.visible=!job&&q!==t&&distance(q,car.position)<range;if(b.visible)b.position.set(q.x,1.2,q.z);});
   const g=job&&view!=='result'?ghostAt(ghost?.path,lapTick):null;ghostMesh.visible=Boolean(g)&&countdown===0;
   if(g){ghostMesh.position.set(g.x,0,g.z);ghostMesh.rotation.y=g.yaw;ghostMesh.material.opacity=Math.max(0,Math.min(.36,(distance(g,car.position)-1.5)*.12));}
-  ribbon.visible=Boolean(guide);if(seated())cockpit.draw(dt,player,{sky:WEATHER[sky],dark:city.view.dark,covered:dry,lite});else renderer.render(scene,camera);hud();
+  ribbon.visible=Boolean(guide);picture(dt);hud();
 }
-// Slower phones get a slightly coarser picture instead of a stutter; it only steps down.
-const pace={sum:0,n:0,ratio:renderer.getPixelRatio()};
+const picture=dt=>{const draw=()=>seated()?cockpit.draw(dt,player,{sky:WEATHER[sky],dark:city.view.dark,covered:dry,lite,lift:quality.level==='low'?1:1.45+city.view.dark*1.1}):renderer.render(scene,camera);if(finer)finer.draw(draw,dt,{player,sky:WEATHER[sky],mode,dry});else draw();};
+// Slower machines get a slightly coarser picture instead of a stutter, then, on 自動, a plainer level.
+const keepPace=()=>{if(!qa)remember({cityPace:{gpu,level:pace.level,tooHeavy:pace.tooHeavy,at:Date.now()}});};
 function adapt(elapsed){
-  if(view!==null||qa)return;pace.sum+=elapsed;if(++pace.n<120&&pace.sum<3)return;
-  const mean=pace.sum/pace.n;pace.sum=pace.n=0;if(mean>1/42&&pace.ratio>.6){pace.ratio=Math.max(.6,pace.ratio*.85);renderer.setPixelRatio(pace.ratio);lite=true;}
+  if(view!==null||qa)return;const told=pace.frame(elapsed);if(!told)return;
+  if(told.ratio){points();lite=pace.scale<1;finer?.resize();}else setLevel(told.level).then(keepPace);
 }
-function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(view==='map'){maps.open(car.position);maps.draw();}}
+// Going up waits for a moment when nobody is driving.
+const raise=()=>{if(pace.ready&&!qa){const next=pace.next;setLevel(next).then(()=>{pace.use(next);keepPace();});}};
+let levelTurn=0;
+async function setLevel(level,first=false){
+  const turn=++levelTurn;
+  if(level!=='low'&&!finer){
+    try{const m=await loadFinish();finer??=m.makeFinish({renderer,scene,camera,city,agents,folk,life,car,rides,touch,models:hits.VEHICLES,marker:marker.material});}
+    catch(error){if(qa)console.error(error);if(turn===levelTurn){toast('較好的畫質沒有載入成功，先用低畫質',2.6);pace.use('low');}level='low';}
+  }
+  if(turn!==levelTurn)return;
+  await finer?.ready(level,first);if(turn!==levelTurn)return;
+  quality.set(level);finer?.use(level);setSky(true);points();finer?.resize();city.shape(quality.spec.shape,first);lite=false;ui.level(choice.quality,NAMES[level]);
+}
+function resize(){renderer.setSize(innerWidth,innerHeight);finer?.resize();camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(view==='map'){maps.open(car.position);maps.draw();}}
 addEventListener('resize',resize);resize();
 
 // ---- Full map and panels.
@@ -408,11 +436,12 @@ ui.on('race',id=>setTimeout(()=>{if(view!=='race')return;if(job)endJob();startJo
 function chooseWeather(id){const before=WEATHER[sky].crowd;choice.weather=weatherOf(id);remember({cityWeather:choice.weather});setSky(true);if(WEATHER[sky].crowd!==before)refill();}
 const openWeather=()=>{if(view!==null&&view!=='pause')return;view='weather';input.clear();ui.weathers(WEATHER,{current:choice.weather,flash:choice.flash});ui.show('weather');},closeWeather=()=>{if(view==='weather'){view=null;acc=0;last=performance.now();ui.show(null);}};
 ui.on('openWeather',openWeather);ui.on('closeWeather',closeWeather);ui.on('weather',id=>{chooseWeather(id);closeWeather();toast(id?WEATHER[id].name:'天氣跟著時鐘走',1.4);});ui.on('flash',v=>{choice.flash=v;remember({cityFlash:v});});
-const pause=()=>{if(view===null){view='pause';park();input.clear();ui.setChoices({...choice,busy:busy()});ui.show('pause');}},resume=()=>{if(view==='pause'){view=null;acc=0;last=performance.now();ui.show(null);}};
+const pause=()=>{if(view===null){view='pause';park();input.clear();raise();ui.setChoices({...choice,busy:busy()});ui.show('pause');}},resume=()=>{if(view==='pause'){view=null;acc=0;last=performance.now();ui.show(null);}};
 const roam=()=>{parked=job?.place??null;endJob();view=null;acc=0;last=performance.now();ui.show(null);};
 ui.on('openMap',()=>view==='map'?closeMap():openMap());ui.on('closeMap',closeMap);ui.on('clearNav',()=>{setNav(null);closeMap();});ui.on('recover',recover);ui.on('pause',pause);ui.on('resume',resume);
 ui.on('quit',()=>{view=null;roam();});ui.on('roam',roam);ui.on('again',()=>{const q=job.place;endJob();startJob(q);});ui.on('prompt',()=>{if(near&&!job)startJob(near);});
 ui.on('time',v=>{choice.time=v;if(v)minute=START_AT[v];remember({cityTime:v});setSky(true);readPlayer();markets.step(0,hour(),player,range,true);if(markets.at(player.x,player.z))place({x:player.x,z:player.z},player.yaw);});
+ui.on('quality',v=>{choice.quality=v;remember({cityQuality:v});const level=v==='auto'?firstLevel():v;pace.use(level,{by:v==='auto'});setLevel(level);});
 ui.on('traffic',v=>{choice.traffic=v;remember({streetTraffic:v});refill();});ui.on('volume',v=>{choice.volume=v;remember({streetVolume:v});audio.setVolume(v*.7);});
 addEventListener('keydown',e=>{
   if(e.repeat)return;
@@ -436,13 +465,13 @@ function engineSound(intent){
   const c=audio.ctx,k={moto:1.35,scooter:1.5,van:.72}[id];if(c&&k&&audio.engineFundamental)for(const [o,m] of [[audio.engineFundamental,1],[audio.engineHarmonic,2.015],[audio.engineSub,.5]])o.frequency.setTargetAtTime(audio.state.engineHz*m*k,c.currentTime,.03);
 }
 function frame(now){
-  const elapsed=Math.min(.25,Math.max(0,(now-last)/1000));last=now;
+  const real=Math.max(0,(now-last)/1000),elapsed=Math.min(.25,real);last=now;
   if(!manual&&view!=='map'){
     if(view===null){
       acc=Math.min(.25,acc+elapsed);const intent=input.sample();while(view===null&&acc+1e-9>=FIXED_DT){step(intent);intent.jump=input.taps.jump=false;acc=Math.max(0,acc-FIXED_DT);}
       engineSound(intent);wheels.update(skating(),{speed:Math.hypot(car.velocity.x,car.velocity.z),mode:tricks.mode});
     }else{input.taps.jump=false;audio.update(0,0,false,0);wheels.update(false);if(view==='result'){acc=Math.min(.1,acc+elapsed);while(acc>=FIXED_DT){life.step(FIXED_DT,readPlayer());acc-=FIXED_DT;}}}
-    street.update(elapsed,readPlayer(),life.cars,mode,view==='pause');adapt(elapsed);render(elapsed);
+    street.update(elapsed,readPlayer(),life.cars,mode,view==='pause');adapt(Math.min(2,real));render(elapsed);
   }else if(view==='map'){input.taps.jump=false;audio.update(0,0,false,0);wheels.update(false);}
   requestAnimationFrame(frame);
 }
@@ -455,13 +484,13 @@ function frame(now){
   rides.use(choice.ride);beam?.use(rides.id);document.body.dataset.ride=rides.id;ui.gears(rides.id==='moto',choice.gears);
   setSky(true);place({x:s.at.x+Math.cos(yaw)*off,z:s.at.z-Math.sin(yaw)*off},yaw);life.restart(readPlayer(),crowd());
 }
-ui.seat(choice.view==='in',rides.id);if(choice.view==='in')loadCockpit();ui.show(null);render(FIXED_DT);$('loading').hidden=true;last=performance.now();
+ui.seat(choice.view==='in',rides.id);if(choice.view==='in')loadCockpit();ui.show(null);await setLevel(pace.level,true);render(FIXED_DT);$('loading').hidden=true;last=performance.now();
 toast(touch?'隨便開，想比賽按「比賽」':'隨便開，按 B 挑路線比賽',3.4);
 // ?race opens the picker, ?race=name goes straight to that route's start.
 if(params.has('race')){const q=routeNamed(places,params.get('race'));if(q)startJob(q);else openRaces();}
 // Test-only hook, available with ?qa.
 if(qa)await Promise.all([loadAir(),loadAloft()]);else setTimeout(loadAloft,900);
-if(qa)window.__CITY__={markets,fair,car,renderer,scene,camera,network,layout,router,life,signals,agents,cast,folk,counts,city,activities,stamps,places,choice,maps,me,get spill(){return spill;},audio,sounds:street,stats,
+if(qa)window.__CITY__={markets,fair,quality,pace,setLevel:async l=>{pace.use(l,{by:false});await setLevel(l,true);render(FIXED_DT);},get finish(){return finer;},get load(){return finer?.load??renderer.info.render;},car,renderer,scene,camera,network,layout,router,life,signals,agents,cast,folk,counts,city,activities,stamps,places,choice,maps,me,get spill(){return spill;},audio,sounds:street,stats,
   get dry(){return dry;},weatherNow:()=>WEATHER[sky],storm,get air(){return air;},get aloft(){return aloft;},get skySounds(){return skySounds;},strike:()=>strike(storm.strike()),chooseWeather,openWeather,openRaces,closeRaces,
   step,render,recover,startJob,endJob,setNav,openMap,closeMap,setSky,
   get job(){return job;},get nav(){return nav;},get guide(){return guide;},get view(){return view;},get near(){return near;},get mode(){return mode;},get sky(){return sky;},get minute(){return minute;},set minute(v){minute=v;},

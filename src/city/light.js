@@ -30,7 +30,7 @@ export function buildCityLight(layout,{size=1024,cover}={}){
     }
     return discs.get(hex);
   };
-  let sunAt=[1,1,1],lampsOn=false,lent=null;
+  let sunAt=[1,1,1],lampsOn=false,fine=false,lent=null;
   function redraw(p,mode){
     at.x=p.x;at.z=p.z;at.mode=mode;
     const x0=p.x-SPAN/2,z0=p.z-SPAN/2,k=size/SPAN;uniforms.uRect.value.set(x0,z0,1/SPAN,1/SPAN);
@@ -39,13 +39,15 @@ export function buildCityLight(layout,{size=1024,cover}={}){
       for(const s of lent?[...lamps.near(p.x,p.z,SPAN/2),...lent(p,SPAN/2)]:lamps.near(p.x,p.z,SPAN/2)){g.globalAlpha=s.a;g.drawImage(disc(s.hex),(s.x-s.r-x0)*k,(s.z-s.r-z0)*k,s.r*2*k,s.r*2*k);}
       glowMap.needsUpdate=true;
     }
-    if(mode!=='night'){
-      const g=shade.g,l=Math.hypot(sunAt[0],sunAt[2]),run=l/sunAt[1];g.fillStyle='#000';g.fillRect(0,0,size,size);g.fillStyle='#fff';
+    if(mode!=='night'||fine){
+      const g=shade.g,l=Math.hypot(sunAt[0],sunAt[2]),run=l/sunAt[1];g.fillStyle='#000';g.globalCompositeOperation='source-over';g.fillRect(0,0,size,size);g.fillStyle=fine?'#f00':'#fff';
       for(const b of houses.near(p.x,p.z,SPAN/2)){
         const h=Math.min(18,buildingHeight(b))*run,dx=-sunAt[0]/l*h,dz=-sunAt[2]/l*h,s=Math.sin(b.yaw),c=Math.cos(b.yaw),pts=[];
         for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const x=b.x+c*i*b.w/2+s*j*b.d/2-x0,z=b.z-s*i*b.w/2+c*j*b.d/2-z0;pts.push([x*k,z*k],[(x+dx)*k,(z+dz)*k]);}
         g.beginPath();hull(pts).forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();g.fill();
       }
+      // The foot of every wall in the green of the same picture: little sky reaches the ground there.
+      if(fine){g.globalCompositeOperation='lighter';g.lineJoin='round';for(const [w,a] of [[6,40],[3.4,60],[1.5,80]]){g.strokeStyle=`rgb(0,${a},0)`;g.lineWidth=w*k;for(const b of houses.near(p.x,p.z,SPAN/2)){const s=Math.sin(b.yaw),c=Math.cos(b.yaw);g.beginPath();for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]])g.lineTo((b.x+c*i*b.w/2+s*j*b.d/2-x0)*k,(b.z-s*i*b.w/2+c*j*b.d/2-z0)*k);g.closePath();g.stroke();}}}
       shadeMap.needsUpdate=true;
     }
     if(uniforms.uWet.value>0){
@@ -58,7 +60,7 @@ export function buildCityLight(layout,{size=1024,cover}={}){
   }
   addBlock({poles:[],buildings:[],props:[]},layout.landmarks.filter(l=>l.kind!=='park'));
   return {
-    uniforms,sky,addBlock,
+    uniforms,sky,addBlock,fine(on){fine=on;at.mode='';},
     // Lamps that come and go, like those of a night market: a function of a place and a reach.
     lend(f){lent=f;},refresh(){at.mode='';},
     // w: the weather; dark: how far the lamps are up.

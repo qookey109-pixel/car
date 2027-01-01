@@ -215,7 +215,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   function errand(v,dt,left,[,b]){
     const h=v.halt,bus=reach=>cars.some(o=>o.on&&o.kind==='bus'&&!o.link&&o.lane===v.lane&&o.s<v.s&&v.s-o.s<reach);
     if(!h){
-      v.errand-=dt;if(v.chore==='park'&&cars.filter(o=>o.on&&o.halt&&o.chore==='park').length>(v.id%2?1:3))return 1;
+      v.errand-=dt;if(v.chore==='park'&&cars.filter(o=>o.on&&o.halt&&o.chore==='park').length>(v.id%2?0:1))return 1;
       // Nobody double parks right in front of a bus.
       if(v.chore==='park'&&v.errand<=0&&bus(70))return 1;
       if(v.errand>0||v.link||!wide(v.lane)||v.s<9||left<34+v.length||v.mood||v.yields>0||v.siren)return 1;
@@ -312,9 +312,9 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     let side=v.lat+sway+v.shift*(v.past===undefined?-v.lane.road.half*.95:v.past-v.lat);
     // Up the wrong side, along the far kerb: over when nobody comes, and back well before the corner.
     if(v.sly){
-      const o=v.lane.road,far=offOf(o)+o.half-.6,clear=q=>!cars.some(c=>c!==v&&c.on&&!c.link&&c.lane===q&&Math.abs((c.x-v.x)*v.fx+(c.z-v.z)*v.fz)<(q===v.lane?6:20));
+      const o=v.lane.road,far=offOf(o)+o.half-.6,clear=q=>!cars.some(c=>c!==v&&c.on&&!c.link&&c.lane===q&&Math.abs((c.x-v.x)*v.fx+(c.z-v.z)*v.fz)<(q===v.lane?6:c.kind==='bus'?75:20)),meets=v.cheat&&v.lane.reverse&&cars.some(c=>{if(!c.on||c.kind!=='bus'||c.link||c.lane!==v.lane.reverse)return false;const a=(c.x-v.x)*v.fx+(c.z-v.z)*v.fz;return a>0&&a<55;});
       v.rue-=dt;const may=!v.link&&!v.halt&&!v.mood&&!o.median&&v.lane.reverse&&v.lane.look!=='lane'&&left>42&&v.s>6;
-      if(!v.cheat&&may&&v.rue<0&&v.v>3&&clear(v.lane.reverse))v.cheat=true;else if(v.cheat&&(v.link||left<34||v.v<.3&&v.wrong>.9&&(v.stall=(v.stall??0)+dt)>2.5)&&(v.link||left<20||clear(v.lane))){v.cheat=false;v.stall=0;v.rue=14+v.side*20;}
+      if(!v.cheat&&may&&v.rue<0&&v.v>3&&clear(v.lane.reverse))v.cheat=true;else if(v.cheat&&(meets||v.link||left<34||v.v<.3&&v.wrong>.9&&(v.stall=(v.stall??0)+dt)>2.5)&&(v.link||left<20||clear(v.lane))){v.cheat=false;v.stall=0;v.rue=14+v.side*20;}
       const to=v.cheat?1:0;v.wrong+=clamp(to-v.wrong,-dt*.62,dt*.62);if(v.link)v.wrong=Math.max(0,v.wrong-dt*2);const k=v.wrong*v.wrong*(3-2*v.wrong);side=side*(1-k)-far*k;
     }
     // Scooters swerve to the kerb when a fast car bears down on them.

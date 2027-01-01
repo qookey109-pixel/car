@@ -31,6 +31,7 @@ const HTML=`
     <div class="options">
       <label>時間<select id="timeOfDaySelect"><option value="">跟著時鐘走</option><option value="morning">早上</option><option value="evening">傍晚</option><option value="night">晚上</option></select></label>
       <label>車流<select id="trafficSelect"><option value="full">多</option><option value="light">少</option><option value="off">無</option></select></label>
+      <label>畫質<select id="qualitySelect"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select></label>
       <label>音量<input id="volume" type="range" min="0" max="100" step="5"></label>
     </div>
     <a href="../">回首頁</a>
@@ -60,7 +61,7 @@ export function buildUI(root){
   root.insertAdjacentHTML('beforeend',HTML);
   const $=id=>document.getElementById(id),handlers={},on=(name,fn)=>{handlers[name]=fn;};
   for(const id of ['openMap','recover','pause','prompt','clearNav','closeMap','resume','quit','roam','again','openRides','closeRides','openWeather','closeWeather','openRaces','closeRaces','seat','shiftUp','shiftDown'])$(id).addEventListener('click',e=>{e.currentTarget.blur();handlers[id]?.();});
-  for(const [id,name] of [['timeOfDaySelect','time'],['flashSelect','flash'],['trafficSelect','traffic'],['gearSelect','gears']])$(id).addEventListener('change',e=>{handlers[name]?.(e.target.value);e.target.blur();});
+  for(const [id,name] of [['timeOfDaySelect','time'],['flashSelect','flash'],['trafficSelect','traffic'],['qualitySelect','quality'],['gearSelect','gears']])$(id).addEventListener('change',e=>{handlers[name]?.(e.target.value);e.target.blur();});
   $('pickWeather').addEventListener('click',()=>handlers.openWeather?.());for(const id of ['mapRaces','pauseRaces','otherRace'])$(id).addEventListener('click',()=>handlers.openRaces?.());
   $('volume').addEventListener('input',e=>handlers.volume?.(Number(e.target.value)/100));
   let toastUntil=0,arriveTimer=0;
@@ -103,6 +104,8 @@ export function buildUI(root){
       $('weatherList').replaceChildren(...[['',{name:'跟著時鐘走',icon:'🕒',note:'每三小時換一次，下午會打雷'}],...Object.entries(all)].map(([id,w])=>{
         const b=document.createElement('button'),i=document.createElement('i'),n=document.createElement('b'),t=document.createElement('small');b.type='button';b.dataset.weather=id;b.setAttribute('aria-pressed',String(id===current));i.textContent=w.icon;i.setAttribute('aria-hidden','true');n.textContent=w.name;t.textContent=w.note;b.append(i,n,t);b.addEventListener('click',()=>handlers.weather?.(id));return b;}));
     },
+    // 自動 says in brackets what it settled on.
+    level(choice,name){$('qualitySelect').options[0].textContent=choice==='auto'?`自動（現在：${name}）`:'自動';$('qualitySelect').value=choice;},
     setChoices({time,traffic,volume,busy}){$('timeOfDaySelect').value=time;$('trafficSelect').value=traffic;$('volume').value=String(Math.round(volume*100));$('quit').hidden=!busy;},
     result({title,rank,main,rows,fresh}){
       $('resultTitle').textContent=title;$('rank').textContent=rank;$('resultMain').textContent=main;$('resultView').classList.toggle('fresh',Boolean(fresh));

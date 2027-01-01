@@ -43,7 +43,7 @@ PACKS={
   **{f'van{n}':(I+'diesel.mp3','o',a,l,{'rpm':r}) for n,(r,a,l) in enumerate(DI)},
   **{f'scooter{n}':(I+'scooter.mp3','o',a,l,{'rpm':r}) for n,(r,a,l) in enumerate(SC)},
   **{f'moto{n}':(H+f'engine-{f}.mp3','o',.12,l,{'rpm':3000,'mid':round(m*120)}) for n,(f,l,m) in enumerate(MO)},
-  'skid':(H+'skid.mp3','m',.4,2.6,{}),'rush':(H+'wind-ride.mp3','m',.5,6.5,{}),
+  'skid':(H+'skid.mp3','m',.4,2.6,{}),'rush':(H+'wind-ride.mp3','m',.5,4.5,{}),
   'horn-car':(H+'horn-skoda.mp3','h',0,.47,{}),'horn-moto':(H+'horn-simson.mp3','h',0,.64,{}),
   'horn-scooter':(H+'horn-jawa.mp3','h',0,.8,{}),'horn-van':(H+'horn.mp3','h',0,.72,{}),
   'horn-short':(H+'horn-alfa.mp3','h',0,.62,{}),'horn-mini':(I+'street.mp3','h',.12,.354906,{}),
@@ -52,7 +52,7 @@ PACKS={
   'debris':(H+'crash-debris.mp3','h',0,1.9,{}),'glass':(I+'real-near.mp3','h',98.35363,1.5,{}),
   'body':(H+'crash-body.mp3','h',0,.43,{}),'fist':(H+'bump.mp3','h',0,.35,{})}),
  'town':(24000,40,{
-  'road':(H+'ambience-road.mp3','m',3,11,{}),'market':(H+'ambience-bazaar.mp3','m',20,16,{}),
+  'road':(H+'ambience-road.mp3','m',3,9,{}),'market':(H+'ambience-bazaar.mp3','m',20,12,{}),
   'insects':(H+'ambience-insects.mp3','m',4,8,{}),'chat':(S+'cafe.mp3','m',2,7,{}),
   'kinetic':(H+'scooter-kinetic.mp3','o',.12,4.4,{'rpm':3000}),'vespa':(H+'scooter-vespa.mp3','o',.12,3.92,{'rpm':3000}),
   **{f'drum{n}':(V+f'Membranophones/Struck Membranophones/Bass Drum 1/BDrumNew_hit_v{v}_rr{r}_Sum.wav','h',0,.75,{}) for n,(v,r) in enumerate([(5,1),(5,2),(7,1)])},
@@ -65,8 +65,8 @@ PACKS={
   **{f'bird{n}':(H+'ambience-birds.mp3','h',a,1.5,{}) for n,a in enumerate([5,12,26])},
   'rocket0':(H+'firework-1.mp3','h',0,2.9,{}),'rocket1':(H+'firework-2.mp3','h',0,1.9,{})}),
  'sky':(24000,40,{
-  'drizzle':(H+'rain-light.mp3','m',2,9,{}),'pour':(H+'rain-heavy.mp3','m',2,9,{}),'gale':(H+'wind-howl.mp3','m',3,11,{}),'roof':(I+'real-wide-32k56.mp3','o',8.18,5.6,{}),
-  'thunder0':(H+'thunder-near-2.mp3','h',0,6.5,{}),'thunder1':(H+'thunder-far-1.mp3','h',0,8.5,{}),'thunder2':(H+'thunder-far-2.mp3','h',0,8.5,{})}),
+  'drizzle':(H+'rain-light.mp3','m',2,9,{}),'pour':(H+'rain-heavy.mp3','m',2,9,{}),'gale':(H+'wind-howl.mp3','m',3,8,{}),'roof':(I+'real-wide-32k56.mp3','o',8.18,5.6,{}),
+  'thunder0':(H+'thunder-near-2.mp3','h',0,6.5,{}),'thunder1':(H+'thunder-far-1.mp3','h',0,8.5,{})}),
 }
 takes={}
 for pack,(sr,rate,sounds) in PACKS.items():

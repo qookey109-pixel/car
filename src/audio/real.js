@@ -156,7 +156,7 @@ export class RealSounds{
   }
   thunder(near){
     if(!this.has('thunder0'))return false;
-    this.once(near>.5?'thunder0':any(['thunder1','thunder2']),this.audio.bus.weather,TRIM.thunder*(.3+.7*near),{rate:.9+Math.random()*.15});return true;
+    this.once(near>.5?'thunder0':'thunder1',this.audio.bus.weather,TRIM.thunder*(.3+.7*near),{rate:.9+Math.random()*.15});return true;
   }
   drum(out,k,n,lion){
     if(!this.has('drum0'))return false;

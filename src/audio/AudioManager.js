@@ -122,6 +122,14 @@ export class AudioManager{
   }
 
   success(){this.beep(610,.07,.06);setTimeout(()=>this.beep(805,.08,.055),78);setTimeout(()=>this.beep(1040,.11,.05),158)}
+  finishStinger(rank='C',fresh=false){
+    if(!this.ctx||!this.enabled)return;
+    const roots={S:392,A:349,B:330,C:294},root=roots[String(rank||'C').toUpperCase()]||294;
+    this.beep(root,.09,.048);
+    setTimeout(()=>this.beep(root*1.25,.1,.045),92);
+    setTimeout(()=>this.beep(root*1.5,.12,.048),188);
+    if(fresh)setTimeout(()=>this.beep(root*2,.16,.052),300);
+  }
   setVolume(v){this.volume=clamp(Number(v)||0,0,1);if(this.master)this.master.gain.setTargetAtTime(this.volume,this.ctx.currentTime,.018)}
   snapshot(){return{enabled:this.enabled,contextState:this.ctx?.state||'uninitialized',...this.state}}
 }

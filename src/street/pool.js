@@ -16,6 +16,7 @@ export function makePool(scene,{slots,room,cols,most,name}){
   Object.assign(table,{format:THREE.RGBAFormat,type:THREE.FloatType,magFilter:THREE.NearestFilter,minFilter:THREE.NearestFilter,generateMipmaps:false,flipY:false,unpackAlignment:1});
   const lists=Array(slots).fill(null);let mesh=null,last='';
   return {
+    free(){mesh?.customDepthMaterial?.dispose();g.dispose();table.dispose();},
     data,table,cols,lists,get mesh(){return mesh;},
     use(material){mesh=new THREE.Mesh(g,material);mesh.frustumCulled=false;mesh.name=name;mesh.visible=false;scene.add(mesh);return mesh;},
     // body: {position, normal (4 each), color (4 each), joint (one each, or none), lists}.

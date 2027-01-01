@@ -232,7 +232,7 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
       // The light of the street, dimmer inside.
       lights??={hemi:scene.children.find(o=>o.isHemisphereLight),sun:scene.children.find(o=>o.isDirectionalLight)};
       const closed=!c.spec.column.bars;hemi.color.copy(lights.hemi.color);hemi.groundColor.copy(lights.hemi.groundColor);hemi.intensity=lights.hemi.intensity*(closed?.62:.9);sun.color.copy(lights.sun.color);sun.intensity=lights.sun.intensity*(closed?.42:.85)*(1-covered*.8);
-      sun.position.copy(lights.sun.position).normalize().applyAxisAngle(UP,-p.yaw).multiplyScalar(5);
+      sun.position.copy(lights.sun.position).sub(lights.sun.target.position).normalize().applyAxisAngle(UP,-p.yaw).multiplyScalar(5);
       c.face.color.setScalar(mix(.82,1.12,dark));needle.color.setHex(0xff5a2a).multiplyScalar(mix(.85,1.25,dark));mirror.color.setScalar(mix(.93,.8,dark));
       const pace=wet.pace;u.uTime.value=(u.uTime.value+dt)%900;u.uWet.value=wet.wet;u.uFalling.value=wet.falling<.02?0:wet.falling;u.uRate.value=pace.rate;u.uDry.value=wet.dry;u.uOpen.value=wet.open;u.uClock.value=wet.clock;u.uLast.value=wet.last;u.uStroke.value=pace.stroke;u.uNight.value=dark;u.uHaze.value=.05+.035*pace.rate;
       tone.copy(scene.fog.color);u.uSky.value.copy(tone).multiplyScalar(1.12);u.uSky.value.lerp(LAMPS,dark*.16);u.uRoad.value.copy(tone).multiplyScalar(mix(.2,.7,dark));

@@ -3,6 +3,8 @@
 // Everything is a few quads with rounded normals; the leaves themselves are drawn by the shader.
 import {SURF} from '../sanchong/meshKit.js';
 
+// A finer finish for every crown (leaves.js), put in by finish.js where there is room for it.
+let leaves=null,fine=1;export const useTrees=(f,n=1)=>{leaves=f;fine=n;};
 const BARK=0x75685a,GREENS={banyan:[0x34703a,0x3d7a3c],camphor:[0x4c8a41,0x5a9446],almond:[0x57923f,0x65a045],palm:[0x4f8a3e,0x5b9444],pine:[0x2f6242,0x376b46]};
 const wobble=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v);};
 // Neighbours are mostly of one kind, as they were planted together.
@@ -24,6 +26,7 @@ function mass(buffer,at,cx,cy,cz,r,h,hex,n,rings,seed,base=true){
   for(let j=1;j<loops.length;j++)for(let i=0;i<n;i++){const k=(i+1)%n;patch(buffer,[loops[j-1][i],loops[j-1][k],loops[j][k],loops[j][i]],hex);}
   const top={p:at(cx,cy+h*.98,cz),n:[0,1,0],k:1.2},low={p:at(cx,cy-h*.62,cz),n:[0,-1,0],k:.58},last=loops[loops.length-1],first=loops[0];
   for(let i=0;i<n;i+=2){const b=(i+1)%n,d=(i+2)%n;patch(buffer,[top,last[i],last[b],last[d]],hex);if(base)patch(buffer,[low,first[d],first[b],first[i]],hex);}
+  if(leaves&&buffer.fine&&!buffer.lite)leaves(buffer,at,cx,cy,cz,r,h,hex,seed,fine);
 }
 // A trunk or limb between two points, thinner at the end.
 function limb(buffer,at,a,b,r0,r1,hex,sides=4){

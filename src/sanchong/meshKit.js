@@ -73,8 +73,10 @@ export const flat=(buffer,cx,cz,yaw,width,length,y,hex,uv)=>{
   const at=frame({x:cx,z:cz,yaw});
   buffer.quad([at(-width/2,y,length/2),at(width/2,y,length/2),at(width/2,y,-length/2),at(-width/2,y,-length/2)],hex,uv);
 };
-// A rounded crown for trees, bushes and lanterns.
+// A rounded crown for trees, bushes and lanterns. A finer picture brings its own (city/leaves.js).
+let rounder=null;export const useBlob=f=>{rounder=f;};
 export function blob(buffer,at,cx,cy,cz,r,h,hex,sides=6,base=true){
+  if(rounder&&buffer.fine&&!buffer.lite&&rounder(buffer,at,cx,cy,cz,r,h,hex,base))return;
   const ring=(y,k)=>Array.from({length:sides},(_,i)=>{const a=i/sides*Math.PI*2+y;return at(cx+Math.cos(a)*r*k,cy+y*h,cz-Math.sin(a)*r*k);});
   const low=ring(-.32,.82),high=ring(.28,.9),top=at(cx,cy+h*.62,cz),bottom=at(cx,cy-h*.55,cz);
   for(let i=0;i<sides;i++){

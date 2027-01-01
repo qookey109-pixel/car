@@ -381,11 +381,18 @@ function recycle(){
   const b=new Buffer(),L=6;cab(b,{f:-2.98,w:.94,roof:2.1,belt:1.18,deep:1.3});b.surf=PAINT;box(b,at,0,.94,.8,1.96,.3,4.3,W,{bottom:true});b.surf=0;for(const q of [-1,1]){for(const y of [1.3,1.66,2.02])box(b,at,q*.97,y,.8,.04,.05,4.3,0x8d9499);for(let z=-1.3;z<3;z+=.7)box(b,at,q*.97,1.56,z,.05,1.0,.05,0x8d9499);}
   for(let i=0;i<13;i++){const x=(i*7%5-2)*.34,z=-1.0+(i*5%9)*.44,h=i%3;blob(b,at,x,1.3+h*.3,z,.36,.62,[0x3f6f8f,0xd8d4c4,0x4f8a5a,0x2f3438,0xb98a55][i%5],6);}box(b,at,.2,2.1,.2,.8,.4,.7,0xb98a55);box(b,at,-.3,2.16,1.6,.7,.3,.8,0xa97c4a);chassis(b,L,[-2.0,1.7],.4,.94);return b;
 }
-function snack(){
-  // Kitchen on wheels: hatch open over the counter, striped awning, a string of lamps.
+// Kitchen on wheels. On the road the hatch is down; parked and selling (errands.js) it is up over
+// the counter, with a striped awning, lamps, and the cook looking out.
+const snack=()=>kitchen(false),snackOpen=()=>kitchen(true);
+function kitchen(open){
   const b=new Buffer(),s=new Skin(b),L=5.2;cab(b,{f:-2.58,w:.92,roof:2.0,belt:1.14,deep:1.2,steep:.4});b.surf=PAINT;s.loft([[-1.35,[[.98,.5],[1,1],[1,2.5],[.9,2.66],[0,2.7]]],[2.56,[[.98,.5],[1,1],[1,2.5],[.9,2.66],[0,2.7]]]],W);s.done();b.surf=0;
-  box(b,at,1.01,1.82,.7,.03,.86,2.3,0x3a2f28);box(b,at,1.12,1.36,.7,.3,.06,2.4,0xe6dfcc,{bottom:true});for(let i=0;i<8;i++){const z=-.5+i*.3,p=[at(1.0,2.36,z),at(1.4,2.06,z),at(1.4,2.06,z+.3),at(1.0,2.36,z+.3)],h=i%2?0xf6f2e6:0xd8432f;b.quad(p,h);b.quad(p.slice().reverse(),h);}b.surf=TAXI;for(let i=0;i<8;i++)box(b,at,1.37,1.98,-.4+i*.3,.07,.08,.07,0xffd98a);b.surf=0;
-  for(let i=0;i<4;i++)blob(b,at,1.12,1.44,.0+i*.4,.08,.16,[0xe0a03a,0x7fae4a,0xc9543f,0xf2e6c0][i],6);box(b,at,0,2.86,1.4,.6,.34,.6,0x9aa0a3);box(b,at,-1.01,1.7,.6,.02,.7,1.9,0xf6f2e6);blob(b,(x,y,z)=>at(-1.03+(x+1.03)*.1,y,z),-1.03,1.7,.6,.3,.5,0xe8a23a,9);chassis(b,L,[-1.65,1.55],.34,.94);return b;
+  if(!open){box(b,at,1.01,1.82,.7,.03,.9,2.36,0xf6f2e6);for(const y of [1.5,1.66,1.98,2.14])box(b,at,1.026,y,.7,.01,.03,2.3,0xcfc8b6);box(b,at,1.03,1.82,.7,.01,.13,1.5,0xd8432f);box(b,at,1.04,1.33,.7,.05,.05,2.4,0xc3c8cb);}
+  else{box(b,at,1.01,1.82,.7,.03,.86,2.3,0x3a2f28);box(b,at,1.12,1.36,.7,.3,.06,2.4,0xe6dfcc,{bottom:true});
+  // The cook behind the counter: white jacket, tall hat, a ladle. And the board with the prices.
+  blob(b,at,1.06,1.56,.62,.17,.42,0xf6f5f0,8);blob(b,at,1.08,1.94,.62,.1,.24,0xe8b693,8);box(b,at,1.08,2.12,.62,.19,.14,.19,0xfaf9f5);box(b,at,1.18,1.94,.62,.02,.02,.1,0x3a2a22);for(const q of [-.2,.2])box(b,at,1.14,1.5,.62+q,.26,.1,.1,0xf0eee6);tube(b,at(1.26,1.5,.42),at(1.3,1.66,.3),.014,CHROME);box(b,at,1.03,1.84,1.5,.02,.62,.5,0x2f4a3a);for(let i=0;i<4;i++)box(b,at,1.045,2.04-i*.13,1.5,.01,.04,.34,i%2?0xf2c65a:0xf6f4ec);
+  for(let i=0;i<8;i++){const z=-.5+i*.3,p=[at(1.0,2.36,z),at(1.4,2.06,z),at(1.4,2.06,z+.3),at(1.0,2.36,z+.3)],h=i%2?0xf6f2e6:0xd8432f;b.quad(p,h);b.quad(p.slice().reverse(),h);}b.surf=TAXI;for(let i=0;i<8;i++)box(b,at,1.37,1.98,-.4+i*.3,.07,.08,.07,0xffd98a);b.surf=0;
+  for(let i=0;i<4;i++)blob(b,at,1.16,1.44,-.35+i*.62,.07,.14,[0xe0a03a,0x7fae4a,0xc9543f,0xf2e6c0][i],6);}
+  box(b,at,0,2.86,1.4,.6,.34,.6,0x9aa0a3);box(b,at,-1.01,1.7,.6,.02,.7,1.9,0xf6f2e6);blob(b,(x,y,z)=>at(-1.03+(x+1.03)*.1,y,z),-1.03,1.7,.6,.3,.5,0xe8a23a,9);chassis(b,L,[-1.65,1.55],.34,.94);return b;
 }
 function tanker(){
   // Waters the trees on the central reservation: a long oval tank and a spray bar.
@@ -407,7 +414,8 @@ const coach=()=>{const b=omnibus(5.1,1.2,3.25,0,[-3.1,2.2,3.3],.5,{glass:0x11181
 const school=()=>{const b=omnibus(2.6,.98,2.5,0,[-1.55,1.4],.34,{base:0xf2c21c});for(const q of [-1,1]){box(b,at,q*.995,1.16,.1,.02,.1,4.7,0x24282b);for(let i=0;i<3;i++)blob(b,(x,y,z)=>at(q*1.0+(x-q)*.08,y,z),q,.78,-1.2+i*1.2,.17,.32,[0xe0483a,0x3f8fd0,0x5ab04a][i],8);}return b;};
 
 // ---- More on two wheels.
-function post(){const b=scooterBody(new Buffer());for(const s of [-1,1])box(b,at,s*.3,.72,.62,.17,.34,.46,0xc27a22);box(b,at,0,1.02,.72,.42,.34,.42,0xd98b2b);box(b,at,0,1.05,.935,.26,.14,.01,0xf4efe0);box(b,at,0,1.12,-.86,.32,.22,.2,0xc27a22,{bottom:true});return rider(b);}
+// Green all over, bags bulging with letters, an envelope painted on the box.
+function post(){const b=scooterBody(new Buffer()),G=0x1f6a42,L=0xf4efe0;for(const s of [-1,1]){box(b,at,s*.31,.72,.62,.19,.36,.5,G);box(b,at,s*.31,.915,.62,.15,.05,.42,L);box(b,at,s*.41,.74,.62,.01,.05,.5,0xf2c65a);}box(b,at,0,1.06,.74,.46,.4,.44,0x2f8a57);box(b,at,0,1.275,.74,.48,.04,.46,G);box(b,at,0,1.08,.965,.3,.19,.01,L);tube(b,at(-.15,1.17,.975),at(0,1.07,.975),.008,0xb8322c);tube(b,at(.15,1.17,.975),at(0,1.07,.975),.008,0xb8322c);box(b,at,0,1.12,-.86,.34,.24,.22,G,{bottom:true});for(const x of [-.08,.03,.1])box(b,at,x,1.27,-.86,.06,.1,.15,L);return rider(b);}
 function patrol(){const b=motoBody(new Buffer(),{r:.32});b.surf=PAINT;extrude(b,at,[[-.86,.9],[-.66,1.36],[-.6,1.36],[-.58,.9]],.24,W,.12);for(const s of [-1,1])box(b,at,s*.3,.74,.66,.16,.34,.44,W);b.surf=0;box(b,at,0,.96,.78,.36,.24,.3,0x2a4d9c);bar(b,1.07,-.54);small(b,-.86,.98,1.02,.8,.2);tube(b,at(.2,.9,.88),at(.2,1.5,.92),.015,CHROME);b.surf=LAMP_A;box(b,at,.2,1.54,.92,.09,.1,.09,0xd8262a);b.surf=LAMP_B;box(b,at,-.16,1.12,-.76,.09,.08,.07,0x2b55e0);b.surf=0;return rider(b,{tuck:.02});}
 // Somebody on the pillion, holding on.
 const pillion=(b,z,k=1)=>{b.surf=RIDER;const c=0x5b9a8b;extrude(b,at,[[z-.09,.9],[z-.13,.9+.52*k],[z+.09,.9+.54*k],[z+.16,.9]],.19*k,c,.2*k);for(const s of [-1,1]){box(b,at,s*.19,.78,z-.1,.12,.13,.4*k,0x4a5a78);box(b,at,s*.21,.55,z-.24,.11,.38*k,.12,0x4a5a78);b.quad(s>0?[at(.2,1.05,z-.32),at(.19*k+.02,.86+.5*k,z),at(.19*k+.02,.74+.5*k,z+.05),at(.2,.95,z-.3)]:[at(-.2,.95,z-.3),at(-.19*k-.02,.74+.5*k,z+.05),at(-.19*k-.02,.86+.5*k,z),at(-.2,1.05,z-.32)],c);}
@@ -459,5 +467,5 @@ function trike(){
   return pedaller(b,{cap:0xd8b878,trousers:0x46505e,bar:[1.04,-.56]});
 }
 export const VEHICLES={melon,sedan:saloon,taxi,hatch,suv,mpv,ecar,supercar,racer,classic,police,wagon,ambulance,truck,boxtruck,garbage,scooter,retro,sport,tuned,moto,bigbike,escooter,courier,gasman,
-  pickup,cabrio,kei,jeep,bridal,lesson,camper,fire,mixer,dump,tow,recycle,snack,tanker,float,decker,coach,school,post,patrol,duo,family,doggy,bagman,cart,share,lady,race,mama,pupilbike,trike,
+  pickup,cabrio,kei,jeep,bridal,lesson,camper,fire,mixer,dump,tow,recycle,snack,snackOpen,tanker,float,decker,coach,school,post,patrol,duo,family,doggy,bagman,cart,share,lady,race,mama,pupilbike,trike,
   bus:()=>omnibus(4.9,1.18,3,0,[-3.05,2.6],.48),minibus:()=>omnibus(3.5,1.04,2.72,0,[-2.2,1.9],.4)};

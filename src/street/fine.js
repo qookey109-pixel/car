@@ -15,6 +15,8 @@ const turn=(bone,first,x,second,y)=>bone.quaternion.copy(a.setFromAxisAngle(seco
 const MOOD={cheerful:'smile',nosy:'smile',hot:'grump',hurried:'tired',slow:'tired',calm:'soft',dreamy:'soft',timid:'soft'};
 export const LEVELS={low:null,mid:{kit:'mid',touch:{most:3,range:16},desk:{most:8,range:16}},high:{kit:'mid',touch:{most:6,range:20},desk:{most:20,range:26}}};
 
+// How far out from the middle a sleeve is let in: men, women.
+const SEAM=['.168','.138'];
 function material(map,normalMap,tile){
   const m=new THREE.MeshLambertMaterial({map,normalMap,normalScale:new THREE.Vector2(1.6,1.6),vertexColors:true,side:THREE.DoubleSide});
   m.onBeforeCompile=s=>{
@@ -26,6 +28,11 @@ function material(map,normalMap,tile){
         if(kind<1.5){vec3 f=textureLod(map,vec2(${tile[0]},${tile[1]})+(fract(vec2(side,up)/.3)*.98+.01)*${tile[2]},0.).rgb;ink=mix(ink,ink*.45,smoothstep(.1,.6,f.b));ink=mix(ink,vDeco.rgb,smoothstep(.15,.5,f.r));ink=mix(ink,vMore,smoothstep(.3,.7,f.g));}
         else if(kind<2.5)ink=mix(ink,vDeco.rgb,smoothstep(.0,.04,abs(fract(up/.088)-.5)-.24));
         else if(kind<3.5){float h=smoothstep(.32,.36,abs(fract(up/.07)-.5)),v=smoothstep(.32,.36,abs(fract(side/.07)-.5));ink=mix(ink,vDeco.rgb,(h+v)*.45);}
+        else if(kind>7.5){
+          // A yoke; or a body (vMore) with its sleeves let in along a line; or a shirt between two open fronts.
+          float x=abs(vRest.x),y=vRest.y;if(kind>7.66&&kind<7.77)ink=mix(vDeco.rgb,ink,smoothstep(-.0012,.0012,1.28-y));
+          else{if(kind>7.77&&y>1.255&&x<.235){float line=(kind>7.85&&kind<7.91||kind>7.97?${SEAM[1]}:${SEAM[0]})-.16*max(0.,y-1.34);ink=mix(vMore,vDeco.rgb,smoothstep(-.0012,.0012,x-line));}
+            if((kind<7.7||kind>7.91)&&vRest.z<0.){float d=x-(.02+.05*smoothstep(1.08,1.42,y));ink*=1.-.35*smoothstep(.007,.003,d)*step(0.,d);ink=mix(vDeco.rgb,ink,smoothstep(-.0012,.0012,d));}}}
         else if(kind>6.5){float y=vRest.y;if(abs(y-1.055)<.019||abs(y-1.2)<.019||(y>1.2&&abs(abs(side)-.088)<.016))ink=vDeco.rgb;}
         else if(kind>5.5){if(abs(vRest.x)>.112&&abs(vRest.z)<.0115)ink=vDeco.rgb;}
         else if(kind>4.5)ink=mix(vDeco.rgb*2.,ink,smoothstep(-.002,.002,vRest.y-vMore.r));

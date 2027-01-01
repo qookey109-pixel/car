@@ -16,7 +16,7 @@ const DARES=['黃燈啦，黃燈！','沒車沒車，走！','紅燈是參考用
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,k)=>a+(b-a)*k;
 // Signs of life while standing at the kerb: seconds between two errands, and how long one takes.
 // park: double parking, just for a moment, with the hazard lights on.
-const ERRANDS={park:[18,80,18,46],fare:[24,60,4,8],drop:[45,110,5,10],stop:[22,44,5,8],bins:[16,30,6,10]};
+const ERRANDS={park:[18,80,18,46],fare:[24,60,4,8],drop:[45,110,5,10],stop:[22,44,5,8],bins:[16,30,6,10],sell:[6,18,42,64],mail:[10,26,5,8]};
 
 // A temperament read as a way of driving.
 export function wayOf(t){
@@ -44,10 +44,10 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   }
   function cast(v,as){
     const id=as??draw(v.kind),m=MODELS[id],way=wayOf(temperOf(++serial,m.odds)),base=v.base;
-    Object.assign(v,{model:id,length:m.length,width:m.width,mass:m.mass,paint:m.paints[Math.floor(own()*m.paints.length)],way,call:null,siren:Boolean(m.siren&&(as||own()<m.siren)),quiet:Boolean(m.quiet),slim:Boolean(m.slim),shirt:(m.shirts??SHIRTS)[Math.floor(own()*(m.shirts??SHIRTS).length)],helmet:(m.helmets??HELMETS)[Math.floor(own()*(m.helmets??HELMETS).length)],wears:m.wears,dare:Boolean(m.dare)&&own()<m.dare,
+    Object.assign(v,{model:id,length:m.length,width:m.width,mass:m.mass,paint:m.paints[Math.floor(own()*m.paints.length)],way,call:null,open:false,away:false,siren:Boolean(m.siren&&(as||own()<m.siren)),quiet:Boolean(m.quiet),slim:Boolean(m.slim),shirt:(m.shirts??SHIRTS)[Math.floor(own()*(m.shirts??SHIRTS).length)],helmet:(m.helmets??HELMETS)[Math.floor(own()*(m.helmets??HELMETS).length)],wears:m.wears,dare:Boolean(m.dare)&&own()<m.dare,
       top:base.speed*m.top*way.speed*(.95+own()*.1),accel:base.accel*way.pull,errand:m.errand?ERRANDS[m.errand][0]*own()+3:Infinity,side:own(),beat:own()*6.28});
     // A fifth of the cars stop where it suits them; a fifth of the scooters take the short way, up the wrong side.
-    const n=(serial*.618+.3)%1;v.chore=m.errand??(v.kind==='car'&&!v.siren&&n<.2?'park':'');if(!m.errand&&v.chore)v.errand=8+n*200;v.sly=v.kind==='scooter'&&!m.slim&&n<.2;v.wrong=0;v.cheat=false;v.rue=6;
+    const n=(serial*.618+.3)%1;v.chore=m.errand??(v.kind==='car'&&!v.siren&&n<.2?'park':'');if(!m.errand&&v.chore)v.errand=8+n*200;v.sly=v.kind==='scooter'&&!m.slim&&m.errand!=='mail'&&n<.2;v.wrong=0;v.cheat=false;v.rue=6;
     if(v.siren)v.top=base.speed*1.45;
   }
   function add(kind,base,id){cars.push({id,kind,base,...base,on:false,x:0,z:0,fx:0,fz:-1});}
@@ -212,14 +212,17 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
 
   // ---- Stopping at the kerb: a fare for the taxi, a parcel, a bus stop, the bins. Only on
   // streets wide enough for the rest to get by.
-  function errand(v,dt,left,[,b]){
+  function errand(v,dt,left,[edge,b]){
     const h=v.halt,bus=reach=>cars.some(o=>o.on&&o.kind==='bus'&&!o.link&&o.lane===v.lane&&o.s<v.s&&v.s-o.s<reach);
     if(!h){
-      v.errand-=dt;if(v.chore==='park'&&cars.filter(o=>o.on&&o.halt&&o.chore==='park').length>(v.id%2?0:1))return 1;
+      const on=MODELS[v.model].anywhere;v.errand-=dt;if(v.chore==='park'&&cars.filter(o=>o.on&&o.halt&&o.chore==='park').length>(v.id%2?0:1))return 1;
       // Nobody double parks right in front of a bus.
       if(v.chore==='park'&&v.errand<=0&&bus(70))return 1;
-      if(v.errand>0||v.link||!wide(v.lane)||v.s<9||left<34+v.length||v.mood||v.yields>0||v.siren)return 1;
-      const [p,q,r,s]=ERRANDS[v.chore]??ERRANDS[MODELS[v.model].errand]??ERRANDS.park;v.halt={stage:'in',t:0,stay:mix(r,s,own())};v.errand=mix(p,q,own());return 1;
+      if(v.errand>0||v.link||!wide(v.lane)&&!on||v.s<(on?4:9)||left<(on?20:34+v.length)||v.mood||v.yields>0||v.siren)return 1;
+      const [p,q,r,s]=ERRANDS[v.chore]??ERRANDS[MODELS[v.model].errand]??ERRANDS.park;
+      // Whoever stays for long leaves room for a bus to get by.
+      if(r>30&&b-edge<2.55){v.errand=4;return 1;}
+      v.halt={stage:'in',t:0,stay:mix(r,s,own())};v.errand=mix(p,q,own());return 1;
     }
     h.t+=dt;if(v.chore==='park'&&h.stay>h.t+1.5&&bus(30))h.stay=h.t+1.5;
     if(h.stage==='in'){

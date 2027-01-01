@@ -15,8 +15,9 @@ const FONT='"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
 // Road paint atlas: one 128 px column per marking, read from far to near.
 export function paintAtlas(words){
   const canvas=document.createElement('canvas');canvas.width=128*words.length;canvas.height=640;
-  const g=canvas.getContext('2d');g.textAlign='center';g.textBaseline='middle';g.fillStyle=g.strokeStyle='#f4f1e4';
+  const g=canvas.getContext('2d');g.textAlign='center';g.textBaseline='middle';
   words.forEach((word,i)=>{
+    g.fillStyle=g.strokeStyle=word[0]==='禁'?'#e9bd36':'#f4f1e4';
     const x=i*128+64;
     if(word==='scooter'){
       g.lineWidth=14;
@@ -96,7 +97,12 @@ export function markings(layout,paint,count=Infinity){
         const p=at(s,side*(r.half-.35));
         // Red no-stopping lines come and go; elsewhere the edge is white.
         const red=(Math.round(r.a.x+r.a.z)+side+9)%3===0;
-        if(!inOther(p,r))flat(paint,p.x,p.z,yaw,.14,3.02,.016,r.cls==='main'?0xe6c34a:red?0xb83a32:0xd9dbd3);
+        if(!inOther(p,r))flat(paint,p.x,p.z,yaw,.14,3.02,.016,r.double?0xb83a32:r.cls==='main'?0xe6c34a:red?0xb83a32:0xd9dbd3);
+      }
+      if(r.double){// 雙黃線 in the middle, a dashed line off the outer strip.
+        for(const o of [-.15,.15]){const p=at(s,o);if(!inOther(p,r))flat(paint,p.x,p.z,yaw,.11,3.02,.018,0xe6bb33);}
+        if(Math.floor(s/3)%2===0)for(const o of [-3.7,3.7]){const p=at(s,o);if(!inOther(p,r))flat(paint,p.x,p.z,yaw,.12,2.4,.018,0xeef0e8);}
+        continue;
       }
       const c=at(s,0);
       if(r.cls==='main'&&Math.floor(s/3)%2===0&&!inOther(c,r))flat(paint,c.x,c.z,yaw,.14,2.4,.018,0xeef0e8);

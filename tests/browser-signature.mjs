@@ -9,11 +9,12 @@ try{
   await page.mouse.click(320,180);
   const heard=await page.evaluate(async()=>{
     const t=__CITY__,out={};for(const id of ['car','moto','scooter','van']){
-      const c=new OfflineAudioContext(1,44100*1.2,44100);t.horn.sound(c,c.destination,id,0);const d=(await c.startRendering()).getChannelData(0);let peak=0,cross=0,last=0,on=0;
-      for(let i=0;i<d.length;i++){peak=Math.max(peak,Math.abs(d[i]));if(Math.abs(d[i])>.01)on++;if(d[i]*last<0)cross++;if(d[i])last=d[i];}out[id]={peak,cross:cross/(on/44100),on:on/44100};
+      const c=new OfflineAudioContext(1,44100*1.2,44100);t.horn.sound(c,c.destination,id,0);const d=(await c.startRendering()).getChannelData(0);let peak=0,cross=0,last=0,on=0,sum=0;
+      for(let i=0;i<d.length;i++){peak=Math.max(peak,Math.abs(d[i]));if(Math.abs(d[i])>.01){on++;sum+=d[i]*d[i];}if(d[i]*last<0)cross++;if(d[i])last=d[i];}out[id]={peak,cross:cross/(on/44100),on:on/44100,power:Math.sqrt(sum/on)};
     }return out;
   });
-  for(const [id,h] of Object.entries(heard))assert(h.peak>.03&&h.peak<.6&&h.on>.1,id+' '+JSON.stringify(heard));
+  // Loud enough to turn heads, never the loudest thing by far, and all four about alike.
+  for(const [id,h] of Object.entries(heard))assert(h.peak>.03&&h.peak<.2&&h.on>.1,id+' '+JSON.stringify(heard));{const p=Object.values(heard).map(h=>h.power);assert(Math.max(...p)/Math.min(...p)<1.6,'horns differ in loudness '+p);}
   const lit=await page.evaluate(()=>{
     const t=__CITY__,g=t.renderer.getContext(),out={};t.freeze();t.choice.time='night';t.chooseWeather('晴');t.setSky(true);const ids=['car','moto','scooter','van','skate'];
     for(const id of ids){t.choose(id);t.render(1/60);}t.life.restart({x:0,z:0},0);

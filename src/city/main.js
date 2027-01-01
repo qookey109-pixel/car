@@ -9,7 +9,7 @@ import {unpack} from './squeeze.js';
 import {VehicleController} from '../vehicle/VehicleController.js';
 import {Input} from '../core/Input.js';
 import {FIXED_DT} from '../vehicle/VectorDrive.js';
-import {AudioManager} from '../audio/AudioManager.js';
+import {AudioManager,ENGINE_LEVEL} from '../audio/AudioManager.js';
 import {StreetSounds} from '../audio/StreetSounds.js';
 import {distance,formatTime,readRecords,saveBest} from '../sanchong/courses.js';
 import {CAR_FIT,addBrakeLights,drawnSize,fitStreetCar} from '../sanchong/streetCar.js';
@@ -77,13 +77,13 @@ const cast=hits.makeCast({landmarks:layout.landmarks}),life=buildTown(layout,{ca
 const signals=[],city=buildCityScene(scene,network,layout,{touch,grounds,loose:hits.makeLoose(CELL)}),agents=buildAgents(scene,{life,signals,vehicles:hits.VEHICLES,growing:true,touch}),folk=hits.makeCrowd(scene,{walkers:life.walkers,riders:life.riders,cast,touch}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
 street.setPlaces(layout);
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});
-const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics,layout.bank?.ceiling),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 line.visible=false;
 
 const ground=new CANNON.Body({mass:0,material:new CANNON.Material('asphalt'),shape:new CANNON.Box(new CANNON.Vec3(4000,.1,4000)),position:new CANNON.Vec3(0,-.1,0)});physics.addBody(ground);
 for(const b of layout.landmarks)wall(b,6);
 for(const s of layout.stations)for(const b of s.walls)wall(b,b.h);for(const s of layout.stops)wall(s,s.h);
-for(const b of layout.walls)wall(b,5,b.hex!==undefined?1:0);for(const b of layout.fences)wall(b,b.h);for(const g of layout.grounds)for(const t of g.plan?.things??[]){const [w,d]=SOLID[t.thing]??[];if(w)wall({...t,w,d},2);}for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);
+for(const b of layout.walls)wall(b,5,b.hex!==undefined?1:0);for(const b of layout.fences)wall(b,b.h);for(const g of layout.grounds)for(const t of g.plan?.things??[]){const [w,d]=SOLID[t.thing]??[];if(w)wall({...t,w,d},2);}for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);for(const b of [...layout.bank?.solids??[],...layout.siwei?.solids??[]])wall(b,b.h);
 // Houses, lamps and signals of a block join once the car comes near it.
 const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(c.p.x/BLOCK)+':'+Math.floor(c.p.z/BLOCK);if(!signalsIn.has(k))signalsIn.set(k,[]);signalsIn.get(k).push(c);}
 layout.onBlock(block=>{
@@ -412,7 +412,7 @@ const wake=()=>audio.init().then(()=>audio.setVolume(choice.volume*.7)).catch(()
 // The geared bike sings through its gears, the scooter hums at one note, the van growls low.
 function engineSound(intent){
   const kmh=Math.hypot(car.velocity.x,car.velocity.z)*3.6,id=rides.id;
-  audio.update(id==='moto'?35+gears.rpm*150:id==='scooter'?Math.min(150,55*Math.min(1,kmh/14)*Math.abs(intent.throttle)+kmh*.9):id==='van'?kmh*.8:kmh,intent.throttle,car.nitroActive);
+  audio.update(id==='moto'?35+gears.rpm*150:id==='scooter'?Math.min(150,55*Math.min(1,kmh/14)*Math.abs(intent.throttle)+kmh*.9):id==='van'?kmh*.8:kmh,intent.throttle,car.nitroActive,null,ENGINE_LEVEL[id]);
   const c=audio.ctx,k={moto:1.35,scooter:1.5,van:.72}[id];if(c&&k&&audio.engineFundamental)for(const [o,m] of [[audio.engineFundamental,1],[audio.engineHarmonic,2.015],[audio.engineSub,.5]])o.frequency.setTargetAtTime(audio.state.engineHz*m*k,c.currentTime,.03);
 }
 function frame(now){

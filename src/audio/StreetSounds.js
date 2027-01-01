@@ -76,11 +76,12 @@ export class StreetSounds{
     }
   }
 
-  // e: whose it is and how far; without it the player's own.
+  // e: whose it is and how far; without it the player's own. No two are tuned quite alike, or
+  // several at once would add up to one very loud one.
   horn({d=0,big=false,small=false,long=false}={}){
-    const c=this.audio.ctx,k=.03/(1+d*d/160);if(!c||!this.audio.enabled||k<.001)return;
+    const c=this.audio.ctx,k=.024/(1+d*d/160),off=.985+Math.random()*.03;if(!c||!this.audio.enabled||k<.001)return;
     const t=c.currentTime,f=c.createBiquadFilter(),g=c.createGain(),stay=long?.7:.24;f.type='lowpass';f.frequency.value=1700;
     g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(k,t+.02);g.gain.setValueAtTime(k,t+stay);g.gain.exponentialRampToValueAtTime(.0001,t+stay+.08);f.connect(g);g.connect(this.audio.master);
-    for(const hz of big?[196,247]:small?[523,554]:[392,494]){const o=c.createOscillator();o.type='sawtooth';o.frequency.value=hz;o.connect(f);o.start(t);o.stop(t+stay+.1);}
+    for(const hz of big?[196,247]:small?[523,554]:[392,494]){const o=c.createOscillator();o.type='sawtooth';o.frequency.value=hz*off;o.connect(f);o.start(t);o.stop(t+stay+.1);}
   }
 }

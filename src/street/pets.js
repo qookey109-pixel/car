@@ -319,7 +319,7 @@ export function makePets({life,layout,world,small=false,perches=null}){
   }
   function cageStep(a,dt){a.clock+=dt;if(sky.dark)return;a.next-=dt;if(a.next<0){a.next=between(.5,3);const r=chance();if(r<.55){a.from=a.side;a.goal=a.side>0?-between(.3,1):between(.3,1);a.j=.28;}else if(r<.8)a.turn+=2.6*(chance()<.5?-1:1);a.sing=r>.8;}if(a.j>0){a.j-=dt;const u=clamp(1-a.j/.28);a.hopAt=u;a.side=mix(a.from,a.goal,u);}else a.hopAt=0;}
   function pramStep(a,dt){
-    const w=a.owner;a.clock+=dt;if(!w.on||w.mind!==a.mind||gap(w,a)>7){a.owner=null;if(gap(a,movers[0])>range*.8||!list.includes(a.rider)){drop(a);if(a.rider)drop(a.rider);}return;}
+    const w=a.owner;a.clock+=dt;if(!w?.on||w.mind!==a.mind||gap(w,a)>7){a.owner=null;if(gap(a,movers[0])>range*.8||!list.includes(a.rider)){drop(a);if(a.rider)drop(a.rider);}return;}
     if(w.fall)return;a.x=w.x-Math.sin(w.yaw)*.8;a.z=w.z-Math.cos(w.yaw)*.8;a.yaw=w.yaw;
   }
 

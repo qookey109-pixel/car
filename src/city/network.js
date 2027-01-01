@@ -2,6 +2,7 @@
 // road picture. The file already holds whole streets that meet only at their ends;
 // here they become short straight pieces in metres.
 import {distance,lerp} from '../sanchong/courses.js';
+import {divided,stripOf} from './medians.js';
 
 // Half width in metres and how the street is dressed. d is a back lane; the game says 巷弄 where its name is not known. u is a culvert below the freeway.
 export const CLASSES=Object.freeze({a:{half:7.4,look:'main'},b:{half:5.6,look:'main'},m:{half:4.1,look:'market'},c:{half:4.2,look:'street'},d:{half:3.2,look:'lane'},u:{half:4.5,look:'culvert'}});
@@ -13,14 +14,14 @@ export function buildNetwork(map){
   const at=toWorld(map),nodes=new Map(),roads=[];
   const node=(x,z)=>{const k=x*100000+z;let n=nodes.get(k);if(!n){const p=at([x/10,z/10]);n={x:Math.round(p.x*10)/10,z:Math.round(p.z*10)/10};nodes.set(k,n);}return n;};
   const extra=[];
-  for(const [cls,name,...p] of map.roads){
-    const {half,look}=CLASSES[cls];let a=node(p[0],p[1]);
+  for(const [street,[cls,name,...p]] of map.roads.entries()){
+    const {half,look}=CLASSES[cls];let a=node(p[0],p[1]);const strip=stripOf(half);
     for(let i=2;i<p.length;i+=2){
       const b=node(p[i],p[i+1]),n=Math.ceil(distance(a,b)/LONGEST);if(a===b)continue;let from=a;
       // Long straights are cut so that no piece reaches far beyond its own block.
       for(let k=1;k<=n;k++){
         let to=b;if(k<n){const q=lerp(a,b,k/n);to={x:Math.round(q.x*10)/10,z:Math.round(q.z*10)/10};extra.push(to);}
-        roads.push({way:'c'+roads.length,name:map.names[name],cls:look==='main'?'main':'lane',look,half,wide:cls==='a',minor:cls==='d',double:map.names[name]==='四維路',a:from,b:to});from=to;
+        roads.push({way:'c'+roads.length,name:map.names[name],cls:look==='main'?'main':'lane',look,half,wide:cls==='a',minor:cls==='d',median:divided(street,i/2-1)?strip:0,double:map.names[name]==='四維路',a:from,b:to});from=to;
       }
       a=b;
     }

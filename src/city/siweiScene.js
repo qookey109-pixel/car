@@ -35,10 +35,6 @@ export function drawBank(solid,bank,[from,to,first,last]){
   if(to===last)solid.quad([P(last,BANK.foot,.02),P(last,-BANK.foot,.02),P(last-BANK.slope,-BANK.top,TOP),P(last-BANK.slope,BANK.top,TOP)],0x9a8b78);
   solid.surf=SURF.plain;
 }
-// Green noise barrier along both edges of a length of deck.
-export function drawBarrier(solid,at,half,l,y,hex){
-  solid.surf=SURF.rib;for(const s of [-1,1])box(solid,at,s*half,y+2.1,0,.14,2.2,l*2,hex);solid.surf=SURF.plain;
-}
 
 function culvert(main,detail,bank,plates){
   const {solid,glow}=main,{culvert:c}=bank,L=BANK.foot,at=(x,y,z)=>{const p=c.point(x,z);return [p.x,y,p.z];},wall=0xb9b6ab,up=(x0,x1,z0,z1,y,hex)=>solid.quad([at(x0,y,z1),at(x1,y,z1),at(x1,y,z0),at(x0,y,z0)],hex);

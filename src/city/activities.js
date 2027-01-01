@@ -1,6 +1,7 @@
 // Things to do in the city, each one a place you drive up to: timed routes,
 // and landmarks to visit. Pure rules, no drawing.
 import {buildCircuit,distance} from '../sanchong/courses.js';
+import {laneLine} from './medians.js';
 
 // Corners of each timed route, in map picture points; streets in between follow the
 // shortest way. The ids changed with the full-size street network of 2026-12-24, so
@@ -26,7 +27,7 @@ export function buildActivities(network,router){
     const stops=via.map(node),points=[];
     stops.forEach((a,i)=>{const leg=router.route(a,stops[(i+1)%stops.length]);for(const p of leg)if(!points.length||distance(points.at(-1),p)>1)points.push(p);});
     if(distance(points[0],points.at(-1))<1)points.pop();
-    const circuit=buildCircuit(network.roads,points.map(p=>[p.x,p.z]));
+    const circuit=buildCircuit(network.roads,points.map(p=>[p.x,p.z]),l=>laneLine(l,network.roads,{closed:true}));
     // The streets bend often; checkpoints stay at real turns and every 200 m or so.
     const {points:P,gates}=circuit,kept=[];let run=0;
     gates.forEach((g,i)=>{

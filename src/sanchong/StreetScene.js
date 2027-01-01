@@ -95,9 +95,10 @@ export function markings(layout,paint,count=Infinity){
     for(let s=1.5;s<len-1;s+=3){
       for(const side of [1,-1]){
         const p=at(s,side*(r.half-.35));
-        // Red no-stopping lines come and go; elsewhere the edge is white.
-        const red=(Math.round(r.a.x+r.a.z)+side+9)%3===0;
-        if(!inOther(p,r))flat(paint,p.x,p.z,yaw,.14,3.02,.016,r.double?0xb83a32:r.cls==='main'?0xe6c34a:red?0xb83a32:0xd9dbd3);
+        // Red no-stopping lines along the big streets, now and then a yellow stretch; in the
+        // lanes they come and go and elsewhere the edge is white.
+        const roll=(Math.round(r.a.x+r.a.z)+side+9)%3;
+        if(!inOther(p,r))flat(paint,p.x,p.z,yaw,.12,3.02,.016,r.double||r.cls==='main'?(roll||r.double?0xb23b34:0xd9b545):roll?0xd9dbd3:0xb83a32);
       }
       if(r.double){// 雙黃線 in the middle, a dashed line off the outer strip.
         for(const o of [-.15,.15]){const p=at(s,o);if(!inOther(p,r))flat(paint,p.x,p.z,yaw,.11,3.02,.018,0xe6bb33);}
@@ -105,7 +106,8 @@ export function markings(layout,paint,count=Infinity){
         continue;
       }
       const c=at(s,0);
-      if(r.cls==='main'&&Math.floor(s/3)%2===0&&!inOther(c,r))flat(paint,c.x,c.z,yaw,.14,2.4,.018,0xeef0e8);
+      // Two yellow lines keep the directions apart; beside a planted strip one runs along each kerb.
+      if(r.cls==='main'&&!inOther(c,r))for(const e of [1,-1]){const q=at(s,e*(r.median?r.median+.28:.13));flat(paint,q.x,q.z,yaw,.11,3.02,.018,0xdcae35);}
     }
     // Zebra crossing where this street meets a crossing street.
     for(const [end,dir] of [[r.a,1],[r.b,-1]]){

@@ -147,9 +147,10 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   };
 
   // What stands in each cell, sorted once; nothing is drawn yet.
-  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],fuel:[],stops:[],sets:[],poles:[],trees:[],cars:[],things:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
+  const stock=new Map(),take=(p,kind,item)=>{const k=cellOf(p,CELL);if(!stock.has(k))stock.set(k,{buildings:[],props:[],corners:[],landmarks:[],fuel:[],stops:[],sets:[],poles:[],trees:[],cars:[],things:[],medians:[],barriers:[],signals:[],nodes:[],roads:new Set(),surfaces:new Set()});stock.get(k)[kind].push(item);};
   for(const kind of ['landmarks','barriers'])for(const x of layout[kind])take(x,kind,x);
   for(const s of layout.stations)take(s.station,'fuel',s);
+  for(const m of layout.medians)take(m,'medians',m);
   for(const s of layout.stops)take(s,'stops',s);
   for(const q of siwei?.sets??[])take(q,'sets',q.thing==='ramp'?{...q,nameId:gengliao}:q);
   if(bank)take(bank.culvert,'sets',{thing:'culvert',bank,plates:tube});
@@ -183,7 +184,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     if(r.look!=='main'||len<38)return;
     for(const [end,dir] of [[r.a,1],[r.b,-1]]){
       const cross=around.filter(o=>distanceToSegment(end,o.a,o.b)<1&&Math.abs((o.b.x-o.a.x)*uz-(o.b.z-o.a.z)*ux)>.4*distance(o.a,o.b));if(!cross.length)continue;
-      const s=Math.max(...cross.map(o=>o.half))+13,lanes=r.wide?[1.9,5.5]:[r.half/2];
+      const s=Math.max(...cross.map(o=>o.half))+13,lanes=r.wide?r.median?[2.4,5.7]:[1.9,5.5]:[r.half/2+r.median/2];
       lanes.forEach((off,i)=>{
         const p=at(dir>0?s:len-s,-dir*off);if(!clear(p,1))return;
         // Local frame of the arrow: +z is the way the traffic goes.
@@ -204,7 +205,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     if(!r.wide)return;
     // Dashed line between the two lanes of an avenue.
     const ux=(r.b.x-r.a.x)/len,uz=(r.b.z-r.a.z)/len,yaw=Math.atan2(ux,uz);
-    for(let s=16;s<len-16;s+=9)for(const off of [-3.75,3.75])flat(bucket,r.a.x+ux*s-uz*off,r.a.z+uz*s+ux*off,yaw,.12,3.2,.018,0xe8eae2);
+    for(let s=16;s<len-16;s+=9)for(const off of r.median?[-4.1,4.1]:[-3.75,3.75])flat(bucket,r.a.x+ux*s-uz*off,r.a.z+uz*s+ux*off,yaw,.12,3.2,.018,0xe8eae2);
   }
 
   const cells=new Map(),tiles=new Map();
@@ -222,6 +223,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     for(const p of s.props)if(p.kind==='flats')flats(main,p);else if(p.kind==='shrine')shrine(main,{...p,nameId:p.mark?.nameId});
     for(const c of s.corners)corner(main,c,touch);for(const c of s.cars)campus.parkedCar?.(detail.solid,c);for(const t of s.things)campus.parkThing?.(main,detail,t);
     for(const t of s.trees)tree(main.solid,frame({...t,yaw:0}),0,0,t.size,{lite:touch,school:t.fir});
+    for(const m of s.medians)m.trees.forEach((z,i)=>tree(main.solid,frame(m),0,z,.92+(Math.abs(Math.round(m.x*3+m.z*7))+i*5)%9*.03,{lite:touch,kind:'almond'}));
     for(const l of s.landmarks){LOTS[l.kind](main,l,l.nameId);yield;}
     for(const f of s.fuel)campus.fuelStop?.(main,detail,f);
     for(const b of s.stops)campus.drawStop?.(main,detail,b,main.plate);
@@ -276,6 +278,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     const moves=(p,buffer,from,share)=>swaying.push([p,{buffer,from,share}]),shares=(b,from)=>{const v=b.position,out=[];for(let i=from;i<v.length/3;i++)out.push(v[i*3+1]/loose.high);return out;};
     list.forEach((p,i)=>{
       const s0=main.solid.position.length/3,l0=main.lit.position.length/3;
+      if(p.mast){campus.drawMast?.(main.solid,main.lit,p);moves(p,main.solid,s0,shares(main.solid,s0));moves(p,main.lit,l0,shares(main.lit,l0));return;}
       const at=frame({x:p.x,z:p.z,yaw:0}),{solid,lit}=main,arm=frame({x:p.x,z:p.z,yaw:Math.atan2(-p.nx,-p.nz)});
       if(p.steel){// A steel lamp post: no wires along this street.
         for(const [y,w] of [[2.2,.2],[6.3,.14]])box(solid,at,0,y,0,w,4.4,w,0x7fa593);box(solid,arm,0,8.5,1.05,.1,.1,2.2,0x7fa593,{bottom:true});box(solid,arm,0,8.5,2.3,.3,.14,.8,0xb9c3bd,{bottom:true});
@@ -300,8 +303,8 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   }
 
   // ---- Far tiles.
-  const far=new Map(),put=(p,kind,item)=>{const k=cellOf(p,TILE);if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],deck:[],grounds:[],fences:[],stations:[]});far.get(k)[kind].push(item);};
-  const tileFor=k=>{if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],deck:[],grounds:[],fences:[],stations:[]});return far.get(k);};
+  const far=new Map(),put=(p,kind,item)=>{const k=cellOf(p,TILE);if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],medians:[],deck:[],grounds:[],fences:[],stations:[]});far.get(k)[kind].push(item);};
+  const tileFor=k=>{if(!far.has(k))far.set(k,{houses:[],trees:[],roads:[],walls:[],medians:[],deck:[],grounds:[],fences:[],stations:[]});return far.get(k);};
   function addBlock(block,lights=[]){
     for(const kind of ['buildings','props','corners','poles','trees','cars'])for(const x of block[kind])take(x,kind,x);
     for(const s of lights)take(s.p,'signals',s);
@@ -311,6 +314,7 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
   // A cell can be dressed once every block its houses may come from is filled.
   const settled=k=>{const [i,j]=k.split(':').map(v=>Math.floor((Number(v)+.5)*CELL/BLOCK));for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++)if(!layout.filled(a,b))return false;return true;};
   for(const w of layout.walls)put(w,'walls',w);
+  for(const m of [...layout.medians,...layout.junction.lattice?[layout.junction.lattice]:[]])put(m,'medians',m);
   for(const g of layout.grounds)put(g,'grounds',g);for(const p of layout.shade.beds)put(p,'grounds',{kind:'shade',bed:p,x:p.x,z:p.z});for(const p of layout.shade.bays)put(p,'grounds',{kind:'shade',bay:p,x:p.x,z:p.z});for(const l of layout.tracks??[])put(l[l.length>>1],'grounds',{kind:'tracks',line:l});for(const f of layout.fences)put(f,'fences',f);
   // Streets are cut into pieces no longer than a third of a tile, for culling.
   for(const r of network.roads){const n=Math.ceil(distance(r.a,r.b)/90);for(let i=0;i<n;i++){const piece={half:r.half,a:i?lerp(r.a,r.b,i/n):r.a,b:i<n-1?lerp(r.a,r.b,(i+1)/n):r.b};put(lerp(piece.a,piece.b,.5),'roads',piece);}}
@@ -336,7 +340,8 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
     for(const q of quarters)q.surf=SURF.plain;
     for(const g of f.grounds){at4(g.kind==='tracks'?g.line[0]:g);if(g.kind==='tracks')campus.drawTracks?.(solid,g.line);else if(g.kind==='shade')campus.drawShade?.(solid,g);else{if(['park','lawn','ball','lot'].includes(g.kind))solid.surf=SURF.grass;campus.drawGround?.(solid,g);solid.surf=SURF.plain;}}for(const x of f.fences){const q=at4(x);if(x.low)q.surf=SURF.leaf;campus.drawFence?.(q,x);q.surf=SURF.plain;}
     for(const t of f.trees)farTree(at4(t),frame({...t,yaw:0}),t.size,{lite:touch,school:t.fir});
-    for(const w of f.walls){at4(w);
+    for(const m of f.medians)(m.lattice?campus.drawLattice:campus.drawStrip)?.(at4(m),m);
+    for(const w of f.walls){at4(w);if(w.turf&&campus.drawLevee){campus.drawLevee(solid,w);continue;}
       const at=frame(w);solid.surf=SURF.rib;box(solid,at,0,2.1,0,w.w,4.2,w.d,0xb9b7ae);solid.surf=SURF.plain;box(solid,at,0,4.3,0,w.w,.25,w.d+.3,0xd6d3c8);
       front(solid,at,-w.w/2,w.w/2,.35,.75,w.d/2+.02,0xd9b23a);
       // Grass bank on the river side.
@@ -372,10 +377,12 @@ export function buildCityScene(scene,network,layout,{touch=false,grounds=null,lo
         solid.quad([v(x1,lo,1),v(x1,lo,-1),v(x1,hi,-1),v(x1,hi,1)],hex);solid.quad([v(x0,lo,-1),v(x0,lo,1),v(x0,hi,1),v(x0,hi,-1)],hex);
       };
       slab(-half,half,-THICK,0,d.high?0xa5a39a:d.half?0x4a5057:0x9fa09a);for(const s of [-1,1])slab(s*half-.25,s*half+.25,0,1.1,d.half?0xd9d6cc:0xc4c2ba);
-      if((d.high||!d.half)&&bank?.fenced(d.a))campus.drawBarrier?.(solid,at,half,l,d.high?y0:DECK,d.high?0xb7c4b4:0x5f8f76);
+      if(d.high||!d.half&&!d.rail)for(const s of [-1,1])campus.drawNoiseWall?.(solid,(x,y,z)=>at(x,(z<0?y0:y1)+y,z*l),s*half,l*2,d.high?0x9db3a2:0x4f7f5d);
       if(d.high){slab(-2.6,2.6,-1.9,-.9,0x98968d);if(Math.round(d.a.x)%2===0){box(solid,at,half-.3,y0+5,0,.14,8,.14,0x9aa1a4,{top:false});box(solid,at,half-1.3,y0+9,0,2.2,.12,.2,0xc3c8ca);}continue;}
       if(d.rail){for(const x of [-2.8,-1.4,1.4,2.8])slab(x-.08,x+.08,0,.2,0x8d8f90);slab(-1.6,1.6,-2,-.9,0xb4b2aa);continue;}
       if(!d.half&&Math.round(d.a.x)%2===0&&!bank?.fenced(d.a))slab(-half+1,half-1,-1.9,-.9,0xb4b2aa);
+      // Girders under the deck.
+      if(!d.half)for(const x of [-13,-7.8,-2.6,2.6,7.8,13])slab(x-.4,x+.4,-1.75,-.9,0x9b998f);
       if(d.half&&y0>3)for(const s of [-1,1])box(solid,at,s*(half-1),y0/2-.5,0,1.4,y0-1,1.6,0xb4b2aa,{top:false});
       if(d.tower){for(const s of [-1,1])box(solid,at,s*(half+.8),20,0,1.2,40,1.6,0xc9402f);for(const y of [15,37])box(solid,at,0,y,0,half*2+2,1.6,1.4,0xc9402f,{bottom:true});}
     }

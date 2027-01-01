@@ -245,12 +245,31 @@ function officeFront(main,detail,at,{w,inner},name){
   for(const s of [-1,1]){const x=s*(x1+m)/2,h=(x1-m)/2-.15;if(h<.2)continue;if(s<0){front(solid,at,x-h,x+h,.9,2.2,z+.02,0x5f7480);front(solid,at,x-.03,x+.03,.9,2.2,z+.03,0x8b9396);}else{front(d,at,x-h,x+h,.95,2,z+.02,0x3f5f52);for(let i=0;i<3;i++)front(d,at,x-h*.75+i*h*.52,x-h*.75+i*h*.52+h*.42,1.2,1.75,z+.03,[0xf1ead6,0xe5d58a,0xdfe6ea][i]);}}
   if(police){box(d,at,x1-.35,2.35,z+.22,.06,.06,.4,0x55585a,{back:false});blob(lit,at,x1-.35,2.12,z+.42,.17,.34,0xff4a36,8);}
 }
+// The other street front of a corner house: windows on every storey, cages and sills, shutters and
+// now and then the shop's board on the ground floor.
+function flank(main,detail,at,b,{e,w,d,deep,floors,top,rim,rand,iron,frameHex}){
+  const {solid}=main,q=e>0?(x,y,z)=>at(z,y,-x):(x,y,z)=>at(-z,y,x),z=w/2,n=Math.max(1,Math.round(d/3.2)),span=d/n;
+  solid.surf=b.surf;front(solid,q,-d/2,d/2,GROUND,rim,z,b.wall);solid.surf=SURF.plain;
+  for(let f=0;f<floors;f++){
+    const y=GROUND+f*3;if(f)front(solid,q,-d/2,d/2,y-.09,y+.06,z+.012,shade(b.wall,.78));
+    for(let c=0;c<n;c++){
+      const roll=rand(),x=-d/2+span*(c+.5),half=Math.min(span/2-.3,.7+roll*.55),caged=b.grille&&roll>.45;
+      solid.surf=caged?SURF.caged:SURF.window;solid.columns=half>1.05?2:1;front(solid,q,x-half,x+half,y+.9,y+2.3,z+.03,caged?iron:frameHex);solid.columns=1;solid.surf=SURF.plain;
+      if(roll>.3){solid.surf=SURF.sheet;solid.quad([q(x-half-.12,y+2.4,z+.5),q(x+half+.12,y+2.4,z+.5),q(x+half+.12,y+2.62,z),q(x-half-.12,y+2.62,z)],HOODS[Math.floor(roll*50)%HOODS.length]);solid.surf=SURF.plain;}
+      if(roll<.5)unit(detail.solid,q,x+half*.5,y+.42,z+.2);
+    }
+  }
+  // Ground floor, behind the arcade of the front.
+  const x0=e>0?-(d/2-deep)+.25:-d/2+.25,x1=e>0?d/2-.25:d/2-deep-.25,m=Math.max(1,Math.round((x1-x0)/3.4)),step=(x1-x0)/m;
+  for(let i=0;i<m;i++){const a=x0+step*i+.12,c=a+step-.24;if(rand()<.62){solid.surf=SURF.shutter;front(solid,q,a,c,0,2.7,z+.02,pick(SHUTTERS,rand));}else{solid.surf=SURF.glass;front(solid,q,a,c,.5,2.5,z+.02,0x55666a);}solid.surf=SURF.plain;front(solid,q,a,c,2.72,2.86,z+.03,0x6d6a62);}
+  if(b.sign>=0&&!b.lane){const l=Math.min(x1-x0,6.6),x=(x0+x1)/2;front(main.signs,q,x-l/2,x+l/2,2.95,2.95+l/7,z+.1,0xffffff,boardUV(b.sign));}
+}
 function house(main,detail,b,index,{deep}){
   const {solid,lit}=main,at=frame(b),rand=random(index*89+b.floors*7+3),w=b.w-.05,d=b.d,face=d/2,floors=b.floors-1,top=GROUND+floors*3,temple=b.mark?.kind==='temple',office=b.mark?.kind==='public',rim=top+.9,inner=face-deep,back=shade(b.wall,.86);
   const iron=pick([0x8d9492,0x8d9492,0xc9cbc4,0x2f5a48,0x4a4f50],rand),frameHex=pick([0xb4b9b7,0xb4b9b7,0x8a7a62,0x5f6a6c],rand);
   if(floors){
     solid.surf=b.surf;front(solid,at,-w/2,w/2,GROUND,rim,face,b.wall);solid.surf=SURF.side;
-    solid.quad([at(w/2,GROUND,face),at(w/2,GROUND,-face),at(w/2,rim,-face),at(w/2,rim,face)],back);solid.quad([at(-w/2,GROUND,-face),at(-w/2,GROUND,face),at(-w/2,rim,face),at(-w/2,rim,-face)],back);
+    if(!(b.flank&1))solid.quad([at(w/2,GROUND,face),at(w/2,GROUND,-face),at(w/2,rim,-face),at(w/2,rim,face)],back);if(!(b.flank&2))solid.quad([at(-w/2,GROUND,-face),at(-w/2,GROUND,face),at(-w/2,rim,face),at(-w/2,rim,-face)],back);
     solid.quad([at(w/2,GROUND,-face),at(-w/2,GROUND,-face),at(-w/2,rim,-face),at(w/2,rim,-face)],back);
   }
   solid.surf=SURF.cement;solid.quad([at(-w/2,top,face),at(w/2,top,face),at(w/2,top,-face),at(-w/2,top,-face)],0x9c978b);box(solid,at,0,GROUND/2,-deep/2,w,GROUND,d-deep,back,{top:false});solid.surf=SURF.plain;
@@ -285,6 +304,7 @@ function house(main,detail,b,index,{deep}){
     if(f%2)for(let c=0;c<n;c++)box(solid,at,-w/2+span*(c+.5),y+.5,face+.3,span-.5,.95,.6,shade(b.wall,1.05),{bottom:true,back:false});
   }
   if(floors){const x=(index%2?-1:1)*(w/2-.1);box(detail.solid,at,x,top/2,face+.06,.09,top,.09,0x9aa09c,{back:false,top:false});front(detail.solid,at,-w/2,w/2,GROUND-.02,GROUND+.05,face+.05,0x33383b);}
+  if(b.flank)for(const e of [1,-1])if(b.flank&(e>0?1:2))flank(main,detail,at,b,{e,w,d,deep,floors,top,rim,rand,iron,frameHex});
   roof(main,detail,at,b,{w,d,top,rand});signage(main,detail,at,b,{w,face,top});
   return {at,w,d,face,inner,rand};
 }
@@ -298,12 +318,10 @@ export function arcadeHouse(main,detail,b,index){
 }
 export function avenueHouse(main,detail,b,index){
   const {at,w,face,rand}=house(main,detail,b,index,{deep:arcadeDepth(b)}),z=face+1.35,buffer=detail.solid;
-  // The kerb strip: angled scooter bays, a railing, or a street tree.
+  // The kerb strip: angled scooter bays, a street tree, or nothing.
   if(b.strip==='scooters'){for(let i=0,x=-w/2+.6;x<w/2-.3;i++,x+=.8)if(rand()>=.12)scooter(buffer,at,x,z+.1,SCOOTERS[(index*3+i*5)%6],false);return;}
+  // No railing along the kerb: none of the street photographs shows one.
   if(b.strip==='none')return;
-  const n=Math.max(2,Math.round(w/1.6));
-  for(let i=0;i<=n;i++)box(buffer,at,-w/2+w*i/n,.5,face+2.2,.07,1,.07,0x5f8f86);
-  for(const y of [.42,.94])box(buffer,at,0,y,face+2.2,w,.07,.05,0x5f8f86);
   if(b.strip==='tree'){
     tree(main.solid,at,0,z+.25,.82,{lite:detail.solid.lite,kind:'camphor'});box(buffer,at,0,.18,z,1.1,.36,1.1,0x9a958a);
   }else if(rand()<.35){box(buffer,at,-w/4,.6,z,.8,1.2,.5,0x7f9a86);box(buffer,at,w/4,.35,z+.3,.2,.7,.2,0xc4342b);blob(buffer,at,w/4,.78,z+.3,.15,.2,0xc4342b,6);}

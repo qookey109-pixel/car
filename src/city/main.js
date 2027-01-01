@@ -14,7 +14,7 @@ import {StreetSounds} from '../audio/StreetSounds.js';
 import {distance,formatTime,readRecords,saveBest} from '../sanchong/courses.js';
 import {CAR_FIT,addBrakeLights,drawnSize,fitStreetCar} from '../sanchong/streetCar.js';
 import {makeBrakeDriftKey} from '../sanchong/controls.js';
-import {solidFootprint} from '../sanchong/layout.js';
+import {inside,solidFootprint} from '../sanchong/layout.js';
 import {buildTown} from '../street/town.js';
 import {buildAgents,placeSignals} from '../street/agents.js';
 import {makeGuide,makeRouter,smooth} from '../street/nav.js';
@@ -24,6 +24,7 @@ import {buildNetwork} from './network.js';
 import {BLOCK,buildCityLayout,insideOutline,makeIndex} from './layout.js';
 import {SOLID} from './parks.js';
 import {makeWalls} from './walls.js';
+import {laneLine} from './medians.js';
 import {CELL,buildCityScene} from './CityScene.js';
 import {buildMaps,ICONS} from './map.js';
 import {START_AT,buildActivities,clockText,makeAreas,makeStamps,partOfDay} from './activities.js';
@@ -83,7 +84,7 @@ line.visible=false;
 const ground=new CANNON.Body({mass:0,material:new CANNON.Material('asphalt'),shape:new CANNON.Box(new CANNON.Vec3(4000,.1,4000)),position:new CANNON.Vec3(0,-.1,0)});physics.addBody(ground);
 for(const b of layout.landmarks)wall(b,6);
 for(const s of layout.stations)for(const b of s.walls)wall(b,b.h);for(const s of layout.stops)wall(s,s.h);
-for(const b of layout.walls)wall(b,5,b.hex!==undefined?1:0);for(const b of layout.fences)wall(b,b.h);for(const g of layout.grounds)for(const t of g.plan?.things??[]){const [w,d]=SOLID[t.thing]??[];if(w)wall({...t,w,d},2);}for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);for(const b of [...layout.bank?.solids??[],...layout.siwei?.solids??[]])wall(b,b.h);
+for(const m of layout.medians)wall(m,m.h);if(layout.junction.lattice)wall(layout.junction.lattice,7);for(const b of layout.walls)wall(b,5,b.hex!==undefined?1:0);for(const b of layout.fences)wall(b,b.h);for(const g of layout.grounds)for(const t of g.plan?.things??[]){const [w,d]=SOLID[t.thing]??[];if(w)wall({...t,w,d},2);}for(const b of layout.barriers)wall(b,2.2);for(const b of layout.freeway.columns)wall(b,8);for(const b of [...layout.bank?.solids??[],...layout.siwei?.solids??[]])wall(b,b.h);
 // Houses, lamps and signals of a block join once the car comes near it.
 const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(c.p.x/BLOCK)+':'+Math.floor(c.p.z/BLOCK);if(!signalsIn.has(k))signalsIn.set(k,[]);signalsIn.get(k).push(c);}
 layout.onBlock(block=>{
@@ -123,6 +124,8 @@ const skating=()=>rides.id==='skate';
 // Few people are out in a typhoon.
 const crowd=()=>LEVELS[choice.traffic]*WEATHER[sky].crowd,refill=()=>{life.restart(readPlayer(),crowd());};
 function place(position,yaw){
+  // Nobody is set down on the strip in the middle of the street.
+  if(wallsNear(position.x,position.z,2).some(w=>w.strip&&inside(w,position,1.3))){const {road:{a,b,half}}=router.snap(position),l=distance(a,b)||1,off=half*.47*((a.x-b.x)*Math.sin(yaw)+(a.z-b.z)*Math.cos(yaw)<0?-1:1)/l;position={x:position.x+(a.z-b.z)*off,z:position.z-(a.x-b.x)*off};}
   layout.work(position,touch?330:460);car.reset({x:position.x,y:1.2,z:position.z},yaw);streamWalls(position);
   for(let i=0;i<50;i++)physics.step(FIXED_DT);
   car.velocity.setZero();chase.aim(yaw);settle=true;flipped=0;collider.reset();spill=0;dropTricks();city.settle(position);
@@ -145,7 +148,7 @@ function told(events){
   }
 }
 function skate(intent){const r=rideTricks(tricks,car,intent,FIXED_DT,grip,countdown===0,leap);told(r.events);return r.intent;}
-function follow(target){guide=makeGuide(smooth(router.route(car.position,target)));drawRibbon(guide.path);offRoute=0;}
+function follow(target){guide=makeGuide(smooth(laneLine(router.route(car.position,target),network.roads)));drawRibbon(guide.path);offRoute=0;}
 function setNav(target){
   nav=target;if(!target){guide=null;drawRibbon([]);return;}
   follow(target);if(guide.total>25)toast(`導航：${target.name}`,1.6);

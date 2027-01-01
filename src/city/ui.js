@@ -84,6 +84,8 @@ export function buildUI(root){
     showValue('mix-'+k,Number(e.target.value)/100);emitMix();
   });
   $('resetMix').addEventListener('click',()=>{showMix(MIX_DEFAULTS);emitMix();});
+  // The toggle event comes a moment late; without this the buttons sit below the screen until then.
+  $('mixPanel').querySelector('summary').addEventListener('click',()=>$('pauseView').classList.toggle('mixOpen',!$('mixPanel').open));
   $('mixPanel').addEventListener('toggle',()=>{
     $('pauseView').classList.toggle('mixOpen',$('mixPanel').open);
     if(!$('mixPanel').open)handlers.stopPreview?.();

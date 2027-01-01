@@ -2,7 +2,7 @@
 // in a worker, fineWorker.js) and
 // bent by the same 24 numbers as the crowd (poses.js). The kit is fetched once the game is
 // running and only then; until it is there, and for everybody further off, crowd.js draws them
-// the plain way. setLevel('low'|'mid'|'high') is for the quality setting.
+// the plain way. setLevel('low'|'mid'|'high') follows the quality setting (crowd.js).
 import * as THREE from 'three';
 import {P,girth} from './poses.js';
 
@@ -11,8 +11,7 @@ const TREE={hips:null,spine:'hips',chest:'spine',neck:'chest',head:'neck',clavL:
 const OUT=.14,BENT=.17,X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1),a=new THREE.Quaternion(),b=new THREE.Quaternion();
 const turn=(bone,first,x,second,y)=>bone.quaternion.copy(a.setFromAxisAngle(second,y)).multiply(b.setFromAxisAngle(first,x));
 // How many at once, how near, and which files. Somebody already there may stay a little longer.
-// 'plain' holds until the quality setting speaks up (crowd.setLevel): a phone has room for two.
-export const LEVELS={low:null,plain:{kit:'mid',touch:{most:2,range:11},desk:{most:8,range:16}},mid:{kit:'mid',touch:{most:3,range:16},desk:{most:8,range:16}},high:{kit:'mid',touch:{most:6,range:20},desk:{most:20,range:26}}};
+export const LEVELS={low:null,mid:{kit:'mid',touch:{most:3,range:16},desk:{most:8,range:16}},high:{kit:'mid',touch:{most:6,range:20},desk:{most:20,range:26}}};
 
 function material(map,normalMap,tile){
   const m=new THREE.MeshLambertMaterial({map,normalMap,vertexColors:true,side:THREE.DoubleSide});
@@ -34,7 +33,7 @@ function material(map,normalMap,tile){
   };
   m.customProgramCacheKey=()=>'street-fine-1';return m;
 }
-export function makeFine(scene,{touch=false,level='plain',base=new URL('../people/',document.baseURI).href}={}){
+export function makeFine(scene,{touch=false,level='mid',base=new URL('../people/',document.baseURI).href}={}){
   const shown=new Map(),shelf=new Map();let tailor=null,serial=0;const orders=new Map(),finished=[],refused=new WeakSet();let frame=0,kit=null,shared=null,asked=false,setting=LEVELS[level],built=0;
   const room=()=>setting?setting[touch?'touch':'desk']:{most:0,range:0};
   async function load(){

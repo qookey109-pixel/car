@@ -11,10 +11,12 @@ const TREE={hips:null,spine:'hips',chest:'spine',neck:'chest',head:'neck',clavL:
 const OUT=.14,BENT=.17,X=new THREE.Vector3(1,0,0),Y=new THREE.Vector3(0,1,0),Z=new THREE.Vector3(0,0,1),a=new THREE.Quaternion(),b=new THREE.Quaternion();
 const turn=(bone,first,x,second,y)=>bone.quaternion.copy(a.setFromAxisAngle(second,y)).multiply(b.setFromAxisAngle(first,x));
 // How many at once, how near, and which files. Somebody already there may stay a little longer.
+// How somebody looks about, by temper.
+const MOOD={cheerful:'smile',nosy:'smile',hot:'grump',hurried:'tired',slow:'tired',calm:'soft',dreamy:'soft',timid:'soft'};
 export const LEVELS={low:null,mid:{kit:'mid',touch:{most:3,range:16},desk:{most:8,range:16}},high:{kit:'mid',touch:{most:6,range:20},desk:{most:20,range:26}}};
 
 function material(map,normalMap,tile){
-  const m=new THREE.MeshLambertMaterial({map,normalMap,vertexColors:true,side:THREE.DoubleSide});
+  const m=new THREE.MeshLambertMaterial({map,normalMap,normalScale:new THREE.Vector2(1.6,1.6),vertexColors:true,side:THREE.DoubleSide});
   m.onBeforeCompile=s=>{
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 deco;attribute vec3 more;varying vec4 vDeco;varying vec3 vMore,vRest;').replace('#include <begin_vertex>','#include <begin_vertex>\nvDeco=deco;vMore=more;vRest=position;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vDeco;varying vec3 vMore,vRest;').replace('#include <color_fragment>',`
@@ -47,7 +49,7 @@ export function makeFine(scene,{touch=false,level='mid',base=new URL('../people/
   const costume=look=>look.prop||look.form||look.hat?.[0]==='smile'||look.gear?.some(g=>g[0]==='pennant');
   // Nobody may run into children, nor into a procession: only the children have a child's big head.
   const childish=(w,look)=>Boolean(w.nimble)&&look.big>1;
-  const order=(w,look)=>{for(const o of orders.values())if(o.w===w)return;if(orders.size>=3||refused.has(look))return;const id=++serial;orders.set(id,{w,look});tailor.postMessage({id,look,who:{seed:seedOf(w),kid:childish(w,look),tall:w.tall}});};
+  const order=(w,look)=>{for(const o of orders.values())if(o.w===w)return;if(orders.size>=3||refused.has(look))return;const id=++serial;orders.set(id,{w,look});tailor.postMessage({id,look,who:{mood:MOOD[w.mind?.temper?.name],seed:seedOf(w),kid:childish(w,look),tall:w.tall}});};
   function build(w,look,d){
     const g=new THREE.BufferGeometry(),put=(k,arr,s,norm)=>g.setAttribute(k,new THREE.BufferAttribute(arr,s,norm));
     put('position',d.position,3);put('normal',d.normal,3,true);put('uv',d.uv,2,true);put('color',d.color,3,true);put('deco',d.deco,4,true);put('more',d.more,4,true);put('skinIndex',d.bone,4);put('skinWeight',d.weight,4,true);g.setIndex(new THREE.BufferAttribute(d.index,1));

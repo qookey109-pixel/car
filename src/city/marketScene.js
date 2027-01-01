@@ -238,7 +238,7 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
       clock+=dt;if(now||(built+=dt)>.16||!shown){
         built=0;const want=wanted(p,facing),keys=new Set(want.map(w=>w[0]));let fresh=now?1e9:touch?3:5;
         // What matters most first, until the allowance is used up; the rest isn't even built.
-        let room=touch?15500:44000;const list=[];
+        let room=touch?11500:44000;const list=[];
         for(const [k,draw] of want){
           if(room<400)break;if(!parts.has(k)){if(fresh--<=0)continue;parts.set(k,make(draw));}
           const o=parts.get(k),n=(o.S.p.length+o.G.p.length)/9;if(n<=room){room-=n;list.push(k);}

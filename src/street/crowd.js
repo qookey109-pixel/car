@@ -79,11 +79,13 @@ export function makeCrowd(scene,{walkers,riders,cast,touch=false}){
     for(const b of bubbles){const o=b.said;if(!o)continue;const w=o.w,d=Math.hypot(w.x-at.x,w.z-at.z),k=.62+d*.062,a=Math.min(1,(cast.time-o.from)*7,(o.to-cast.time)*4);b.s.visible=a>0;b.s.position.set(w.x,(w.y??0)+(w.fall?.9:1.86*w.tall)+.04,w.z);b.s.scale.set(k*2.6*Math.max(.01,a),k*.57*Math.max(.01,a),1);b.s.material.opacity=Math.max(0,a);}
   }
   // Finer people close by (fine.js). Loaded once the street is alive; ?plain leaves them out.
-  let fine=null;if(typeof document!=='undefined'&&!new URLSearchParams(location.search).has('plain'))import('./fine.js').then(m=>{fine=m.makeFine(scene,{touch});}).catch(()=>{});
+  let fine=null,level='plain';if(typeof document!=='undefined'&&!new URLSearchParams(location.search).has('plain'))import('./fine.js').then(m=>{fine=m.makeFine(scene,{touch,level});}).catch(()=>{});
   return {
     get fine(){return fine;},
     pool,blood,get mesh(){return pool.mesh;},get shown(){return drawn.size;},bubbles,pose,
     setRain(on){cast.rain=on;},
+    // 'low': nobody is modelled, 'mid': the nearest few, 'high': more, and further off.
+    setLevel(name){level=name;fine?.setLevel(name);},
     // camera: the eye itself; around: draw behind it too, for mirrors. props: balls and empty swings.
     update(camera,range,around=false,props=[]){
       const at=camera.position,now=cast.time,dt=Math.min(.1,Math.max(0,now-last)),seen=[];last=now;turn++;drawn.clear();

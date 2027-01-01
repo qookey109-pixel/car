@@ -22,7 +22,7 @@ export const greyHair=hex=>{const r=hex>>16&255,g=hex>>8&255,b=hex&255;return Ma
 const STYLES={
   man:{short:['part','spiky','curtain','slick','fringe','curly','flat'],crop:['crop','flat','spiky','part','slick','crop'],bob:['curtain','knot'],long:['knot','curtain'],pony:['knot'],bun:['knot'],perm:['curly'],bald:['ring']},
   elder:{short:['part','slick','crop'],crop:['crop','slick','part','flat'],bald:['ring'],perm:['curly']},
-  woman:{bob:['bob','lob','pixie'],long:['long','straight','half','braid'],pony:['pony','braid','topbun','pony','twin'],bun:['bun','topbun','bun'],perm:['perm'],short:['pixie','lob'],crop:['pixie'],bald:['pixie']},
+  woman:{bob:['bob','lob','pixie'],long:['long','straight','half','long','straight'],pony:['pony','braid','topbun','pony','pony','twin'],bun:['bun','topbun','bun'],perm:['perm'],short:['pixie','lob'],crop:['pixie'],bald:['pixie']},
   granny:{bob:['perm','pixie','bob'],perm:['perm'],bun:['bun'],long:['bun'],pony:['bun'],crop:['pixie'],short:['pixie']},
   boy:{crop:['bowl','crop','fringe','flat','spiky'],short:['fringe','bowl']},
   girl:{pony:['twin','pigtail','pony','braid'],bob:['bob','half'],long:['half','straight']}
@@ -213,7 +213,7 @@ export function dressFine(kit,look,who){
       else{
         // Round the trunk: as far outside the clothes as it was outside the tube.
         const rows=f.trunk,yy=clamp(p[1],rows[0][0],1.455);let k=1;while(k<rows.length-1&&rows[k][0]<yy)k++;const a=rows[k-1],b=rows[k],t=(yy-a[0])/(b[0]-a[0]),[rx,rz,cx,cz]=[1,2,3,4].map(m=>(a[m]??0)+((b[m]??0)-(a[m]??0))*t),dx=p[0]-cx,dz=p[2]-cz,rr=Math.hypot(dx,dz)||1e-6,rho=Math.hypot(dx/rx,dz/rz)||1e-6,off=Math.max(.0045,(rr-rr/rho)*1.25),ang=Math.atan2(dx,-dz),y=mapY(p[1]),far=ease(.13,.34,off);
-        const R_=p[1]>1.43?Math.min(reach(y,ang),rr+.03):reach(Math.max(y,.62),ang);q=[Math.sin(ang)*(R_+off+.003),y,mid-Math.cos(ang)*(R_+off+.003)];if(far>0)q=[q[0]+(p[0]-q[0])*far,q[1]+((p[1]>1?y:p[1]+(y-p[1])*ease(.6,1,p[1]))-q[1])*far,q[2]+(p[2]*1.06-q[2])*far];
+        const R_=p[1]>1.43?Math.min(reach(y,ang),rr+.03):reach(Math.max(y,.62),ang);q=[Math.sin(ang)*(R_+off+.003),y,mid-Math.cos(ang)*(R_+off+.003)];if(far>0){const sh=(R_-rr/rho)*ease(.6,1,p[1]);q=[q[0]+(p[0]+Math.sin(ang)*sh-q[0])*far,q[1]+((p[1]>1?y:p[1]+(y-p[1])*ease(.6,1,p[1]))-q[1])*far,q[2]+(p[2]-Math.cos(ang)*sh-q[2])*far];}
         if(j===J.wet){const k=extra('wet');put=()=>{B.push(k,0,0,0);G.push(1,0,0,0);};}
         else{const ch=ease(1.1,1.26,q[1]),sp=ease(.98,1.1,q[1]),legsK=q[1]<.92&&off<.1?ease(.92,.66,q[1])*.85:0,lr=clamp(q[0]/.24+.5);if(legsK>0)put=()=>give(['hips',1-legsK],['thighL',legsK*(1-lr)],['thighR',legsK*lr]);else put=()=>give(['hips',1-sp],['spine',sp*(1-ch)],['chest',sp*ch]);}
       }

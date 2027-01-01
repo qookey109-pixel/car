@@ -9,9 +9,9 @@ import {makeGoreScene} from './goreScene.js';
 import {ACTS,CARRY,P,SHADER,SIZE,fallen,idle,walk} from './poses.js';
 
 // Deeds that take the whole body, even on the move.
-const FULL=new Set(['squat','jab','smash','slash','reel','swing','slide','climb','dance','kick','stride','pitch','grab','dunk']);
+const FULL=new Set(['squat','jab','smash','slash','reel','swing','slide','climb','dance','kick','stride','pitch','grab','dunk','lionrear','lionlift']);
 // Room for the fullest hands, with a weapon and wounds on top.
-export const ROOM=4200;
+export const ROOM=4400;
 const COLS=8,NEAR=24,smooth=(q,to,k)=>{for(let i=0;i<SIZE;i++)q[i]+=(to[i]-q[i])*k;};
 function material(uniforms){
   const m=new THREE.MeshLambertMaterial({vertexColors:true});
@@ -76,7 +76,7 @@ export function makeCrowd(scene,{walkers,riders,cast,touch=false}){
     const said=cast.words.filter(o=>o.w.on&&Math.hypot(o.w.x-at.x,o.w.z-at.z)<Math.min(range,34)).slice(-bubbles.length);
     for(const b of bubbles)if(!said.includes(b.said)){b.said=null;b.s.visible=false;}
     for(const o of said)if(!bubbles.some(b=>b.said===o)){const b=bubbles.find(b=>!b.said);b.said=o;letter(b,o.text);}
-    for(const b of bubbles){const o=b.said;if(!o)continue;const w=o.w,d=Math.hypot(w.x-at.x,w.z-at.z),k=.62+d*.062,a=Math.min(1,(cast.time-o.from)*7,(o.to-cast.time)*4);b.s.visible=a>0;b.s.position.set(w.x,(w.y??0)+(w.fall?.9:1.86*w.tall)+.04,w.z);b.s.scale.set(k*2.6*Math.max(.01,a),k*.57*Math.max(.01,a),1);b.s.material.opacity=Math.max(0,a);}
+    for(const b of bubbles){const o=b.said;if(!o)continue;const w=o.w,d=Math.hypot(w.x-at.x,w.z-at.z),k=.62+d*.062,a=Math.min(1,(cast.time-o.from)*7,(o.to-cast.time)*4);b.s.visible=a>0;b.s.position.set(w.x,(w.y??0)+(w.fall?.9:1.86*(w.tall??1)+(w.wears?.form==='lionhead'?.25:0))+.04,w.z);b.s.scale.set(k*2.6*Math.max(.01,a),k*.57*Math.max(.01,a),1);b.s.material.opacity=Math.max(0,a);}
   }
   return {
     pool,blood,get mesh(){return pool.mesh;},get shown(){return drawn.size;},bubbles,pose,

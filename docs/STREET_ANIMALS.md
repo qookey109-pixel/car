@@ -8,7 +8,7 @@ arcades, sparrows, and the night heron on the lawns of the parks.
   detail: three distances for each of the settings low, mid and high (`FINE`).
 - `src/street/petPose.js`: bones, gaits with feet that stay planted, and the poses.
 - `src/street/petScene.js`: draws all of them in one call. `setLevel('low' | 'mid' | 'high')` changes
-  how fine they are; low is the default.
+  how fine they are; the game calls it when the picture setting changes.
 - `src/street/pets.js`: who lives where and what goes on in their heads. No drawing, runs under node.
 
 Rules:

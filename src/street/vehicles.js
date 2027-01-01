@@ -227,8 +227,11 @@ function rider(b,{tuck=0}={}){
   for(const s of [-1,1]){const t=z(1.35);b.quad(s>0?[at(.3,1.02,-.56),at(.2,1.4,.04+t),at(.2,1.26,.06+t),at(.3,.94,-.52)]:[at(-.3,.94,-.52),at(-.2,1.26,.06+t),at(-.2,1.4,.04+t),at(-.3,1.02,-.56)],0xdcdcdc);}
   b.surf=RIDER;for(const s of [-1,1]){box(b,at,s*.13,.8,-.1,.13,.14,.44,0x343a44);box(b,at,s*.13,.56,-.3,.12,.42,.13,0x343a44);}
   const h=z(1.6);helmet(b,-.02+h);box(b,at,0,1.61,-.175+h,.24,.12,.06,0x20262b);
-  // Raincoat over all that: body, a skirt over the knees, a tail over the seat, sleeves and
-  // the hood behind the helmet. Some wear the cape that reaches over the handlebar.
+  return raincoat(b,z);
+}
+// Raincoat over all that: body, a skirt over the knees, a tail over the seat, sleeves and
+// the hood behind the helmet. Some wear the cape that reaches over the handlebar.
+function raincoat(b,z){
   b.surf=COAT;extrude(b,at,[[-.12,.8],[-.17+z(1.44),1.44],[.15+z(1.5),1.5],[.31,.8]],.25,0xffffff,.25);extrude(b,at,[[-.44,.48],[-.4,.92],[-.02,1],[.08,.74],[-.3,.44]],.27,0xf2f2f2,.23);extrude(b,at,[[.12,.78],[.14,1],[.3,1],[.5,.6],[.42,.58]],.23,0xe6e6e6,.2);
   blob(b,at,0,1.47,.13+z(1.47),.14,.2,0xdedede,6);
   for(const s of [-1,1]){const t=z(1.3),p=[at(s*.36,1.09,-.56),at(s*.27,1.46,.08+t),at(s*.29,1.2,.1+t),at(s*.37,.9,-.52)],q=[at(s*.2,1.1,-.58),at(s*.2,1.48,.02+t),p[1],p[0]];b.quad(s>0?p:p.slice().reverse(),0xf2f2f2);b.quad(s>0?q:q.slice().reverse(),0xffffff);}
@@ -283,6 +286,16 @@ function bigbike(){
   extrude(b,at,[[-.9,.96],[-.62,1.26],[-.58,1.24],[-.6,1.08]],.12,0x35424c,.07);extrude(b,at,[[.1,.84],[.12,.92],[.44,.94],[.44,.86]],.13,DARK,.12);box(b,at,0,.44,-.04,.3,.24,.4,0x3a3f44);
   tube(b,at(.12,.34,-.1),at(.2,.4,.4),.04,0x565d62);tube(b,at(.2,.4,.4),at(.23,.56,.86),.065,0x3a3f44);for(const s of [-1,1]){tube(b,at(s*.1,.96,-.58),at(s*.1,.32,-.8),.03,0xd9a92b);tube(b,at(s*.1,.5,.2),at(s*.1,.32,.76),.03,DARK);}
   spin(b,-.8,.32,.065,0xd9a92b);spin(b,.76,.32,.1,0xd9a92b);bar(b,1.02,-.6);small(b,-.97,.82,1.05,1.0,.24);return rider(b,{tuck:.42});
+}
+// Undershirt, belly, bare arms, shorts, slippers, a cheek full of betel nut and half a helmet
+// striped like a watermelon; a bag of nuts hangs from the hook.
+function melon(){
+  const b=scooterBody(new Buffer()),skin=0xcf9a76;b.surf=JACKET;extrude(b,at,[[-.1,.86],[-.19,1.05],[-.13,1.4],[.11,1.43],[.22,.86]],.2,W,.19);b.surf=RIDER;
+  for(const s of [-1,1]){tube(b,at(s*.235,1.37,.0),at(s*.33,1.12,-.24),.052,skin);tube(b,at(s*.33,1.12,-.24),at(s*.29,1.07,-.55),.042,skin);box(b,at,s*.15,.82,-.1,.15,.16,.42,0x3f5f8a);box(b,at,s*.17,.56,-.32,.1,.42,.11,skin);box(b,at,s*.19,.38,-.38,.11,.05,.27,0xf1f3f3);box(b,at,s*.19,.43,-.42,.115,.05,.06,0x2b62b8);}
+  box(b,at,0,1.44,-.0,.11,.12,.11,skin);dome(b,-.03,[[.06,1.45],[.105,1.5],[.12,1.58],[.115,1.68],[.07,1.74],[0,1.75]],skin,RIDER,1.12);blob(b,at,.075,1.515,-.13,.045,.08,skin,6);box(b,at,0,1.525,-.166,.06,.02,.015,0xb3261e);box(b,at,0,1.61,-.165,.2,.05,.03,0x17191b);box(b,at,0,1.575,-.172,.03,.05,.03,skin);
+  const S=new Skin(b),R=[[.142,1.635],[.145,1.69],[.1,1.765],[0,1.795]];for(const part of [HELMET,RIDER]){b.surf=part;const v=([r,y],i)=>at(Math.sin(i/12*Math.PI*2)*r,y,-.02+Math.cos(i/12*Math.PI*2)*r*1.1);for(let i=part===HELMET?0:1;i<12;i+=2)for(let j=1;j<4;j++)S.quad(v(R[j-1],i),v(R[j-1],i+1),v(R[j],i+1),v(R[j],i),part===HELMET?W:0x24592c);}S.done();
+  b.surf=RIDER;for(const s of [-1,1])tube(b,at(s*.13,1.64,-.03),at(s*.05,1.46,-.1),.006,DARK);b.surf=0;box(b,at,.02,.72,-.5,.15,.2,.1,0xe8483a,{bottom:true});box(b,at,.02,.73,-.555,.1,.08,.01,0x9dd05a);
+  return raincoat(b,()=>0);
 }
 function escooter(){
   // Clean and slim, a ring of light in front, a coloured floor.
@@ -445,6 +458,6 @@ function trike(){
   const b=bikeBody(new Buffer(),{r:.3,front:-.72,back:.62,rack:false,bar:[1.04,-.56]});b.surf=0;for(const s of [-1,1]){disc(b,s*.44,.3,.86,.3,0x17191b,12);disc(b,s*.446,.3,.86,.22,0x9aa0a3,8);disc(b,-s*.38,.3,.86,.3,0x17191b,12);}b.surf=PAINT;box(b,at,0,.62,.86,.86,.06,.98,W,{bottom:true});b.surf=0;for(let i=0;i<4;i++)box(b,at,(i%2-.5)*.06,.72+i*.15,.86,.8-i*.05,.13,.88-i*.06,[0xb98a55,0xa97c4a,0xc9a06a,0xb08250][i]);blob(b,at,.1,1.36,.8,.28,.4,0x3f6f8f,7);
   return pedaller(b,{cap:0xd8b878,trousers:0x46505e,bar:[1.04,-.56]});
 }
-export const VEHICLES={sedan:saloon,taxi,hatch,suv,mpv,ecar,supercar,racer,classic,police,wagon,ambulance,truck,boxtruck,garbage,scooter,retro,sport,tuned,moto,bigbike,escooter,courier,gasman,
+export const VEHICLES={melon,sedan:saloon,taxi,hatch,suv,mpv,ecar,supercar,racer,classic,police,wagon,ambulance,truck,boxtruck,garbage,scooter,retro,sport,tuned,moto,bigbike,escooter,courier,gasman,
   pickup,cabrio,kei,jeep,bridal,lesson,camper,fire,mixer,dump,tow,recycle,snack,tanker,float,decker,coach,school,post,patrol,duo,family,doggy,bagman,cart,share,lady,race,mama,pupilbike,trike,
   bus:()=>omnibus(4.9,1.18,3,0,[-3.05,2.6],.48),minibus:()=>omnibus(3.5,1.04,2.72,0,[-2.2,1.9],.4)};

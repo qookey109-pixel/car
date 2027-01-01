@@ -11,6 +11,8 @@ import {MODELS} from './models.js';
 const APPEAL={car:{main:5,market:.5,street:1.2,lane:.3,culvert:3},truck:{main:4,market:.7,street:1.2,lane:.3,culvert:2},scooter:{main:3,market:2.2,street:1.6,lane:1,culvert:3},bus:{main:5,market:.001,street:.02,lane:.001,culvert:0}};
 // What riders wear: jackets, and helmets.
 const SHIRTS=[0xd9628a,0x3f6fb0,0xe8e2d5,0x4b4f57,0xd8a53a,0x5b9a8b,0xb0463b,0x8f7fb6,0xf0c9b8,0x6fa3c8,0x2b2d33,0x6a7f58],HELMETS=[0xe9e6dc,0xe9e6dc,0x24272c,0xc8322f,0x2f5fa8,0xf0a7b5,0xf2c12b,0x7a8288];
+// What the half-helmet riders call out as they slip through on red.
+const DARES=['黃燈啦，黃燈！','沒車沒車，走！','紅燈是參考用的','檳榔攤要關了啦','我只看到綠的','呸！趕時間啦'];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,k)=>a+(b-a)*k;
 // Signs of life while standing at the kerb: seconds between two errands, and how long one takes.
 const ERRANDS={fare:[24,60,4,8],drop:[45,110,5,10],stop:[22,44,5,8],bins:[16,30,6,10]};
@@ -29,7 +31,7 @@ export function wayOf(t){
 }
 const CALM=wayOf(temperOf(1,{calm:1,timid:0,hot:0,hurried:0,slow:0,dreamy:0,nosy:0,cheerful:0}));
 
-export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,time,pool,hazards,stepAside}){
+export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,time,pool,hazards,stepAside,tell=()=>{}}){
   // ---- Who comes by next. Each kind has a shuffled pile of its models, so the rare ones do
   // turn up; whoever leaves the neighbourhood comes back as somebody else.
   let serial=0,seed=1,piles={},horn=0,sirens=[];
@@ -41,7 +43,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   }
   function cast(v,as){
     const id=as??draw(v.kind),m=MODELS[id],way=wayOf(temperOf(++serial,m.odds)),base=v.base;
-    Object.assign(v,{model:id,length:m.length,width:m.width,mass:m.mass,paint:m.paints[Math.floor(own()*m.paints.length)],way,call:null,siren:Boolean(m.siren&&(as||own()<m.siren)),quiet:Boolean(m.quiet),slim:Boolean(m.slim),shirt:SHIRTS[Math.floor(own()*SHIRTS.length)],helmet:HELMETS[Math.floor(own()*HELMETS.length)],
+    Object.assign(v,{model:id,length:m.length,width:m.width,mass:m.mass,paint:m.paints[Math.floor(own()*m.paints.length)],way,call:null,siren:Boolean(m.siren&&(as||own()<m.siren)),quiet:Boolean(m.quiet),slim:Boolean(m.slim),shirt:(m.shirts??SHIRTS)[Math.floor(own()*(m.shirts??SHIRTS).length)],helmet:(m.helmets??HELMETS)[Math.floor(own()*(m.helmets??HELMETS).length)],wears:m.wears,dare:Boolean(m.dare)&&own()<m.dare,
       top:base.speed*m.top*way.speed*(.95+own()*.1),accel:base.accel*way.pull,errand:m.errand?ERRANDS[m.errand][0]*own()+3:Infinity,side:own(),beat:own()*6.28});
     if(v.siren)v.top=base.speed*1.45;
   }
@@ -169,15 +171,19 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
       const wx=w.x-v.x,wz=w.z-v.z,a=wx*v.fx+wz*v.fz;
       if(a>0&&a<(v.link?7+v.length/2:14)&&Math.abs(-wx*v.fz+wz*v.fx)<(v.link?1.5:2.2))see(a-v.length/2-1.2,0,w);
     }
+    // People who have taken the road for themselves (icons.js): behind them at their own pace.
+    for(const w of walkers)if(w.on&&w.road!==undefined&&!w.fall){
+      const wx=w.x-v.x,wz=w.z-v.z,a=wx*v.fx+wz*v.fz;if(a>0&&a<24&&Math.abs(-wx*v.fz+wz*v.fx)<v.width/2+.42)see(a-v.length/2-1.3,Math.max(0,-w.road*(Math.sin(w.yaw)*v.fx+Math.cos(w.yaw)*v.fz)),w);
+    }
     if(v.call&&!v.link&&v.lane===v.call.lane)see(Math.max(0,v.call.s-v.s),0);
-    v.waits=false;
+    v.waits=false;v.jump=false;const bold=v.siren||v.dare;
     if(!v.link&&v.lane.to.junction){
       const c=v.lane.to,line=left-(v.kind==='scooter'?.2:c.signal?2.9:.6)-v.length/2+.9;let stop=false,red=false;
       if(c.signal){
         const {light,left:sec}=signalState(c,v.lane.arm.group,time());
         // The hurried still go when they can just make it; nobody goes on red.
-        red=light==='red'||light==='yellow'&&line>Math.max(Math.min(v.v*v.v/7,v.v*sec*.95),way.haste>.7?v.v*sec*.62:0);stop=red&&!v.siren;if(red&&v.siren&&line<20)v.careful=true;
-        if(red&&!v.siren&&v.v<.4&&line<9){v.waits=true;v.lag=way.lag;}
+        red=light==='red'||light==='yellow'&&line>Math.max(Math.min(v.v*v.v/7,v.v*sec*.95),way.haste>.7?v.v*sec*.62:0);stop=red&&!bold;if(red&&bold&&line<20){v.careful=true;v.jump=!v.siren;}
+        if(red&&!bold&&v.v<.4&&line<9){v.waits=true;v.lag=way.lag;}
       }
       if(!stop&&v.lag>0&&line<9)stop=true;
       // An ambulance on call has the junction to itself: nobody drives in who can still stop.
@@ -226,7 +232,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
       else if(v.link||narrow)v.goal=clamp(narrow&&v.solid?0:v.goal,...(narrow?room(v,v.plan.to).map((q,i)=>i?Math.min(q,limits[1]):Math.max(q,limits[0])):limits));
       else if(wide(v.lane)){
         const inner=v.plan.turn>.6,outer=v.plan.turn<-.12,near=left<34,obstacle=who==='player'?{lat:v.lat+v.other,width:player.width??1.86,v:lead}:who&&who.lat!==undefined?who:null;
-        const slow=obstacle&&gap<9+v.v*1.4&&lead<v.top*(.55+way.haste*.35)&&!obstacle.waits;
+        const slow=obstacle&&gap<9+v.v*1.4&&lead<v.top*(.55+way.haste*.35)&&(!obstacle.waits||v.dare);
         v.bored=slow?v.bored+dt*(lead<.4||obstacle.thing||obstacle.halt?2.5:1):Math.max(0,v.bored-dt);
         if(slow&&v.bored>way.bored*(v.kind==='scooter'?.35:1)&&left>(v.kind==='scooter'?5:18)){const q=around(v,obstacle.lat,obstacle.width,limits);if(q!==null){v.goal=q;v.bored=0;v.hold=2.5;}}
         else if(v.hold>0)v.hold-=dt;
@@ -275,14 +281,14 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     if(v.held&&a<-6&&v.v>4&&way.heat>.45&&v.hushed<=0&&honk(v,events,way.heat>.8))v.hushed=7;
     if(v.answer&&v.hushed<=0){v.answer=false;if(honk(v,events))v.hushed=4;}
     const asleep=who&&who.lat!==undefined&&!who.waits&&!who.thing&&who.v<.3&&who.lag>0;
-    if(v.v<.5&&(v.held||asleep||who?.halt)){v.blocked+=dt;if(v.blocked>(asleep?way.patience*.25:way.patience)&&v.hushed<=0&&honk(v,events)){v.hushed=2.4+way.patience;v.blocked=0;if(asleep)who.lag=Math.min(who.lag,.25);}}else v.blocked=0;
+    if(v.v<.5&&(v.held||asleep||who?.halt||who?.road===0)){v.blocked+=dt;if(v.blocked>(asleep?way.patience*.25:way.patience)&&v.hushed<=0&&honk(v,events)){v.hushed=2.4+way.patience;v.blocked=0;if(asleep)who.lag=Math.min(who.lag,.25);if(who?.road===0)who.play?.horn?.(v);}}else v.blocked=0;
 
     v.brake=a<-.8||v.v<.3;v.nod=(v.nod??0)+((v.v>.2||a>0?a:0)-(v.nod??0))*Math.min(1,dt*7);v.v=Math.max(0,v.v+a*dt);v.s+=v.v*dt;
     let path=v.link?v.link.path:v.lane.path;
     if(v.s>=path.length){
       const over=v.s-path.length;
       if(v.link){const l=v.link;l.from.to.inside.delete(v);v.lane=l.to;v.link=null;v.plan=chooseLink(v.lane,v);}
-      else{v.link=v.plan;v.lane.to.inside.add(v);v.lag=0;}
+      else{v.link=v.plan;v.lane.to.inside.add(v);v.lag=0;const m=MODELS[v.model];if(v.jump)tell(v,DARES[Math.floor(own()*DARES.length)]);if(m?.dare)v.dare=own()<m.dare;}
       v.s=over;path=v.link?v.link.path:v.lane.path;
     }
     const x=v.fx,z=v.fz;sample(path,v.s,v);
@@ -298,9 +304,11 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
       const close=d<18&&along>-2.5&&along<sp*(1.1-way.nerve*.5)+2.5&&Math.abs(across)<1.9&&sp>1.6||d<2.2,kerb=across*(v.fx*ux+v.fz*uz)>=-.6?1:-1;
       // Quick, but no quicker than a scooter can.
       // Bicycles are at the kerb already.
-      const far=v.slim&&kerb>0?clamp(v.lane.road.half-offOf(v.lane.road)-v.lat+.3,0,1.35):1.35;
+      const far=kerb>0?clamp(v.lane.road.half-offOf(v.lane.road)-v.lat+(v.slim?.3:.5),0,1.35):1.35;
       v.dodge+=clamp(((close?kerb*far:0)-v.dodge)*Math.min(1,dt*(close?11:1.5)),-3.4*dt,3.4*dt);side+=v.dodge;
     }
+    // Two wheels up on the pavement at most.
+    if(!v.solid&&!v.link)side=Math.min(side,v.lane.road.half-offOf(v.lane.road)+.45);
     if(side){v.x-=v.fz*side;v.z+=v.fx*side;}
   }
   // Back on the road after a knock: some fume, some creep on with the hazard lights going.

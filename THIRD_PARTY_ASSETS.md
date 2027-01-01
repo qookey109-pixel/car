@@ -50,6 +50,10 @@ The derived file is offered under ODbL 1.0. Overture Maps and OpenStreetMap are 
 
 Building, temple, station and shop-sign models in the open city are drawn in code for this project; no photograph, map imagery, logo or sign artwork is used. The order of halls at 湧蓮寺 follows the description published by the 蘆洲 district office (https://www.luzhou.ntpc.gov.tw/userfiles/3081300/files/lc21.pdf); its proportions are estimates. The two schools 五華國小 and 碧華國小 were modelled after looking at public street pictures; no picture is copied. Street, station, temple, school, hospital and night-market names are real; every shop name is invented; chain shops get a playful made-up name with our own colours and artwork.
 
+## Picture quality
+
+No files from others. `src/city/finish.js` uses two published formulas: a film curve after Krzysztof Narkowicz' fit of ACES (CC0, https://knarkowicz.wordpress.com/2016/01/06/aces-filmic-tone-mapping-curve/), and `src/city/refine.js` the curved PN triangles of Vlachos, Peters, Boyd and Mitchell (2001), both written anew for this project.
+
 ## Voices
 
 The six shouts in `src/audio/voices/` (`fuck-*.mp3`, `watch-out.mp3`, `coming.mp3`) were replaced on 2026-12-29 with original AI-generated character speech using OpenAI Sound. The existing English lines and file names are unchanged. The takes are dry, unpitched, trimmed with short fades, level-matched and encoded as mono MP3 at 24 kHz / 64 kbps. No third-party recordings or real-person voice cloning were imported. `scripts/skate-shouts.py` is the historical Flite/pyworld method, not the source of these replacement files; running it against this directory would overwrite the new clips. Keep it for history and use a separate output directory for any old-method experiments.

@@ -45,7 +45,7 @@ export function makePetScene(scene,{life,layout,world,touch=false,level='low',pe
   // The finest bodies need more room; the mesh is made for the setting in hand and made anew when it changes.
   let set=SETTINGS[level],pool=null,poses=new WeakMap();const seat=new Map(),free=[],bodies=new Map(),forward=new THREE.Vector3();
   function build(){
-    if(pool){scene.remove(pool.mesh);pool.mesh.geometry.dispose();pool.mesh.material.dispose();pool.table.dispose();}
+    if(pool){scene.remove(pool.mesh);pool.mesh.material.dispose();pool.free();}
     bodies.clear();seat.clear();free.length=0;for(let i=SLOTS-1;i>=0;i--)free.push(i);
     pool=makePool(scene,{slots:SLOTS,room:{low:2300,mid:3500,high:7200}[level],cols:COLS,most:set.most[touch?0:1],name:'pets'});uniforms.uPets.value=pool.table;uniforms.uFur.value=set.fur;pool.use(petMaterial(uniforms));
   }

@@ -209,7 +209,7 @@ int what=int(color.a*255.+.5);if(what==22){float k=smoothstep(1.,7.,position.y);
     },
     use(to){
       state(to);tone='';resize();
-      light.uFine=to!=='low';city.light.fine?.(to!=='low');shade.visible=false;useTrees(to==='low'?null:leafyTree,to==='high'?2:1);useBlob(to==='high'||to==='mid'&&!touch?finerBlob:null);useScooter(to==='low'?null:scooters[to]??=parkedScooter(models,round,to==='high'&&!touch?2:1));if(marker)marker.opacity=to==='high'?.13:.28;shapes.use({low:0,mid:1,high:2}[to]);
+      light.uFine=to!=='low';city.light.fine?.(to!=='low');shade.visible=false;useTrees(to==='low'?null:leafyTree,to==='high'?touch?1.3:2:1);useBlob(to==='high'||to==='mid'&&!touch?finerBlob:null);useScooter(to==='low'?null:scooters[to]??=parkedScooter(models,round,to==='high'&&!touch?2:1));if(marker)marker.opacity=to==='high'?.13:.28;shapes.use({low:0,mid:1,high:2}[to]);
       if(to==='low'){scene.environment=null;around?.dispose();around=null;U.uGlassOn.value=0;U.uGlass.value=black;const p=sun.position.clone().sub(sun.target.position);sun.target.position.set(0,0,0);sun.target.updateMatrixWorld();sun.position.copy(p);}
       if(to==='high')for(const m of [agents.pool?.mesh,folk.pool?.mesh])if(m){shadowOf(m);m.castShadow=m.receiveShadow=true;}
       for(const r of [car.visualRoot,...car.wheelInstances])r.traverse(o=>{if(o.isMesh&&!o.material.transparent)o.castShadow=o.receiveShadow=to==='high';});

@@ -12,7 +12,8 @@ import {makeTraffic,wayOf} from '../src/street/traffic.js';
 import {VEHICLES} from '../src/street/vehicles.js';
 
 // ---- Shapes.
-assert.deepEqual(Object.keys(VEHICLES).sort(),Object.keys(MODELS).sort());
+// A body of its own only for a hatch that is up.
+assert.deepEqual(Object.keys(VEHICLES).filter(id=>!id.endsWith('Open')).sort(),Object.keys(MODELS).sort());
 let most=0;const parts=Object.values(PART);assert.equal(new Set(parts).size,parts.length);
 for(const [id,m] of Object.entries(MODELS)){
   const b=VEHICLES[id](),p=b.position,n=p.length/3,size=[0,1,2].map(k=>{let lo=99,hi=-99;for(let i=k;i<p.length;i+=3){lo=Math.min(lo,p[i]);hi=Math.max(hi,p[i]);}return [lo,hi];});
@@ -59,6 +60,7 @@ const run=(life,s,each=()=>{})=>{const heard=[];for(let i=0;i<s*60;i++){heard.pu
   // Everything on the list turns up near the player within minutes, and no two of a kind drive alike.
   const l=buildTown({roads:[road]},{traffic:makeTraffic,vehicles:24,buses:2,people:0,reach:400}),p={x:0,z:800,vx:0,vz:0,fx:0,fz:-1};l.restart(p,1);const seen=new Set(),ways=new Set();
   for(let t=0;t<60*60*6;t++){p.z-=.2;if(p.z<-800)p.z=800;l.step(DT,p);if(t%60===0)for(const v of l.cars){seen.add(v.model);ways.add(v.way.name);}}
-  assert.equal(seen.size,Object.keys(MODELS).length,[...seen].join());assert.equal(ways.size,Object.keys(TEMPERS).length);
+  // All but the fire engine, which only comes to a fire (works.mjs).
+  assert.equal(seen.size,Object.values(MODELS).filter(m=>m.share).length,[...seen].join());assert(!seen.has('fire'));assert.equal(ways.size,Object.keys(TEMPERS).length);
 }
 console.log(`Traffic PASS · ${Object.keys(MODELS).length} models, at most ${most} triangles`);

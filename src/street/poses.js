@@ -74,7 +74,7 @@ export const CARRY={
   books(q){arm(q,'L',.12,1.45,.1,.95);},board(q){arm(q,'L',.25,1.35,.1,.8);},carton(q){arm(q,'L',.62,.95,.06,.05);arm(q,'R',.62,.95,.06,.05);q[P.bend]-=.09;},
   bat(q){arm(q,'R',.35,2.3,.16,.1);},behind(q){arm(q,'L',-.42,.62,.1,2.2);arm(q,'R',-.42,.62,.1,2.2);},trolley(q){arm(q,'R',-.62,.1,.24);},
   broom(q){arm(q,'R',.55,1.35,.06,.35);arm(q,'L',.95,.5,.02,.75);},guitar(q){arm(q,'L',.55,1.35,.42,-.5);arm(q,'R',.2,1.3,.28,1.05);},phone(q){arm(q,'R',.35,1.55,.06,.42);q[P.nod]=Math.max(q[P.nod],.42);},
-  cup(q){arm(q,'R',.2,1.5,.08,.2);},flag(q){arm(q,'R',.15,1.05,.42);},rod(q){arm(q,'R',.05,.85,.12);},toolbox(q){CARRY.briefcase(q);},handbag(q){arm(q,'L',.18,1.5,.16,.3);},
+  cup(q){arm(q,'R',.2,1.5,.08,.2);},boombox(q){arm(q,'L',2.15,1.55,.42,.1);},flag(q){arm(q,'R',.15,1.05,.42);},rod(q){arm(q,'R',.05,.85,.12);},toolbox(q){CARRY.briefcase(q);},handbag(q){arm(q,'L',.18,1.5,.16,.3);},
   pockets(q){arm(q,'L',-.18,.75,.2,.55);arm(q,'R',-.18,.75,.2,.55);},folded(q){arm(q,'L',.42,1.55,.02,1.35);arm(q,'R',.5,1.5,.02,1.3);},umbrella(q){arm(q,'L',.45,1.5,.02,.18);},pram(q){arm(q,'L',.55,.5,.02,.05);arm(q,'R',.55,.5,.02,.05);},leash(q,t=0){arm(q,'L',.3,.35,.08);q[P.looseX]=-.42;q[P.looseY]=Math.abs(Math.sin(t*7))*.02;q[P.looseZ]=-.72;},clutch(q){arm(q,'L',.1,1.25,.12,.35);},cane(q){const k=P.swingR;q[k]=.16+q[k]*.3;q[k+1]=.12;q[k+2]=.1;},tray(q){arm(q,'R',.75,1.45,.25,0);},
   dumbbells(q){for(const k of [P.swingL,P.swingR]){q[k]*=.4;q[k+1]=.3;q[k+2]=.2;}},pompoms(q){for(const k of [P.swingL,P.swingR]){q[k+1]=.9;q[k+2]=.3;}},scrap(q){arm(q,'L',-.5,.1,.1);arm(q,'R',-.5,.1,.1);q[P.bend]=Math.max(q[P.bend],.2);},cooler(q){const k=P.swingL;q[k]*=.3;q[k+1]=.04;q[k+2]=.14;}
 };
@@ -128,6 +128,7 @@ export const ACTS={
   grab(q,t,u){const k=Math.sin(clamp(u,0,1)*PI);q[P.bend]=.95*k;q[P.kneeL]=.75*k;q[P.kneeR]=.75*k;q[P.legL]=.7*k;q[P.legR]=.45*k;q[P.lift]=-.17*k;arm(q,'L',1.1*k,.15,.1);arm(q,'R',1.0*k,.3,.1);},reach(q){arm(q,'L',2.75,.12,.12);arm(q,'R',1.9,.8,.15);q[P.nod]=-.4;q[P.lift]=.03;},
   dunk(q,t,u){const k=ease(u/.3),j=clamp((u-.25)/.5,0,1);q[P.kneeL]=q[P.kneeR]=.6*(1-k);q[P.legL]=q[P.legR]=.4*(1-k);q[P.lift]=-.1*(1-k)+.42*4*j*(1-j);arm(q,'R',1+1.75*k,1.5-1.25*k,.08);arm(q,'L',1+1.5*k,1.5-1*k,.1);q[P.nod]=-.35*k;},pass(q,t,u){const k=ease(u*3);arm(q,'L',1.2,1.6-1.5*k,.08);arm(q,'R',1.2,1.6-1.5*k,.08);q[P.bend]=.1+.1*k;q[P.legL]=.25*k;},
   kick(q,t,u){const k=ease(u*3.2);q[P.legR]=-.6*(1-k)*Math.min(1,u*8)+1.05*k*(1-ease(u*2-1));q[P.kneeR]=.9*(1-k);arm(q,'L',.7*k,.3,.4);arm(q,'R',-.4*k,.3,.4);q[P.bend]=.1;},paint(q,t){arm(q,'L',.45,1.45,.1,.4);const k=wave(t,1.7);arm(q,'R',1.05+.15*k,.75+wave(t,2.9,.15),.05,.2+wave(t,1.1,.15));q[P.look]=t%6<1.6?.5:0;q[P.nod]=t%6<1.6?-.1:.1;q[P.looseX]=0;q[P.looseY]=0;q[P.looseZ]=-.72;},
+  eat(q,t){const k=Math.max(0,wave(t,1.9))**2;arm(q,'R',.35+.55*k,1.55+.6*k,.06,.3+.25*k);q[P.nod]=.1+.1*k+(k<.05?.03*wave(t,11):0);},
   beat(q,t){const a=Math.max(0,wave(t,9)),b=Math.max(0,-wave(t,9));arm(q,'L',.5+.5*a,1.35,.1,.25);arm(q,'R',.5+.5*b,1.35,.1,.25);q[P.kneeL]=.15+.2*a;q[P.kneeR]=.15+.2*b;q[P.nod]=.15*a;},beg(q){arm(q,'L',.8,1.7,.02,.55);arm(q,'R',.75,1.5,.02,.3);q[P.nod]=.2;},
   // The 8+9 (turf.js): down on the heels with the arms over the knees, asking somebody over with two
   // fingers, showing off, and their way of fighting. A god's chair on the shoulder.
@@ -152,6 +153,24 @@ export const ACTS={
   tease(q,t){const s=wave(t,4.2);arm(q,'R',1.5+.25*s,.9+.3*s,.45);arm(q,'L',.9,1.2,.7,-.3);q[P.bend]=.2+.08*s;q[P.roll]=.1*wave(t,2.1);q[P.twist]=.5*wave(t,1.3);q[P.look]=.2*s;q[P.lift]=-.03;},
   pound(q,t){const a=Math.max(0,wave(t,10)),b=Math.max(0,-wave(t,10));arm(q,'L',.95+.85*a,.75,.12,.2);arm(q,'R',.95+.85*b,.75,.12,.2);q[P.bend]=.14;q[P.nod]=.12*a;},
   crash(q,t){const k=Math.abs(wave(t,5))**.6;arm(q,'L',1.0+.3*k,1.05,.05+.3*k,.55-.3*k);arm(q,'R',1.0+.3*k,1.05,.05+.3*k,.55-.3*k);q[P.nod]=.06*k;},
+  // Students, sellers, kitchens. cram: words on a small card, now and then eyes up to see if it stuck.
+  cram(q,t){arm(q,'R',.75,1.6,.06,.5);const up=t%4>2.9;q[P.nod]=up?-.18:.34;q[P.look]=up?.25:0;},
+  yawn(q,t,u){const k=Math.sin(clamp(u,0,1)*PI);arm(q,'L',.95*k+.1,2.1*k+.1,.15,.6*k);q[P.nod]=-.3*k;q[P.bend]=-.08*k;},
+  hop(q,t){const s=Math.abs(wave(t,6.5));q[P.lift]=.1*s;arm(q,'L',.2,.5,.35+.35*s);arm(q,'R',.2,.5,.35+.35*s);q[P.nod]=-.1;q[P.roll]=wave(t,3.25,.05);},
+  // Somebody else's walk, made fun of.
+  mimic(q,t){const s=wave(t,5);arm(q,'L',.3+.3*s,1.9,.9,.1);arm(q,'R',.3-.3*s,1.9,.9,.1);q[P.roll]=.1*s;q[P.bend]=.18;q[P.nod]=-.25;q[P.kneeL]=.3+.3*Math.max(0,s);q[P.kneeR]=.3+.3*Math.max(0,-s);q[P.look]=.3*s;},
+  mark(q,t){CARRY.books(q);arm(q,'R',.55+wave(t,7,.05),1.5,.02,.85+wave(t,7,.06));q[P.nod]=.42;q[P.look]=-.15;if(t%3.4>2.6){q[P.look]=wave(t,7,.3);q[P.nod]=.15;}},
+  tuck(q,t,u){const k=Math.sin(clamp(u*1.1,0,1)*PI);arm(q,'R',1.35*k,2.25*k+.1,.35*k+.07,.25*k);q[P.roll]=.04*k;q[P.look]=.35*k;q[P.nod]=-.04;},
+  selfie(q,t){arm(q,'R',1.62,.28,.1,.2);q[P.bend]=-.06;q[P.roll]=.07*wave(t,1.1);q[P.look]=.16;q[P.nod]=-.12;arm(q,'L',1.15,2.15,.45,.2);q[P.kneeL]=.3;},
+  // Hands that talk in time, the knees with them.
+  rap(q,t){const b=t*5.6,s=Math.sin(b),c=Math.cos(b/2),d=Math.floor(t/2.2)%3;q[P.lift]=-.05-.035*s;q[P.kneeL]=q[P.kneeR]=.3+.12*s;q[P.legL]=.2;q[P.legR]=.12;q[P.nod]=.1+.14*s;q[P.twist]=.25*c;q[P.roll]=.06*c;if(d===0){arm(q,'R',1.05+.35*s,.9+.35*s,.25,.2);arm(q,'L',-.05,.55,.25);}else if(d===1){arm(q,'R',.85+.3*c,1.25,.15,.75);arm(q,'L',.85-.3*c,1.25,.15,.75);}else{arm(q,'R',1.35,.35+.45*Math.max(0,s),.75);arm(q,'L',.5,1.35,.5,-.3);}},
+  // The folder goes out in front, the other hand runs down the page, and a smile.
+  pitch(q,t){const k=ease(t%6/.6)*(1-ease((t%6-4.6)/.7));arm(q,'L',.25+.75*k,1.35-.75*k,.1,.8-.3*k);arm(q,'R',.45+.5*k,1.4-.4*k+wave(t,4,.12)*k,.06,.45+wave(t,2,.12)*k);q[P.bend]=.06+.14*k;q[P.nod]=.06+.08*Math.max(0,wave(t,3));q[P.look]=wave(t,.8,.2);},
+  tally(q,t){arm(q,'L',.45,1.15+wave(t,2.3,.08),.16,.1);q[P.nod]=.34;q[P.look]=-.2+wave(t,1.3,.12);},
+  // Three on a hose: legs wide, leaning into it; who holds on behind.
+  hosing(q,t){q[P.legL]=.5;q[P.legR]=-.42;q[P.kneeL]=.42;q[P.kneeR]=.22;q[P.lift]=-.1;q[P.bend]=.16+wave(t,17,.01);q[P.twist]=-.25;arm(q,'R',.7+wave(t,19,.02),.95,.02,.05);arm(q,'L',1.05,.7,-.05,.6);q[P.nod]=-.28;q[P.look]=.2+wave(t,1.1,.06);},
+  hosehold(q,t){q[P.legL]=.45;q[P.legR]=-.4;q[P.kneeL]=.4;q[P.kneeR]=.25;q[P.lift]=-.09;q[P.bend]=.3+wave(t,13,.012);arm(q,'R',.75,.65,.05,.1);arm(q,'L',.85,.6,.02,.5);q[P.nod]=-.2;},
+  pay(q,t,u){const k=ease(u*4)*(1-ease(u*3.4-2.3));arm(q,'R',.3+1.15*k,1.2-.95*k,.06,.1);q[P.bend]=.12*k;q[P.nod]=-.12*k;},
   // The ambulance crew: down on one knee beside somebody, and lifting together.
   tend(q,t){q[P.legL]=1.5;q[P.kneeL]=1.5;q[P.legR]=.05;q[P.kneeR]=1.6;q[P.lift]=-.42;q[P.bend]=.5;q[P.nod]=.35;arm(q,'L',.95+wave(t,3.1,.12),.5,.05,.25);arm(q,'R',.9+wave(t,4.3,.18),.6,.05,.3);},heave(q,t,u){const k=1-ease(u*1.2);q[P.bend]=.25+.55*k;q[P.legL]=q[P.legR]=.6*k;q[P.kneeL]=q[P.kneeR]=.95*k;q[P.lift]=-.16*k;arm(q,'L',.75+.4*k,.45,.05,.05);arm(q,'R',.75+.4*k,.45,.05,.05);},
   // Moods.

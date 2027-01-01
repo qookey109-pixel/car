@@ -178,7 +178,7 @@ const EMPTY=()=>({clear(){},step(){},place(){},add(){},leave(){},choose(){},hoot
 const PEACE=()=>({riders:[],hazards:[],clear(){},survey(){},stepPerson:()=>false,stepRiders(){},impact:me=>me,drain:()=>[]});
 
 // traffic: makeTraffic of traffic.js, hits: makeKnocks of knock.js, world: the walls and poles it needs.
-export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null,traffic=null,cast=null,play=null,rescue=null,markets=null}={}){
+export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null,traffic=null,cast=null,play=null,rescue=null,markets=null,works=[]}={}){
   const graph=buildGraph(layout.roads,{quiet:stream,lights:layout.lights}),{lanes,clusters}=graph;
   let rand=random(seed),chance=random(seed+1),time=0;
   const gapOf=layout.walkOffset??(()=>-.45);
@@ -319,12 +319,14 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
   // What goes on in the parks: play.js, with whom it needs.
   const games=play&&cast?play({grounds:layout.grounds??[],layout,world,walkers,cast,reach,runs:graph.runs,cars,markets}):null;
   const help=rescue&&traffic&&hits?rescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,rand:()=>chance(),gone:(w,player)=>{if(w.play)return w.play.gone(w);cast?.renew(w);placeWalker(w,player,false);}}):null;
+  // What is going on elsewhere in the street: snack trucks and the post (errands.js), a fire (fire.js).
+  const jobs=cast&&traffic&&hits?works.map(make=>make({cars,walkers,lanes,sample,drivers,knocks,cast,world,layout,reach,stepAside,rand:()=>chance()})):[];
   return {
-    help,graph,paths,cars,walkers,knocks,games,room:vehicles+buses,riders:knocks.riders,
+    jobs,help,graph,paths,cars,walkers,knocks,games,room:vehicles+buses,riders:knocks.riders,
     get time(){return time;},
     // amount 0..1 scales how many vehicles and people there are.
     restart(player,amount=1){
-      rand=random(seed);chance=random(seed+1);time=0;help?.clear();knocks.clear();bleeding.length=0;populate(amount);if(games)games.level=amount;poolAt=null;gather(player);market(player);
+      rand=random(seed);chance=random(seed+1);time=0;for(const j of jobs)j.clear();help?.clear();knocks.clear();bleeding.length=0;populate(amount);if(games)games.level=amount;poolAt=null;gather(player);market(player);
       for(const v of cars)drivers.place(v,player,true);
       for(const w of walkers)placeWalker(w,player,true);
     },
@@ -340,7 +342,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
         cast?.step(w,dt,player,walkers,w.id);if(knocks.stepPerson(w,dt,player))continue;
         stepWalker(w,dt,player);stepAside(w,dt,player,.32);
       }
-      help?.step(dt,player);if(help)events.push(...help.drain());knocks.stepRiders(dt);events.push(...knocks.drain(),...games?.drain()??[]);
+      help?.step(dt,player);if(help)events.push(...help.drain());for(const j of jobs){j.step(dt,player);events.push(...j.drain());}knocks.stepRiders(dt);events.push(...knocks.drain(),...games?.drain()??[]);
       // A pool under whoever was hit hard, once they lie still.
       for(let i=bleeding.length-1;i>=0;i--){const b=bleeding[i];if((b.t-=dt)>0)continue;bleeding.splice(i,1);if(b.w.fall)cast.gore.pool(b.w.x,b.w.z,.5);}return events;
     },

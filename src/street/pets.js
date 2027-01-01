@@ -93,7 +93,7 @@ export function makePets({life,layout,world,small=false,perches=null}){
   function survey(player){
     movers.length=0;const v=Math.hypot(player.vx,player.vz),f=v>2?{x:player.vx/v,z:player.vz/v}:{x:player.fx,z:player.fz};
     movers.push({me:true,x:player.x,z:player.z,v,f,hw:(player.width??1.86)/2,hl:(player.length??4.5)/2,box:{x:player.fx,z:player.fz},two:(player.width??1.86)<1.1});
-    for(const c of life.cars)if(c.on&&gap(c,player)<range+10)movers.push({car:c,x:c.x,z:c.z,v:c.v,f:{x:c.fx,z:c.fz},hw:c.width/2,hl:c.length/2,box:{x:c.fx,z:c.fz},two:c.kind==='scooter'});
+    for(const c of life.cars)if(c.on&&gap(c,player)<range+30)movers.push({car:c,x:c.x,z:c.z,v:c.v,f:{x:c.fx,z:c.fz},hw:c.width/2,hl:c.length/2,box:{x:c.fx,z:c.fz},two:c.kind==='scooter'});
   }
   // The worst of them for this one: seconds until it is here, and how far aside it would pass.
   function threat(a){

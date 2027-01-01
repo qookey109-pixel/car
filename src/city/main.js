@@ -330,7 +330,7 @@ function weather(dt){
   const w=WEATHER[sky],wind=gustAt(airAt+=dt),out=storm.update(dt,w.thunder&&(view===null||view==='result'));
   if(out.bolt)strike(out.bolt);if(out.thunder!==undefined)skySounds?.thunder(out.thunder);
   const glow=choice.flash==='off'?0:storm.glow;city.flash(glow,choice.flash==='full',glare);
-  air?.update(dt,camera.position,w,{wind,light:mode==='night'?.72:mode==='evening'?.88:1,height:renderer.domElement.height,lite,glow,age:storm.age});
+  air?.update(dt,camera.position,w,{wind,light:(mode==='night'?.72:mode==='evening'?.88:1)*(quality.level==='high'?.5:1),height:renderer.domElement.height,lite,glow,age:storm.age});
   skySounds?.update(view==='pause'?WEATHER.晴.sound:w.sound,wind.k,dry);
 }
 // Mostly down the street ahead, where it can be seen.
@@ -357,7 +357,7 @@ function render(dt){
   if(g){ghostMesh.position.set(g.x,0,g.z);ghostMesh.rotation.y=g.yaw;ghostMesh.material.opacity=Math.max(0,Math.min(.36,(distance(g,car.position)-1.5)*.12));}
   ribbon.visible=Boolean(guide);picture(dt);hud();
 }
-const picture=dt=>{const draw=()=>seated()?cockpit.draw(dt,player,{sky:WEATHER[sky],dark:city.view.dark,covered:dry,lite}):renderer.render(scene,camera);if(finer)finer.draw(draw,dt,{player,sky:WEATHER[sky],mode,dry});else draw();};
+const picture=dt=>{const draw=()=>seated()?cockpit.draw(dt,player,{sky:WEATHER[sky],dark:city.view.dark,covered:dry,lite,lift:quality.level==='low'?1:1.45+city.view.dark*1.1}):renderer.render(scene,camera);if(finer)finer.draw(draw,dt,{player,sky:WEATHER[sky],mode,dry});else draw();};
 // Slower machines get a slightly coarser picture instead of a stutter, then, on 自動, a plainer level.
 const keepPace=()=>{if(!qa)remember({cityPace:{gpu,level:pace.level,tooHeavy:pace.tooHeavy,at:Date.now()}});};
 function adapt(elapsed){

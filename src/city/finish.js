@@ -82,6 +82,8 @@ export function makeFinish({renderer,scene,camera,city,agents,folk,life,car,ride
       put('gl_FragColor=vec4(c,1.);',s.fragmentShader.includes('uStars')?`float s_=max(dot(d,uSunW),0.);c+=uSunC*(.3*pow(s_,8.)+.5*pow(s_,90.)+9.*smoothstep(.99955,.9998,s_)*(1.-.8*cloud))*(1.-uVeil)*(1.-uStorm*.9);gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>`:'gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>');return;
     }
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+COMMON).replace('#include <fog_fragment>',HAZE);
+    // Shop interiors are worked out whole by a program of their own: only the haze is new there.
+    if(kind==='street'&&s.fragmentShader.includes('vec3 roomView('))return;
     if(kind==='street'){
       // Leaves and grass move a little; awnings and washing hang still.
       s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>

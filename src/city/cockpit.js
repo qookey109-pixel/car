@@ -211,7 +211,7 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
       for(const a of c.arms)a.sleeve.color.setHex(rides.pour&&spec.coat||spec.sleeve);
     },
     // The three pictures of a frame. sky: the weather in force, dark: 0 day .. 1 night.
-    draw(dt,p,{sky,dark=0,covered=0,lite=false,wind=0}){
+    draw(dt,p,{sky,dark=0,covered=0,lite=false,wind=0,lift=1}){
       const id=rides.id,c=id==='skate'?null:cabins.get(id),info=renderer.info;info.autoReset=false;info.reset();bare(id);
       wet.update(dt,sky,covered);
       if(!c)load.calls=load.triangles=0;
@@ -231,7 +231,7 @@ export function makeCockpit({renderer,scene,camera,rides,car,fit,touch=false,cal
       if(!c)return;
       // The light of the street, dimmer inside.
       lights??={hemi:scene.children.find(o=>o.isHemisphereLight),sun:scene.children.find(o=>o.isDirectionalLight)};
-      const closed=!c.spec.column.bars;hemi.color.copy(lights.hemi.color);hemi.groundColor.copy(lights.hemi.groundColor);hemi.intensity=lights.hemi.intensity*(closed?.62:.9);sun.color.copy(lights.sun.color);sun.intensity=lights.sun.intensity*(closed?.42:.85)*(1-covered*.8);
+      const closed=!c.spec.column.bars;hemi.color.copy(lights.hemi.color);hemi.groundColor.copy(lights.hemi.groundColor);hemi.intensity=lights.hemi.intensity*(closed?.62:.9)*lift;sun.color.copy(lights.sun.color);sun.intensity=lights.sun.intensity*(closed?.42:.85)*(1-covered*.8);
       sun.position.copy(lights.sun.position).sub(lights.sun.target.position).normalize().applyAxisAngle(UP,-p.yaw).multiplyScalar(5);
       c.face.color.setScalar(mix(.82,1.12,dark));needle.color.setHex(0xff5a2a).multiplyScalar(mix(.85,1.25,dark));mirror.color.setScalar(mix(.93,.8,dark));
       const pace=wet.pace;u.uTime.value=(u.uTime.value+dt)%900;u.uWet.value=wet.wet;u.uFalling.value=wet.falling<.02?0:wet.falling;u.uRate.value=pace.rate;u.uDry.value=wet.dry;u.uOpen.value=wet.open;u.uClock.value=wet.clock;u.uLast.value=wet.last;u.uStroke.value=pace.stroke;u.uNight.value=dark;u.uHaze.value=.05+.035*pace.rate;

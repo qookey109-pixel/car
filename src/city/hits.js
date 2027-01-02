@@ -1,6 +1,8 @@
 // Everything about running into things in one parcel, and the people
 // on foot, fetched while the town is laid out.
 export {makeKnocks} from '../street/knock.js';
+// Where the signal masts stand.
+export {placeSignals} from '../street/signals.js';
 // The ambulance for whoever was knocked down hard.
 export {makeRescue} from '../street/rescue.js';
 export {makeLoose} from './loose.js';

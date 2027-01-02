@@ -37,9 +37,11 @@ for(const [name,make] of Object.entries(VEHICLES)){
       // (l is twice the area: the thin ends of window strips along a bus are left out.)
       if(l<.15||!(Math.abs(n[0])<.5&&Math.abs(n[2])>.3))continue;
       checked++;
+      // Only what lies within reach of this pane: the checks on GitHub have little time to spare.
+      const near=other.filter(t=>[0,1,2].every(k=>Math.min(t[0][k],t[1][k],t[2][k])<=Math.max(g[0][k],g[1][k],g[2][k])+.06&&Math.max(t[0][k],t[1][k],t[2][k])>=Math.min(g[0][k],g[1][k],g[2][k])-.06));
       for(let i=0;i<8;i++)for(let j=0;j<8-i;j++){
         const u=(i+1/3)/8,v=(j+1/3)/8,from=g[0].map((x,k)=>x+u*(g[1][k]-x)+v*(g[2][k]-x));
-        for(const t of other){const s=hit(from,n,t);assert(s===null||s<.001||s>.05,`${name} cut ${cut}: paint ${(s*1000).toFixed(0)} mm outside the screen at ${from.map(x=>x.toFixed(2))}`);}
+        for(const t of near){const s=hit(from,n,t);assert(s===null||s<.001||s>.05,`${name} cut ${cut}: paint ${(s*1000).toFixed(0)} mm outside the screen at ${from.map(x=>x.toFixed(2))}`);}
       }
     }
   }

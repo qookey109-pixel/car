@@ -3,7 +3,7 @@
 // releasing a drift gives a short turbo, and re-pressing gas just after release adds
 // an instant boost.
 export const FIXED_DT=1/60;
-export const DRIVE_DEFAULTS=Object.freeze({"acceleration":18,"accelFade":0.6,"maxSpeed":60,"brake":20,"drag":0.994,"lateralFriction":0.85,"driftFriction":0.96,"steerSpeed":2.35,"steerRise":0.15,"steerReturn":0.08,"highSpeedSteer":0.36,"driftSteer":1.4,"miniTurbo":1.15,"slipThreshold":3,"minSteerSpeed":1.2,"reverseMax":12,"gaugeRate":0.55,"maxCharges":2,"boostTime":2.2,"boostCap":1.22,"boostAccel":1.8,"exitWindow":0.4,"exitBoost":1.08,"driftDecay":0.12});
+export const DRIVE_DEFAULTS=Object.freeze({"acceleration":18,"accelFade":0.6,"maxSpeed":60,"brake":20,"drag":0.994,"lateralFriction":0.85,"driftFriction":0.96,"steerSpeed":2.35,"steerRise":0.15,"steerReturn":0.08,"highSpeedSteer":0.36,"driftSteer":1.4,"miniTurbo":1.15,"slipThreshold":3,"minSteerSpeed":1.2,"reverseMax":12,"gaugeRate":0.55,"maxCharges":2,"boostTime":2.2,"boostCap":1.22,"boostAccel":1.8,"exitWindow":0.4,"exitBoost":1.08,"driftDecay":0.12,"cornerKeep":0});
 export const driveState=()=>({vx:0,vz:0,yaw:0,steer:0,turbo:0,drifting:false,driftCharge:0,roll:0,slip:0,gauge:0,charges:0,boostT:0,exitT:0,thr:0,nitroHeld:false});
 export function driveStep(s,input,p,dt=1/60){
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -38,7 +38,9 @@ export function driveStep(s,input,p,dt=1/60){
   const yawRate=steer*p.steerSpeed*(1-(1-p.highSpeedSteer)*ratio)*clamp((Math.abs(f)-p.minSteerSpeed)/5,0,1)*(drift?p.driftSteer:1)*Math.sign(f);
   const yaw=s.yaw+yawRate*dt,ns=Math.sin(yaw),nc=Math.cos(yaw);
   f=-vx*ns-vz*nc;r=vx*nc-vz*ns;
-  const slip=Math.abs(r);r*=drift?p.driftFriction:p.lateralFriction;f*=p.drag;r*=p.drag;
+  const slip=Math.abs(r),held=Math.hypot(f,r);r*=drift?p.driftFriction:p.lateralFriction;f*=p.drag;r*=p.drag;
+  // With cornerKeep the gas holds the speed round a bend, however gentle the pull from rest is.
+  if(p.cornerKeep&&!drift&&throttle>0&&f>p.minSteerSpeed)f+=p.cornerKeep*Math.max(0,Math.min(held*p.drag-Math.hypot(f,r),Math.abs(yawRate*r)*dt));
   // A kart drift trades heading for slide, not for speed: hold at most driftDecay/s of loss.
   if(drift&&f>p.minSteerSpeed){const m=Math.hypot(f,r),keep=Math.min(p.maxSpeed,speed0*(1-p.driftDecay*dt));if(m>1e-6&&m<keep){f*=keep/m;r*=keep/m;}}
   const driftCharge=drift?Math.min(.25,(s.driftCharge||0)+(slip>=p.slipThreshold&&f>p.minSteerSpeed?dt:0)):0;

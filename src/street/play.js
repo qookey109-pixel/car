@@ -69,6 +69,8 @@ const SCENES={
   },
   shelter(s,t){
     const at=frameOf(t),seats=[[-.9,0],[.9,0]].map(([x,z])=>({p:at(x,z),yaw:facing(t.x-at(x,z).x,t.z-at(x,z).z),w:s.join(s.pick(['uncle','elder','uncle','angler']),{seat:1})})),look=Array.from({length:s.small?1:3},(_,i)=>{const p=at([.15,-.75,.8][i],[1.55,-1.5,-1.45][i]);return {p,w:s.join(s.pick(['uncle','granny','passer','chief']))};});
+    // Under a roof nobody puts an umbrella up.
+    for(const o of [...seats,...look])o.w.mind.prepared=false;
     return ()=>{for(const [i,o] of seats.entries())o.w.to=o.w.here?{...o.p,yaw:o.yaw,seat:.46,rail:true,move:'chess',clock:s.t+i*3.5}:{...o.p,yaw:o.yaw,speed:1.1};
       for(const [i,o] of look.entries())o.w.to={...o.p,yaw:facing(t.x-o.p.x,t.z-o.p.z),speed:1.1,move:(s.t+i*4)%13<8?'peek':'tell'};};
   },

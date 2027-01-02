@@ -143,7 +143,7 @@ let dry=0,dryGrip=0;
 // What falls and how it sounds comes along with the first wet day, not with the page. If it
 // cannot be fetched the rest of the weather still works, and the next wet day tries again.
 let air=null,skySounds=null,airLoading=null;
-const loadAir=()=>airLoading??=Promise.all([import('./storm.js'),import('../audio/WeatherSounds.js')]).then(([s,a])=>{s.addShelters({layout,cover:city.cover,markets});city.light.refresh();air=s.makeStormScene(scene,{touch,roofs:city.light.uniforms});skySounds=new a.WeatherSounds(audio);}).catch(()=>{airLoading=null;});
+const loadAir=()=>airLoading??=Promise.all([import('./storm.js'),import('../audio/WeatherSounds.js')]).then(([s,a])=>{s.addShelters(layout,city,markets);air=s.makeStormScene(scene,{touch,roofs:city.light.uniforms});skySounds=new a.WeatherSounds(audio);}).catch(()=>{airLoading=null;});
 // What flies overhead is fetched once the street is there; without it the sky is merely empty.
 let aloft=null;const loadAloft=()=>import('./aloftScene.js').then(m=>{aloft=m.makeSkyLife({scene,audio,touch,games:life.games,tops:(x,z,r)=>tops.near(x,z,r),pixel:()=>renderer.domElement.height});}).catch(()=>{});
 function grip(){dryGrip=dry;const w=WEATHER[sky],drive=wetDrive(rides.drive(),dry?{slick:w.slick*(1-dry)}:w);dryPull=drive.acceleration;Object.assign(car.driveParams,drive);if(skating()&&tricks.free)Object.assign(car.driveParams,GLIDE);}

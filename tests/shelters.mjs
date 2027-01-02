@@ -7,8 +7,7 @@ import {buildCityLayout} from '../src/city/layout.js';
 import {readPlaces} from '../src/city/places.js';
 import {makeCover} from '../src/city/cover.js';
 import {WEATHER,gustAt,leanOf} from '../src/city/weather.js';
-import {addShelters} from '../src/city/shelters.js';
-import {stallRoof} from '../src/city/marketScene.js';
+import {addShelters,stallRoof} from '../src/city/shelters.js';
 import {frame} from '../src/sanchong/meshKit.js';
 
 const read=f=>JSON.parse(fs.readFileSync(new URL('../data/sanlu/'+f,import.meta.url))),net=buildNetwork(read('open-map.json')),layout=buildCityLayout(net,{places:readPlaces(read('real-places.json'))}),cover=makeCover(layout),plain=makeCover(layout);
@@ -22,7 +21,7 @@ const stretch={market:{when:['morning','night']},open:'',stalls:sells.map((s,i)=
 const markets={stretches:[],onTurn:f=>turns.push(f)};
 const shelter=layout.stops.find(s=>s.kind==='shelter'),leaf=layout.trees[0];
 const streets=[];for(const r of net.roads){const n=Math.ceil(Math.hypot(r.b.x-r.a.x,r.b.z-r.a.z)/9);for(let i=0;i<=n;i++)streets.push([r.a.x+(r.b.x-r.a.x)*i/n,r.a.z+(r.b.z-r.a.z)*i/n]);}
-addShelters({layout,cover,markets});addShelters({layout,cover,markets});
+let redrawn=0;const city={cover,light:{refresh:()=>redrawn++}};addShelters(layout,city,markets);addShelters(layout,city,markets);assert.equal(redrawn,1);
 layout.all();
 // Bus shelters and park pavilions.
 assert(cover.over(...local(shelter,-.5,-.12))>=2.41,'bus shelter');
@@ -36,7 +35,7 @@ for(const b of lanes)assert(cover.over(...local(b,0,b.d/2+.4))>=2.7,'a hood that
 const awned=layout.buildings.filter(b=>b.look==='arcade'&&b.awning>=0&&b.kind!=='school');assert(awned.length>20,''+awned.length);
 for(const b of awned)assert(cover.over(...local(b,0,b.d/2+.5))>=2.7,'an awning that leaks');
 // Trees stop the drops in the picture from above, not for the car on the road below.
-{const on=cover.near(leaf.x,leaf.z,1).filter(r=>r.leafy&&Math.hypot(r.x-leaf.x,r.z-leaf.z)<.01);assert(on.length===2,'no crown over a tree');}
+{const on=cover.near(leaf.x,leaf.z,1).filter(r=>r.leafy&&Math.hypot(r.x-leaf.x,r.z-leaf.z)<.01);assert(on.length===3,'no crown over a tree');}
 // Stalls: a roof only while the market is open, none over the hoop game.
 const s=stretch,mid=o=>local(o,0,0);assert(s.stalls.every(o=>open(...mid(o))));
 markets.stretches.push(s);turns.forEach(f=>f(s));

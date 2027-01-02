@@ -34,15 +34,6 @@ const dim=(hex,k)=>[16,8,0].reduce((s,b)=>s|Math.min(255,Math.round((hex>>b&255)
 const CLOTH=[0xd9628a,0x3f6fb0,0xe8e2d5,0x2f3238,0xd8a53a,0x5b9a8b,0xb0463b,0x7c5aa0],TARPS=[0x2f6fb8,0xc9473b,0x2f8f62,0xe0a92e,0x3b9aa8],STEEL=0xb9c0c2,DARK=0x2b2f31,WOOD=0x9a7648;
 const PILE={veg:[0x4f9a3a,0x86b84a,0xe6e9d8,0x3d7f36,0xe2732c],fruit:[0xd8452e,0xe8a13a,0x9cc04a,0xe6cf4a,0xc23b5a],fish:[0xaebcc4,0x8b9da8,0xd98a72],meat:[0xc4524c,0xd98a80,0xa83a36],flower:[0xd9628a,0xe8c04a,0xf3ecf0,0xb03a78],egg:[0xe2bf96,0xf0e4d2],bread:[0xc98a42,0xe0ae62],poultry:[0xd9a05c,0xc4863f],dumpling:[0xf0eadb,0xe8dcc0]};
 
-// What a stall stands under while it is open, for drawing it and for keeping the rain off:
-// the roof of a steel cart, a parasol (round is its radius) or a tarp. A hoop game has none.
-export function stallRoof(o,when){
-  const k=o.sells[when];
-  if(k==='ring')return null;
-  if(when!=='morning'&&!['clothes','shoes','toys','veg','fruit','fish','meat','flower'].includes(k))return {cart:true,over:.1,back:-.55,front:.62,h:2.15};
-  if(when==='morning'&&hash(o.id)<.62)return {round:Math.min(1.5,o.w*.62),z:-.09,h:2.3};
-  return {over:.12,back:-.62,front:.78,h:2.2};
-}
 export function makeMarketScene(scene,{markets,materials,touch=false}){
   const shine=new THREE.MeshBasicMaterial({map:sheet(),vertexColors:true}),WHITE=uvOf('white');
   // Something round lying there: a dome rx wide and rz deep.
@@ -59,8 +50,7 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
   function stallFar(o,when,S,G,P){
     const at=frame(o),k=o.sells[when],r=hash(o.id),w=o.w,lit=when!=='morning',T=TARPS[Math.floor(r*997)%TARPS.length];
     if(k==='ring'){S.surf=SURF.canvas;box(S,at,0,.12,0,w,.24,1.05,0x2f6fb8,{back:false});S.surf=0;for(const s of [-1,1])post(S,at,s*(w/2-.05),-.5,2.2);sign(G,at,k,-w/2,w/2,1.75,2.25,-.48,false);return;}
-    const roof=stallRoof(o,when);
-    if(roof.cart){
+    if(lit&&!['clothes','shoes','toys','veg','fruit','fish','meat','flower'].includes(k)){
       // A steel cart with a roof of its own, the board along its edge.
       const body=dim(Number('0x'+BOARDS[k][1].slice(1)),.9);box(S,at,0,.56,0,w-.1,.72,.84,body);box(S,at,0,.95,0,w,.07,.98,STEEL,{back:true});front(S,at,-w/2+.12,w/2-.12,.3,.82,.43,dim(body,1.25));
       for(const s of [-1,1]){post(S,at,s*(w/2-.06),.42,2.15,STEEL);post(S,at,s*(w/2-.06),-.4,2.15,STEEL);box(S,at,s*(w/2-.35),.2,.1,.1,.4,.4,0x1e2022,{top:false});}
@@ -70,8 +60,8 @@ export function makeMarketScene(scene,{markets,materials,touch=false}){
     }
     // A board on trestles with a cloth; by day under a parasol, in the evening under a tarp and tubes.
     const cloth=[0xd8d2c2,0x3f6fb0,0xc9473b,0x3f8a5c,0xe0d9c8][Math.floor(r*83)%5];S.surf=SURF.canvas;box(S,at,0,.36,0,w-.06,.72,1,cloth,{top:false});S.surf=0;box(S,at,0,.74,0,w,.05,1.08,k==='fish'||k==='meat'?0xcfd6d8:WOOD,{back:true});
-    if(roof.round){
-      const R=roof.round,n=touch?6:8,y=2.18,pole=-.34;post(S,at,0,pole,2.6,0xc9ccc8,.05);S.surf=0;const two=r<.3;
+    if(!lit&&r<.62){
+      const R=Math.min(1.5,w*.62),n=touch?6:8,y=2.18,pole=-.34;post(S,at,0,pole,2.6,0xc9ccc8,.05);S.surf=0;const two=r<.3;
       for(let i=0;i<n;i++){const a=i/n*Math.PI*2+.3,c=a+Math.PI*2/n,p=at(Math.cos(a)*R,y,pole+.25-Math.sin(a)*R),q=at(Math.cos(c)*R,y,pole+.25-Math.sin(c)*R),top=at(0,y+.52,pole+.25),hex=two?(i%2?0xf0ece0:T):dim(T,i%2?1.08:.95);S.quad([p,q,top,top],hex);S.quad([q,p,top,top],dim(hex,.55));}
     }else{
       for(const s of [-1,1]){post(S,at,s*(w/2-.04),.5,2.1);post(S,at,s*(w/2-.04),-.5,2.35);}sheetTop(S,at,-w/2-.12,w/2+.12,.78,2.08,-.62,2.42,T);

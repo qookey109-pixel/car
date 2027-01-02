@@ -6,7 +6,7 @@ import {SURF} from '../sanchong/meshKit.js';
 // A finer finish for every crown (leaves.js), put in by finish.js where there is room for it.
 let leaves=null,fine=1;export const useTrees=(f,n=1)=>{leaves=f;fine=n;};
 const BARK=0x75685a,GREENS={banyan:[0x34703a,0x3d7a3c],camphor:[0x4c8a41,0x5a9446],almond:[0x57923f,0x65a045],palm:[0x4f8a3e,0x5b9444],pine:[0x2f6242,0x376b46]};
-export const wobble=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v);};
+const wobble=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v);};
 // Neighbours are mostly of one kind, as they were planted together.
 export function speciesAt(x,z,school=false){
   const r=wobble(Math.floor(x/90),Math.floor(z/90)+3);

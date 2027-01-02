@@ -5,20 +5,31 @@
 import {frame} from '../sanchong/meshKit.js';
 import {random} from '../sanchong/layout.js';
 import {makeIndex} from './layout.js';
-import {speciesAt,wobble} from './trees.js';
+import {speciesAt} from './trees.js';
 import {kindOf} from './shops.js';
-import {stallRoof} from './marketScene.js';
 
 // Where a crown's leaves stop the drops (radius, height) for a tree of size 1. A palm's fronds
 // and the slim pine keep nothing off.
 const CROWN={banyan:[2.35,4.2],camphor:[1.85,4.5],almond:[2,5]};
 
+const hash=a=>{const v=Math.sin(a*91.7)*43758.5453;return v-Math.floor(v);};
+// The same throw of the dice as trees.js, so a crown is as big here as it is drawn.
+const wobble=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v);};
+// What a stall stands under while it is open, as marketScene.js draws it: the roof of a steel
+// cart, a parasol (round is its radius) or a tarp. A hoop game has none.
+export function stallRoof(o,when){
+  const k=o.sells[when];
+  if(k==='ring')return null;
+  if(when!=='morning'&&!['clothes','shoes','toys','veg','fruit','fish','meat','flower'].includes(k))return {over:.1,back:-.55,front:.62,h:2.15};
+  if(when==='morning'&&hash(o.id)<.62)return {round:Math.min(1.5,o.w*.62),z:-.09,h:2.3};
+  return {over:.12,back:-.62,front:.78,h:2.2};
+}
 // add(owner, x, z, w, d, h): a rectangle w by d at (x,z) in the owner's own frame, its underside h.
 function makeShelters(){
   const index=makeIndex(48);
   const add=(o,x,z,w,d,h,more)=>{const [px,,pz]=frame(o)(x,0,z);index.addRect({x:px,z:pz,yaw:o.yaw,w,d,h,...more});};
-  // Two crossed rectangles make a roundish roof.
-  const round=(o,x,z,r,h,more)=>{add(o,x,z,r*1.8,r*1.1,h,more);add(o,x,z,r*1.1,r*1.8,h,more);};
+  // Three long rectangles turned a sixth of a circle apart make a round roof.
+  const round=(o,x,z,r,h,more)=>{const [px,,pz]=frame(o)(x,0,z);for(let i=0;i<3;i++)index.addRect({x:px,z:pz,yaw:o.yaw+i*Math.PI/3,w:r*1.9,d:r*1.1,h,...more});};
   // Leaves keep the drops off whoever looks, but a car under them is still on a wet road.
   const tree=(x,z,k,{kind,school}={})=>{
     const c=CROWN[kind??speciesAt(x,z,school)];if(!c)return;const s=k*(.92+.16*wobble(x,z));
@@ -86,7 +97,7 @@ function stallRoofs({add,round},s){
 }
 
 // Adds the small roofs to the cover of the town, from now on and for all that already stands.
-export function addShelters({layout,cover,markets}){
+export function addShelters(layout,{cover,light},markets){
   if(cover.sheltered)return;cover.sheltered=true;
   const shelters=makeShelters(),{index}=shelters,on=r=>!r.live||r.live();
   blockRoofs(shelters,layout);layout.onBlock(block=>blockRoofs(shelters,block));townRoofs(shelters,layout);
@@ -101,4 +112,5 @@ export function addShelters({layout,cover,markets}){
     const base=over(x,z,lean,y),h=top(x,z,y);if(h<=base)return base;
     const px=x-lean.x*(h-y),pz=z-lean.z*(h-y);return top(px,pz,y)||over(px,pz,undefined,y)?h:base;
   };
+  light?.refresh();
 }

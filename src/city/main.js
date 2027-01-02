@@ -17,7 +17,7 @@ import {CAR_FIT,addBrakeLights,drawnSize,fitStreetCar} from '../sanchong/streetC
 import {makeBrakeDriftKey} from '../sanchong/controls.js';
 import {inside,solidFootprint} from '../sanchong/layout.js';
 import {buildTown} from '../street/town.js';
-import {buildAgents,placeSignals} from '../street/agents.js';
+import {buildAgents} from '../street/agents.js';
 import {makeGuide,makeRouter,smooth} from '../street/nav.js';
 import {makeChaseCamera,makeRouteMarks} from '../street/parts.js';
 import {ghostAt,makeRace,makeRecorder,readGhosts,readProgress,saveGhost,saveProgress} from '../street/modes.js';
@@ -112,7 +112,7 @@ for(const m of layout.medians)wall(m,m.h);if(layout.junction.lattice)wall(layout
 const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(c.p.x/BLOCK)+':'+Math.floor(c.p.z/BLOCK);if(!signalsIn.has(k))signalsIn.set(k,[]);signalsIn.get(k).push(c);}
 layout.onBlock(block=>{
   for(const b of block.buildings){wall(solidFootprint(b),6);if(b.floors>2)tops.add({x:b.x,z:b.z,r:Math.max(b.w,b.d)/2,h:3.6+(b.floors-1)*3},b.x,b.z,b.x,b.z);}for(const b of block.props)wall(b,6);for(const b of block.corners)wall(b,1.2);for(const c of block.cars)wall(c,1.4,c.long?2:1);for(const p of block.poles)posts.add(p,p.x,p.z,p.x,p.z);
-  const fresh=placeSignals(life.graph,layout,p=>!layout.roadNear(p,.3)&&!layout.stands(p,.2),signalsIn.get(block.key)??[]);
+  const fresh=hits.placeSignals(life.graph,layout,p=>!layout.roadNear(p,.3)&&!layout.stands(p,.2),signalsIn.get(block.key)??[]);
   signals.push(...fresh);agents.addSignals(fresh);counts.addSignals(fresh);markets.addBlock(block);city.addBlock(block,fresh);
 });
 

@@ -134,25 +134,6 @@ export function buildAgents(scene,town){
   };
 }
 
-// Where each signal stands: a mast across the junction facing the traffic it holds.
-export function placeSignals(graph,layout,clear,only=graph.signals){
-  return only.map(cluster=>{
-    const heads=[];
-    for(const arm of cluster.arms){
-      const d=Math.hypot(arm.q.x-arm.p.x,arm.q.z-arm.p.z),ox=(arm.q.x-arm.p.x)/d,oz=(arm.q.z-arm.p.z)/d,rx=oz,rz=-ox;
-      const others=cluster.arms.filter(a=>a!==arm).map(a=>a.road.half),across=Math.max(...others);
-      const side=arm.road.half+.75;
-      const far={x:arm.p.x-ox*(across+1.6)+rx*side,z:arm.p.z-oz*(across+1.6)+rz*side},near={x:arm.p.x+ox*(across+3.4)+rx*side,z:arm.p.z+oz*(across+3.4)+rz*side};
-      const pole=clear(far)?far:near,yaw=Math.atan2(ox,oz);
-      const reach=Math.min(3.2,arm.road.half*.7),y=5.35;
-      const center={x:pole.x-rx*reach,z:pole.z-rz*reach};
-      // Seen by the driver: red on the left, green on the right.
-      const lamps=[-1,0,1].map(k=>({x:center.x+rx*k*.42+ox*.17,y,z:center.z+rz*k*.42+oz*.17,size:.17}));
-      heads.push({pole,yaw,reach,y,center,group:arm.group,lamps,rx,rz});
-    }
-    return {cluster,heads,p:cluster.p};
-  });
-}
 export function drawSignals(signals,cellAt){
   for(const s of signals)for(const h of s.heads){
     const buffer=cellAt(h.pole).solid,at=frame({x:h.pole.x,z:h.pole.z,yaw:h.yaw});

@@ -75,7 +75,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     if(v.kind==='scooter')return v.way.heat>.7&&v.way.haste>.6?mix(a,b,.55):b-.2-v.side*.5;
     const slow=v.kind!=='car'||v.way.haste<.35||v.side>.72;return slow?Math.min(b,1.5):Math.max(a,-1.2+v.side*.3);
   }
-  const apart=(v,o,lat=v.lat)=>Math.min(Math.abs(lat-o.lat),Math.abs(lat-(o.goal??o.lat)))>(v.width+o.width)/2+.22;
+  const apart=(v,o,lat=v.lat)=>Math.min(Math.abs(lat-o.lat),Math.abs(lat-(o.goal??o.lat)))>(v.width+o.width)/2+(v.siren&&v.call?.04:.22);
   const still=o=>o.knock&&o.knock.stage!=='back';
   // Distance along the road between two vehicles, bumper to bumper; null when not in the way.
   function between(v,o,left){
@@ -294,15 +294,23 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     const {gap,lead,who,left}=ahead(v,player),mood=v.mood?.name,limits=span(v),narrow=!v.link&&!wide(v.plan.to)&&left<38;
     // Whoever keeps standing in the street is asked to move over (spacing.js) rather than waited for.
     if(v.nudge>0)v.nudge-=dt;else if(v.v<.3&&beside.includes(who)){if((v.behind=(v.behind??0)+dt)>(v.call?.8:3.5)){v.nudge=3;v.behind=0;}}else v.behind=0;
-    let push=v.halt||Number.isFinite(v.errand)?errand(v,dt,left,limits):1;if(v.siren&&v.halt&&v.halt.stage!=='stand')v.served=v.lane;
+    const urgent=Boolean(v.siren&&v.call);let giving=false,push=v.halt||Number.isFinite(v.errand)?errand(v,dt,left,limits):1;if(v.siren&&v.halt&&v.halt.stage!=='stand')v.served=v.lane;
     // ---- Where across the lane.
     if(!v.halt){
       // Out of the way of blue lights, or of a horn that frightens: to the kerb, and all but stopped
       // once it is close. Whoever comes the other way slows and keeps right as well.
       const behind=!v.siren&&sirens.find(s=>s!==v&&(s.lane===v.lane&&!s.link&&!v.link&&s.s<v.s||s.plan?.to===v.lane||s.link?.to===v.lane)&&distance(s,v)<60);
       const meets=!v.siren&&!behind&&!v.link&&v.lane.reverse&&sirens.find(s=>s.lane===v.lane.reverse&&!s.link&&(s.x-v.x)*v.fx+(s.z-v.z)*v.fz>-4&&distance(s,v)<40);
-      if(behind||meets||v.yields>0){v.goal=limits[1];push=Math.min(push,behind&&distance(behind,v)<30?.14:meets?.3:.55);if(way.signals)v.signal=2;}
+      if(behind||meets||v.yields>0){
+        // Right up to the kerb to leave the room.
+        if(giving&&!v.link)limits[1]+=.3;v.goal=limits[1];if(way.signals)v.signal=2;
+        // Still creeping while it pulls over, then at a stand until they are by.
+        const aside=Math.abs(v.goal-v.lat)<.15,near=behind&&distance(behind,v)<30;giving=Boolean(behind||meets);
+        push=Math.min(push,aside&&(near||meets)?0:near?.3:meets?.4:.55);
+      }
       else if(v.link||narrow)v.goal=clamp(narrow&&v.solid?0:v.goal,...(narrow?room(v,v.plan.to).map((q,i)=>i?Math.min(q,limits[1]):Math.max(q,limits[0])):limits));
+      // On call and somebody ahead: over to the middle of the road, they take the kerb.
+      else if(urgent&&wide(v.lane)&&cars.some(o=>o!==v&&o.on&&!o.link&&o.lane===v.lane&&o.s>v.s-2&&o.s-v.s<40)){limits[0]-=.25;v.goal=limits[0];}
       else if(wide(v.lane)){
         const inner=v.plan.turn>.6,outer=v.plan.turn<-.12,near=left<34,obstacle=who==='player'?{lat:v.lat+v.other,width:player.width??1.86,v:lead}:who&&who.lat!==undefined?who:null;
         const slow=obstacle&&gap<9+v.v*1.4&&lead<v.top*(.55+way.haste*.35)&&(!obstacle.waits||v.dare);
@@ -323,7 +331,8 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
       if(o===v||!o.on||still(o)||(o.link??o.lane)!==(v.link??v.lane))continue;const d=o.s-v.s;if(Math.abs(d)>(o.length+v.length)/2+.5)continue;
       const g=o.lat-v.lat;if(g*want>0&&Math.abs(g)-(v.width+o.width)/2<Math.min(.3,Math.abs(want))){blocked=true;if(d>0)ease=.6;}
     }
-    const quick=(v.link||!wide(v.lane)?2.4:v.kind==='scooter'?1.9:1.15+way.haste*.5)*Math.min(1,v.v/3.2),to=blocked?0:clamp(want*1.8,-quick,quick);
+    // Giving way, even one at a stand shuffles over.
+    const quick=(v.link||!wide(v.lane)?2.4:v.kind==='scooter'?1.9:1.15+way.haste*.5)*Math.min(1,giving||urgent?Math.max(.5,v.v/3.2):v.v/3.2),to=blocked?0:clamp(want*1.8,-quick,quick);
     v.latV+=(to-v.latV)*Math.min(1,dt*5);v.lat+=v.latV*dt;
     if(!v.halt&&!v.link&&Math.abs(want)>.7&&!blocked&&way.signals&&v.signal===0&&wide(v.lane))v.signal=want>0?2:1;
     if(v.signal===0&&way.signals&&(v.link??v.plan)&&(v.link||left<26)){const t=(v.link??v.plan).turn;v.signal=t>.6?1:t<-.6?2:0;}

@@ -225,7 +225,8 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
       const s=cast?.corner(w)?rand()<.5?.7:path.length-.7:rand()*path.length,p=sample(path.line,s,{}),d=distance(p,player);
       const ahead=d&&((p.x-player.x)*player.fx+(p.z-player.z)*player.fz)/d;
       if(d>reach*.8||!opening&&d<(ahead>.5?reach*.6:reach*.3)||cast&&n<26&&!(fair?markets.at(p.x,p.z):cast.suits(w,path,p)))continue;
-      if(cast){w.path=path;w.beside=pickSide(w,s);if(w.beside===null)continue;p.x-=p.fz*path.side*w.beside;p.z+=p.fx*path.side*w.beside;if(walkers.some(o=>o!==w&&o.on&&distance(o,p)<.9))continue;}
+      if(cast){w.path=path;w.beside=pickSide(w,s);if(w.beside===null)continue;p.x-=p.fz*path.side*w.beside;p.z+=p.fx*path.side*w.beside;// Where a footpath runs out into another street, nobody is put down to stand in the road.
+        if(!fair&&layout.roadNear?.(p,-1)&&!markets?.at(p.x,p.z))continue;if(walkers.some(o=>o!==w&&o.on&&distance(o,p)<.9))continue;}
       Object.assign(w,{on:true,path,s,dir:rand()<.5?1:-1,x:p.x,z:p.z,side:0,push:0,mode:'walk',wait:0,run:false,hx:0,hz:0,fall:null,notice:0});
       w.yaw=w.still?Math.atan2(p.fz*path.side,-p.fx*path.side)+(rand()-.5)*1.4:0;if(cast){w.push=w.beside;w.look=0;cast.settle(w);}
       return true;

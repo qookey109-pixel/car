@@ -12,9 +12,11 @@ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),any=l=>l[Math.floor(Math.rand
 const series=id=>Object.entries(TAKES.ride).filter(([n])=>n.startsWith(id)&&n.length===id.length+1).map(([name,[,,m]])=>({name,base:m.rpm,mid:m.mid??m.rpm}));
 export const ENGINES=Object.freeze({car:series('car'),van:series('van'),moto:series('moto'),scooter:series('scooter')});
 // What brings each recording to the level of the made-up sound it stands for.
-export const TRIM={car:2.6,van:2,moto:1.95,scooter:2.45,skid:1.2,market:1,insects:3.2,hiss:3.2,roar:1,wind:.6,traffic:2,rider:2.4,horn:.22,honk:4,crash:.27,fist:.42,thunder:.8,drum:.24,rim:.15,cymbal:.15,dog:.3,cat:.22,bird:.05,rocket:.3,rush:.3,roof:.42};
+export const TRIM={car:2.6,van:2,moto:1.95,scooter:1.68,skid:1.2,insects:3.2,hiss:3.2,roar:1,wind:.6,traffic:2,rider:2.4,horn:.22,honk:4,crash:.27,fist:.42,thunder:.8,drum:.24,rim:.15,cymbal:.15,dog:.3,cat:.22,bird:.05,rocket:.3,rush:.3,roof:.42};
 
-// How fast the engine turns. km/h in, turns a minute out; s remembers the gear between calls.
+// Centre frequency and boost of the structure heard from each seat.
+const BODY={car:[112,4],van:[88,5],moto:[205,3.5],scooter:[290,2.5]};
+// km/h in, turns a minute out. Remember the gear between calls.
 const TOPS={car:[38,68,105,150,215],van:[16,30,48,74]};
 export function turnsOf(id,{kmh=0,load=0,rpm=0},s={}){
   if(id==='moto')return 1150+clamp(rpm,0,1.05)*5900;
@@ -24,7 +26,8 @@ export function turnsOf(id,{kmh=0,load=0,rpm=0},s={}){
   s.gear=Math.min(s.gear??0,tops.length-1);
   while(s.gear<tops.length-1&&at(s.gear)>full*(.44+.4*load))s.gear++;
   while(s.gear>0&&at(s.gear-1)<full*(.3+.36*load))s.gear--;
-  return Math.max(idle,at(s.gear)+load*(kmh<8?900:160));
+  // Blend out the launch revs instead of dropping 740 rpm at 8 km/h.
+  return Math.max(idle,at(s.gear)+load*(160+740*clamp(1-kmh/12)));
 }
 // How much of each recording is heard at that speed: two neighbours at most, equally loud together.
 export function blend(takes,rpm){
@@ -56,7 +59,9 @@ export class RealSounds{
   // A recording that goes round for as long as it is needed. Starts anywhere in it.
   round(name,out,gain=1){
     const c=this.audio.ctx,s=this.source(name,true),g=c.createGain(),[at,len]=TAKES[PACK[name]][name];
-    g.gain.value=gain;s.connect(g);g.connect(out);s.start(c.currentTime,at+Math.random()*len);return {s,g,stop(){s.stop(c.currentTime+.3);g.gain.setTargetAtTime(0,c.currentTime,.05);}};
+    g.gain.value=0;if(gain)g.gain.setTargetAtTime(gain,c.currentTime,.035);
+    s.connect(g);g.connect(out);s.start(c.currentTime,at+Math.random()*len);
+    return {s,g,stop(){s.stop(c.currentTime+.3);g.gain.setTargetAtTime(0,c.currentTime,.05);}};
   }
   // One that is heard once. Answers how long it lasts.
   once(name,out,gain,{rate=1,after=0}={}){
@@ -74,10 +79,9 @@ export class RealSounds{
     const a=this.audio,c=a.ctx;if(!c||!a.enabled||c.state!=='running')return;
     this.load('ride');if(this.packs.ride||this.tries.ride)this.load('town');
     const {pets,sky}=this.more(),st=this.street;if(sky?.layers)this.load('sky');
-    this.engine();this.seat(sky);this.swap('skid','skid',a.skidFilter,a.skidGain);
+    if(!quiet)this.engine(dt);
+    this.seat(sky);this.swap('skid','skid',a.skidFilter,a.skidGain);
     if(st.ready){
-      // Pans, cups, bags and steps of a market, under the made-up murmur: nobody's language.
-      if(this.has('market')){this.stalls??=this.round('market',a.bus.street,0);this.stalls.g.gain.setTargetAtTime(TRIM.market*st.levels.crowd,c.currentTime,.25);}
       if(!this.taken.has('insects')&&this.has('insects')){this.swap('insects','insects',st.chirp,st.cricketGain);}
       this.traffic(st.voices,quiet);
     }
@@ -86,35 +90,48 @@ export class RealSounds{
   }
 
   // ---- The player's own engine, through the gain that the made-up one had.
-  engine(){
+  engine(dt){
     const a=this.audio,c=a.ctx,d=a.state,id=d.id,t=c.currentTime;if(!this.has('car0')||!a.engineGain)return;
+    if(!ENGINES[id]){
+      for(const l of this.loops??[])l.stop();
+      this.loops=null;this.id=null;return;
+    }
     if(!this.tone){
       a.engineFilter.disconnect();const f=this.tone=c.createBiquadFilter();f.type='lowpass';f.Q.value=-3;f.frequency.value=2500;
       const b=this.body=c.createBiquadFilter();b.type='peaking';b.Q.value=.8;b.gain.value=0;f.connect(b);b.connect(a.engineGain);
     }
-    if(ENGINES[id]&&this.id!==id){
+    if(this.id!==id){
       for(const l of this.loops??[])l.stop();
       this.id=id;this.gear={};this.rpm=0;this.loops=ENGINES[id].map(k=>this.round(k.name,this.tone,0));
     }
-    if(!this.loops||!ENGINES[id])return;
-    const want=turnsOf(id,d,this.gear);this.rpm=this.rpm?this.rpm+(want-this.rpm)*.16:want;
+    const want=turnsOf(id,d,this.gear);this.rpm=this.rpm?this.rpm+(want-this.rpm)*(1-Math.exp(-dt/.096)):want;
     const takes=ENGINES[id],loud=blend(takes,this.rpm);
     for(const [i,l] of this.loops.entries()){l.s.playbackRate.setTargetAtTime(clamp(this.rpm/takes[i].base,.25,3),t,.03);l.g.gain.setTargetAtTime(loud[i]*TRIM[id],t,.04);}
     // Behind the car one hears the exhaust, bright and open. In the seat the engine comes through
     // the floor: dark and full. On two wheels it is right between the knees, close and rough.
     const at=a.position,cabin=at==='cabin',rider=at==='rider';
     this.tone.frequency.setTargetAtTime(cabin?330+d.load*300+this.rpm*.05:(rider?1300:1900)+d.load*(rider?2600:5200)+this.rpm*.5,t,.07);
-    this.body.frequency.setTargetAtTime(cabin?105:210,t,.1);this.body.gain.setTargetAtTime(cabin?5:rider?4:0,t,.1);
+    const [hz,db]=BODY[id];
+    this.body.frequency.setTargetAtTime(hz,t,.1);
+    this.body.gain.setTargetAtTime(cabin||rider?db:0,t,.1);
   }
 
   // ---- What is only heard from the seat: rain on the roof over one's head, the wind about the
   // ears of a rider. Horns outside come through the glass.
   seat(sky){
     const a=this.audio,c=a.ctx,t=c.currentTime,cabin=a.position==='cabin',on=a.view==null,kmh=a.state.kmh??0;
-    if(this.has('rush')){this.rush??=this.round('rush',a.bus.road,0);this.rush.g.gain.setTargetAtTime(a.position==='rider'?TRIM.rush*clamp((kmh-8)/72)**1.4:0,t,.12);}
-    // Not by way of the weather's own bus, which the glass has made dull: this is inside. So it
-    // minds the slider, the pause and warnings by itself.
-    if(sky?.layers&&this.has('roof')){this.roof??=this.round('roof',a.mixer.ducks.weather,0);this.roof.g.gain.setTargetAtTime(cabin&&on?TRIM.roof*a.mix.weather*clamp(sky.layers.roar.g.gain.value*9+sky.layers.hiss.g.gain.value*2):0,t,.1);}
+    if(this.has('rush')){
+      this.rush??=this.round('rush',a.bus.road,0);
+      const k=clamp((kmh-8)/72);
+      this.rush.s.playbackRate.setTargetAtTime(.8+.4*k,t,.14);
+      this.rush.g.gain.setTargetAtTime(a.position==='rider'?TRIM.rush*k**1.4:0,t,.12);
+    }
+    // Roof taps originate inside the glass. The mixer owns their gate even when map frames stop.
+    if(sky?.layers&&this.has('roof')){
+      this.roof??=this.round('roof',a.mixer.roof,0);
+      const rain=clamp(sky.layers.roar.g.gain.value*3+sky.layers.hiss.g.gain.value*2);
+      this.roof.g.gain.setTargetAtTime(cabin&&on?TRIM.roof*rain*(1-sky.cover):0,t,.1);
+    }
   }
   glass(out,own){
     if(this.audio.position!=='cabin')return out;const f=this.audio.ctx.createBiquadFilter();f.type='lowpass';f.Q.value=-3;f.frequency.value=own?1500:900;f.connect(out);return f;
@@ -122,10 +139,12 @@ export class RealSounds{
 
   // ---- What drives past: the same three voices, each with the engine of what it stands for.
   traffic(voices,quiet){
-    if(!this.has('vespa'))return;const c=this.audio.ctx,t=c.currentTime;
+    if(!this.has('vespa')||!this.has('car1'))return;
+    const c=this.audio.ctx,t=c.currentTime;
     for(const v of voices){
       if(!v.air){v.f.disconnect();v.air=c.createBiquadFilter();v.air.type='lowpass';v.air.Q.value=-3;v.air.frequency.value=2600;v.air.connect(v.g);}
-      const e=v.car;if(!e||quiet)continue;
+      const e=v.car;
+      if(!e||quiet){v.run?.stop();v.run=null;v.for=null;continue;}
       if(v.for!==e||v.kind!==e.kind){
         v.run?.stop();v.for=e;v.kind=e.kind;const small=e.kind==='scooter',heavy=e.kind==='bus'||e.kind==='truck',n=small?(e.slot??e.id??Math.floor(e.x*7)):0;
         const name=small?(Math.abs(n)%2?'kinetic':'vespa'):heavy?'van1':'car1';v.base=TAKES[PACK[name]][name][2].rpm;v.small=small;v.heavy=heavy;
@@ -170,23 +189,43 @@ export class RealSounds{
   // ---- Dogs that bark when they are seen to, cats with something to say, birds on the ground.
   animals(pets,player){
     const a=this.audio,t=a.ctx.currentTime;if(!this.has('dog0')||!a.mix.street||!a.volume)return;
-    const say=(p,names,reach,gain,rate=1)=>{
-      const d=Math.hypot(p.x-player.x,p.z-player.z);if(d>reach)return false;
-      const pan=a.ctx.createStereoPanner?.(),out=pan??a.bus.street;if(pan){pan.pan.value=sideOf(player,p.x,p.z);pan.connect(a.bus.street);}
-      this.once(any(names),out,gain*(1-d/reach)**2,{rate:rate*(.95+Math.random()*.1)});return true;
-    };
+    // Pick the nearest eligible animal per species before spending its cooldown.
+    let dog,cat,bird,bark=42,meow=20,song=26;
     for(const p of pets.list){
       if(p.kind==='dog'){
-        // Small ones are higher. While it goes on barking it is heard again.
         if(p.pose!=='bark'){p.heard=0;continue;}
         if(t<(p.heard??0)||t<(this.next.bark??0))continue;
-        if(say(p,['dog0','dog1','dog2','dog3'],42,TRIM.dog,clamp(1.45-p.size*.9,.85,1.35))){p.heard=t+.9+Math.random()*.8;this.next.bark=t+.22;}
+        const d=Math.hypot(p.x-player.x,p.z-player.z);
+        if(d<bark){dog=p;bark=d;}
       }else if(p.kind==='cat'){
-        const now=p.pose==='arch'||p.pose==='up';if(!now){p.heard=0;continue;}
-        if(!p.heard&&t>=(this.next.meow??0)){p.heard=1;if(Math.random()<.5&&say(p,['cat0','cat1','cat2'],18,TRIM.cat))this.next.meow=t+2.5;}
+        if(!['arch','up','bark'].includes(p.pose)){p.heard=0;continue;}
+        if(p.heard||t<(this.next.meow??0))continue;
+        const d=Math.hypot(p.x-player.x,p.z-player.z);
+        if(d<meow){cat=p;meow=d;}
       }else if((p.kind==='sparrows'||p.kind==='cage'&&p.sing)&&t>=(this.next.bird??0)){
-        if(say(p,['bird0','bird1','bird2'],26,TRIM.bird))this.next.bird=t+1.6+Math.random()*3;
+        const d=Math.hypot(p.x-player.x,p.z-player.z);
+        if(d<song){bird=p;song=d;}
       }
     }
+    const say=(p,kind,count,k,pitch=1)=>{
+      const pan=a.ctx.createStereoPanner?.();
+      if(pan){pan.pan.value=sideOf(player,p.x,p.z);pan.connect(a.bus.street);}
+      const last=this.lastCall??={};
+      let i=Math.floor(Math.random()*count);
+      if(i===last[kind])i=(i+1)%count;
+      last[kind]=i;
+      this.once(kind+i,pan??a.bus.street,TRIM[kind]*(1-k)**1.6,{rate:pitch*(.95+Math.random()*.1)});
+    };
+    if(dog){
+      say(dog,'dog',4,bark/42,clamp(1.45-dog.size*.9,.85,1.35));
+      dog.heard=t+.95+Math.random()*.8;this.next.bark=t+.3;
+    }
+    if(cat){
+      cat.heard=1;
+      if(cat.pose!=='up'||Math.random()<.5){
+        say(cat,'cat',3,meow/20,cat.look?.build==='kitten'?1.2:1);this.next.meow=t+2.5;
+      }
+    }
+    if(bird){say(bird,'bird',3,song/26);this.next.bird=t+1.6+Math.random()*3;}
   }
 }

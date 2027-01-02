@@ -30,6 +30,10 @@ for(const [id,top] of [['car',200],['van',75],['moto',110],['scooter',112]]){
   assert(changes<=4);
   for(let i=0;i<50;i++){turnsOf(id,{kmh:top*.4,load:.5,rpm:.5},s);if(i===1)was=s.gear;}assert.equal(s.gear,was,id+' hunts');
 }
+for(const id of ['car','van']){
+  const rpm=kmh=>turnsOf(id,{kmh,load:1});
+  assert(Math.abs(rpm(8)-rpm(7.99))<5,'abrupt rev drop at launch');
+}
 assert(turnsOf('scooter',{kmh:30,load:1})>turnsOf('scooter',{kmh:30,load:0}));
 
 const param=()=>({value:0,setValueAtTime(x){assert(Number.isFinite(x));this.value=x;},setTargetAtTime(x){this.setValueAtTime(x);},cancelScheduledValues(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}});
@@ -59,9 +63,9 @@ async function town(answer){
 {
   const t=await town(async u=>({ok:true,arrayBuffer:async()=>u}));await t.go(6,[{on:true,v:9,x:6,z:0,kind:'scooter',id:1},{on:true,v:9,x:9,z:0,kind:'car',id:2}]);
   assert.deepEqual(t.asked,['ride','town']);assert.deepEqual(t.a.engineFilter.outs,[]);
-  // A market: pans and cups come in with the crowd, the murmur stays made up. No recording of people talking.
-  assert(t.street.talk.every(l=>l.f.outs.includes(l.g)));assert.equal(t.street.bed.f.outs[0],t.street.bed.g);for(const gone of ['road','chat'])assert(!(gone in TAKES.town));
-  assert.equal(t.real.stalls.g.gain.value,0);t.street.levels.crowd=.08;t.real.update(.1,player,[],false);assert(t.real.stalls.g.gain.value>.05);
+  // Market audio is the synthesised crowd only. No recorded speech, utensils or steps.
+  assert(t.street.talk.every(l=>l.f.outs.includes(l.g)));assert.equal(t.street.bed.f.outs[0],t.street.bed.g);for(const gone of ['road','chat','market'])assert(!(gone in TAKES.town));
+  assert(t.street.talk.every(v=>v.g.gain.value===0));
   assert.equal(t.real.loops.length,5);assert(t.real.loops.every(l=>l.s.loop&&l.s.loopEnd>l.s.loopStart));
   // Another ride: the old loops end, the new ones start.
   const old=t.real.loops;t.a.update(40,.5,false,0,1,{id:'moto',rpm:.5});t.real.update(.1,player,[],false);assert(old.every(l=>l.s.over));assert.equal(t.real.loops.length,4);
@@ -78,11 +82,60 @@ async function town(answer){
   const at=(position,view=null,id='car')=>{t.a.setScene(view,position);t.a.update(70,.5,false,0,1,{id});t.sky.update({hiss:.05,roar:.08,wind:.02});t.real.update(.1,player,[],false);return [t.real.roof.g.gain.value,t.real.rush.g.gain.value];};
   let [roof,rush]=at('chase');assert.equal(roof+rush,0);const open=t.real.tone.frequency.value;
   [roof,rush]=at('cabin');assert(roof>0&&rush===0&&t.real.tone.frequency.value<open/3);assert.notEqual(t.real.glass(t.a.bus.cue),t.a.bus.cue);
+  const gate=t.a.mixer.roof.gain;
+  assert.equal(gate.value,t.a.mix.weather);
+  t.a.setScene('map','cabin');assert.equal(gate.value,0,'map has no street update to mute the roof');
+  t.a.setScene(null,'cabin');assert.equal(gate.value,t.a.mix.weather);
+  t.a.setMix({...t.a.mix,weather:0});assert.equal(gate.value,0);
+  t.a.setMix({});t.sky.update({hiss:.1,roar:.34,wind:0},0,1);t.real.seat(t.sky);
+  assert.equal(t.real.roof.g.gain.value,0,'no direct rain under a bridge');
   assert.equal(at('cabin','pause')[0],0);[roof,rush]=at('rider',null,'moto');assert(roof===0&&rush>0);assert.equal(t.real.glass(t.a.bus.cue),t.a.bus.cue);at('chase');
   // A barking dog is heard once a bark, far ones not, and silence when the street is off.
   const dog={kind:'dog',pose:'bark',x:4,z:0,size:.5};t.pets.list=[dog,{...dog,x:90},{kind:'cat',pose:'sit',x:1,z:1}];
   assert.equal(heard(()=>{for(let i=0;i<5;i++)t.real.update(.016,player,[],false);}),1);t.a.ctx.currentTime+=3;
   assert.equal(heard(()=>t.real.update(.016,player,[],true)),0);t.a.setMix({...t.a.mix,street:0});assert.equal(heard(()=>t.real.update(.016,player,[],false)),0);
+}
+{
+  const t=await town(async u=>({ok:true,arrayBuffer:async()=>u}));await t.go(5);
+  const {a,street,real,pets}=t;
+  const stalls=[{x:-5,z:0,sells:{morning:'fruit',night:'cutlet'}}],s={open:'',stalls};
+  street.setPlaces({buildings:[{look:'market',x:0,z:0}]},{near:()=>[s]});
+  const listen=()=>street.update(.35,player,[],'night');
+  listen();assert.equal(street.levels.crowd,0,'closed market still audible');
+  s.open='morning';listen();const day=street.levels.crowd;
+  assert(day>.05&&street.talk.every(v=>v.g.gain.value>.05));
+  assert(street.crowdPan.pan.value<0);
+  stalls[0].x=5;listen();assert(street.crowdPan.pan.value>0);
+  s.open='dusk';listen();const dusk=street.levels.crowd;assert(dusk>day);
+  s.open='night';listen();assert(street.levels.crowd>dusk);
+  const lone=street.levels.crowd;
+  stalls.push({x:6,z:2});listen();assert(street.levels.crowd>lone);stalls.pop();
+  street.update(.35,player,[],'night',true);assert(street.talk.every(v=>v.g.gain.value===0));
+  stalls[0].x=96;listen();assert.equal(street.levels.crowd,0);assert(street.talk.every(v=>v.g.gain.value===0));
+  const car={on:true,v:8,x:3,z:1,kind:'car'};
+  await t.go(1,[car]);const pass=street.voices[0].run;assert(pass,'traffic starts on the same frame');
+  const other={...car,x:5};
+  await t.go(1,[car,other]);other.x=1;await t.go(1,[car,other]);
+  assert.equal(street.voices[0].run,pass,'distance ordering restarted a passing engine');
+  await t.go(1);assert(pass.s.over,'empty lane still running an engine');
+  const motor=real.loops;a.update(12,0,false,0,0,{id:'skate'});listen();
+  assert(motor.every(l=>l.s.over),'motor loops left running on the board');
+  // The motor should take the same time to respond at 20 and 60 frames per second.
+  const rev=fps=>{
+    a.update(0,0,false,0,1,{id:'moto',rpm:0});real.engine(1/fps);
+    a.update(42,1,false,0,1,{id:'moto',rpm:.75});
+    for(let i=0;i<fps/5;i++)real.engine(1/fps);
+    const result=real.rpm;
+    a.update(0,0,false,0,0,{id:'skate'});real.engine(1/fps);
+    return result;
+  };
+  assert(Math.abs(rev(20)-rev(60))<.01);
+  // A cat that reacted out of range may still be audible as the listener approaches.
+  const cat={kind:'cat',x:45,z:0,pose:'arch'};pets.list=[cat];
+  const before=real.played;listen();assert.equal(real.played,before);
+  cat.x=4;listen();listen();assert.equal(real.played,before+1);
+  const dog={kind:'dog',pose:'bark',size:.4,z:0,x:3};
+  pets.list=[{...dog,x:41},dog];listen();assert(dog.heard,'a far bark masked the closest one');
 }
 assert(Object.values(TRIM).every(v=>v>0&&v<8));
 console.log(`Real sounds PASS: ${Object.values(TAKES).reduce((n,t)=>n+Object.keys(t).length,0)} recordings, ${Math.round(bytes/1000)} kB after the start, made-up ones stay when they are missing`);

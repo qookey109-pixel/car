@@ -2,6 +2,7 @@
 // one. Far things are drawn nearer and smaller, in the same place of the picture, because the
 // camera's own reach ends long before an aircraft does.
 import * as THREE from 'three';
+import {makeSounds} from '../audio/SkySounds.js';
 import {makeAloft} from './aloft.js';
 
 const WHITE=0xf1f3f4,GREY=0x8d969d,DARK=0x23282e;
@@ -111,25 +112,6 @@ gl_FragColor=vec4(mix(c,vec3(1.),.12),uK*vB.y*smoothstep(0.,.16,u)*smoothstep(1.
       cord.visible=c>0;cord.geometry.setDrawRange(0,c*SEG*2);if(c)cord.geometry.attributes.position.needsUpdate=true;
       sound.update(loud,quiet);if(!quiet)for(const e of told)if(e.type==='boom')sound.boom(e.d,e.long);
       return told;
-    }
-  };
-}
-
-// A jet's rumble, the beat of a helicopter, the hum of the other thing, and fireworks. All soft:
-// none of it is louder than the car one sits in.
-function makeSounds(audio){
-  let on=null;const out=()=>audio.bus?.street??audio.master;
-  const start=()=>{const c=audio.ctx,layer=(type,hz,q)=>{const s=audio._loopNoise(),f=c.createBiquadFilter(),g=c.createGain();f.type=type;f.frequency.value=hz;f.Q.value=q;g.gain.value=0;s.connect(f);f.connect(g);g.connect(out());s.start(c.currentTime,Math.random()*1.5);return {f,g};},wave=(type,hz)=>{const o=c.createOscillator();o.type=type;o.frequency.value=hz;o.start();return o;};
-    const jet=layer('lowpass',420,.3),chop=layer('lowpass',260,1.2),beat=c.createGain(),hum=c.createGain();beat.gain.value=0;wave('sawtooth',-13).connect(beat);beat.connect(chop.g.gain);hum.gain.value=0;const o=wave('sine',392),v=wave('sine',5.5),d=c.createGain();d.gain.value=34;v.connect(d);d.connect(o.frequency);o.connect(hum);hum.connect(out());on={jet,chop,beat,hum};};
-  return {
-    booms:0,
-    update(l,quiet){
-      const c=audio.ctx;if(!c||!audio.enabled)return;if(!on){if(quiet||l.jet+l.heli+l.ufo<.02)return;start();}
-      const t=c.currentTime,k=quiet?0:1,j=Math.min(1,l.jet);on.jet.g.gain.setTargetAtTime(k*.2*j,t,.3);on.jet.f.frequency.setTargetAtTime(180+520*j,t,.4);on.chop.g.gain.setTargetAtTime(k*.13*l.heli,t,.2);on.beat.gain.setTargetAtTime(k*.13*l.heli,t,.2);on.hum.gain.setTargetAtTime(k*.018*l.ufo,t,.2);
-    },
-    boom(d,long){
-      const c=audio.ctx;if(!c||!audio.enabled||!audio.noiseBuffer)return;this.booms++;const t=c.currentTime,k=Math.min(1,300/d);if(audio.real?.rocket(long,k,out()))return;
-      for(const [type,hz,level,len] of [['lowpass',170,.5,.9],['bandpass',900,long?.05:.02,long?1.6:.5]]){const s=audio._loopNoise(),f=c.createBiquadFilter(),g=c.createGain();f.type=type;f.frequency.value=hz;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(level*k,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+len);s.connect(f);f.connect(g);g.connect(out());s.start(t,Math.random()*1.5);s.stop(t+len+.05);}
     }
   };
 }

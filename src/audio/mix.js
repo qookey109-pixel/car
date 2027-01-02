@@ -38,9 +38,17 @@ export class CityMix{
       }
       tail.connect(master);
     }
+    this.weather=levels.weather;
+    this.roof=ctx.createGain();this.roof.gain.value=0;this.roof.connect(this.ducks.weather);
     this.scene(scene,'chase',true);
   }
+  // Roof rain bypasses the glass filter, but must still follow every scene change.
+  setRoof(){
+    const on=this.view==null&&this.position==='cabin';
+    this.roof.gain.setTargetAtTime(on?this.weather:0,this.ctx.currentTime,.022);
+  }
   set(levels){
+    this.weather=levels.weather;this.setRoof();
     for(const k of groups)this.buses[k].gain.setTargetAtTime(levels[k],this.ctx.currentTime,.022);
   }
   scene(view,position='chase',initial=false){
@@ -48,6 +56,7 @@ export class CityMix{
     this.view=view;this.position=position;
     const cabin=position==='cabin';
     const t=this.ctx.currentTime;
+    this.setRoof();
     for(const k of groups){
       const gain=this.gates[k].gain;
       const on=view==null||view==='result'&&k==='cue';

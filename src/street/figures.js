@@ -311,12 +311,12 @@ export const GEAR={
     f.rod(J.wet,[-.152,1.16,-.414],[-.146,1.34,-.358],.025,.025,grip,{n:5});f.rod(J.wet,[-.152,1.16,-.414],[-.152,1.12,-.35],.022,.022,grip,{n:4});
     f.rod(J.wet,top,[cx,2.27,cz],.018,.004,metal,{n:4});
     for(let i=0;i<n;i++){
-      const s=Math.sin((i+.5)/n*Math.PI*2),c=-Math.cos((i+.5)/n*Math.PI*2),hex=i%2?a:shade(a,.8),m0=at(i,.4,2.11),m1=at(i+1,.4,2.11),r0=at(i,.62,1.9),r1=at(i+1,.62,1.9),mid=at(i+.5,.55,1.955);
+      const s=Math.sin((i+.5)/n*Math.PI*2),c=-Math.cos((i+.5)/n*Math.PI*2),hex=i%2?a:shade(a,.8),m0=at(i,.36,2.11),m1=at(i+1,.36,2.11),r0=at(i,.56,1.9),r1=at(i+1,.56,1.9),mid=at(i+.5,.5,1.95);
       // Over and under: the same panels seen from outside and, darker, from beneath.
       const points=f.tiny?[top,r0,r1]:[top,m0,m1,r0,r1,mid],faces=f.tiny?[[0,1,2]]:[[0,1,2],[1,3,5],[1,5,2],[2,5,4]];
       for(const [up,y,tone] of [[1,0,hex],[-1,-.012,shade(a,.55)]]){const q=points.map(v=>f.corner(J.wet,[v[0],v[1]+y,v[2]],[s*.6*up,.8*up,c*.6*up],tone));for(const [i,j,k] of faces)f.face(q[i],q[j],q[k]);}
       // The tips of the ribs show past the edge, close by.
-      if(f.fine&&i%2)f.rod(J.wet,at(i,.6,1.907),at(i,.665,1.88),.009,.004,metal,{n:3});
+      if(f.fine&&i%2)f.rod(J.wet,at(i,.54,1.907),at(i,.6,1.882),.009,.004,metal,{n:3});
     }
     f.free=[from,f.position.length/3];
   },

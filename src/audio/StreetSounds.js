@@ -17,9 +17,7 @@ export class StreetSounds{
     const a=this.audio,c=a.ctx;this.ready=true;
     const layer=(type,freq,q,out=a.bus.street)=>{const n=a._loopNoise(),f=c.createBiquadFilter(),g=c.createGain();f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.value=0;n.connect(f);f.connect(g);g.connect(out);n.start(c.currentTime,Math.random()*1.5);return {f,g};};
     this.bed=layer('lowpass',210,.4);
-    this.crowdPan=c.createStereoPanner?.();this.crowdPan?.connect(a.bus.street);
-    // Many voices at once: a band of noise that swells unevenly.
-    this.talk=[[430,1.6,2.7],[720,2.2,3.9]].map(([f,q,rate])=>{const l=layer('bandpass',f,q,this.crowdPan),o=c.createOscillator(),g=c.createGain();o.frequency.value=rate;g.gain.value=0;o.connect(g);g.connect(l.g.gain);o.start();return {...l,swell:g};});
+    this.layer=layer;
     this.cricket=c.createOscillator();this.cricket.frequency.value=4350;
     const beat=c.createOscillator(),depth=c.createGain(),chirp=this.chirp=c.createGain();this.cricketGain=c.createGain();this.cricketGain.gain.value=0;
     beat.type='square';beat.frequency.value=17;depth.gain.value=.5;chirp.gain.value=.5;beat.connect(depth);depth.connect(chirp.gain);
@@ -29,7 +27,7 @@ export class StreetSounds{
       o.type='sawtooth';f.type='lowpass';f.frequency.value=500;g.gain.value=0;o.connect(f);f.connect(g);if(pan){g.connect(pan);pan.connect(a.bus.street);}else g.connect(a.bus.street);o.start();
       return {o,f,g,pan};
     });
-    // Two notes in turn, for an ambulance or a patrol car in a hurry.
+    // Shared siren for the closest active emergency vehicle.
     this.siren=c.createOscillator();this.siren.type='triangle';this.sirenGain=c.createGain();this.sirenGain.gain.value=0;this.siren.connect(this.sirenGain);this.sirenPan=c.createStereoPanner?.();
     if(this.sirenPan){this.sirenGain.connect(this.sirenPan);this.sirenPan.connect(a.bus.cue);}
     else this.sirenGain.connect(a.bus.cue);
@@ -58,8 +56,7 @@ export class StreetSounds{
     l.crowd=on*(market?.gain??0);
     l.bed=on*(night?.05:.085);l.crickets=on*(night?1:0)*(1-this.crowd)*.006*(.62+.38*Math.sin(t*2.1));
     set(this.bed.g.gain,l.bed);
-    if(this.crowdPan)set(this.crowdPan.pan,market?.balance??0,.16);
-    for(const v of this.talk){set(v.g.gain,l.crowd);set(v.swell.gain,l.crowd*.45);}
+    market?.mix(this,l.crowd,set);
     set(this.cricketGain.gain,l.crickets);
     // The nearest moving vehicles each get a voice, placed left or right.
     const close=cars.filter(v=>v.on&&v.v>.6&&(!this.characters||v.model!=='melon')).map(v=>({v,d:Math.hypot(v.x-player.x,v.z-player.z)})).filter(e=>e.d<34).sort((p,q)=>p.d-q.d).slice(0,3);

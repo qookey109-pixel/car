@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import {COVER_GLSL} from './cover.js';
 import {leanOf} from './weather.js';
+// The awnings, stalls, pavilions and trees that keep the rain off arrive with it.
+export {addShelters} from './shelters.js';
 
 const hash=i=>{const s=Math.sin(i*91.7)*43758.5453;return s-Math.floor(s);};
 const WRAP=`uniform vec3 uEye;vec2 wrap(vec2 p,float r){return mod(p-uEye.xz+r,2.*r)-r+uEye.xz;}

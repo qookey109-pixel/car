@@ -1,6 +1,6 @@
 // Rain, wind and thunder, synthesised from the shared noise loop.
 export class WeatherSounds{
-  constructor(audio){this.audio=audio;this.layers=null;this.now='';this.rolls=0;}
+  constructor(audio){this.audio=audio;this.layers=null;this.cover=0;this.now='';this.rolls=0;}
 
   _start(){
     const a=this.audio,c=a.ctx,layer=(type,hz,q)=>{const n=a._loopNoise(),f=c.createBiquadFilter(),g=c.createGain();f.type=type;f.frequency.value=hz;f.Q.value=q;g.gain.value=0;n.connect(f);f.connect(g);g.connect(a.bus.weather);n.start(c.currentTime,Math.random()*1.5);return {f,g};};
@@ -13,6 +13,7 @@ export class WeatherSounds{
   update(levels,gust=0,roof=0){
     const a=this.audio,c=a.ctx;if(!c||!a.enabled)return;
     if(!this.layers){if(!levels.hiss&&!levels.wind)return;this._start();}
+    this.cover=roof;
     const t=c.currentTime,l=this.layers;
     l.hiss.g.gain.setTargetAtTime(levels.hiss*(1-.8*roof),t,this.near?.25:.8);l.roar.g.gain.setTargetAtTime(levels.roar*(1-.6*roof),t,this.near?.25:.8);l.roar.f.frequency.setTargetAtTime(520-240*roof,t,.25);this.near=levels.hiss>0&&(this.near||l.hiss.g.gain.value>levels.hiss*.5);
     l.wind.g.gain.setTargetAtTime(levels.wind*(.25+1.15*gust)*(1-.35*roof),t,.35);l.wind.f.frequency.setTargetAtTime(300+420*gust,t,.4);

@@ -36,4 +36,18 @@ assert(years.gone>15&&years.gone<55,String(years.gone));assert.equal(westward(0)
 {const go=(a,w,mode,sec)=>{for(let i=0;i<sec*30;i++)a.step(DT,{x:0,z:0,fx:0,fz:-1},{minute:600,mode,weather:WEATHER[w]});return a.bow;};
   const a=makeAloft({random:()=>.5});assert.equal(go(a,'晴','morning',20),0);assert.equal(go(a,'豪雨','morning',20),0);assert.equal(go(a,'晴','morning',8),1);assert.equal(go(a,'晴','morning',100),0);
   const b=makeAloft({random:()=>.5});go(b,'雷雨','night',9);assert.equal(go(b,'晴','night',9),0);const c=makeAloft({random:()=>.5});let seen=0;for(let i=0;i<90;i++)seen=Math.max(seen,go(c,'雨','evening',1));assert.equal(seen,1);}
+
+// The same hovering saucer should move across the stereo field, then fade with distance.
+{
+  const sky=makeAloft({random:()=>.5}),p={x:0,z:0,fx:0,fz:-1},day={minute:600,mode:'morning',weather:WEATHER.晴};
+  sky.step(DT,p,day);sky.call.ufo(p);sky.call.heli(p);
+  for(let i=0;i<100;i++)sky.step(DT,p,day);
+  const read=x=>sky.draw({x,y:2,z:0},()=>{},()=>{},()=>{},false);
+  const a=read(-90),b=read(90),far=read(1250);
+  assert(far.ufo<a.ufo*.15,'UFO must fade when the player drives away');
+  assert(a.ufoPan>0&&b.ufoPan<0&&a.beam>0);
+  assert(a.heliPan<0&&a.rotor>1,'approaching helicopter');
+  for(let i=0;i<780;i++)sky.step(DT,p,day);
+  const gone=read(0);assert(gone.heliPan>0&&gone.rotor<1&&gone.ufo===0);
+}
 console.log(`Sky PASS · 半小時煙火 ${night.boom} 響 · 光點最多 ${night.most}（手機 ${phone.most}）· 飛碟平均 ${Math.round(600/years.gone)} 分鐘一次`);

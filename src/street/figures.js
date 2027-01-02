@@ -300,7 +300,7 @@ export const GEAR={
   cymbals(f){for(const [j,s] of [[J.handL,-1],[J.handR,1]]){f.rod(j,[.155*s,.82,-.03],[.165*s,.82,-.03],.15,.15,0xe0b83a,{n:12});f.ball(j,[.17*s,.82,-.03],[.03,.05,.05],0xc99a2e,{n:7,m:4});}},
   // A betel nut in the cheek, and what it does to the lips.
   quid(f){f.ball(J.head,[.07,1.555,-.088],[.036,.034,.036],0xcf9a76,{n:6,m:4});if(f.fine)f.box(J.head,[0,1.534,-.111],[.056,.016,.014],0xb3261e);},
-  // Rain things: shown only while it rains.
+  // Rain things: shown only while it rains. hood: corners that go round the head of a finer body.
   // A domed umbrella of six panels with a scalloped edge, held by its grip in the left hand (the
   // spot CARRY.umbrella puts it) with the canopy clear over head and hat. Few faces: an armed
   // figure that also carries one stays within its budget. free: which corners it is made of, so a
@@ -321,7 +321,7 @@ export const GEAR={
     }
     f.free=[from,f.position.length/3];
   },
-  poncho(f,a,b){f.tube(J.wet,[[.62,.29,.2,0,.01],[1.0,.27,.18,0,.01],[1.3,.245,.15],[1.43,.13,.1],[1.47,.085,.085]],a,{n:11});f.tube(J.wet,[[1.46,.1,.11,0,.012],[1.58,.128,.14,0,.02],[1.7,.125,.142,0,.012],[1.79,.07,.08,0,.01],[1.815,0,0]],a,{n:10,from:.17,to:.83});}
+  poncho(f,a,b){f.tube(J.wet,[[.62,.29,.2,0,.01],[1.0,.27,.18,0,.01],[1.3,.245,.15],[1.43,.13,.1],[1.47,.085,.085]],a,{n:11});const from=f.position.length/3;f.tube(J.wet,[[1.46,.1,.11,0,.012],[1.58,.128,.14,0,.02],[1.7,.125,.142,0,.012],[1.79,.07,.08,0,.01],[1.815,0,0]],a,{n:10,from:.17,to:.83});f.hood=[from,f.position.length/3];}
 };
 // Upright through y; swings hang from their bar at the origin.
 const PROPS={

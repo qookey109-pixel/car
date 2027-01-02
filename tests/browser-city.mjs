@@ -307,7 +307,7 @@ try{
     // The same pole on a 檔車, seen by the rider: down on the road with the bike, then up again.
     {t.setSeat('in');t.choose('moto');clear(p);send(p,(ux+p.nx*.22)/1.024,(uz+p.nz*.22)/1.024,24,6);let i=0;for(;i<90&&!(t.spill>0);i++)t.step(idle);const o=out.rider={down:t.spill>0,low:9,roll:0};for(i=0;i<60;i++){t.step(idle);if(i%6===0){t.render(.1);drained();o.low=Math.min(o.low,+t.camera.position.y.toFixed(2));o.roll=Math.max(o.roll,+Math.abs(t.camera.rotation.z).toFixed(2));}}for(i=0;i<90;i++)t.step(idle);for(i=0;i<12;i++)t.render(.1);o.up=+t.camera.position.y.toFixed(2);t.choose('car');t.setSeat('out');t.render(1/60);drained();}
     const row=[...t.city.loose.cells.values()].flatMap(c=>c.scooters)[0],n=t.city.loose.brush({x:row.x,z:row.z,yaw:0,hw:.4,hl:.4},3,0);for(let i=0;i<90;i++)t.city.loose.update(1/60,{x:row.x,z:row.z,fx:0,fz:1});out.row={n,down:t.city.loose.stats.down};drained();const r=t.renderer.info.render;out.calls=r.calls;out.triangles=r.triangles;
-    for(let i=0;i<60*36;i++)t.life.step(1/60,{x:wide.x,z:wide.z,vx:0,vz:0,fx:0,fz:-1,yaw:0});out.left=t.life.cars.filter(v=>v.on&&v.knock).length+t.life.walkers.filter(w=>w.on&&w.fall).length+t.life.riders.length;return out;
+    for(let i=0;i<60*36;i++)t.life.step(1/60,{x:wide.x,z:wide.z,vx:0,vz:0,fx:0,fz:-1,yaw:0});out.left=t.life.cars.filter(v=>v.on&&v.knock).length+t.life.walkers.filter(w=>w.on&&w.fall).length+t.life.riders.filter(r=>!r.crew).length;return out;
   });
   console.log(`::notice title=City hits::${JSON.stringify(hits)}`);
   assert(hits.car.hit&&hits.car.moved>1&&hits.scooter.hit&&hits.scooter.down&&hits.person.hit&&hits.person.stage&&hits.person.up,JSON.stringify(hits));

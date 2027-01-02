@@ -97,7 +97,7 @@ const markets=hits.makeMarkets({layout,world:{near:wallsNear,poles:(x,z,r)=>post
 markets.onTurn(s=>{if(!stallWalls.has(s)){if(!s.open)return;stallWalls.set(s,s.stalls.map(o=>wall(o,o.h)));}for(const w of stallWalls.get(s))w.off=!s.open;});
 const around={near:wallsNear,poles:(x,z,r)=>posts.near(x,z,r),inside:p=>insideOutline(p,layout.outline)},cast=hits.makeCast({landmarks:layout.landmarks,small:touch}),life=buildTown(layout,{cast,hits:hits.makeKnocks,traffic:hits.makeTraffic,play:o=>hits.makePlay({...o,most:touch?28:84,small:touch}),rescue:o=>hits.makeRescue({...o,most:touch?1:2}),markets,works:[o=>hits.makeErrands({...o,small:touch,arcade:arcadeDepth}),o=>hits.makeFires({...o,small:touch})],world:around,vehicles:touch?28:54,people:touch?52:130,buses:touch?2:4,reach:range,stream:true});
 const signals=[],city=buildCityScene(scene,network,layout,{touch,grounds,loose:hits.makeLoose(CELL)}),agents=buildAgents(scene,{life,signals,vehicles:hits.VEHICLES,growing:true,touch}),folk=hits.makeCrowd(scene,{walkers:life.walkers,riders:life.riders,cast,touch}),counts=makeCountdowns(scene,{life,signals}),storm=makeStorm();
-street.setPlaces(layout);const fair=hits.makeMarketScene(scene,{markets,materials:city.materials,touch});city.light.lend(fair.lamps);markets.onTurn(()=>city.light.refresh());
+street.setPlaces(layout,markets);const fair=hits.makeMarketScene(scene,{markets,materials:city.materials,touch});city.light.lend(fair.lamps);markets.onTurn(()=>city.light.refresh());
 const blaze=hits.makeFireScene(scene,life.jobs[1],{touch}),extras=()=>{const more=[life.help,...life.jobs].filter(j=>j?.props.length);return more.length?[...life.games?.props??[],...more.flatMap(j=>j.props)]:life.games?.props;};
 const activities=buildActivities(network,router),maps=buildMaps({mini:$('map'),big:$('big'),network,layout});
 const {ribbon,drawRibbon,marker,line,drawStartLine,ghostMesh}=makeRouteMarks(scene),chase=makeChaseCamera(camera,car,physics,layout.bank?.ceiling),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -112,7 +112,7 @@ const signalsIn=new Map();for(const c of life.graph.signals){const k=Math.floor(
 layout.onBlock(block=>{
   for(const b of block.buildings){wall(solidFootprint(b),6);if(b.floors>2)tops.add({x:b.x,z:b.z,r:Math.max(b.w,b.d)/2,h:3.6+(b.floors-1)*3},b.x,b.z,b.x,b.z);}for(const b of block.props)wall(b,6);for(const b of block.corners)wall(b,1.2);for(const c of block.cars)wall(c,1.4,c.long?2:1);for(const p of block.poles)posts.add(p,p.x,p.z,p.x,p.z);
   const fresh=placeSignals(life.graph,layout,p=>!layout.roadNear(p,.3)&&!layout.stands(p,.2),signalsIn.get(block.key)??[]);
-  signals.push(...fresh);agents.addSignals(fresh);counts.addSignals(fresh);markets.addBlock(block);city.addBlock(block,fresh);street.places.market.push(...block.buildings.filter(b=>b.look==='market'));
+  signals.push(...fresh);agents.addSignals(fresh);counts.addSignals(fresh);markets.addBlock(block);city.addBlock(block,fresh);
 });
 
 // ---- State. job: null while roaming, otherwise the race under way.
@@ -527,9 +527,9 @@ function frame(now){
     }else if(audition){
       engineSound(true);wheels.update(skating(),{speed:24/3.6});
       if(now>=pingAt){audio.beep(720,.08,.04);pingAt=Infinity;}
-    }else{input.taps.jump=false;audio.update(0,0,false,0,0);wheels.update(false);if(view==='result'){acc=Math.min(.1,acc+elapsed);while(acc>=FIXED_DT){life.step(FIXED_DT,readPlayer());animals?.pets.step(FIXED_DT,player);acc-=FIXED_DT;}}}
+    }else{input.taps.jump=false;audio.update(0,0,false,0,0,{id:rides.id});wheels.update(false);if(view==='result'){acc=Math.min(.1,acc+elapsed);while(acc>=FIXED_DT){life.step(FIXED_DT,readPlayer());animals?.pets.step(FIXED_DT,player);acc-=FIXED_DT;}}}
     street.update(elapsed,readPlayer(),life.cars,mode,!listening);adapt(Math.min(2,real));render(elapsed);
-  }else if(view==='map'){input.taps.jump=false;audio.update(0,0,false,0,0);wheels.update(false);}
+  }else if(view==='map'){input.taps.jump=false;audio.update(0,0,false,0,0,{id:rides.id});wheels.update(false);}
   requestAnimationFrame(frame);
 }
 // The first day starts on 忠孝路 in 三重; later ones where the car was left. ?at=x,z

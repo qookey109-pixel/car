@@ -56,7 +56,7 @@ No files from others. `src/city/finish.js` uses two published formulas: a film c
 
 ## Recorded sounds
 
-`src/audio/real/ride.mp3`, `town.mp3` and `sky.mp3` were cut on 2027-01-01 by `scripts/real-sounds.py` from recordings that their authors released under Creative Commons Zero (CC0 1.0). CC0 asks for no credit; they are named with thanks. The cuts were taken from three public repositories that had already prepared them, no account was used:
+`src/audio/real/ride.mp3`, `town.mp3` and `sky.mp3` were cut by `scripts/real-sounds.py` from recordings that their authors released under Creative Commons Zero (CC0 1.0). CC0 asks for no credit; they are named with thanks. The cuts were taken from three public repositories that had already prepared them, no account was used:
 
 - https://github.com/KartikLabhshetwar/honk-saigon (`public/audio`, its CREDITS.md lists author, page and licence of every file)
 - https://github.com/fouad1233/Open-World-Istanbul (`public/sounds`, same in its README.md)
@@ -74,7 +74,6 @@ No files from others. `src/city/finish.js` uses two published formulas: a film c
 | Rain on a car's roof | 73260 jakobhandersen |
 | Crashes and blows | 151624 qubodup; 545692 Feed_; 566117 SpeedyVelcro; 405655 apinasaundi; 703248 xkeril; 504626 leonelmail; 653107 roisin.gleeson |
 | Breaking glass | 336425 221Beimesche; 244238 chewiesmissus; 276938 gladkiy; 321139 jsbarrett; 273647 qyxs |
-| Market: pan, cups, bags, cleaver, steps | 194806 Hannebu; 394057 Escarielle; 366205 Holly6674; 278121 and 278122 gmodeath; 101733 helenacm; 272380 danhelbling |
 | Night insects, birds | 757445, 744053 SieuAmThanh (only what lies above 1,500 Hz) |
 | Dogs | 344955 darranambler; 393828 fantasma; 411664 felix.blume; 274471 nick121087 |
 | Cats | 418153 14FPanskaZummer_Jakub; 414042 nekoninja; 97892 sagetyrtle |

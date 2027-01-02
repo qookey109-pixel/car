@@ -1,10 +1,11 @@
+import {MarketSounds} from './MarketSounds.js';
 import {sideOf} from './mix.js';
 import {RealSounds,TRIM} from './real.js';
 
 // One shared channel for pictured characters. Rhythm and dialogue starts come
 // from the simulation, never from an independent clock or a music loop.
 export class CharacterSounds{
-  constructor(audio,street,more){this.audio=audio;this.next={};this.rider=null;if(street)this.real=new RealSounds(audio,street,more);}
+  constructor(audio,street,more){this.audio=audio;this.market=new MarketSounds();this.next={};this.rider=null;if(street)this.real=new RealSounds(audio,street,more);}
   play(e,player){
     const a=this.audio,c=a.ctx;
     if(!c||!a.enabled||!a.mix.people||!a.volume||a.view!=null)return false;
@@ -18,10 +19,15 @@ export class CharacterSounds{
     this.next[key]=t+(talk?1.3:drum?.055:.095);
     const pan=c.createStereoPanner?.(),out=pan??a.bus.people;
     if(pan){pan.pan.value=sideOf(player,e.x,e.z);pan.connect(a.bus.people);}
-    const k=(1-d/reach)**2;
+    const k=(1-d/reach)**(drum?1.45:2);
     if(hit){a.impact(Math.min(.56,e.force/14)*k,'fist',out);return true;}
     if(talk)this.murmur(out,t,k,e.who??0);
-    else if(!this.real?.drum(out,k,e.n,e.troupe==='lions'))this.drum(out,t,k,e.n,e.troupe==='lions');
+    else{
+      // A distant procession carries the drum body further than the cymbal edge.
+      const air=c.createBiquadFilter(),lion=e.troupe==='lions';
+      air.type='lowpass';air.Q.value=-3;air.frequency.value=900+10000*k;air.connect(out);
+      if(!this.real?.drum(air,k,e.n,lion))this.drum(air,t,k,e.n,lion);
+    }
     return true;
   }
 

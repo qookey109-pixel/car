@@ -90,9 +90,13 @@ export function makeAloft({spots=[],who=()=>null,tops=()=>[],small=false,random=
     // for small lights, string(from,to) for the line of a kite. eye: where it is seen from.
     draw(eye,put,light,string,night){
       const haze=(x,y,z,k=1)=>Math.exp(-1.6*(Math.hypot(x-eye.x,y-eye.y,z-eye.z)/(range*k))**2),loud={jet:0,heli:0,ufo:0,worth:false},view=(x,z,y,low=.1)=>{const dx=x-eye.x,dz=z-eye.z,d=Math.hypot(dx,dz);if((dx*face.x+dz*face.z)/d>.86&&(y-eye.y)/d>low&&(y-eye.y)/d<.72)loud.worth=true;};
+      // Project on the right axis before the renderer moves far objects closer.
+      // Height keeps a sound directly overhead near the centre.
+      const pan=(x,z,d)=>.86*((z-eye.z)*face.x-(x-eye.x)*face.z)/Math.max(1,d);
       for(const j of jets){
         const out=Math.abs(j.k),x=RUNWAY.x+RUNWAY.out[0]*out,z=RUNWAY.z+RUNWAY.out[1]*out,y=j.west?climb(j.k):glide(Math.max(0,j.k)),yaw=Math.atan2(RUNWAY.out[0],RUNWAY.out[1])+(j.west?Math.PI:0),a=haze(x,y,z)*level.jet;
-        if(a>.4)view(x,z,y,.19);const d=Math.hypot(x-eye.x,y-eye.y,z-eye.z);loud.jet=Math.max(loud.jet,level.jet*(260/d)**1.5*(j.prop?.6:1)*(j.west?1.25:1));
+        if(a>.4)view(x,z,y,.19);const d=Math.hypot(x-eye.x,y-eye.y,z-eye.z);const gain=level.jet*(260/d)**1.5*(j.prop?.6:1)*(j.west?1.25:1);
+        if(gain>loud.jet){loud.jet=gain;loud.jetPan=pan(x,z,d);}
         const roll=Math.sin(t*.5+j.off)*.02;put(j.prop?'prop':'jet',{x,y,z,yaw,pitch:j.west?.12:.045,roll,size:1,a,b:j.prop?t*40:j.west?0:1,tint:j.tint});
         const c=Math.cos(yaw),s=Math.sin(yaw),at=(u,v,w)=>[x+u*c+w*s,y+v,z-u*s+w*c],far=haze(x,y,z,1.7)*level.jet,lit=night?1:.45,half=j.prop?13.4:17;
         light(...at(-half,.6,3),0xff3030,2.2,far*lit);light(...at(half,.6,3),0x30ff60,2.2,far*lit);const b=(t+j.off)%1.1;if(b<.09||b>.18&&b<.26)light(...at(0,.5,17),0xffffff,4.5,far);if((t+j.off)%1.3<.16)light(...at(0,-2,0),0xff2020,4,far);
@@ -101,7 +105,9 @@ export function makeAloft({spots=[],who=()=>null,tops=()=>[],small=false,random=
       }
       if(heli){
         const x=heli.x+heli.dx*heli.s,z=heli.z+heli.dz*heli.s,y=heli.h+Math.sin(t*.4)*3,yaw=Math.atan2(-heli.dx,-heli.dz),a=haze(x,y,z)*level.heli*soft(0,60,Math.min(heli.s,heli.l-heli.s)),d=Math.hypot(x-eye.x,y-eye.y,z-eye.z);
-        if(a>.5)view(x,z,y);put('heli',{x,y,z,yaw,pitch:-.1,roll:Math.sin(t*.7)*.05,size:1.5,a,b:t*27,tint:heli.tint});loud.heli=level.heli*Math.min(1,(110/d)**1.4);
+        if(a>.5)view(x,z,y);put('heli',{x,y,z,yaw,pitch:-.1,roll:Math.sin(t*.7)*.05,size:1.5,a,b:t*27,tint:heli.tint});loud.heli=level.heli*Math.min(1,(135/d)**1.25);
+        loud.heliPan=pan(x,z,d);
+        loud.rotor=1-46*((x-eye.x)*heli.dx+(z-eye.z)*heli.dz)/(343*d);
         if(t%1<.14)light(x,y-1.9,z,0xff2a20,3.2,a);light(x+heli.dx*-11,y+.9,z+heli.dz*-11,0xffffff,1.1,a*(night?.9:.2));if(night)light(x+heli.dx*5,y-1.6,z+heli.dz*5,0xfff2d0,3.4,a*.8);
       }
       // Racing pigeons go round and round above the roof they live on. One loft to every half kilometre.
@@ -148,7 +154,10 @@ export function makeAloft({spots=[],who=()=>null,tops=()=>[],small=false,random=
         // In like a stone, a while of looking about, and gone before one is sure.
         const u=ufo.t,inn=1-soft(0,1.6,u),gone=clamp((u-1.6-ufo.stay)/1.5,0,1)**3,wob=1-inn,k=inn*inn,jig=u<1.6?0:Math.sin((u-1.6)*1.7)*3.5*ufo.turn,x=ufo.x+ufo.from.x*(k+1.6*gone*ufo.turn)+jig,z=ufo.z+ufo.from.z*(k+1.2*gone),y=ufo.h+260*k+520*gone+Math.sin(u*2.1)*.7*wob,a=level.ufo*(1-soft(.75,1,gone)),beam=soft(2.4,3.4,u)*(1-soft(ufo.stay+.7,ufo.stay+1.5,u));
         if(a>.5)view(x,z,y);put('ufo',{x,y,z,yaw:0,pitch:Math.sin(u*1.3)*.1+gone*.5,roll:Math.cos(u*1.7)*.12,size:1,a,b:beam*(y-.3)/10,tint:0xffffff});
-        for(let i=0;i<10;i++){const g=i/10*TAU+u*1.6;light(x+Math.cos(g)*6.1,y-.35,z+Math.sin(g)*6.1,[0x7dffb0,0x7fe3ff,0xffe27a][i%3],1.5,a*(.55+.45*Math.sin(u*7-i*1.3)));}light(x,y-1.3,z,0xc8fff0,6,a*.5);loud.ufo=a*(1-gone)*(1-inn);
+        for(let i=0;i<10;i++){const g=i/10*TAU+u*1.6;light(x+Math.cos(g)*6.1,y-.35,z+Math.sin(g)*6.1,[0x7dffb0,0x7fe3ff,0xffe27a][i%3],1.5,a*(.55+.45*Math.sin(u*7-i*1.3)));}light(x,y-1.3,z,0xc8fff0,6,a*.5);
+        const d=Math.hypot(x-eye.x,y-eye.y,z-eye.z);
+        loud.ufo=a*(1-gone)*(1-inn)*Math.min(1,(115/d)**1.6);
+        loud.ufoPan=pan(x,z,d);loud.beam=beam;loud.depart=gone;
       }
       return loud;
     }

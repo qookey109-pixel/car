@@ -114,7 +114,7 @@ export function buildAgents(scene,town){
         v.lean=(v.lean??0)+((v.knock?0:lean)-(v.lean??0))*.15;v.seen=yaw;
         // Lying on its side a scooter rests on its flank, not on its middle.
         const roll=v.knock?.roll??0,fast=Math.max(3,v.v),slip=Math.atan2(v.latV??0,fast);
-        put(slot,v,v.x,.02+Math.abs(Math.sin(roll))*.13,v.z,yaw-slip,v.lean+roll-(two?slip*1.2:0),Math.max(-.03,Math.min(.022,(v.nod??0)*(two?.003:.0045))),two);
+        put(slot,v,v.x,.02+Math.abs(Math.sin(roll))*.13+(v.lift??0),v.z,yaw-slip,v.lean+roll-(two?slip*1.2:0),Math.max(-.03,Math.min(.022,(v.nod??0)*(two?.003:.0045))),two);
         shown.push([slot,d<(town.touch?[26,20,34]:[52,34,70])[detail]?0:1]);
       }
       pool?.draw(shown);

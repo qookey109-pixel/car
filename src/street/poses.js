@@ -140,6 +140,8 @@ export const ACTS={
   slash(q,t,u){const up=ease(u/.34),go=ease((u-.38)/.16),back=ease((u-.66)/.34);arm(q,'R',.75+.95*up-1.05*go+.1*back,1.5-.3*up-1*go+1.3*back,.25+.75*up-.95*go+.2*back,.15-.3*up+.8*go-.5*back);arm(q,'L',1.0-.5*go+.5*back,1.4,.25,.4);q[P.twist]=-.25-.6*up+1.45*go-.85*back;q[P.bend]=.18+.2*go-.18*back;q[P.legL]=.26+.2*go*(1-back);q[P.legR]=-.25;q[P.kneeL]=q[P.kneeR]=.3;q[P.lift]=-.06;},
   jab(q,t,u){const go=ease((u-.3)/.18)*(1-ease((u-.58)/.3));arm(q,'R',.95+.55*go,1.75-1.65*go,.12,.25-.2*go);arm(q,'L',1.05,1.75,.1,.45);q[P.twist]=-.35+.95*go;q[P.bend]=.18+.12*go;q[P.legL]=.26+.15*go;q[P.legR]=-.24;q[P.kneeL]=q[P.kneeR]=.3;q[P.lift]=-.05;},
   reel(q,t,u){const k=Math.sin(clamp(u*1.05,0,1)*PI);q[P.bend]=-.38*k;q[P.nod]=-.4*k;q[P.look]=.8*k;q[P.twist]=.55*k;q[P.legL]=-.1*k;q[P.legR]=-.4*k;q[P.kneeR]=.5*k;arm(q,'L',.9*k,.7,.6*k);arm(q,'R',.5*k,.9,.55*k);},
+  // Walked to the police car with the hands behind.
+  cuffed(q,t){const s=Math.sin(t*6.4)*.32;q[P.legL]=s;q[P.legR]=-s;q[P.kneeL]=Math.max(0,-s);q[P.kneeR]=Math.max(0,s);q[P.nod]=.3;q[P.bend]=.12;arm(q,'L',-.52,.72,.04,.95);arm(q,'R',-.52,.72,.04,.95);},
   banner(q,t){arm(q,'R',.7+wave(t,3.4,.3),1.15,.3+wave(t,1.7,.3));},
   shoulder(q,t){const b=Math.abs(wave(t,3.4));arm(q,'R',2.1,1.9,.3,.3);arm(q,'L',.25,1.3,.35,.5);q[P.kneeL]=.2+.2*b;q[P.kneeR]=.2+.2*(1-b);q[P.lift]=-.02-.03*b;q[P.bend]=.1;q[P.nod]=.05+.1*b;},
   // Gods, lions and who goes with them (icons.js). The long arms swing straight, one against the other.

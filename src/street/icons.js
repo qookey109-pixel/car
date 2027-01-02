@@ -17,7 +17,7 @@ export function makeIcons({layout,world,runs=[]}){
   const clear=clearIn(world),quiet=r=>!r.median&&r.look!=='main'&&r.half>=2.6&&r.half<=6.2,temples=[...(layout.landmarks??[]).filter(l=>l.kind==='palace'||l.kind==='temple'),...(layout.marks??[]).filter(m=>m.kind==='temple').filter((_,i)=>i%3===0)];
   const used=new Set(),lines=new Map(),line=r=>{if(!lines.has(r))lines.set(r,measure(r.points));return lines.get(r);};
   const sites=[...temples.map((site,i)=>({site,i,kind:'march'})),
-    ...runs.filter(r=>quiet(r)&&r.half>=2.9&&r.length>=34).filter((_,i)=>i*.618%1<.5).map((run,i)=>({site:along(line(run),run.length*(.36+i*.37%1*.28)),run,i,kind:'gossip'}))].map(o=>({...o,spots:null}));
+    ...runs.filter(r=>quiet(r)&&r.half>=2.9&&r.length>=34).filter((_,i)=>i*.618%1<.16).map((run,i)=>({site:along(line(run),run.length*(.36+i*.37%1*.28)),run,i,kind:'gossip'}))].map(o=>({...o,spots:null}));
   // Down one side of the street and back up the other, where nothing is parked in the way.
   function route(site){
     let best=null;
@@ -49,6 +49,7 @@ export const GODS=[{c:[0x1f5f6a,0xe6b93c,0xc8322f],face:0xc94a35,beard:0x1a1a1c,
 export const LIONS=[[0xd8342c,0xf2c12b,0xfaf4e4],[0x1f8a86,0xf08a2c,0xf7f2e0]];
 const CALLS={gods:['神明來囉，借過借過！','大步將軍，腳步放大！','笑眉將軍，手甩高一點！','左腳右手，走！','裡面好熱…','保庇大家平安賺大錢！'],lions:['獅來囉！','頭抬高，跳！','咬紅包，發財啦！','後面的腰撐住！','換你當獅頭啦','鏘鏘鏘！']},BLOCKED=['借過，神明過！','前面的，讓一下好嗎？','停一下，等車過'];
 const TALK=['我跟你講，這個你不要說出去','里長說要鋪馬路，鋪三年了','昨天那支牌差一點點','你兒子娶老婆了沒？','以前這裡都是田啦','那間麵店收起來了','我膝蓋比氣象局還準','欸，那台車是誰的？','疏洪道那邊比較涼'];
+const THREE=[['uncle','uncle','uncle'],['housewife','shopper','granny'],['chief','uncle','housewife']];
 const HOOTED=['等一下啦，快講完了','叭什麼，繞過去就好','路這麼大條','少年仔，急什麼','好啦好啦，過啦','我在這裡站三十年了'];
 
 const PERFORM=5.5,BEATS={gods:[[0,0],[.5,0],[1,0],[1.25,0],[1.5,2],[2,0],[2.5,1],[2.75,1],[3,2]],lions:[[0,0],[.25,1],[.5,0],[.75,2],[1,0],[1.25,0],[1.5,1],[1.75,2],[2,0],[2.25,1],[2.5,0],[2.625,0],[2.75,2],[3.25,2]]};
@@ -79,11 +80,11 @@ export const SCENES={
       for(const o of list)if(!stop&&s.player){const p=spot(o.back),dx=s.player.x-p.x,dz=s.player.z-p.z;if(Math.abs(dx*p.fz-dz*p.fx)<1.9&&dx*p.fx+dz*p.fz>0&&dx*p.fx+dz*p.fz<3.6)stop=true;}
       held=stop?held+dt:0;const late=list.some(o=>!o.w.on||distance(o.w,spot(o.back))>5);
       if(show>0)show-=dt;else if((next-=dt)<0&&!late){show=PERFORM;next=15+s.r()*9;}
-      const to=stop||show>0?0:late?.15:.78;pace+=(to-pace)*Math.min(1,dt*3);u+=pace*dt;
+      const siren=s.siren>0;if(siren)s.siren-=dt;const to=siren||stop||show>0?0:late?.15:.78;pace+=(to-pace)*Math.min(1,dt*3);u+=pace*dt;
       for(const o of list){
         const p=spot(o.back),sway=o.lion!==undefined?Math.sin((u-o.back)*.9+o.lion*2)*.34:0,side=o.side+sway;
         // Room for a vehicle that creeps along beside them.
-        let want=0;if(s.player){const dx=s.player.x-o.w.x,dz=s.player.z-o.w.z,across=-dx*p.fz+dz*p.fx,d=Math.hypot(dx,dz);if(d<2.7)want=(across>0?-1:1)*(2.7-d)*.8;}o.push+=(want-o.push)*Math.min(1,dt*3);
+        let want=0;if(s.player){const dx=s.player.x-o.w.x,dz=s.player.z-o.w.z,across=-dx*p.fz+dz*p.fx,d=Math.hypot(dx,dz);if(d<2.7)want=(across>0?-1:1)*(2.7-d)*.8;}if(siren)want=t.half?t.half*.42:2.2;o.push+=(want-o.push)*Math.min(1,dt*(siren?5:3));
         const q={x:p.x-p.fz*(side+o.push),z:p.z+p.fx*(side+o.push)},on=show>0?PERFORM-show:0;let move=o.move,y=0,yaw=facing(p.fx,p.fz);
         // On their hind legs, one lion after the other; the gods turn to the houses on both sides.
         if(on&&o.lion!==undefined){const k=on-.5-o.lion*.5,up=k>0&&k<3.4?Math.sin(Math.min(1,k/.5,(3.4-k)/.5)*Math.PI/2):0;if(o.tail)move=up>.05?'lionlift':'lionback';else{y=up*.52;if(up>.05)move='lionrear';}if(up>.05&&!o.tail){q.x-=p.fx*.42*up;q.z-=p.fz*.42*up;}}
@@ -96,9 +97,9 @@ export const SCENES={
       if((say-=dt)<0){say=5+s.r()*6;s.say(s.pick(list.filter(o=>!o.tail)).w,s.pick(held>3?BLOCKED:CALLS[t.what]));}
     };
   },
-  // Three uncles on the yellow line. Horns are for other people.
+  // Three uncles on the yellow line, or it may be the neighbours back from market. Horns are for other people.
   gossip(s,t){
-    const c=Math.cos(t.yaw),n=Math.sin(t.yaw),at=(x,z)=>({x:t.x+x*c+z*n,z:t.z-x*n+z*c}),who=[[-.28,-.62],[.3,-.05],[-.22,.6]].map(([x,z],i)=>({x,z,off:i*3.7+s.r()*3,w:s.join('uncle',{drop:['phone','umbrella'],be:{pace:.55,calm:true},add:[[['cup',0xe9e6dc,0]],[['bags',0xd8443c,0xf2f0ea,0]],[]][i],wear:i===2?{hat:['sun',0xe2cf9a,{}]}:null})}));
+    const c=Math.cos(t.yaw),n=Math.sin(t.yaw),at=(x,z)=>({x:t.x+x*c+z*n,z:t.z-x*n+z*c}),who=[[-.28,-.62],[.3,-.05],[-.22,.6]].map(([x,z],i)=>({x,z,off:i*3.7+s.r()*3,w:s.join(THREE[t.id%3][i],{drop:['phone','umbrella'],be:{pace:.55,calm:true},add:[[['cup',0xe9e6dc,0]],[['bags',0xd8443c,0xf2f0ea,0]],[]][i],wear:i===2&&!(t.id%3)?{hat:['sun',0xe2cf9a,{}]}:null})}));
     let next=1.5,turn=0,hooted=0,wait=0,aside=0,to=0,side=1;s.gossip={who,get aside(){return aside;}};
     // It takes a while to get through to them: first a look, then a word, then half a step.
     s.horn=from=>{hooted++;if(!(wait>0)&&!(to>0)){wait=hooted>2?1.1:2.4;const dx=(from?.x??t.x)-t.x,dz=(from?.z??t.z)-t.z;side=dx*c-dz*n>0?-1:1;}if(next>.9){next=3.4;s.say(s.pick(who).w,s.pick(HOOTED));}};

@@ -162,10 +162,10 @@ try{
     t.endJob();return {offer,kind,lively,digits:t.counts.mesh.count};
   });
   console.log(`::notice title=City life::${JSON.stringify(work)}`);assert(work.offer.includes('計時賽：廟口一圈')&&work.kind==='race'&&work.lively.cars>30&&work.lively.buses>0&&work.lively.people>40&&work.digits>0);
-  const sky=await tab.evaluate(()=>{const t=__CITY__,seen=[];t.choice.time='';for(const m of [550,1020,1260,1440+760]){t.minute=m;t.render(1/60);seen.push(t.mode+t.sky);}return seen;});
+  const sky=await tab.evaluate(()=>{const t=__CITY__,seen=[];t.choice.time='';t.choice.traffic='full';for(const m of [550,1020,1260,1440+760]){t.minute=m;t.render(1/60);seen.push(t.mode+t.sky);}return seen;});
   assert.deepEqual(sky.map(s=>s.replace(/[^a-z]/g,'')),['morning','evening','night','morning']);
-  await tab.keyboard.press('Escape');assert.equal(await tab.evaluate(()=>__CITY__.view),'pause');await tab.locator('#timeOfDaySelect').selectOption('night');await tab.locator('#pickWeather').click();assert.equal(await tab.locator('#weatherList button').count(),8);await fits(tab,['#weatherView','#closeWeather','#flashSelect'],1280,720);await shot({path:shots+'weather.png'});await tab.locator('#weatherList button[data-weather="雨"]').click();assert.equal(await tab.evaluate(()=>__CITY__.view),null);
-  await tab.evaluate(()=>__CITY__.render(1/60));assert.deepEqual(await tab.evaluate(()=>[__CITY__.mode,__CITY__.sky,JSON.parse(localStorage.getItem('neon-racer-settings')).cityTime]),['night','雨','night']);await shot({path:shots+'night-rain.png'});
+  await tab.keyboard.press('Escape');assert.equal(await tab.evaluate(()=>__CITY__.view),'pause');await tab.locator('#timeOfDaySelect').selectOption('1380');await tab.locator('#pickWeather').click();assert.equal(await tab.locator('#weatherList button').count(),8);await fits(tab,['#weatherView','#closeWeather','#flashSelect'],1280,720);await shot({path:shots+'weather.png'});await tab.locator('#weatherList button[data-weather="雨"]').click();assert.equal(await tab.evaluate(()=>__CITY__.view),null);
+  await tab.evaluate(()=>__CITY__.render(1/60));assert.deepEqual(await tab.evaluate(()=>[__CITY__.mode,__CITY__.sky,JSON.parse(localStorage.getItem('neon-racer-settings')).cityStart]),['night','雨',1380]);await shot({path:shots+'night-rain.png'});
   // Every weather, on a real avenue: the numbers reach the picture and the car, nothing costs more than a fair day should.
   const skies=await tab.evaluate(()=>{
     const t=__CITY__,out={},px=new Uint8Array(4);t.choice.time='morning';t.setSky(true);t.place(t.places.find(p=>p.id==='real-zhongxiao'),0);

@@ -87,7 +87,12 @@ export const SCENES={
       return {side,i,home,line,w:s.join(CREW[(t.id*3+side*3+i*(side?2:1))%CREW.length],{drop:strollers}),arm:'',x:home.x,z:home.z,hp:5,act:'',at:0,cool:0,foe:null,hit:null,out:false,spin:s.r()<.5?1:-1,off:s.r()*9};}));
     ride(s,at,R-.2,-R+.5,t.yaw+2,t.id);if(!s.small)ride(s,at,-R+.2,R-.5,t.yaw-1,t.id+1);
     let phase='gather',T=0,len=5+s.r()*7,said=0,round=0;const go=(p,l)=>{phase=p;T=0;len=l;said=0;};const rows=[['blade','bat','','pole'],['bat','','blade','lid'],['pole','slipper','bat','']];
-    s.brawl={get phase(){return phase;},all};
+    // hold: the police are on their way, so it goes on. raid(from, took): everybody not taken runs from there.
+    s.brawl={get phase(){return phase;},all,hold:false,raid(from,took=[]){
+      if(phase==='flee')return;s.called=true;this.hold=false;
+      for(const o of all){o.taken=took.includes(o.w);const dx=o.w.x-from.x,dz=o.w.z-from.z,d=Math.hypot(dx,dz)||1,a=Math.atan2(dx/d,dz/d)+(s.r()-.5)*1.6,far=18+s.r()*16;o.far={x:o.w.x+Math.sin(a)*far,z:o.w.z+Math.cos(a)*far};o.act='';o.w.here=false;o.w.moves=null;}
+      go('flee',8);
+    }};
     const upright=o=>o.w.on&&o.w.here&&!o.w.fall&&!o.out,play=(o,act,l)=>{o.act=act;o.at=0;o.len=l;};
     function land(o,foe){
       const a=ARMS[o.arm],dx=foe.x-o.x,dz=foe.z-o.z,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d;if(d>a.reach+.4||!upright(foe))return;
@@ -114,21 +119,25 @@ export const SCENES={
     }
     return dt=>{
       T+=dt;s.trouble=phase==='words'||phase==='fight';
-      if(phase==='gather'){
+      if(phase==='flee'){
+        // Every man for himself, and not back for a good while.
+        for(const o of all){if(o.taken||!o.w.on||o.w.fall)continue;o.w.to={...o.far,yaw:facing(o.far.x-o.w.x,o.far.z-o.w.z),speed:4.6,face:false,hold:true};if(T>len-.2||distance(o.w,o.far)<1.5){s.gone(o.w);o.w.away=45+s.r()*35;}}
+        if(T>len){for(const o of all)if(!o.taken&&o.w.on&&!o.w.fall){s.gone(o.w);o.w.away=45+s.r()*35;}go('gather',50+s.r()*40);}
+      }else if(phase==='gather'){
         for(const o of all){if(o.w.mind.arm&&!o.w.fall)s.wear(o.w,{arm:'',patch:true});const c=(s.t+o.off)%17;o.w.to={...o.home,yaw:facing(t.x-o.home.x,t.z-o.home.z),speed:1.25,move:o.i%2?(c<12?'squat':'folded'):c<6?'tell':c<10?'phone':c<13?'laugh':'callout',clock:s.t+o.off};}
         if(T>said+5){said=T;s.say(s.pick(all).w,s.pick(round&&T<11?AFTER:SMALL_TALK));}
         // Not while somebody is still on the way back, and only with people about to see it.
-        if(T>len&&all.filter(o=>o.w.on&&o.w.here&&!o.w.fall).length>=n*2-1){round++;s.fetched=null;const arms=rows[(t.id+round)%rows.length];for(const o of all){o.hp=5;o.out=!o.w.on;o.arm=arms[(o.i+o.side)%4];o.foe=null;o.act='';o.w.fetch=false;s.wear(o.w,{arm:o.arm,harm:0});}go('words',5.5);}
+        if(T>len&&all.filter(o=>o.w.on&&o.w.here&&!o.w.fall).length>=n*2-1){round++;s.called=false;s.fetched=null;const arms=rows[(t.id+round)%rows.length];for(const o of all){o.hp=5;o.out=!o.w.on;o.arm=arms[(o.i+o.side)%4];o.foe=null;o.act='';o.w.fetch=false;s.wear(o.w,{arm:o.arm,harm:0});}go('words',5.5);}
       }else if(phase==='words'){
         for(const o of all)if(o.w.on)o.w.to={...o.line,yaw:t.yaw+(o.side?0:Math.PI),speed:1.6,move:['callout','scold','brag','fist'][(o.i+o.side+Math.floor((T+o.off)/2.2))%4],clock:s.t+o.off};
         if(T>said+1.3){said=T;s.say(s.pick(all.filter(o=>o.side===Math.floor(T/1.3)%2)).w,s.pick(WORDS));}
         if(T>len){for(const o of all){o.x=o.w.x;o.z=o.w.z;}go('fight',18+s.r()*9);}
       }else if(phase==='fight'){
         for(const o of all)fight(o,dt);
-        const left=[0,1].map(k=>all.filter(o=>o.side===k&&!o.out).length);if(T>len||!left[0]||!left[1]){s.won=left[0]===left[1]?-1:left[0]>left[1]?0:1;const up=all.filter(upright);if(up.length)s.say(s.pick(up).w,s.pick(OVER));go('scatter',4.5);}
+        const left=[0,1].map(k=>all.filter(o=>o.side===k&&!o.out).length);if(T>len&&!s.brawl.hold||T>50||!left[0]||!left[1]){s.won=left[0]===left[1]?-1:left[0]>left[1]?0:1;const up=all.filter(upright);if(up.length)s.say(s.pick(up).w,s.pick(OVER));go('scatter',4.5);}
       }else{
         for(const o of all)if(o.w.on&&!o.w.fall)o.w.to=T<1.6&&o.side===s.won&&!o.out?{x:o.x,z:o.z,yaw:o.yaw??0,speed:1,move:'brag',clock:s.t}:{...o.home,yaw:facing(t.x-o.home.x,t.z-o.home.z),speed:o.out?1.1:3.4,move:o.hp<3?'pant':''};
-        if(T>len){for(const o of all)if(o.w.on&&!o.w.fall)s.wear(o.w,{arm:'',patch:true});go('gather',14+s.r()*12);}
+        if(T>len){for(const o of all)if(o.w.on&&!o.w.fall)s.wear(o.w,{arm:'',patch:true});go('gather',40+s.r()*30);}
       }
     };
   }

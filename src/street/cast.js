@@ -6,6 +6,7 @@
 import {temperOf} from './temper.js';
 import {strideRate} from './poses.js';
 import {makeGore} from './gore.js';
+import {during,onWorkdays} from '../city/clock.js';
 
 const SKIN=[0xf0c4a4,0xe8b693,0xdca983,0xf4d0b5,0xcf9a76],DARK=[0x1d1816,0x241c1a,0x2f221c,0x191a1f],DYED=[0x6b4228,0x8a5a33,0x4a2c3c,0x2f221c,0x1d1816],HAIR=[...DARK,...DARK,0x3a2a22,0x4a3226,0x6b4228,0x8a5a33,0xa98a66,0xa98a66,0xc9a24a,0x7c7092,0xb8607c,0x3f6f9a],PLAIN=new Set(['student','junior','pupil','kid','scout','soldier','guard','firefighter','postie','nurse','steward','monk','baseball']),GREY=[0x9a9a98,0xc4c3bf,0x6f6d6b,0xdad8d2];
 const COATS=[0xf2c12b,0x27478f,0xe77fa6,0x2f8f63,0x7a5aa8,0xcf3b34,0xa9d4e6],BROLLY=[0x2b2f36,0x274a86,0xb8323c,0x3f8f7a,0xe5b53a,0x8d6bb0,0xe88fa8,0x5d6468];
@@ -115,6 +116,10 @@ export const KINDS=Object.freeze({
 // In the order they join: whoever is on a phone's shorter list still meets every kind.
 const DECK='baseball kid student slipper pupil college parent bobcut ol dogwalker office elder bro postie monk junior teacher graduate granny inked mascot uncle realtor housewife vendor magnolia cook tickets drinks firefighter sis runner insurer worker scout nurse coach troupe guide chief cleaner muscle tourist yogi boss dancer cheerleader hooper streamer taichi cosplayer hiphop mechanic shuttler mover striker pilgrim caregiver passer busker painter guard skater shopper recycler bro stylist bride angler barista steward drummer slipper prince troupe student ol kid office granny soldier shopper uncle student balloons parent vendor dogwalker plumber ol pupil passer student passer passer passer passer passer passer'.split(' ');
 export const kindAt=id=>DECK[id%DECK.length];
+// Who is about when. A kind not named here at any hour; outside its hours only now and then.
+const school=()=>onWorkdays()&&(during(390,480)||during(960,1140)),work=()=>onWorkdays()&&(during(420,540)||during(1020,1200));
+const early=()=>during(300,660),after=()=>during(900,180),walkies=()=>during(360,540)||during(1020,1320);
+export const ABOUT=Object.freeze({student:school,junior:school,pupil:school,teacher:school,office:work,ol:work,granny:early,elder:early,taichi:early,angler:early,bro:after,slipper:after,troupe:after,boss:after,inked:after,sis:after,dogwalker:walkies,vendor:()=>during(300,840)||during(960,60),cleaner:()=>during(300,1080),runner:walkies,drinks:()=>during(600,1380),busker:()=>during(960,1380),balloons:()=>during(960,1320),guide:()=>school(),dancer:()=>early()||during(1140,1320)});
 
 // ---- What they say, a few words over their head. By what happened and how they are; a kind
 // can have words of its own.
@@ -154,7 +159,7 @@ const FLEE={timid:[2.3,5],hurried:[1.7,4]};
 // so the traffic drives as it would without them).
 export function makeCast({landmarks=[],chance=Math.random,talk=true,small=false}={}){
   const gore=makeGore({small}),trouble=[];
-  const words=[];let serial=0,rain=false,time=0,quiet=0,fallen=[];
+  const words=[];let serial=0,rain=false,time=0,quiet=0,fallen=[],about=[];
   const pick=l=>l[Math.floor(chance()*l.length)];
   function say(w,what,odds=1){
     const m=w.mind;if(!talk||quiet>time||m.spoke>time||chance()>odds)return;
@@ -216,7 +221,7 @@ export function makeCast({landmarks=[],chance=Math.random,talk=true,small=false}
     if(!near&&(w.still||m.temper.name==='nosy'&&!w.nimble)){m.shunned=time+6+chance()*4;act(w,m.temper.name==='nosy'?'film':'gasp',5,{face:q});say(w,'trouble',.6);return;}
     // No way out on this side: over the road, looking or not.
     const end=w.path&&!w.still?w.s<1.2?0:w.s>w.path.length-1.2?1:-1:-1;
-    if(end>=0&&m.flips&&time-m.flips<9&&w.path.twin){m.flips=0;m.shunned=time+8;if(m.act)done(w);Object.assign(w,{mode:'cross',end,cross:0});m.rush=2.2;m.dash=time+6;w.go=2.2;return;}
+    if(end>=0&&m.flips&&time-m.flips<9&&w.path.twin){m.flips=0;m.shunned=time+8;if(m.act)done(w);Object.assign(w,{mode:'cross',end,cross:0,spot:null});m.rush=2.2;m.dash=time+6;w.go=2.2;return;}
     m.flips=time;m.shunned=time+9.5;if(m.act)done(w);if(w.still){w.still=false;m.idle='';}if(w.mode==='wait'){w.mode='walk';w.dir*=-1;}else if(inward)w.dir*=-1;m.rush=2.2;m.dash=time+6;w.go=2.2;say(w,'trouble',.5);
   }
   return {
@@ -237,13 +242,13 @@ export function makeCast({landmarks=[],chance=Math.random,talk=true,small=false}
     },
     // Would this person stand or walk here? Asked again and again until a place suits.
     suits(w,path,p){
-      const k=KINDS[w.mind.kind];if((k.kid||k.minor)&&trouble.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<o.r+34))return false;if(k.spot==='market'&&path.look!=='market')return chance()<.04;if(w.still&&k.spot!=='market'&&(path.look==='market'?chance()<.75:path.look==='main'&&chance()<.35))return false;
+      const k=KINDS[w.mind.kind];if(ABOUT[w.mind.kind]&&!ABOUT[w.mind.kind]()&&chance()<.9)return false;if(w.mind.kind!=='passer'&&about.filter(o=>o!==w&&o.on&&!o.play&&o.mind.kind===w.mind.kind&&Math.hypot(o.x-p.x,o.z-p.z)<40).length>1)return false;if((k.kid||k.minor)&&trouble.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<o.r+34))return false;if(k.spot==='market'&&path.look!=='market')return chance()<.04;if(w.still&&k.spot!=='market'&&(path.look==='market'?chance()<.75:path.look==='main'&&chance()<.35))return false;
       if(!k.near)return true;return chance()<.3||landmarks.some(l=>k.near.includes(l.kind)&&Math.hypot(l.x-p.x,l.z-p.z)<170);
     },
     corner:w=>KINDS[w.mind.kind].corner,
     settle(w){part(w);Object.assign(w.mind,{act:null,then:null,face:null,chat:null,row:false,shunned:0,flips:0,tumble:false,t:0,len:0,x:w.x,z:w.z,v:0,phase:w.mind.off,ran:false,fell:false,spoke:0,social:time+chance()*12,next:time+chance()*8,greet:0,dash:0,rush:1,wet:rain&&w.mind.prepared,wetAt:0,seen:null,home:w.yaw,gaze:0});w.go=1;w.face=undefined;},
     // Once a step, before anyone moves.
-    begin(dt,walkers,riders){time+=dt;gore.step(dt,rain);fallen=[...walkers,...riders].filter(w=>w.on&&w.fall);for(let i=words.length-1;i>=0;i--)if(words[i].to<time||!words[i].w.on)words.splice(i,1);},
+    begin(dt,walkers,riders){time+=dt;about=walkers;gore.step(dt,rain);fallen=[...walkers,...riders].filter(w=>w.on&&w.fall);for(let i=words.length-1;i>=0;i--)if(words[i].to<time||!words[i].w.on)words.splice(i,1);},
     step(w,dt,player,walkers,n){
       const m=w.mind,t=m.temper,speed=Math.hypot(player.vx,player.vz),d=Math.hypot(w.x-player.x,w.z-player.z);
       const far=Math.hypot(w.x-m.x,w.z-m.z)/dt;m.x=w.x;m.z=w.z;m.v+=((far<6?far:0)-m.v)*Math.min(1,dt*12);m.phase+=strideRate(m.v,m.gait)*dt;

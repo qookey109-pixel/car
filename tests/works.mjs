@@ -25,7 +25,7 @@ if(part('snack')){let served=0,longest=0,opened=0,stood=0;for(let seed=1;seed<=6
   const o=make({seed,small:seed%2===0,at:seed}),{life,player,errands}=o;o.fires.wait=1e9;
   // One of the lorries is a snack truck that wants to stop soon.
   const v=life.cars.find(c=>c.kind==='truck'&&c.on);for(let i=0;i<60*150;i++){
-    if(i<60*40&&!errands.shops.size&&i%120===0){const l=life.graph.lanes.filter(l=>l.look==='main'&&l.path.length>70&&distance(l.path.points[0],player)<110)[Math.floor(i/120)%4];if(l&&!v.halt){life.jobs[0].clear();v.model='snack';Object.assign(v,{length:5.2,width:2.1,errand:0});}}
+    if(i<60*40&&!errands.shops.size&&i%120===0){const l=life.graph.lanes.filter(l=>l.look==='main'&&l.path.length>70&&distance(l.path.points[0],player)<110)[Math.floor(i/120)%4];if(l&&!v.halt){life.jobs[0].clear();v.model='snack';Object.assign(v,{length:5.2,width:2.1,errand:0,chore:'sell'});}}
     life.step(DT,player);const s=errands.shops.get(v);if(!s)continue;opened=Math.max(opened,seed);served=Math.max(served,s.shown);longest=Math.max(longest,s.line.length);stood++;assert(v.open&&v.v<.3);
     for(const w of s.line){assert(w.play&&w.on&&Number.isFinite(w.x+w.z+w.yaw));if(w.there)assert(distance(w,v)<11);}
   }

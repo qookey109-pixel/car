@@ -7,6 +7,7 @@ import {distance} from '../sanchong/courses.js';
 import {temperOf} from './temper.js';
 import {MODELS} from './models.js';
 import {touch} from './knock.js';
+import {inSight} from './borrow.js';
 
 // culvert: buses, and models with a 0 of their own, are too tall to fit below 永安涵洞 (bank.js).
 const APPEAL={car:{main:5,market:.5,street:1.2,lane:.3,culvert:3},truck:{main:4,market:.7,street:1.2,lane:.3,culvert:2},scooter:{main:3,market:2.2,street:1.6,lane:1,culvert:3},bus:{main:5,market:.001,street:.02,lane:.001,culvert:0}};
@@ -33,7 +34,7 @@ export function wayOf(t){
 }
 const CALM=wayOf(temperOf(1,{calm:1,timid:0,hot:0,hurried:0,slow:0,dreamy:0,nosy:0,cheerful:0}));
 
-export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,time,pool,hazards,stepAside,closed=null,tell=()=>{}}){
+export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,time,pool,hazards,stepAside,closed=null,tell=()=>{},out=()=>true}){
   // ---- Who comes by next. Each kind has a shuffled pile of its models, so the rare ones do
   // turn up; whoever leaves the neighbourhood comes back as somebody else.
   let serial=0,seed=1,piles={},horn=0,sirens=[];
@@ -123,15 +124,19 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     return list[0];
   };
   const chooseLink=(lane,v)=>{
-    const known=v.call?.way.get(lane);if(known)return known;
+    const known=v.call?.way.get(lane)??v.route?.get(lane);if(known)return known;
     const kind=v.kind??v,big=kind==='bus'&&lane.next.some(l=>l.to.look==='main');
     let total=0;const w=lane.next.map(l=>{const k=(big&&l.to.look!=='main'?0:v.length>6.5&&Math.abs(l.turn)>.6?.04:1)*(big&&l.to.look!=='main'?0:v.kind?likes(v,l.to.look):APPEAL[kind][l.to.look])*(Math.abs(l.turn)<.5?kind==='bus'?9:2.2:1)*(l.to.dead?.12:1)*(closed?.has(l.to)?1e-6:1);total+=k;return k;});
     let pick=rand()*total;for(let i=0;i<w.length;i++){pick-=w[i];if(pick<=0)return lane.next[i];}
     return lane.next[0];
   };
+  // Somebody new: not a second of a rare one that is about, nor the same model in the same paint.
+  function another(v){
+    for(let n=0;n<4;n++){cast(v);const m=MODELS[v.model],twin=cars.some(o=>o!==v&&o.on&&o.model===v.model&&(m.share<=2||o.paint===v.paint));if(!twin)return;}
+  }
   // Put a vehicle somewhere the player will not see it appear.
   function place(v,player,opening){
-    leave(v);if(v.base&&(v.on||!v.model))cast(v);
+    leave(v);if(v.base&&(v.on||!v.model))another(v);
     for(let n=0;n<40;n++){
       const lane=laneFor(v),s=2+rand()*Math.max(0,lane.path.length-(lane.to.signal?16:4)),p=sample(lane.path,s,{}),dx=p.x-player.x,dz=p.z-player.z,d=Math.hypot(dx,dz);
       const front=d&&(dx*player.fx+dz*player.fz)/d;
@@ -144,7 +149,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   }
   function setDown(v,lane,s,p){
     Object.assign(v,p,{on:true,lane,link:null,plan:chooseLink(lane,v),s,v:v.top*.7,stun:0,dodge:0,blocked:0,brake:false,missed:0,shift:0,hx:0,hz:0,passing:false,patience:0,knock:null,
-      latV:0,bored:0,lag:0,waits:false,halt:null,mood:null,signal:0,nod:0,yields:0,hushed:0,struck:false,past:undefined,wrong:0,cheat:false});
+      latV:0,bored:0,lag:0,waits:false,halt:null,served:null,route:null,towed:false,carried:false,lift:0,mood:null,signal:0,nod:0,yields:0,hushed:0,struck:false,past:undefined,wrong:0,cheat:false});
     v.lat=v.goal=home(v,room(v,lane));v.x-=v.fz*v.lat;v.z+=v.fx*v.lat;
     return true;
   }
@@ -168,10 +173,10 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     let gap=60,lead=0,who=null;
     const way=v.way??CALM,see=(g,speed,o=null)=>{if(g<gap){gap=g;lead=speed;who=o;}},path=v.link?v.link.path:v.lane.path,left=path.length-v.s;
     for(const o of cars){
-      if(o===v||!o.on||still(o))continue;
+      if(o===v||!o.on||still(o)||o.carried)continue;
       // On call and on the other side of the road: past the queue, but not into whoever comes the other way.
       if(v.call&&v.shift>.5&&!v.link&&!o.link){if(o.lane===v.lane)continue;if(o.lane===v.lane.reverse){const a=(o.x-v.x)*v.fx+(o.z-v.z)*v.fz-(o.length+v.length)/2;if(a>-2&&a<30)see(Math.max(0,a),0,o);continue;}}
-      if((o.wrong>.5)!==(v.wrong>.5)&&!o.link&&!v.link&&o.lane===v.lane)continue;
+      if((o.wrong>.5)!==(v.wrong>.5)&&!o.link&&!v.link&&o.lane===v.lane&&Math.abs(o.lat-v.lat)>(o.width+v.width)/2)continue;
       const g=between(v,o,left);if(g===null||g>gap||apart(v,o))continue;see(g,o.v,o);
     }
     // Somebody coming up the wrong side, and what the one who does it meets there.
@@ -216,8 +221,8 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
         if(red&&!bold&&v.v<.4&&line<9){v.waits=true;v.lag=way.lag;}
       }
       if(!stop&&v.lag>0&&line<9)stop=true;
-      // An ambulance on call has the junction to itself: nobody drives in who can still stop.
-      if(!stop&&!v.siren&&line>v.v*v.v/9&&sirens.some(o=>o.call&&!o.link&&!o.halt&&o.lane.to===c&&o.lane!==v.lane&&o.lane.path.length-o.s<26))stop=true;
+      // Blue lights have the junction to themselves: nobody drives in who can still stop.
+      if(!stop&&!v.siren&&line>v.v*v.v/9&&sirens.some(o=>o.call&&!o.halt&&(o.link?o.link.from.to===c:o.lane.to===c&&o.lane!==v.lane&&o.lane.path.length-o.s<45)))stop=true;
       if(!stop&&line<9){
         for(const o of c.inside)if(o!==v&&o.mine&&v.mine!==v.plan&&(v.plan.clash.has(o.mine)||cuts(v,o,v.plan)))stop=true;
         // Left turns give way to traffic still coming the other way.
@@ -234,8 +239,24 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
 
   // ---- Stopping at the kerb: a fare for the taxi, a parcel, a bus stop, the bins. Only on
   // streets wide enough for the rest to get by.
+  // Buses that stop for passengers do so at the real stops (busstop.js marks lane.stop), nowhere else.
+  function atStop(v,dt,left,b){
+    const h=v.halt,at=v.link?undefined:v.lane.stop;
+    if(!h){
+      if(at===undefined||v.served===v.lane||v.s>at+1||at-v.s>32||v.call||v.yields>0)return 1;
+      v.served=v.lane;v.halt={stage:'in',t:0,stay:5,at};return 1;
+    }
+    h.t+=dt;
+    if(h.stage==='in'){
+      if(wide(v.lane))v.goal=b;v.signal=2;if(v.link||h.t>16){v.halt=null;return 1;}
+      const d=h.at-v.s;if(d<1.2){h.stage='stand';h.t=0;return 0;}return Math.max(.22,Math.min(.6,d/20));
+    }
+    if(h.stage==='stand'){if(wide(v.lane))v.goal=b;v.signal=3;if(h.t>h.stay){h.stage='out';h.t=0;}return 0;}
+    v.signal=1;const to=home(v,room(v,v.lane));if(open(v,to,7,4)||h.t>7){v.halt=null;v.goal=to;}return h.t>.8&&v.halt===null?1:0;
+  }
   function errand(v,dt,left,[edge,b]){
     const h=v.halt,bus=reach=>cars.some(o=>o.on&&o.kind==='bus'&&!o.link&&o.lane===v.lane&&o.s<v.s&&v.s-o.s<reach);
+    if(v.kind==='bus'&&MODELS[v.model].errand==='stop')return atStop(v,dt,left,b);
     if(!h){
       const on=MODELS[v.model].anywhere;v.errand-=dt;if(v.chore==='park'&&cars.filter(o=>o.on&&o.halt&&o.chore==='park').length>(v.id%2?0:1))return 1;
       // Nobody double parks right in front of a bus.
@@ -260,7 +281,7 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
   function into(v,was){
     let now=null,old=null;
     for(const o of cars){
-      const dx=o.x-v.x,far=(v.length+o.length)*.75+1;if(dx>far||dx<-far)continue;const dz=o.z-v.z;if(Math.abs(dx)+Math.abs(dz)>far||o===v||!o.on||o.knock||o.jamBy===v&&o.jam>0&&o.id>v.id||dx*v.fx+dz*v.fz<-v.length*.3)continue;
+      const dx=o.x-v.x,far=(v.length+o.length)*.75+1;if(dx>far||dx<-far)continue;const dz=o.z-v.z;if(Math.abs(dx)+Math.abs(dz)>far||o===v||!o.on||o.knock||o.carried||o.jamBy===v&&o.jam>0&&o.id>v.id||dx*v.fx+dz*v.fz<-v.length*.3)continue;
       const a=touch(now??=shape(v,v,.05),shape(o));if(!a)continue;const b=touch(old??=shape(v,was,.05),shape(o));if(!b||a.depth>b.depth+1e-4)return o;
     }
     return null;
@@ -273,12 +294,14 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     const {gap,lead,who,left}=ahead(v,player),mood=v.mood?.name,limits=span(v),narrow=!v.link&&!wide(v.plan.to)&&left<38;
     // Whoever keeps standing in the street is asked to move over (spacing.js) rather than waited for.
     if(v.nudge>0)v.nudge-=dt;else if(v.v<.3&&beside.includes(who)){if((v.behind=(v.behind??0)+dt)>(v.call?.8:3.5)){v.nudge=3;v.behind=0;}}else v.behind=0;
-    let push=v.halt||Number.isFinite(v.errand)?errand(v,dt,left,limits):1;
+    let push=v.halt||Number.isFinite(v.errand)?errand(v,dt,left,limits):1;if(v.siren&&v.halt&&v.halt.stage!=='stand')v.served=v.lane;
     // ---- Where across the lane.
     if(!v.halt){
-      // Out of the way of blue lights, or of a horn that frightens.
-      const behind=!v.siren&&sirens.find(s=>s!==v&&(s.lane===v.lane&&!s.link&&!v.link&&s.s<v.s||s.plan?.to===v.lane||s.link?.to===v.lane)&&distance(s,v)<42);
-      if(behind||v.yields>0){v.goal=limits[1];push=Math.min(push,behind&&distance(behind,v)<26?.3:.55);if(way.signals)v.signal=2;}
+      // Out of the way of blue lights, or of a horn that frightens: to the kerb, and all but stopped
+      // once it is close. Whoever comes the other way slows and keeps right as well.
+      const behind=!v.siren&&sirens.find(s=>s!==v&&(s.lane===v.lane&&!s.link&&!v.link&&s.s<v.s||s.plan?.to===v.lane||s.link?.to===v.lane)&&distance(s,v)<60);
+      const meets=!v.siren&&!behind&&!v.link&&v.lane.reverse&&sirens.find(s=>s.lane===v.lane.reverse&&!s.link&&(s.x-v.x)*v.fx+(s.z-v.z)*v.fz>-4&&distance(s,v)<40);
+      if(behind||meets||v.yields>0){v.goal=limits[1];push=Math.min(push,behind&&distance(behind,v)<30?.14:meets?.3:.55);if(way.signals)v.signal=2;}
       else if(v.link||narrow)v.goal=clamp(narrow&&v.solid?0:v.goal,...(narrow?room(v,v.plan.to).map((q,i)=>i?Math.min(q,limits[1]):Math.max(q,limits[0])):limits));
       else if(wide(v.lane)){
         const inner=v.plan.turn>.6,outer=v.plan.turn<-.12,near=left<34,obstacle=who==='player'?{lat:v.lat+v.other,width:player.width??1.86,v:lead}:who&&who.lat!==undefined?who:null;
@@ -353,7 +376,9 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     if(v.sly){
       const o=v.lane.road,far=offOf(o)+o.half-.6,clear=q=>!cars.some(c=>c!==v&&c.on&&!c.link&&c.lane===q&&Math.abs((c.x-v.x)*v.fx+(c.z-v.z)*v.fz)<(q===v.lane?6:c.kind==='bus'?75:20)),meets=v.cheat&&v.lane.reverse&&cars.some(c=>{if(!c.on||c.kind!=='bus'||c.link||c.lane!==v.lane.reverse)return false;const a=(c.x-v.x)*v.fx+(c.z-v.z)*v.fz;return a>0&&a<55;});
       v.rue-=dt;const may=!v.link&&!v.halt&&!v.mood&&!o.median&&v.lane.reverse&&v.lane.look!=='lane'&&left>42&&v.s>6;
-      if(!v.cheat&&may&&v.rue<0&&v.v>3&&clear(v.lane.reverse))v.cheat=true;else if(v.cheat&&(meets||v.link||left<34||v.v<.3&&v.wrong>.9&&(v.stall=(v.stall??0)+dt)>2.5)&&(v.link||left<20||clear(v.lane))){v.cheat=false;v.stall=0;v.rue=14+v.side*20;}
+      if(!v.cheat&&may&&v.rue<0&&v.v>3&&clear(v.lane.reverse))v.cheat=true;else if(v.cheat&&(meets||v.link||left<34||v.stall>2.5)&&(v.link||left<20||v.stall>8||clear(v.lane))){v.cheat=false;v.stall=0;v.rue=14+v.side*20;}
+      // Nose to nose over there: after a while it squeezes back whether or not there is room.
+      v.stall=v.cheat&&v.v<.3&&v.wrong>.9?(v.stall??0)+dt:0;
       const to=v.cheat?1:0;v.wrong+=clamp(to-v.wrong,-dt*.62,dt*.62);if(v.link)v.wrong=Math.max(0,v.wrong-dt*2);const k=v.wrong*v.wrong*(3-2*v.wrong);side=side*(1-k)-far*k;
     }
     // Scooters swerve to the kerb when a fast car bears down on them.
@@ -375,6 +400,19 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
       const o=into(v,was);if(o){Object.assign(v,was);v.v=0;v.brake=true;v.jam=(v.jam??0)+dt;v.jamBy=o;}else if(v.jam>0)v.jam=Math.max(0,v.jam-dt*.5);
     }else if(v.jam>(v.call?1:4)&&!into(v,was))v.jam=0;
   }
+  // On foot, too: nobody steps out in front of blue lights, whoever is over the road hurries, and
+  // whoever has taken the road for themselves is told to move.
+  function people(){
+    for(const w of walkers){
+      if(!w.on)continue;w.held=false;if(!sirens.length||w.fall)continue;
+      for(const v of sirens){
+        if(v.halt)continue;const dx=w.x-v.x,dz=w.z-v.z,a=dx*v.fx+dz*v.fz;if(a<-3||a>45||dx*dx+dz*dz>2200||Math.abs(-dx*v.fz+dz*v.fx)>14)continue;
+        if(w.mode==='wait')w.held=true;else if(w.mode==='cross'&&a<30)w.cross+=.03;
+        else if(w.road!==undefined&&a<34&&w.play){w.play.siren=1.5;w.play.horn?.(v);}
+        break;
+      }
+    }
+  }
   // Back on the road after a knock: some fume, some creep on with the hazard lights going.
   function settle(v,events){
     v.struck=false;v.lat=v.goal=0;v.latV=0;const way=v.way??CALM;v.halt=null;
@@ -386,11 +424,20 @@ export function makeTraffic({cars,walkers,lanes,sample,signalState,rand,reach,ti
     clear(){for(const v of cars)leave(v);cars.length=0;serial=0;seed=1;piles={};horn=0;sirens=[];},
     step(dt,player,events,knocks){
       beside.length=crossing.length=0;for(const w of walkers)if(w.on){if(w.mode==='cross')crossing.push(w);else if(w.road===undefined&&!w.fall)beside.push(w);}
-      horn-=dt;sirens=cars.filter(v=>v.on&&v.siren&&!v.knock);const now=time();
+      horn-=dt;sirens=cars.filter(v=>v.on&&v.siren&&!v.knock&&v.halt?.stage!=='stand');const now=time();
+      people();
       for(const v of cars){
-        if(!v.on||distance(v,player)>reach*1.12){if((Math.floor(now*60)+v.id)%12===0||!v.on&&now<.1){if(v.knock)knocks.forget(v,player);else place(v,player,false);}if(!v.on)continue;}
+        // Two that hold each other in a junction stand there for good, and the queue behind them: whoever
+        // has not moved in a long while is taken away as soon as nobody is looking.
+        v.stood=v.on&&v.v<.3&&!v.halt&&!v.knock&&!v.call&&!v.towed?(v.stood??0)+dt:0;
+        if(v.stood>45&&!inSight(v,player,reach)){v.stood=0;place(v,player,false);}
+        // Not out at this hour (town.js): gone as soon as nobody is looking, and back the same way.
+        if(v.kind!=='bus'&&!v.call&&!out(v.id)){if(v.on&&!v.knock&&!v.halt&&!v.towed&&!v.away&&!inSight(v,player,reach)){leave(v);v.on=false;}if(!v.on)continue;}
+        if(!v.on||distance(v,player)>reach*1.12&&!v.call?.far){if((Math.floor(now*60)+v.id)%12===0||!v.on&&now<.1){if(v.knock)knocks.forget(v,player);else place(v,player,false);}if(!v.on)continue;}
         if(v.knock){v.struck=true;v.latV=0;v.lat=v.goal=0;v.nod=0;v.signal=v.knock.stage==='wait'?3:0;knocks.stepVehicle(v,dt,player);continue;}
         if(v.struck)settle(v,events);
+        // Held where it is: a wreck, a car parked where it must not be, or one on the tow truck's back.
+        if(v.towed){v.v=0;v.brake=true;v.signal=3;continue;}
         // A market has opened round them: whoever is far enough away was never there.
         if(closed?.size&&!v.link&&!v.call&&closed.has(v.lane)&&distance(v,player)>30){place(v,player,false);continue;}
         drive(v,dt,player,events);

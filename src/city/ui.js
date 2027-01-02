@@ -1,4 +1,5 @@
 import {MIX_DEFAULTS,MIX_LABELS} from '../audio/mix.js';
+import {SLOTS} from './clock.js';
 const slider=(id,title)=>`<label class="mixRow"><span>${title}</span><input id="${id}" type="range" min="0" max="100" step="5" aria-label="${title}"><output id="${id}Value" for="${id}"></output></label>`;
 // Screen furniture of the open city. Holds no game state.
 const HTML=`
@@ -32,8 +33,9 @@ const HTML=`
     <h2>暫停</h2>
     <button id="resume" type="button" class="go">繼續開</button><button id="pauseRaces" type="button">挑路線比賽</button><button id="pickWeather" type="button">選天氣</button><button id="quit" type="button" hidden>結束計時賽</button>
     <div class="options">
-      <label>時間<select id="timeOfDaySelect"><option value="">跟著時鐘走</option><option value="morning">早上</option><option value="evening">傍晚</option><option value="night">晚上</option></select></label>
-      <label>車流<select id="trafficSelect"><option value="full">多</option><option value="light">少</option><option value="off">無</option></select></label>
+      <label>時間<select id="timeOfDaySelect">${SLOTS.map(s=>`<option value="${s.at}">${s.name}</option>`).join('')}</select></label>
+      <label>日子<select id="daySelect"><option value="0">平日</option><option value="1">假日</option></select></label>
+      <label>車流<select id="trafficSelect"><option value="auto">自動</option><option value="full">多</option><option value="light">少</option><option value="off">無</option></select></label>
       <label>畫質<select id="qualitySelect"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option></select></label>
       ${slider('volume','總音量')}
       <details id="mixPanel"><summary>音效比例</summary>
@@ -69,7 +71,7 @@ export function buildUI(root){
   root.insertAdjacentHTML('beforeend',HTML);
   const $=id=>document.getElementById(id),handlers={},on=(name,fn)=>{handlers[name]=fn;};
   for(const id of ['soundHorn','testMix','openMap','recover','pause','prompt','clearNav','closeMap','resume','quit','roam','again','openRides','closeRides','openWeather','closeWeather','openRaces','closeRaces','seat','shiftUp','shiftDown'])$(id).addEventListener('click',e=>{e.currentTarget.blur();handlers[id]?.();});
-  for(const [id,name] of [['timeOfDaySelect','time'],['flashSelect','flash'],['trafficSelect','traffic'],['qualitySelect','quality'],['gearSelect','gears']])$(id).addEventListener('change',e=>{handlers[name]?.(e.target.value);e.target.blur();});
+  for(const [id,name] of [['timeOfDaySelect','time'],['daySelect','day'],['flashSelect','flash'],['trafficSelect','traffic'],['qualitySelect','quality'],['gearSelect','gears']])$(id).addEventListener('change',e=>{handlers[name]?.(e.target.value);e.target.blur();});
   $('pickWeather').addEventListener('click',()=>handlers.openWeather?.());for(const id of ['mapRaces','pauseRaces','otherRace'])$(id).addEventListener('click',()=>handlers.openRaces?.());
   const keys=Object.keys(MIX_DEFAULTS);
   const showValue=(id,v)=>{
@@ -136,7 +138,7 @@ export function buildUI(root){
       $('testMix').textContent=playing?'停止試聽':'試聽 3 秒';
       $('testMix').setAttribute('aria-pressed',String(playing));
     },
-    setChoices({time,traffic,volume,mix=MIX_DEFAULTS,busy}){$('timeOfDaySelect').value=time;$('trafficSelect').value=traffic;showValue('volume',volume);showMix(mix);$('quit').hidden=!busy;},
+    setChoices({slot,day,traffic,volume,mix=MIX_DEFAULTS,busy}){$('timeOfDaySelect').value=slot;$('daySelect').value=day;$('trafficSelect').value=traffic;showValue('volume',volume);showMix(mix);$('quit').hidden=!busy;},
     result({title,rank,main,rows,fresh}){
       $('resultTitle').textContent=title;$('rank').textContent=rank;$('resultMain').textContent=main;$('resultView').classList.toggle('fresh',Boolean(fresh));
       $('resultList').replaceChildren(...rows.flatMap(([k,v])=>{const t=document.createElement('dt'),d=document.createElement('dd');t.textContent=k;d.textContent=v;return [t,d];}));

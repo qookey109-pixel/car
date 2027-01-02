@@ -324,6 +324,8 @@ const PROPS={
   bigdrum(f,a){const q=J.loose,G=0xe0b83a,W=0x8a4a2a;f.box(q,[0,.46,0],[.96,.08,1.06],W);for(const s of [-1,1])for(const z of [-.4,.4]){f.rod(q,[.44*s,.2,z],[.52*s,.2,z],.2,.2,0x24282b,{n:10});f.rod(q,[.515*s,.2,z],[.53*s,.2,z],.1,.1,G,{n:7});}
     f.tube(q,[[.52,.34,.34],[.72,.47,.47],[.95,.47,.47],[1.14,.37,.37]],a,{n:14});f.rod(q,[0,1.13,0],[0,1.165,0],.385,.385,0xf3e8cc,{n:14});f.tube(q,[[1.07,.415,.415],[1.13,.395,.395]],G,{n:14});f.tube(q,[[.54,.37,.37],[.6,.42,.42]],G,{n:14});if(f.fine)for(let i=0;i<12;i++){const t=i/12*TAU;f.ball(q,[Math.sin(t)*.475,.835,Math.cos(t)*.475],[.035,.035,.035],G,{n:5,m:3});}
     for(const s of [-1,1]){f.rod(q,[.42*s,.5,-.48],[.42*s,1.75,-.48],.018,.018,G,{n:5});f.box(q,[.42*s,1.52,-.48],[.02,.4,.3],s<0?0xf2c12b:0x2f8f63);f.rod(q,[.3*s,.5,.5],[.24*s,.95,.86],.02,.02,W,{n:4});}f.rod(q,[-.26,.95,.86],[.26,.95,.86],.022,.022,W,{n:5});},
+  // A roll-down door, w wide, pulled down over a shop for the night.
+  shutter(f,w=3){const q=J.loose;for(let i=0;i<10;i++)f.box(q,[0,.14+i*.26,0],[w,.24,.05],i%2?0xb4bbc0:0x9ea6ab);f.box(q,[0,.03,-.01],[w,.06,.08],0x6d757a);f.box(q,[0,2.74,.03],[w+.08,.2,.14],0x7c858b);},
   // A letterbox as they hang beside the doors: red, with a slot and a small roof.
   letterbox(f,a=0xb8322c){const q=J.loose;f.box(q,[0,1.22,0],[.3,.36,.12],a);f.box(q,[0,1.415,-.01],[.35,.035,.18],shade(a,.75));f.box(q,[0,1.31,-.064],[.19,.022,.01],0x1d1f23);f.box(q,[0,1.19,-.064],[.15,.09,.008],0xf2ecd8);if(f.fine)f.box(q,[.09,1.35,-.075],[.1,.02,.03],0xf6f1e2,{turn:[.5,0,0]});},
   // A scooter that has burnt: the same lines, black and grey, no seat left.

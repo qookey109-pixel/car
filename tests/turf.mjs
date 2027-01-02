@@ -20,7 +20,7 @@ import {town,net} from './lib/city.mjs';
 const DT=1/60,bare=town([],0).layout,pick=(l,n)=>l.filter((_,i)=>i%n===0),temples=pick(bare.marks.filter(m=>m.kind==='temple'),4),palace=bare.landmarks.find(l=>l.kind==='palace'),some=[palace,...temples,...pick(bare.grounds.filter(g=>g.kind==='parking'&&g.area>260),4)],full=town(some,70),near=o=>some.some(p=>distance(p,o)<1),part=n=>!process.env.PART||process.env.PART===n;
 function make({small=false,people=0,vehicles=0,most=84,rescue=false}={}){
   const cast=makeCast({landmarks:full.layout.landmarks,chance:random(9),small});
-  return {cast,life:buildTown(full.layout,{cast,hits:makeKnocks,traffic:vehicles?makeTraffic:null,rescue:rescue?o=>makeRescue({...o,most:1}):null,world:full.world,vehicles,people,reach:small?120:165,stream:true,play:o=>makePlay({...o,most,small})})};
+  return {cast,life:buildTown(full.layout,{cast,hits:makeKnocks,traffic:vehicles?makeTraffic:null,rescue:rescue?o=>makeRescue({...o,most:1}):null,world:full.world,vehicles,people,reach:small?120:165,stream:true,play:o=>makePlay({...o,most,small,one:{}})})};
 }
 const beside=(p,d=14)=>({x:p.x+d,z:p.z+2,vx:0,vz:0,fx:-1,fz:0,yaw:Math.PI/2,width:1.86});
 // ---- Places.

@@ -7,6 +7,7 @@
 import {distance} from '../sanchong/courses.js';
 import {knockDown} from './knock.js';
 import {makeBaseball} from './baseball.js';
+import {during,onHolidays} from '../city/clock.js';
 import {SCENES as TURF,makeTurf} from './turf.js';
 import {SCENES as STALLS,stallSpots} from './stalls.js';
 import {SCENES as ICONS,makeIcons} from './icons.js';
@@ -196,9 +197,16 @@ export function hoopsOf(g){
   const ux=(best.q.x-best.p.x)/best.l,uz=(best.q.z-best.p.z)/best.l,e=g.id%2?1:-1;return {x:g.x+ux*e*(best.l/2-.7),z:g.z+uz*e*(best.l/2-.7),yaw:Math.atan2(ux,uz)+(e>0?Math.PI:0),long:best.l,wide:g.area/best.l};
 }
 
+// What is not to be seen everywhere: one of each at a time. god: a god out and about, talk: the three
+// who stand in the road, gang: the 8+9. rest: seconds before the next, once one is left behind.
+export const ONE={march:'god',parade:'god',gossip:'talk',brawl:'gang',hangout:'gang'},REST={god:150,talk:100,gang:0};
+// Processions only on days off, in the afternoon; the talkers in the morning and around supper; the
+// 8+9 from the afternoon into the night; the dancing and the slow exercises early and after supper.
+export const hours=(kind,what)=>ONE[kind]==='god'?onHolidays()&&during(840,1080):ONE[kind]==='talk'?during(360,660)||during(960,1260):ONE[kind]==='gang'?during(900,180):!['dance','taichi','yoga'].includes(what)||during(300,600)||during(1140,1260);
+
 // walkers: the town's own list, joined by whoever plays. most: how many at once.
-export function makePlay({grounds,walkers,cast,reach,layout=null,world=null,markets=null,runs=[],cars=[],most=60,small=false}){
-  const spots=playSpots(grounds),stalls=markets&&stallSpots(markets),turf=layout?.marks&&layout.roadNear&&world?makeTurf({layout,world,kids:spots.filter(s=>['swing','slide','track'].includes(s.kind)||s.what==='tag')}):null,icons=turf?makeIcons({layout,world,runs}):null,events=[],live=new Map(),props=[];let key=0,time=0,near=[],looked=-1,level=1,dark=false,knocks=null;
+export function makePlay({grounds,walkers,cast,reach,layout=null,world=null,markets=null,runs=[],cars=[],most=60,small=false,one=ONE}){
+  const spots=playSpots(grounds),ready={},stalls=markets&&stallSpots(markets),turf=layout?.marks&&layout.roadNear&&world?makeTurf({layout,world,kids:spots.filter(s=>['swing','slide','track'].includes(s.kind)||s.what==='tag')}):null,icons=turf?makeIcons({layout,world,runs}):null,events=[],live=new Map(),props=[];let key=0,time=0,near=[],looked=-1,level=1,dark=false,knocks=null;
   function open(spot){
     const r=dice(spot.id),s={t:0,r,small,dark,spot,cast:[],props:[],fright:0,pick:l=>l[Math.floor(r()*l.length)],say:(w,text)=>{
         if((spot.kind==='gossip'||spot.kind==='hangout')&&w.on&&!w.fall)events.push({type:'murmur',x:w.x,z:w.z,who:w.id});
@@ -221,11 +229,11 @@ export function makePlay({grounds,walkers,cast,reach,layout=null,world=null,mark
     s.run(0);for(const w of s.cast)if(w.to){w.x=w.to.x;w.z=w.to.z;w.yaw=w.to.yaw??0;}s.run(0);for(const w of s.cast)w.since=9+r()*9;
     walkers.push(...s.cast);props.push(...s.props);live.set(spot,s);return s;
   }
-  function close(spot){const s=live.get(spot);if(!s)return;live.delete(spot);for(const w of s.cast){w.on=false;const i=walkers.indexOf(w);if(i>=0)walkers.splice(i,1);}for(const p of s.props){p.on=false;const i=props.indexOf(p);if(i>=0)props.splice(i,1);}}
+  function close(spot){const s=live.get(spot);if(!s)return;live.delete(spot);s.dead=true;const g=one[spot.kind];if(g)ready[g]=time+REST[g];for(const w of s.cast){w.on=false;const i=walkers.indexOf(w);if(i>=0)walkers.splice(i,1);}for(const p of s.props){p.on=false;const i=props.indexOf(p);if(i>=0)props.splice(i,1);}}
   // The nearest scenes first; swings and slides before benches at the same distance.
   function choose(player){
-    const far=p=>Math.max(0,distance(p,player)-(p.wide??0)*.5);near=[...spots,...turf?.near(player,reach,looked<0?99:2)??[],...icons?.near(player,reach,looked<0?99:1)??[],...stalls?.(player,reach*.62)??[]].filter(p=>distance(p,player)<reach+(p.wide??0)&&(!cast.rain||p.kind==='shelter'||p.roof)).sort((a,b)=>far(a)+a.weight*(small?7:5)-far(b)-b.weight*(small?7:5));
-    let room=Math.round(most*Math.min(1,level));const keep=new Set();let marches=0;for(const p of near){if(p.kind==='march'&&marches++)continue;const s=live.get(p),n=s?s.cast.length:p.n?p.n:p.kind==='ball'?small?15:24:p.kind==='bench'?1:p.kind==='march'?small?7:10:p.kind==='gossip'?3:p.kind==='brawl'||p.kind==='parade'?small?6:8:4;if(n>room)continue;room-=n;keep.add(p);}
+    const far=p=>Math.max(0,distance(p,player)-(p.wide??0)*.5);near=[...spots,...turf?.near(player,reach,looked<0?99:2)??[],...icons?.near(player,reach,looked<0?99:1)??[],...stalls?.(player,reach*.62)??[]].filter(p=>distance(p,player)<reach+(p.wide??0)&&(!cast.rain||p.kind==='shelter'||p.roof)&&(live.has(p)||hours(p.kind,p.what))).sort((a,b)=>far(a)+a.weight*(small?7:5)-far(b)-b.weight*(small?7:5));
+    let room=Math.round(most*Math.min(1,level));const keep=new Set(),taken=new Set([...live.keys()].filter(p=>near.includes(p)).map(p=>one[p.kind]));for(const p of near){const g=one[p.kind],s=live.get(p);if(g){if(!s&&(taken.has(g)||time<(ready[g]??0)))continue;taken.add(g);}const n=s?s.cast.length:p.n?p.n:p.kind==='ball'?small?15:24:p.kind==='bench'?1:p.kind==='march'?small?7:10:p.kind==='gossip'?3:p.kind==='brawl'||p.kind==='parade'?small?6:8:4;if(n>room)continue;room-=n;keep.add(p);}
     for(const p of [...live.keys()])if(!keep.has(p)&&(cast.rain&&!p.roof||!near.includes(p)||distance(p,player)>20))close(p);
     // One new scene at a time, except on arrival.
     let made=0;for(const p of keep)if(!live.has(p)&&walkers.filter(w=>w.play).length<most+6){open(p);if(looked>=0&&++made>1)break;}
@@ -261,7 +269,7 @@ export function makePlay({grounds,walkers,cast,reach,layout=null,world=null,mark
   }
   return {
     turf,icons,props,live,spots,drain(){return events.splice(0);},get level(){return level;},set level(v){if(v!==level){level=v;looked=Math.min(looked,0);}},set dark(v){if(v!==dark){dark=v;for(const [p] of live)if(['swing','slide'].includes(p.kind))close(p);}},
-    clear(){for(const p of [...live.keys()])close(p);looked=-1;near=[];},
+    clear(){for(const p of [...live.keys()])close(p);for(const g in ready)delete ready[g];looked=-1;near=[];},
     step(dt,player,k){
       knocks=k;time+=dt;cast.trouble.length=0;if(looked<0||time-looked>.5){choose(player);looked=time;}
       for(const s of live.values()){const d=distance(s.spot,player),v=Math.hypot(player.vx,player.vz);s.t+=dt;s.player=player;s.fright=clamp(s.fright+(d<9&&v>3?dt*1.4:-dt*.5),0,1);s.run(dt);for(const w of s.cast)move(s,w,dt,player);if(s.trouble)cast.trouble.push({x:s.spot.x,z:s.spot.z,r:s.spot.r});

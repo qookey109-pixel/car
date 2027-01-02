@@ -7,6 +7,7 @@ import {distance,distanceToSegment} from '../sanchong/courses.js';
 import {BLOCK,makeIndex} from './layout.js';
 import {kindOf,supperOf} from './shops.js';
 import {arcadeDepth} from './cover.js';
+import {CLOCK} from './clock.js';
 
 // Minutes of the day; past 1440 is after midnight.
 export const HOURS=Object.freeze({morning:[320,790],dusk:[930,1190],night:[1005,1510],supper:[990,1560],works:[460,1070]});
@@ -132,7 +133,7 @@ export function makeMarkets({layout,world}){
     get version(){return version;},get minute(){return minute;},
     // p: the player, with where it looks; now: at once, as after a jump to another place or hour.
     step(dt,m,p,reach,now=false){
-      minute=m;clock+=dt;if(!now&&clock<.4)return;const passed=clock;clock=0;
+      minute=CLOCK.minute=m;clock+=dt;if(!now&&clock<.4)return;const passed=clock;clock=0;
       for(let i=waiting.length-1,n=0;i>=0&&n<(now?1e5:400);i--,n++)open(waiting.pop());
       for(const s of stretches){
         const d=gapTo(s,p);if(d>reach+40){if(s.open)turn(s,'');continue;}

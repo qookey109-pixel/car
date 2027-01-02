@@ -10,9 +10,9 @@ export class CharacterSounds{
     if(!c||!a.enabled||!a.mix.people||!a.volume||a.view!=null)return false;
     const drum=e.type==='drum',talk=e.type==='murmur',hit=e.type==='whack';
     if(!drum&&!talk&&!hit)return false;
-    const d=Math.hypot(e.x-player.x,e.z-player.z),reach=drum?46:talk?16:26;
+    const song=e.troupe==='garbage',d=Math.hypot(e.x-player.x,e.z-player.z),reach=song?90:drum?46:talk?16:26;
     if(!(d<reach))return false;
-    const t=c.currentTime,key=e.type;
+    const t=c.currentTime,key=song?'song':e.type;
     // A slow frame can contain many physics steps. Never stack overdue sounds.
     if(t<(this.next[key]??0))return false;
     this.next[key]=t+(talk?1.3:drum?.055:.095);
@@ -20,9 +20,20 @@ export class CharacterSounds{
     if(pan){pan.pan.value=sideOf(player,e.x,e.z);pan.connect(a.bus.people);}
     const k=(1-d/reach)**2;
     if(hit){a.impact(Math.min(.56,e.force/14)*k,'fist',out);return true;}
-    if(talk)this.murmur(out,t,k,e.who??0);
+    if(song)this.chime(out,t,k,e.n);
+    else if(talk)this.murmur(out,t,k,e.who??0);
     else if(!this.real?.drum(out,k,e.n,e.troupe==='lions'))this.drum(out,t,k,e.n,e.troupe==='lions');
     return true;
+  }
+
+  // One note of the rubbish truck's tune, from its loudspeaker: n semitones above middle C.
+  chime(out,t,k,n){
+    const c=this.audio.ctx,hz=261.63*2**(n/12);
+    for(const [ratio,type,level] of [[1,'square',.05],[2,'triangle',.022]]){
+      const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=hz*ratio;
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(k*level,t+.012);g.gain.exponentialRampToValueAtTime(.00001,t+.42);
+      o.connect(g);g.connect(out);o.start(t);o.stop(t+.45);
+    }
   }
 
   drum(out,t,k,n,lion){

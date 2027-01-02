@@ -253,7 +253,7 @@ export function makeKnocks({cars,walkers,sample,world,lanesNear,leave,choose,rep
     // What drivers have to stop for besides one another; made fresh at the start of a step.
     survey(){
       hazards.length=0;for(const v of cars)if(v.on&&v.knock&&v.knock.stage!=='back')hazards.push(v);
-      for(const w of walkers)if(w.on&&(w.fall||w.mode==='return'))hazards.push(w);for(const w of riders)hazards.push(w);
+      for(const w of walkers)if(w.on&&(w.fall||w.mode==='return'))hazards.push(w);for(const w of riders)if(!w.clear)hazards.push(w);
     },
     stepRiders(dt){
       for(const w of riders){

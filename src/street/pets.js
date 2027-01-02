@@ -9,6 +9,7 @@ import {insideOutline,makeIndex} from '../city/layout.js';
 import {arcadeDepth} from '../city/cover.js';
 import {onPaving} from '../city/parks.js';
 import {kindOf} from '../city/shops.js';
+import {during} from '../city/clock.js';
 import {BUILDS} from './petShapes.js';
 import {LOW} from './petPose.js';
 
@@ -50,7 +51,7 @@ export function makePets({life,layout,world,small=false,perches=null}){
       if(roll>.9&&deep)put(-side,face-.55,'cage',{y:CAGE,count:1});return;
     }
     if(deep&&roll<.07){const n=1+Math.floor(r()*3);for(let i=0;i<n;i++)put(side*.4+(i-(n-1)/2)*.62,face-.62,'cage',{y:CAGE-(i%2)*.06});return;}
-    if(roll<.24)put(side,v,r()<.5?'dog':'cat',{owned:r()<.5});
+    if(roll<.24)put(side,v,r()<.28?'dog':'cat',{owned:r()<.5});
     // On the sheet over the door, or on the awning of an arcade.
     else if(roll<.34&&!deep&&b.look!=='tower')put(side,face+.42,'cat',{y:2.79,high:true});
     else if(roll<.42&&b.look==='arcade'&&b.awning>=0)put(side,face+.36,'cat',{y:2.71,high:true});
@@ -61,7 +62,7 @@ export function makePets({life,layout,world,small=false,perches=null}){
   for(const p of paths)for(const e of [0,1]){const c=p.ends[e].c;if(!ends.has(c))ends.set(c,[]);ends.get(c).push([p,e]);}
   const along=(path,s,off,o={})=>{const {points,at}=path.line;let i=1;while(i<points.length-1&&at[i]<s)i++;const a=points[i-1],b=points[i],d=at[i]-at[i-1]||1,t=clamp((s-at[i-1])/d);o.fx=(b.x-a.x)/d;o.fz=(b.z-a.z)/d;o.x=mix(a.x,b.x,t)-o.fz*path.side*off;o.z=mix(a.z,b.z,t)+o.fx*path.side*off;return o;};
   const toRoad=(p,s,d)=>{const a=along(p,s,d),b=along(p,s,-d);for(const g of [-1.6,-1,-.5,-.1]){const A=layout.roadNear(a,g),B=layout.roadNear(b,g);if(A!==B)return A?d:-d;}return d;};
-  for(const [c,l] of ends)if(c.junction){const r=dice(spotSeed(c.p.x,c.p.z,3));if(r()>.7)continue;const lanes=l.filter(([p])=>p.look==='lane'&&p.length>9);if(!lanes.length)continue;const [p,e]=lanes[Math.floor(r()*lanes.length)],out=r()<.45,s0=out?3+r()*5:1.6+r()*3,s=Math.min(s0,p.length*.8),q=along(p,e?p.length-s:s,out?toRoad(p,e?p.length-s:s,1.1+r()*.5):.18);
+  for(const [c,l] of ends)if(c.junction){const r=dice(spotSeed(c.p.x,c.p.z,3));if(r()>.35)continue;const lanes=l.filter(([p])=>p.look==='lane'&&p.length>9);if(!lanes.length)continue;const [p,e]=lanes[Math.floor(r()*lanes.length)],out=r()<.45,s0=out?3+r()*5:1.6+r()*3,s=Math.min(s0,p.length*.8),q=along(p,e?p.length-s:s,out?toRoad(p,e?p.length-s:s,1.1+r()*.5):.18);
     // Nearly half of them lie in the lane itself, as they do.
     home(q.x,q.z,out||r()<.8?'dog':'cat',{yaw:facing(q.fx,q.fz)+(out?Math.PI/2+(r()-.5):0)+(r()<.5?Math.PI:0),out:null,corner:true});}
   // Lawns: a heron, sparrows, somebody's favourite cat.
@@ -219,7 +220,8 @@ export function makePets({life,layout,world,small=false,perches=null}){
     if(m.kind==='parent'&&gear.some(([n])=>n==='stroller')&&r()<.34){
       w.wears={...w.wears,gear:gear.filter(([n])=>n!=='stroller')};const a=add({id:serial++,kind:'pram',look:{build:'pram',k:Math.floor(r()*4),show:.9},x:w.x,y:0,z:w.z,yaw:w.yaw,clock:0,owner:w,mind:m,high:false}),d=add(animal('dog',LAP_DOGS[Math.floor(r()*LAP_DOGS.length)],{owned:true,temper:'friendly',state:'pram'}));d.in=a;a.rider=d;return;
     }
-    const odds=had?1:m.carry||w.seat||w.play&&w.play.what?0:WALKS[m.kind]??0;if(r()>=odds||list.length>most+8)return;
+    // Walked mostly in the morning and after supper.
+    const odds=had?1:m.carry||w.seat||w.play&&w.play.what?0:(WALKS[m.kind]??0)*(during(360,540)||during(1020,1320)?1:.3);if(r()>=odds||list.length>most+8)return;
     if(had){w.wears={...w.wears,gear:gear.filter(([n])=>n!=='dog')};if(m.bare)m.bare=w.wears.gear;}m.carry='leash';
     const a=add(animal('dog',HOME_DOGS[Math.floor(r()*HOME_DOGS.length)],{owned:true,leash:true,state:'led',owner:w,mind:m}));a.side=r()<.75?-1:1;a.ahead=between(-.2,1.1);Object.assign(a,{x:w.x-Math.sin(w.yaw)*.8,z:w.z-Math.cos(w.yaw)*.8,yaw:w.yaw,until:0,think:between(3,8)});
     // A few have two.
@@ -242,7 +244,7 @@ export function makePets({life,layout,world,small=false,perches=null}){
   // Dogs between somebody's feet on a scooter.
   const FLOOR=new Set(['scooter','retro','escooter']);
   function ride(c){
-    if(aboard.get(c)===c.model+c.paint)return;aboard.set(c,c.model+c.paint);if(!FLOOR.has(c.model)||chance()>.26||list.length>most+10||list.filter(a=>a.state==='ride').length>=(small?1:4))return;
+    if(aboard.get(c)===c.model+c.paint)return;aboard.set(c,c.model+c.paint);if(!FLOOR.has(c.model)||chance()>.12||list.length>most+10||list.filter(a=>a.state==='ride').length>=(small?1:4))return;
     const a=add(animal('dog',one(RIDERS),{owned:true,temper:'friendly',state:'ride'}));a.car=c;a.key=c.model+c.paint;a.y=.35;tone(a,a.size>.4?'ride':'ride');carry(a);
   }
   // It stands across the floorboard with its head out at one side, where the wind is.
@@ -337,7 +339,7 @@ export function makePets({life,layout,world,small=false,perches=null}){
     for(const w of life.walkers)if(w.on&&gap(w,player)<range&&(opening||gap(w,player)>9||owned.get(w)===undefined))takeOut(w);
     for(const c of life.cars)if(c.on&&c.kind==='scooter'&&gap(c,player)<range+20)ride(c);
     const room=()=>list.length<most-(small?4:10),here=homes.near(player.x,player.z,range).filter(h=>!active.has(h)&&!inStall(h)&&!(rested.get(h)>time)).map(h=>[h,gap(h,player)]).filter(([,d])=>d<range&&(opening||d>range*.45)).sort((p,q)=>p[1]-q[1]);
-    const count=k=>list.filter(a=>a.kind===k).length,cap={cage:small?2:5,sparrows:small?1:4,heron:2,cat:small?5:15,dog:small?9:22};
+    const count=k=>list.filter(a=>a.kind===k).length,cap={cage:small?2:5,sparrows:small?1:4,heron:2,cat:small?5:15,dog:small?5:8};
     for(const [h] of here){if(!room())break;if(count(h.kind)>=(cap[h.kind]??9)||h.kind==='sparrows'&&(sky.dark||sky.rain)||sky.rain&&!h.roof&&!h.high&&h.kind!=='heron'&&spotSeed(h.x,h.z,9)%3)continue;if(h.y>1&&sky.rain&&h.high)continue;wake(h);}
     // Cats on the roofs of parked cars and on the seats of parked scooters.
     const sat=()=>list.filter(a=>a.roof||a.perch).length,top=small?2:7;
@@ -347,9 +349,9 @@ export function makePets({life,layout,world,small=false,perches=null}){
       for(const s of open){if(sat()>=top||list.length>=most+3)break;if(list.some(a=>a.key===s.key)||!opening&&gap(s,player)<range*.4||gap(s,player)<3)continue;const r=dice(spotSeed(s.x,s.z)),a=add(animal('cat',CATS[Math.floor(r()*CATS.length)],{seed:spotSeed(s.x,s.z)}));Object.assign(a,{x:s.x,y:s.y,z:s.z,yaw:s.yaw+(s.perch?0:(r()-.5)),high:true,key:s.key,perch:s.perch,roof:s.roof,state:'up'});rest(a,true);}
     }
     for(const a of [...list])if(a.state==='up'&&gap(a,player)>range+10||(a.state==='roam'||a.state==='home')&&!a.high&&inStall(a))drop(a);
-    const roamers=()=>list.filter(a=>a.state==='roam'||a.state==='chase'&&a.back==='roam').length,many=Math.round((small?6:15)*amount*(sky.rain?.45:1));
+    const roamers=()=>list.filter(a=>a.state==='roam'||a.state==='chase'&&a.back==='roam').length,many=Math.round((small?5:9)*amount*(sky.rain?.45:1));
     while(roamers()<many&&list.length<most+4){
-      const cat=chance()<(sky.dark?.55:.33),a=animal(cat?'cat':'dog',one(cat?CATS:STREET_DOGS),{});if(!place(a,player,opening))break;add(a);
+      const cat=chance()<(sky.dark?.6:.4),a=animal(cat?'cat':'dog',one(cat?CATS:STREET_DOGS),{});if(!place(a,player,opening))break;add(a);
       // Dogs like company.
       if(!cat&&chance()<.3)for(let i=0,n=1+(chance()<.4?1:0);i<n&&roamers()<many+2;i++){const b=animal('dog',one(STREET_DOGS),{});Object.assign(b,{...pathOf(a),state:'roam',leader:a,x:a.x+(i+1)*.5*Math.sin(a.yaw),z:a.z+(i+1)*.5*Math.cos(a.yaw),yaw:a.yaw,think:between(1,5)});add(b);}
     }

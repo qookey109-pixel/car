@@ -3,6 +3,7 @@
 // No rendering or physics imports, so it runs directly under node.
 import {distance,distanceToSegment,lerp} from '../sanchong/courses.js';
 import {random} from '../sanchong/layout.js';
+import {inSight} from './borrow.js';
 
 export const PHASE=Object.freeze({green:9,yellow:2,clear:1.6});
 const HALF_CYCLE=PHASE.green+PHASE.yellow+PHASE.clear,CYCLE=HALF_CYCLE*2;
@@ -180,7 +181,9 @@ const PEACE=()=>({riders:[],hazards:[],clear(){},survey(){},stepPerson:()=>false
 // traffic: makeTraffic of traffic.js, hits: makeKnocks of knock.js, world: the walls and poles it needs.
 export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=120,stream=false,world=null,hits=null,traffic=null,cast=null,play=null,rescue=null,markets=null,works=[]}={}){
   const graph=buildGraph(layout.roads,{quiet:stream,lights:layout.lights}),{lanes,clusters}=graph;
-  let rand=random(seed),chance=random(seed+1),time=0;
+  let rand=random(seed),chance=random(seed+1),time=0,share=1;
+  // Who of the town is out, when only a share of it is: the same ones leave first each time.
+  const out=id=>id*.618034%1<share;
   const gapOf=layout.walkOffset??(()=>-.45);
   // Footpaths on both sides of every street, with a crossing at each signal.
   const paths=[];
@@ -292,8 +295,8 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
       const width=distance(tip(path,w.end),tip(path.twin,w.end)),{light,left}=signalState(w.c,w.arm.group,time);
       // Cross only while this street's own traffic is held, with time to finish.
       const v=w.mind?Math.max(1.1,Math.min(2.6,w.pace)):1.45;
-      if(light==='red'&&left>width/(v-.1)+1&&left<CYCLE-PHASE.green-PHASE.yellow-PHASE.clear*.6&&!danger){w.mode='cross';w.cross=0;w.from={x:w.x-(w.hx??0),z:w.z-(w.hz??0)};}
-      if(w.wait>40){w.mode='walk';w.dir*=-1;}
+      if(light==='red'&&left>width/(v-.1)+1&&left<CYCLE-PHASE.green-PHASE.yellow-PHASE.clear*.6&&!danger&&!w.held){w.mode='cross';w.cross=0;w.from={x:w.x-(w.hx??0),z:w.z-(w.hz??0)};}
+      if(w.wait>40){w.mode='walk';w.dir*=-1;w.spot=null;}
     }else{
       const from=w.spot?w.from:tip(path,w.end),to=w.spot?.to??tip(path.twin,w.end),width=distance(from,to);
       w.cross+=(danger?3.4:w.mind?Math.max(1.1,Math.min(2.6,w.pace))*w.go:1.45)*dt;w.phase+=dt*(danger?14:8);
@@ -317,7 +320,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
   }
 
   const lanesNear=p=>lanes.filter(l=>touches(l.path.points,p,12));
-  const drivers=(traffic??EMPTY)({cars,walkers,lanes,sample,signalState,rand:()=>rand(),reach,time:()=>time,pool:()=>pool,closed,hazards:()=>knocks.hazards,stepAside,tell:(v,text)=>cast?.shout(v,text)});
+  const drivers=(traffic??EMPTY)({cars,walkers,lanes,sample,signalState,rand:()=>rand(),reach,time:()=>time,pool:()=>pool,closed,hazards:()=>knocks.hazards,stepAside,tell:(v,text)=>cast?.shout(v,text),out:id=>out(id)});
   const bleeding=[];
   const knocks=(hits??PEACE)({cars,walkers,sample,world,lanesNear,leave:drivers.leave,choose:drivers.choose,rand:()=>chance(),
     replace:(v,player)=>drivers.place(v,player,false),replaceWalker:(w,player)=>{cast?.renew(w);placeWalker(w,player,false);},aside:cast&&pickSide,hurt:(w,force,dx,dz)=>{if(!cast?.spill)return;cast.harm(w,force>6.5?3:2);cast.spill(w,dx,dz,1+force*.3,1.1);if(force>5)bleeding.push({w,t:1});}});
@@ -330,11 +333,13 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
   return {
     jobs,help,graph,paths,cars,walkers,knocks,games,room:vehicles+buses,riders:knocks.riders,
     get time(){return time;},
+    // 0..1 of the people and vehicles that are out just now; buses always run.
+    get flow(){return share;},set flow(v){share=v;},
     // amount 0..1 scales how many vehicles and people there are.
     restart(player,amount=1){
       rand=random(seed);chance=random(seed+1);time=0;for(const j of jobs)j.clear();help?.clear();knocks.clear();bleeding.length=0;populate(amount);if(games)games.level=amount;poolAt=null;gather(player);market(player);
-      for(const v of cars)drivers.place(v,player,true);
-      for(const w of walkers)placeWalker(w,player,true);
+      for(const v of cars)if(v.kind==='bus'||out(v.id))drivers.place(v,player,true);
+      for(const w of walkers)if(out(w.id))placeWalker(w,player,true);
     },
     // player: {x,z,vx,vz,fx,fz}. Returns events for sound and scoring.
     step(dt,player){
@@ -344,6 +349,7 @@ export function buildTown(layout,{seed=88,vehicles=30,people=44,buses=0,reach=12
       games?.step(dt,player,knocks);
       for(const w of walkers){
         if(w.play)continue;
+        if(!out(w.id)){if(w.on&&!w.fall&&!inSight(w,player,reach))w.on=false;if(!w.on)continue;}
         if(!w.on||distance(w,player)>reach*.92){if((Math.floor(time*60)+w.id)%20===0){cast?.renew(w);placeWalker(w,player,false);}if(!w.on)continue;}
         cast?.step(w,dt,player,walkers,w.id);if(knocks.stepPerson(w,dt,player))continue;
         stepWalker(w,dt,player);stepAside(w,dt,player,.32);

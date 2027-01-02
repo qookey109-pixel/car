@@ -5,6 +5,7 @@
 // and so does everybody for whom no ambulance can get through. Whoever bleeds is bandaged first.
 // Plain numbers only, so it runs under node.
 import {distance,distanceToSegment} from '../sanchong/courses.js';
+import {BASES,arrived,headFor,makeDispatch,nearest,park} from './dispatch.js';
 
 export const CALL=Object.freeze({after:2.2,wait:75,near:32,walk:80,each:3,far:300});   // s before it sets off, s someone lies at most, m from a street, m the crew walk, people a trip, m of driving
 const TREAT=2.4,LIFT=.9,HIGH=.64,BACK=[1.5,.15,-.12,.12,-.35];
@@ -41,16 +42,22 @@ export function makeRescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,
   const units=[],props=[];let time=0,events=[];
   const lying=w=>w.on&&w.fall?.hurt,seen=(p,player)=>{const dx=p.x-player.x,dz=p.z-player.z,d=Math.hypot(dx,dz);return d<reach*(dx*player.fx+dz*player.fz>d*.55?.8:.36);};
   const release=w=>{const f=w.fall;if(!f)return;f.hurt=false;if(f.stage==='held'){f.stage='rest';f.t=9;f.y=0;f.from=f.pose;f.vx=f.vz=0;}};
-  const routes=makeRoutes(lanes,sample);
+  const routes=makeRoutes(lanes,sample),dispatch=makeDispatch(lanes,sample);
   // Puts an ambulance on the road out of sight, as near as that allows.
   function send(u,player){
     const at=u.patients[0]??u.at,spots=[];
+    const spare=cars.filter(v=>v.kind==='car'&&!v.knock&&!v.call&&!v.siren&&(!v.on||seen(v,player)===false)).sort((a,b)=>a.on-b.on||distance(b,player)-distance(a,player))[0];
+    if(!spare)return false;
+    // From the hospital: out of its door where that is near, else along the road that leads from it.
+    for(const base of nearest(BASES.hospital,at)){
+      const D=dispatch.from(base,at,player,{reach,back:0});if(!D?.goal)continue;
+      const goal={way:D.way,lane:D.goal.lane,s:D.goal.s,far:true};
+      for(const c of D.cands)if(drivers.send(spare,'ambulance',c.lane,c.s,goal)){Object.assign(u,{v:spare,call:spare.call,base,stage:'drive',t:0,slow:0});return true;}
+    }
     for(const r of routes(at))for(const [lane,D] of r.far)for(let s=lane===r.lane?r.stop-26:lane.path.length-7;s>3;s-=9){
       const p=sample(lane.path,s,{}),left=D-s;if(left<30||left>CALL.far||distance(p,player)>reach*1.02||seen(p,player))continue;spots.push({r,lane,s,left});
     }
     spots.sort((a,b)=>a.left-b.left);
-    const spare=cars.filter(v=>v.kind==='car'&&!v.knock&&!v.call&&!v.siren&&(!v.on||seen(v,player)===false)).sort((a,b)=>a.on-b.on||distance(b,player)-distance(a,player))[0];
-    if(!spare)return false;
     for(const {r,lane,s} of spots)if(drivers.send(spare,'ambulance',lane,s,{way:r.way,lane:r.lane,s:r.stop})){u.v=spare;u.call=spare.call;u.stage='drive';u.t=u.slow=0;return true;}
     return false;
   }
@@ -84,7 +91,8 @@ export function makeRescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,
   const next=(u,stage)=>{u.stage=stage;u.t=0;};
   const carry=(u,w)=>{const b=u.bed;w.x=b.x;w.z=b.z;w.yaw=b.yaw;w.fall.y=HIGH;w.fall.pose=BACK;};
   function step(u,dt,player){
-    u.t+=dt;u.age+=dt;u.patients=u.patients.filter(lying);const v=u.v,w=u.patients[0];
+    u.t+=dt;u.age+=dt;dt_=dt;if(u.stage==='back'||u.stage==='unload')return homeward(u,player);
+    u.patients=u.patients.filter(lying);const v=u.v,w=u.patients[0];
     if(u.stage==='call'){
       if(!w)return off(u);if(u.t<CALL.after)return;
       if(send(u,player)){if(!u.told){u.told=true;events.push({type:'ambulance',x:v?.x??u.v.x,z:v?.z??u.v.z});}}else if(++u.tries>5)off(u);else u.t=CALL.after-1.5;
@@ -126,9 +134,29 @@ export function makeRescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,
       const into=u.stage==='in',b=u.bed,k=ease(into?u.t/.8:1-u.t/.8),q=door(v),held=into&&w?.fall.stage==='held',pull=Math.min(1,dt*7);b.yaw+=wrap(Math.atan2(-v.fx,-v.fz)-b.yaw)*Math.min(1,dt*6);b.x+=(q.x+v.fx*k*1.7-b.x)*pull;b.z+=(q.z+v.fz*k*1.7-b.z)*pull;b.y=.28*k;flank(u,dt);
       if(held){carry(u,w);w.fall.y=HIGH+b.y;}if(u.t<1)return;if(!into)return next(u,'go');
       if(held){w.fall=null;w.y=0;u.taken++;gone(w,player);u.patients.shift();events.push({type:'taken'});}
-      if(u.taken<CALL.each&&u.patients[0]&&distance(u.patients[0],v)<45)next(u,'out');else off(u);
+      if(u.taken<CALL.each&&u.patients[0]&&distance(u.patients[0],v)<45)next(u,'out');else if(u.base&&u.taken)back(u);else off(u);
     }
   }
+  const clearCrew=u=>{for(const c of u.crew){c.on=false;const i=knocks.riders.indexOf(c);if(i>=0)knocks.riders.splice(i,1);}u.crew=[];if(u.bed){const i=props.indexOf(u.bed);if(i>=0)props.splice(i,1);u.bed=null;}};
+  // Home with the lights still going.
+  function back(u){
+    clearCrew(u);u.patients=[];const call=headFor(dispatch,drivers,u.v,u.base);if(!call)return off(u);u.call=call;next(u,'back');
+  }
+  function homeward(u,player){
+    const v=u.v;if(v.call!==u.call||!v.on)return off(u);
+    if(u.stage==='back'){
+      // Out of sight and far away: it is as good as there.
+      if(distance(v,player)>reach*1.3||u.t>150&&!seen(v,player)){v.on=false;return off(u);}
+      if(!arrived(v))return;if(!seen(v,player)){v.on=false;return off(u);}
+      park(v);const q=door(v);u.bed={on:true,...q,y:0,yaw:Math.atan2(v.fx,v.fz),tilt:0,phase:0,wears:{prop:'stretcher'}};props.push(u.bed);
+      u.crew=CREW.map((wears,i)=>({rider:true,crew:true,on:true,x:q.x+(i?.7:-.7)*v.fz,z:q.z-(i?.7:-.7)*v.fx,yaw:u.bed.yaw,wears,tint:0xffffff,tall:i?.95:1.02,phase:i,pace:1.5,mode:'crew',still:false,fall:null,mind:{}}));knocks.riders.push(...u.crew);next(u,'unload');
+    }else{
+      // Wheeled in at the hospital's door.
+      const dx=u.base.x-v.x,dz=u.base.z-v.z,d=Math.hypot(dx,dz)||1,way=Math.min(d,11),in_={x:v.x+dx/d*way,z:v.z+dz/d*way};
+      if(roll(u,in_,dt_,2.4)||u.t>14)off(u);
+    }
+  }
+  let dt_=0;
   return {
     units,props,get events(){return events;},
     clear(){for(const u of [...units])off(u);props.length=0;events=[];},
@@ -141,8 +169,8 @@ export function makeRescue({cars,walkers,lanes,sample,drivers,knocks,cast,reach,
           f.hurt=f.thrown&&(!w.play||w.fetch)&&cars.some(v=>v.kind==='car')&&lanes.some(l=>touching(l.path.points,w)<CALL.near);f.waits=0;
         }else if(f.hurt&&(f.waits+=dt)>CALL.wait&&!units.some(u=>u.bed&&u.patients[0]===w))release(w);
         if(f.hurt&&f.waits>.6&&!units.some(u=>u.patients.includes(w))){
-          const u=units.find(u=>u.taken+u.patients.length<CALL.each&&u.stage!=='in'&&distance(w,u.patients[0]??u.v??w)<32);
-          if(u)u.patients.push(w);else if(units.length<most)units.push({patients:[w],crew:[],bed:null,v:null,call:null,stage:'call',t:0,age:0,slow:0,tries:0,taken:0});
+          const u=units.find(u=>u.taken+u.patients.length<CALL.each&&!['in','back','unload'].includes(u.stage)&&distance(w,u.patients[0]??u.v??w)<32);
+          if(u)u.patients.push(w);else if(units.filter(u=>u.stage!=='back'&&u.stage!=='unload').length<most)units.push({patients:[w],crew:[],bed:null,v:null,call:null,stage:'call',t:0,age:0,slow:0,tries:0,taken:0});
         }
       }
       for(const u of [...units])step(u,dt,player);

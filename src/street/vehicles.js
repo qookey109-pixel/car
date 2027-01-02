@@ -423,7 +423,7 @@ const pillion=(b,z,k=1)=>{b.surf=RIDER;const c=0x5b9a8b;extrude(b,at,[[z-.09,.9]
 const duo=()=>{const b=scooterBody(new Buffer());pillion(b,.5);return rider(b);};
 // The whole family: a child standing in front, a grown-up behind.
 const family=()=>{const b=scooterBody(new Buffer());pillion(b,.52,.98);b.surf=RIDER;extrude(b,at,[[-.46,.42],[-.46,1.02],[-.28,1.04],[-.26,.42]],.12,0xe0553a,.13);lid(b,-.38,1.03,0xe77fa6,.84);b.surf=0;return rider(b);};
-const doggy=()=>{const b=scooterBody(new Buffer());b.surf=RIDER;const c=0xc98a45;extrude(b,at,[[-.46,.4],[-.44,.78],[-.3,.8],[-.14,.42]],.09,c,.08);blob(b,at,0,.93,-.44,.1,.22,c,7);box(b,at,0,.9,-.57,.07,.07,.12,0xf3e3c8);box(b,at,0,.92,-.635,.03,.03,.02,DARK);for(const s of [-1,1])box(b,at,s*.09,.95,-.4,.03,.13,.07,0x8a5a30);b.surf=0;return rider(b);};
+const doggy=()=>{const b=scooterBody(new Buffer());b.surf=0;const c=0xc98a45;extrude(b,at,[[-.46,.4],[-.44,.78],[-.3,.8],[-.14,.42]],.09,c,.08);blob(b,at,0,.93,-.44,.1,.22,c,7);box(b,at,0,.9,-.57,.07,.07,.12,0xf3e3c8);box(b,at,0,.92,-.635,.03,.03,.02,DARK);for(const s of [-1,1])box(b,at,s*.09,.95,-.4,.03,.13,.07,0x8a5a30);b.surf=0;return rider(b);};
 const bagman=()=>{// The other firm: a tall soft bag instead of a box.
   const b=scooterBody(new Buffer());box(b,at,0,1.16,.7,.46,.6,.4,0xe86a3a);box(b,at,0,1.48,.7,.4,.06,.34,0x24282b);box(b,at,0,1.24,.905,.3,.2,.01,0xf6f2e4);box(b,at,0,1.24,.912,.16,.05,.01,0xe86a3a);return rider(b);};
 function cart(){
@@ -459,7 +459,7 @@ const lampSet=(b,f,e)=>{b.surf=HEAD;box(b,at,0,.8,f+.08,.07,.07,.06,0xfff3cf);b.
 const share=()=>{const b=bikeBody(new Buffer(),{low:true,basket:0x5c6668});box(b,at,0,.6,.5,.07,.3,.5,0x4f9fc4);return pedaller(b,{bag:0x3a3d42});};
 const lady=()=>{const b=bikeBody(new Buffer(),{low:true,basket:0xb98a55});for(let i=0;i<4;i++)blob(b,at,-.09+i%2*.18,1.0,-.58+(i>>1)*.12,.07,.16,[0x5a9a4a,0xe0a03a,0xd9543f,0x7fae4a][i],5);return pedaller(b,{cap:0xe2cf9a,trousers:0x7d3b46});};
 const race=()=>pedaller(bikeBody(new Buffer(),{guard:false,rack:false,bar:[.96,-.5]}),{tuck:.95,cap:'helm',trousers:0x1d1f23,shoe:0xd6f25a,bar:[.96,-.5]});
-const mama=()=>{const b=bikeBody(new Buffer(),{low:true,basket:0x3a3d42,back:.56});b.surf=RIDER;box(b,at,0,.86,.66,.3,.16,.28,0x35567f);box(b,at,0,1.06,.8,.3,.4,.05,0x35567f);extrude(b,at,[[.58,.9],[.6,1.2],[.72,1.22],[.76,.9]],.11,0xf2c12b,.11);lid(b,.65,1.2,0xe0483a,.84);for(const s of [-1,1])box(b,at,s*.13,.76,.56,.08,.26,.1,0x4a5a78);b.surf=0;return pedaller(b,{trousers:0x34476b});};
+const mama=()=>{const b=bikeBody(new Buffer(),{low:true,basket:0x3a3d42,back:.56});box(b,at,0,.86,.66,.3,.16,.28,0x35567f);box(b,at,0,1.06,.8,.3,.4,.05,0x35567f);b.surf=RIDER;extrude(b,at,[[.58,.9],[.6,1.2],[.72,1.22],[.76,.9]],.11,0xf2c12b,.11);lid(b,.65,1.2,0xe0483a,.84);for(const s of [-1,1])box(b,at,s*.13,.76,.56,.08,.26,.1,0x4a5a78);b.surf=0;return pedaller(b,{trousers:0x34476b});};
 const pupilbike=()=>pedaller(bikeBody(new Buffer(),{basket:0x9aa0a3}),{cap:0xf2c12b,trousers:0x2f3a50,bag:0x2f5fa8});
 function trike(){
   // Three wheels and a platform for cardboard: the recycling round.

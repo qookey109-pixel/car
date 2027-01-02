@@ -30,7 +30,7 @@ const STYLES={
 const MAN=new Set(['crop','flat','spiky','slick','part','curtain','fringe','bowl','curly','ring','knot']);
 // The hairline: how high above the eyes, by the angle from the front.
 const LINE={man:[[0,.55,.85,1.05,1.2,1.42,1.5,1.62,1.9,2.3,3.2],[.066,.062,.047,.024,-.026,-.03,-.004,.012,-.012,-.055,-.062]],woman:[[0,.5,.9,1.1,1.25,1.42,1.5,1.8,2.2,3.2],[.07,.066,.049,.026,0,-.004,.013,0,-.055,-.065]]};
-const COVER=new Set(['cap','hard','helmet','chef','sun','beanie','round','board','beret','cone','scarf']),WHOLE=new Set(['bear','prince']);
+const COVER=new Set(['cap','hard','helmet','lid','chef','sun','beanie','round','board','beret','cone','scarf']),WHOLE=new Set(['bear','prince']);
 const DONE=new Set(['quid','vest','flowers','stripes','check','pinstripes','collar','ink','jacket','sidestripe','yoke']);
 
 // The same tubes and boxes, rounder.
@@ -60,6 +60,15 @@ class Round extends Figure{
 const shade=(hex,k)=>[16,8,0].reduce((o,s)=>o|Math.max(0,Math.min(255,Math.round((hex>>s&255)*k)))<<s,0);
 // Hats of this kit's own; the rest are figures.js's.
 const BRIMS={
+  // A rider's helmet (fineSit.js): open at the face, or with a chin guard and the visor down.
+  lid(f,hex,{open=true}={}){
+    f.tube(J.head,[[1.645,.128,.148,0,.006],[1.71,.132,.15,0,.008],[1.768,.11,.126,0,.01],[1.804,.064,.074,0,.01],[1.816,0,0,0,.01]],hex,{n:13});
+    f.tube(J.head,[[1.505,.098,.11,0,.024],[1.57,.128,.14,0,.014],[1.645,.128,.148,0,.006]],hex,{n:13,from:.17,to:.83});
+    f.tube(J.head,[[1.636,.132,.152,0,.006],[1.652,.132,.152,0,.006]],0x1d2126,{n:13});
+    if(open)return;
+    f.tube(J.head,[[1.49,.086,.128,0,-.006],[1.522,.116,.15,0,-.002],[1.562,.128,.155,0,.004]],hex,{n:12,from:-.24,to:.24});
+    f.tube(J.head,[[1.56,.127,.153,0,.004],[1.6,.13,.155,0,.005],[1.64,.129,.15,0,.006]],0x243440,{n:12,from:-.22,to:.22});
+  },
   cap(f,hex,{brim=hex,flip=false,badge}={}){
     const s=flip?-1:1;f.tube(J.head,[[1.638,.118,.138,0,.004],[1.69,.117,.137,0,.004],[1.74,.1,.118,0,.004],[1.775,.06,.07,0,.004],[1.785,0,0,0,.004]],hex,{n:12});
     // The peak: bent over, longest in the middle.

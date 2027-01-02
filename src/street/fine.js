@@ -5,6 +5,7 @@
 // the plain way. setLevel('low'|'mid'|'high') follows the quality setting (crowd.js).
 import * as THREE from 'three';
 import {P,girth} from './poses.js';
+import {makeSeats} from './fineSit.js';
 
 const TREE={hips:null,spine:'hips',chest:'spine',neck:'chest',head:'neck',clavL:'chest',armL:'clavL',foreL:'armL',handL:'foreL',clavR:'chest',armR:'clavR',foreR:'armR',handR:'foreR',thighL:'hips',calfL:'thighL',footL:'calfL',thighR:'hips',calfR:'thighR',footR:'calfR'},EXTRA=['loose','phoneL','phoneR','wet','still'];
 // Arms hang a little out and forward in the model; the poses count from straight down.
@@ -48,7 +49,7 @@ export function makeFine(scene,{touch=false,level='mid',base=new URL('../people/
   async function load(){
     asked=true;const k=setting.kit,pic=async (f,space)=>{const r=await fetch(base+f);if(!r.ok)throw new Error(f);const t=new THREE.Texture(await createImageBitmap(await r.blob(),{imageOrientation:'flipY',colorSpaceConversion:'none'}));t.flipY=false;t.colorSpace=space;t.anisotropy=touch?2:4;t.minFilter=THREE.LinearMipmapLinearFilter;t.needsUpdate=true;return t;};
     tailor=new Worker(new URL('./fineWorker.js',import.meta.url),{type:'module'});
-    const ready=new Promise((done,no)=>{tailor.onerror=e=>no(e);tailor.onmessage=({data:m})=>{if(m.ready)return done(m);if(m.id===undefined)return no(new Error(m.failed));const o=orders.get(m.id);orders.delete(m.id);if(o&&!m.failed)finished.push([o.w,o.look,m]);else if(o)refused.add(o.look);};});tailor.postMessage({url:base+k+'.bin'});
+    const ready=new Promise((done,no)=>{tailor.onerror=e=>no(e);tailor.onmessage=({data:m})=>{if(m.ready)return done(m);if(m.id===undefined)return no(new Error(m.failed));const o=orders.get(m.id);orders.delete(m.id);if(o&&!m.failed)finished.push([o.w,o.look,m,o.done]);else if(o){refused.add(o.look);o.no?.();}};});tailor.postMessage({url:base+k+'.bin'});
     const [q,map,bumps]=await Promise.all([ready,pic(k+'-c.webp',THREE.SRGBColorSpace),pic(k+'-n.webp',THREE.NoColorSpace)]);shared=material(map,bumps,q.flowers.map(v=>v.toFixed(6)));kit=q;
   }
   const seedOf=w=>Math.floor((w.tall??1)*1e7)^Math.imul((w.wears?.skin??1)+(w.wears?.top??0),0x9e3779b1);
@@ -66,14 +67,17 @@ export function makeFine(scene,{touch=false,level='mid',base=new URL('../people/
     const mesh=new THREE.SkinnedMesh(g,shared);root.updateMatrixWorld(true);const inverse=list.map((o,i)=>i<kit.bones.length?o.matrixWorld.clone().invert():names[i].startsWith('phone')?new THREE.Matrix4().makeTranslation(...J['hand'+names[i].at(-1)].map(v=>-v)):names[i]==='wet'?new THREE.Matrix4().makeTranslation(...c.map(v=>-v)):new THREE.Matrix4());
     // The bones stay near the origin and the mesh is moved: far from the origin a sum would lose its last digits.
     mesh.bindMode='detached';mesh.bind(new THREE.Skeleton(list,inverse),new THREE.Matrix4());mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.name='fine';mesh.rotation.order='YXZ';mesh.visible=false;scene.add(mesh);built++;
-    return {mesh,root,bones,look,style:d.style,face:d.face,body:d.body,narrow:look.legs==='skirt'||look.gear?.some(g=>g[0]==='gown'||g[0]==='robe'),triangles:d.index.length/3,used:frame,big:childish(w,look)&&(w.tall??1)<.72?1.1:1};
+    return {mesh,root,bones,joints:J,look,style:d.style,face:d.face,body:d.body,narrow:look.legs==='skirt'||look.gear?.some(g=>g[0]==='gown'||g[0]==='robe'),triangles:d.index.length/3,used:frame,big:childish(w,look)&&(w.tall??1)<.72?1.1:1};
   }
   const drop=o=>{scene.remove(o.mesh);o.mesh.geometry.dispose();o.mesh.skeleton.dispose();};
+  // A body for a rider (fineSit.js): dressed like anybody, then the rider's own to place.
+  const make=(look,who)=>new Promise((done,no)=>{const id=++serial,w={tall:who.tall,nimble:who.kid};orders.set(id,{w,look,no,done:d=>done(build(w,look,d))});tailor.postMessage({id,look,who});});
+  const seats=makeSeats(scene,{make,ready:()=>Boolean(kit),level:()=>setting?setting===LEVELS.high?'high':'mid':null,touch});
   return {
     load,get ready(){return Boolean(kit);},get waiting(){return orders.size+finished.length;},get built(){return built;},get shown(){return shown.size;},get triangles(){let n=0;for(const o of shown.values())n+=o.triangles;return n;},of:w=>shown.get(w),get range(){return room().range;},
     setLevel(name){setting=LEVELS[name]??null;if(!setting){for(const o of [...shown.values()])o.mesh.visible=false;}else if(asked===false&&frame>0)load().catch(()=>{});},
     // time: seconds since the street came to life; the kit is fetched a little after that.
-    start(time){frame++;if(finished.length){const [w,look,d]=finished.shift(),was=shelf.get(w);if(was){drop(was);shown.delete(w);}shelf.set(w,build(w,look,d));}if(setting&&!asked&&time>2.5)load().catch(()=>{/* No kit, no harm: everybody stays as they were. */});},
+    start(time){frame++;if(finished.length){const [w,look,d,done]=finished.shift(),was=shelf.get(w);if(done)done(d);else{if(was){drop(was);shown.delete(w);}shelf.set(w,build(w,look,d));}}seats.step();if(setting&&!asked&&time>2.5)load().catch(()=>{/* No kit, no harm: everybody stays as they were. */});},
     // Draws w close by, if there is a place and the body is ready. Otherwise crowd.js does.
     put(w,look,d,x,y,z,yaw,q,phone=false){
       if(!kit||!setting||costume(look))return false;const q_=room(),most=this.limit??q_.most,range=q_.range,was=shown.get(w);if(d>(was?range*1.2:range)||!was&&shown.size>=most)return false;

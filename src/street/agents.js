@@ -33,7 +33,7 @@ bent.xy=spin(bent.xy,way.x);objectNormal.xy=spin(objectNormal.xy,way.x);bent.yz=
 {float c=cos(at.w),s=sin(at.w);bent.xz=vec2(bent.x*c+bent.z*s,bent.z*c-bent.x*s);objectNormal.xz=vec2(objectNormal.x*c+objectNormal.z*s,objectNormal.z*c-objectNormal.x*s);}bent+=at.xyz;`)
       .replace('#include <begin_vertex>',`vec3 transformed=bent;
 // Two wheels lying down have lost their rider, coat and all.
-if(way.w>.5&&(part==${RIDER}||part==${JACKET}||part==${HELMET}||part==${THIGH}||part==${SHIN}||part==${COAT}||part==${CAPE}||part==${STRIPE}))transformed=vec3(0.,-9.,0.);
+if(way.w>.5&&(part==${RIDER}||part==${JACKET}||part==${HELMET}||part==${THIGH}||part==${SHIN}||way.w<2.5&&(part==${COAT}||part==${CAPE}||part==${STRIPE})))transformed=vec3(0.,-9.,0.);
 if(uRain<.5&&(part==${COAT}||part==${CAPE}||part==${STRIPE})||part==${CAPE}&&skin.w<4.)transformed=vec3(0.,-9.,0.);
 vTone=pow(color.rgb,vec3(2.2));vGlow=0.;
 if(part==${COAT}||part==${CAPE})vTone*=uCoats[int(skin.w+.5)];if(part==${STRIPE})vGlow=.25*uNight;
@@ -41,7 +41,7 @@ if(part==${PAINT})vTone*=skin.rgb;if(part==${JACKET})vTone*=cloth.rgb;if(part==$
 if(part==${HEAD}||part==${TAXI})vGlow=.35+uNight*1.1;
 if(part==${TAIL})vGlow=.12+uNight*.5+cloth.w*1.2;
 // Turn signals (1 left, 2 right, 3 both) and the lights of ambulances and patrol cars.
-if(part==${BLINK_L}||part==${BLINK_R})vGlow=way.w<.5&&(cap.w>2.5||cap.w>.5&&(cap.w<1.5)==(part==${BLINK_L}))&&fract(uClock*1.4)<.5?1.3:.04;
+if(part==${BLINK_L}||part==${BLINK_R})vGlow=(way.w<.5||way.w>1.5)&&(cap.w>2.5||cap.w>.5&&(cap.w<1.5)==(part==${BLINK_L}))&&fract(uClock*1.4)<.5?1.3:.04;
 if(part==${LAMP_A}||part==${LAMP_B})vGlow=skin.w>.5&&(fract(uClock*1.2)<.5)==(part==${LAMP_A})?1.6:.08;`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vTone;varying float vGlow;')
       .replace('#include <color_fragment>','diffuseColor.rgb*=vTone;')
@@ -81,7 +81,7 @@ export function buildAgents(scene,town){
   const near=[],lampAt={x:1e9,z:1e9};addSignals(town.signals);const ROOM=town.growing?360:Math.min(360,Math.max(1,lamps.length));
   const lampMesh=new THREE.InstancedMesh(new THREE.CircleGeometry(1,10),new THREE.MeshBasicMaterial({color:0xffffff}),ROOM);
   lampMesh.frustumCulled=false;lampMesh.count=0;
-  const ON=[0xff3b30,0xffc02e,0x35e07a],OFF=[0x3a100d,0x3a2c0c,0x0d3319],shown=new Int8Array(ROOM).fill(-1);
+  const ON=[0xff3b30,0xffc02e,0x35e07a],OFF=[0x3a100d,0x3a2c0c,0x0d3319],lit=new Int8Array(ROOM).fill(-1);
   for(let i=0;i<ROOM;i++)lampMesh.setColorAt(i,tint.setHex(0x111111));
   if(lamps.length||town.growing)scene.add(lampMesh);
   function pickLamps(p){
@@ -89,7 +89,7 @@ export function buildAgents(scene,town){
     lampAt.x=p.x;lampAt.z=p.z;near.length=0;
     for(const l of lamps)if(lamps.length<=ROOM||near.length<ROOM&&Math.hypot(l.x-p.x,l.z-p.z)<170)near.push(l);
     near.forEach((l,i)=>{dummy.position.set(l.x,l.y,l.z);dummy.rotation.set(0,l.yaw,0);dummy.scale.setScalar(l.size);dummy.updateMatrix();lampMesh.setMatrixAt(i,dummy.matrix);});
-    dummy.scale.set(1,1,1);lampMesh.count=near.length;lampMesh.instanceMatrix.needsUpdate=true;shown.fill(-1);
+    dummy.scale.set(1,1,1);lampMesh.count=near.length;lampMesh.instanceMatrix.needsUpdate=true;lit.fill(-1);
   }
 
   // Row by row what agentMaterial reads.
@@ -118,11 +118,13 @@ export function buildAgents(scene,town){
         shown.push([slot,d<(town.touch?[26,20,34]:[52,34,70])[detail]?0:1]);
       }
       pool?.draw(shown);
+      // For the modelled riders (fineSit.js), which take the plain ones' places close by.
+      if(pool)pool.mesh.userData.now={data:pool.data,shown,cars:town.life.cars,eye,rain:uniforms.uRain,cols:COLS};
       let dirty=false;pickLamps(eye);
       near.forEach((l,i)=>{
         const {light}=town.life.signal(l.cluster,l.group),on=light===['red','yellow','green'][l.i]?1:0;
-        if(on===shown[i])return;
-        shown[i]=on;dirty=true;lampMesh.setColorAt(i,tint.setHex(on?ON[l.i]:OFF[l.i]));
+        if(on===lit[i])return;
+        lit[i]=on;dirty=true;lampMesh.setColorAt(i,tint.setHex(on?ON[l.i]:OFF[l.i]));
       });
       if(dirty)lampMesh.instanceColor.needsUpdate=true;
     },

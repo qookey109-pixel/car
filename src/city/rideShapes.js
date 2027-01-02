@@ -41,7 +41,7 @@ export class Kit{
     }
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();return this.add(g,hex,at);
   }
-  mesh(material){const m=new THREE.Mesh(mergeGeometries(this.list),material);m.castShadow=false;return m;}
+  mesh(material){const m=new THREE.Mesh(mergeGeometries(this.list),material);m.castShadow=false;if(this.name)m.name=this.name;if(this.shell)m.userData.shell=this.shell.mesh(material);return m;}
 }
 export const wheel=(r,w,rim,spokes=5)=>{
   const k=new Kit(),t=w/2;k.add(new THREE.TorusGeometry(r-t,t,8,26),0x17191b,null,[0,Math.PI/2,0]);
@@ -66,12 +66,12 @@ function rider({hip,chest,head,hand,elbow,knee,foot,jacket,trousers,helmet,full}
   k.ball(.148,helmet,head,[.96,1.04,1.1],24);
   if(full){k.ball(.1,helmet,[head[0],head[1]-.072,head[2]-.082],[1.08,.74,.95],18);k.ball(.15,0x14191f,[head[0],head[1]+.012,head[2]-.02],[.985,.56,1.03],24);}
   else{k.ball(.105,0xd9a47f,[head[0],head[1]-.045,head[2]-.05],[.95,1.05,.95]);k.ball(.15,0x2b3640,[head[0],head[1]+.03,head[2]-.02],[.985,.36,1.03],24);}
-  return k;
+  k.name='rider';return k;
 }
 // The same rider dressed for rain, helmet and gloves as before. suit: jacket and over-trousers
 // in two colours; otherwise the long one-piece coat that hangs over the knees and the seat.
-function raincoat(who,{coat,trim,suit}){
-  const k=rider({...who,jacket:coat,trousers:suit?trim:who.trousers}),H=V(...who.hip),C=V(...who.chest),N=V(...who.head),m=(p,s)=>V(p[0]*s,p[1],p[2]),SHINE=0xe6ecee;
+function raincoat(who,o,bare){
+  const {coat,trim,suit}=o,k=bare?new Kit():rider({...who,jacket:coat,trousers:suit?trim:who.trousers}),H=V(...who.hip),C=V(...who.chest),N=V(...who.head),m=(p,s)=>V(p[0]*s,p[1],p[2]),SHINE=0xe6ecee;
   const spine=C.clone().sub(H),on=t=>H.clone().addScaledVector(spine,t);
   k.limb(on(-.12),on(1.05),.225,.215,coat,16);k.ball(.232,coat,[C.x,C.y+.02,C.z],[1.12,.72,.9],16);
   k.limb(on(.5),on(.62),.2265,.2255,SHINE,16);k.limb(on(.36),on(.42),.2275,.227,trim,16);
@@ -87,6 +87,8 @@ function raincoat(who,{coat,trim,suit}){
     const lap=H.clone().lerp(V(0,who.knee[1],who.knee[2]),.55);k.ball(.2,coat,[0,lap.y+.03,lap.z],[1.05,.5,1.35]);
     const [,y,z]=who.hip;k.slab([[z-.06,y+.1],[z+.2,y+.06],[z+.36,y-.24],[z+.3,y-.27],[z+.1,y-.06],[z-.06,y-.04]],.21,coat,.03);k.box(.4,.03,.05,trim,[0,y-.25,z+.335],[.5,0,0]);
   }
+  // What the coat adds to a body, for the modelled rider to wear over his own (fineSit.js).
+  if(!bare){k.name='coat';k.shell=raincoat(who,o,true);}
   return k;
 }
 const RED=0xd8202a;

@@ -56,6 +56,14 @@ for(const x of [-9,9]){
   assert.equal(Math.sign(street.sirenPan.pan.value),Math.sign(x));
   assert.equal(street.sirenPan.out,a.bus.cue);
 }
+const rescue={x:4,z:0,v:5,on:true,siren:true};
+function tone(model){
+  street.update(.1,player,[{...rescue,model}],'morning');
+  return street.siren.frequency.value;
+}
+assert.equal(new Set(['ambulance','fire','police'].map(tone)).size,3);
+street.update(.1,player,[{...rescue,halt:true}],'morning');
+assert.equal(street.levels.siren,0);
 assert.equal(street.places.temple.x,20);
 assert.equal(street.bed.g.out,a.bus.street);
 for(const id of ['car','van','moto','scooter','skate']){

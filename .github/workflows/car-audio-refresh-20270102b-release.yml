@@ -31,7 +31,7 @@ jobs:
               let done=true;
               for(const [run_id,count] of expected){
                 const {data:r}=await github.rest.actions.getWorkflowRun({...repo,run_id});
-                if(r.head_sha!=='c107604660ef4d7d478609c6b2cb4338e8979bbc'||r.head_branch!=='candidate/audio-refresh-20270102b')throw Error('Unexpected validation source '+run_id);
+                if(r.head_sha!=='c107604660ef4d7d478609c6b2cb4338e8979bbc'||r.head_branch!=='candidate/sanlu-sound-release-b')throw Error('Unexpected validation source '+run_id);
                 core.info(run_id+' '+r.status+' '+r.conclusion);
                 if(r.status!=='completed'){done=false;continue;}
                 if(r.conclusion!=='success')throw Error('Validation failed '+run_id+' '+r.conclusion);

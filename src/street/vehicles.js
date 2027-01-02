@@ -10,14 +10,17 @@ class Skin{
   constructor(buffer){this.b=buffer;this.list=[];}
   tri(p,q,r,hex){
     const ux=q[0]-p[0],uy=q[1]-p[1],uz=q[2]-p[2],vx=r[0]-p[0],vy=r[1]-p[1],vz=r[2]-p[2],n=[uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx],l=Math.hypot(...n);
-    if(l>1e-7)this.list.push({p:[p,q,r],n,u:n.map(v=>v/l),hex,surf:this.b.surf});
+    if(l>1e-7)this.list.push({p:[p,q,r],n,u:n.map(v=>v/l),hex,surf:this.b.surf,flat:this.flat});
   }
   quad(p,q,r,s,hex){this.tri(p,q,r,hex);this.tri(p,r,s,hex);}
   // rings: for each z the outline of the right half from the sill up to the middle of the top.
-  loft(rings,hex){
+  // flat(i,k): strips that glass lies on; their own normals keep city/refine.js from bulging
+  // them out through the pane.
+  loft(rings,hex,flat=()=>false){
     for(const s of [1,-1])for(let i=1;i<rings.length;i++){
       const [za,A]=rings[i-1],[zb,B]=rings[i];
-      for(let k=1;k<A.length;k++){const q=[at(A[k-1][0]*s,A[k-1][1],za),at(A[k][0]*s,A[k][1],za),at(B[k][0]*s,B[k][1],zb),at(B[k-1][0]*s,B[k-1][1],zb)];s>0?this.quad(q[0],q[1],q[2],q[3],hex):this.quad(q[3],q[2],q[1],q[0],hex);}
+      for(let k=1;k<A.length;k++){this.flat=flat(i,k);const q=[at(A[k-1][0]*s,A[k-1][1],za),at(A[k][0]*s,A[k][1],za),at(B[k][0]*s,B[k][1],zb),at(B[k-1][0]*s,B[k-1][1],zb)];s>0?this.quad(q[0],q[1],q[2],q[3],hex):this.quad(q[3],q[2],q[1],q[0],hex);}
+      this.flat=false;
     }
     // Front and back closed.
     for(const [e,[z,R]] of [[-1,rings[0]],[1,rings.at(-1)]]){const c=at(0,(R[0][1]+R.at(-1)[1])/2,z),line=[...R.map(([x,y])=>at(x,y,z)),...[...R].reverse().map(([x,y])=>at(-x,y,z))];
@@ -27,7 +30,7 @@ class Skin{
     const near=new Map(),key=p=>p.map(v=>Math.round(v*500)).join();
     for(const t of this.list)for(const p of t.p){const k=key(p);near.has(k)?near.get(k).push(t):near.set(k,[t]);}
     for(const t of this.list)for(const p of t.p){
-      let x=0,y=0,z=0;for(const o of near.get(key(p)))if(o.u[0]*t.u[0]+o.u[1]*t.u[1]+o.u[2]*t.u[2]>.74){x+=o.n[0];y+=o.n[1];z+=o.n[2];}
+      let [x,y,z]=t.flat?t.n:[0,0,0];if(!t.flat)for(const o of near.get(key(p)))if(o.u[0]*t.u[0]+o.u[1]*t.u[1]+o.u[2]*t.u[2]>.74){x+=o.n[0];y+=o.n[1];z+=o.n[2];}
       const l=Math.hypot(x,y,z)||1,h=t.hex;this.b.position.push(...p);this.b.normal.push(x/l*127,y/l*127,z/l*127,0);this.b.color.push(h>>16&255,h>>8&255,h&255,t.surf);
     }
     this.list=[];
@@ -52,7 +55,7 @@ function car({secs,cab:[z0,z1,z2,z3],y0,y1=y0,roof,wide,narrow,posts,wheels:[wf,
   s.loft(secs.map(([z,w,lo,belt,deck])=>[z,[[w*.9,lo],[w*.99,lo+(belt-lo)*.22],[w,lo+(belt-lo)*.6],[w*.965,belt],[w*.84,mix(belt,deck,.8)],[0,deck]]]),W);
   // Glass house: painted shell, windows laid on it.
   const foot=z=>mix(y0,y1,(z-z0)/(z3-z0)),ring=(z,y,k)=>[z,[[wide,foot(z)-.05],[mix(wide,narrow+.04,k),mix(foot(z),roof-.07,k)],[mix(wide*.96,narrow-.05,k),mix(foot(z)+.004,roof-.005,k)],[0,mix(foot(z)+.01,roof+.02,k)]]];
-  b.surf=top;if(!open)s.loft([ring(z0,0,0),ring(z1,0,1),ring((z1+z2)/2,0,1.02),ring(z2,0,1),ring(z3,0,0)],W);s.done();b.surf=0;
+  b.surf=top;if(!open)s.loft([ring(z0,0,0),ring(z1,0,1),ring((z1+z2)/2,0,1.02),ring(z2,0,1),ring(z3,0,0)],W,(i,k)=>k===3&&(i===1||i===4));s.done();b.surf=0;
   const side=(z,y,o=.012)=>{const h=(y-foot(z))/(roof-.07-foot(z));return mix(wide,narrow+.04,Math.max(0,h))+o;};
   const slope=(za,zb,k)=>mix(za,zb,k);
   // Windscreen and rear window.

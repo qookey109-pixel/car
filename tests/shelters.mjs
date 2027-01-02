@@ -7,7 +7,8 @@ import {buildCityLayout} from '../src/city/layout.js';
 import {readPlaces} from '../src/city/places.js';
 import {makeCover} from '../src/city/cover.js';
 import {WEATHER,gustAt,leanOf} from '../src/city/weather.js';
-import {addShelters,stallRoof} from '../src/city/shelters.js';
+import {addShelters,stallRoof,speciesAt} from '../src/city/shelters.js';
+import {speciesAt as drawn} from '../src/city/trees.js';
 import {frame} from '../src/sanchong/meshKit.js';
 
 const read=f=>JSON.parse(fs.readFileSync(new URL('../data/sanlu/'+f,import.meta.url))),net=buildNetwork(read('open-map.json')),layout=buildCityLayout(net,{places:readPlaces(read('real-places.json'))}),cover=makeCover(layout),plain=makeCover(layout);
@@ -23,6 +24,8 @@ const shelter=layout.stops.find(s=>s.kind==='shelter'),leaf=layout.trees[0];
 const streets=[];for(const r of net.roads){const n=Math.ceil(Math.hypot(r.b.x-r.a.x,r.b.z-r.a.z)/9);for(let i=0;i<=n;i++)streets.push([r.a.x+(r.b.x-r.a.x)*i/n,r.a.z+(r.b.z-r.a.z)*i/n]);}
 let redrawn=0;const city={cover,light:{refresh:()=>redrawn++}};addShelters(layout,city,markets);addShelters(layout,city,markets);assert.equal(redrawn,1);
 layout.all();
+// A crown is the kind it is drawn as.
+for(let x=-2000;x<2400;x+=61)for(let z=-1400;z<2400;z+=67)for(const school of [false,true])assert.equal(speciesAt(x,z,school),drawn(x,z,school));
 // Bus shelters and park pavilions.
 assert(cover.over(...local(shelter,-.5,-.12))>=2.41,'bus shelter');
 let pavilions=0;for(const g of layout.grounds)for(const t of g.plan?.things??[])if(t.thing==='shelter'){pavilions++;assert(cover.over(t.x,t.z)>=2.45,'a park pavilion in the rain');assert(open(t.x,t.z,4),'dry above the roof');}

@@ -5,7 +5,6 @@
 import {frame} from '../sanchong/meshKit.js';
 import {random} from '../sanchong/layout.js';
 import {makeIndex} from './layout.js';
-import {speciesAt} from './trees.js';
 import {kindOf} from './shops.js';
 
 // Where a crown's leaves stop the drops (radius, height) for a tree of size 1. A palm's fronds
@@ -13,8 +12,13 @@ import {kindOf} from './shops.js';
 const CROWN={banyan:[2.35,4.2],camphor:[1.85,4.5],almond:[2,5]};
 
 const hash=a=>{const v=Math.sin(a*91.7)*43758.5453;return v-Math.floor(v);};
-// The same throw of the dice as trees.js, so a crown is as big here as it is drawn.
+// The same throw of the dice as trees.js, so a crown is the kind and size it is drawn. Copied, not
+// imported: taking them from trees.js would put its file on its own in what loads first.
 const wobble=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v);};
+export function speciesAt(x,z,school=false){
+  const r=wobble(Math.floor(x/90),Math.floor(z/90)+3);
+  return school?r<.5?'almond':r<.78?'palm':'pine':r<.34?'banyan':r<.8?'camphor':'almond';
+}
 // What a stall stands under while it is open, as marketScene.js draws it: the roof of a steel
 // cart, a parasol (round is its radius) or a tarp. A hoop game has none.
 export function stallRoof(o,when){

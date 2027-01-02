@@ -242,6 +242,7 @@ export function dressFine(kit,look,who){
       const left=j===J.legL||j===J.armL||j===J.handL||j===J.phoneL,S_=left?'L':'R',s=left?-1:1;let n=[T[i*4],T[i*4+1],T[i*4+2]];
       if(j===J.head){q=whole?[p[0],p[1]+headY,p[2]]:[p[0]*headK[0],p[1]>1.45?eyeY+(p[1]-1.612)*headK[1]:mapY(p[1]),p[1]>1.45?headZ+p[2]*headK[2]:p[2]];if(p[1]<1.45&&hat!=='scarf'){put=()=>give(['chest',1]);}else put=()=>give(['head',1]);}
       else if(j===J.rigid&&glassFrom&&p[1]<1.8&&p[1]>1.4){put=()=>give(['head',1]);}
+      else if(f.free&&i>=f.free[0]&&i<f.free[1]){const k=extra('wet');put=()=>{B.push(k,0,0,0);G.push(1,0,0,0);};}
       else if(j===J.rigid||j===J.loose){const k=extra(j===J.loose?'loose':'still');put=()=>{B.push(k,0,0,0);G.push(1,0,0,0);};}
       else if(j===J.handL||j===J.handR||j===J.phoneL||j===J.phoneR){
         const a=arms[S_],d=[a.ha[0]-a.el[0],a.ha[1]-a.el[1],a.ha[2]-a.el[2]],l=Math.hypot(...d),u=d.map(v=>v/l),v=turnTo(u,[p[0]-X*s,p[1]-.83,p[2]]);q=[a.ha[0]+u[0]*.082-s*.012+v[0],a.ha[1]+u[1]*.082+v[1],a.ha[2]+u[2]*.082+v[2]-.012];n=turnTo(u,n);

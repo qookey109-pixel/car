@@ -301,7 +301,25 @@ export const GEAR={
   // A betel nut in the cheek, and what it does to the lips.
   quid(f){f.ball(J.head,[.07,1.555,-.088],[.036,.034,.036],0xcf9a76,{n:6,m:4});if(f.fine)f.box(J.head,[0,1.534,-.111],[.056,.016,.014],0xb3261e);},
   // Rain things: shown only while it rains.
-  umbrella(f,a,b){f.rod(J.wet,[-.16,1.08,-.2],[-.12,2.06,-.05],.011,.011,0x54595d,{n:4});const n=f.fine?8:6,c=[-.12,2.12,-.05],y=1.84;f.tube(J.wet,[[y,.56,.56,c[0],c[2]],[1.98,.4,.4,c[0],c[2]],[2.09,.18,.18,c[0],c[2]],[2.12,0,0,c[0],c[2]]],a,{n:n/ (f.fine?1:.6)});f.tube(J.wet,[[y,.56,.56,c[0],c[2]],[2.05,.12,.12,c[0],c[2]]].map(r=>[r[0]-.006,...r.slice(1)]),shade(a,.6),{n:n/(f.fine?1:.6)});},
+  // A domed umbrella of panels with a scalloped edge, held by its grip in the left hand (the spot
+  // CARRY.umbrella puts it) with the canopy clear over head and hat. free: which corners it is
+  // made of, so a finer body (fineLook.js) leaves them where they are and fits none of them to itself.
+  umbrella(f,a,b){
+    const from=f.position.length/3,n=f.fine?8:6,cx=-.1,cz=-.1,top=[cx,2.19,cz],metal=0x9aa0a4,grip=0x2a211c;
+    const at=(i,r,y)=>{const t=i/n*Math.PI*2;return [cx+Math.sin(t)*r,y,cz-Math.cos(t)*r];};
+    f.rod(J.wet,[-.151,1.17,-.412],top,f.tiny?.02:.012,f.tiny?.02:.012,metal,{n:4});
+    f.rod(J.wet,[-.152,1.16,-.414],[-.146,1.34,-.358],.025,.025,grip,{n:5});f.rod(J.wet,[-.152,1.16,-.414],[-.152,1.12,-.35],.022,.022,grip,{n:4});
+    f.rod(J.wet,top,[cx,2.27,cz],.018,.004,metal,{n:4});
+    for(let i=0;i<n;i++){
+      const s=Math.sin((i+.5)/n*Math.PI*2),c=-Math.cos((i+.5)/n*Math.PI*2),hex=i%2?a:shade(a,.8),m0=at(i,.4,2.11),m1=at(i+1,.4,2.11),r0=at(i,.62,1.9),r1=at(i+1,.62,1.9),mid=at(i+.5,.55,1.955);
+      // Over and under: the same panels seen from outside and, darker, from beneath.
+      const points=f.tiny?[top,r0,r1]:[top,m0,m1,r0,r1,mid],faces=f.tiny?[[0,1,2]]:[[0,1,2],[1,3,5],[1,5,2],[2,5,4]];
+      for(const [up,y,tone] of [[1,0,hex],[-1,-.012,shade(a,.55)]]){const q=points.map(v=>f.corner(J.wet,[v[0],v[1]+y,v[2]],[s*.6*up,.8*up,c*.6*up],tone));for(const [i,j,k] of faces)f.face(q[i],q[j],q[k]);}
+      // The tips of the ribs show past the edge, close by.
+      if(f.fine&&i%2)f.rod(J.wet,at(i,.6,1.907),at(i,.665,1.88),.009,.004,metal,{n:3});
+    }
+    f.free=[from,f.position.length/3];
+  },
   poncho(f,a,b){f.tube(J.wet,[[.62,.29,.2,0,.01],[1.0,.27,.18,0,.01],[1.3,.245,.15],[1.43,.13,.1],[1.47,.085,.085]],a,{n:11});f.tube(J.wet,[[1.46,.1,.11,0,.012],[1.58,.128,.14,0,.02],[1.7,.125,.142,0,.012],[1.79,.07,.08,0,.01],[1.815,0,0]],a,{n:10,from:.17,to:.83});}
 };
 // Upright through y; swings hang from their bar at the origin.
